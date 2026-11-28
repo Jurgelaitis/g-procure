@@ -1026,6 +1026,35 @@ async function testaiPilotas1128(){
     tiesa(G.pridekViesaPakeitima(S, r.abejotini[0]) && S.rengiamas.nr === "5" && S.sutartis.galiojaIki === "2030-01-01", "pridėjus - galiojimas ir numeris");
     tiesa(!G.pridekViesaPakeitima(S, { nr: "22VP-SUT-267", sudaryta: "2023-05-10" }) && G.pridekViesaPakeitima(S, { nr: "22VP-SUT-267", sudaryta: "2025-01-15" }), "tas pats numeris ir data - nepridedama, kita data - pridedama");
   });
+  await testas("Savininko patikros likučiai: tiekėjo pakeitimo išimtis, 4 raidžių kamienas, forma pagal vertę ir datą, registracijos dublis", () => {
+    const tp = G.ESM.filter(q => q[0] === "tiekejas")[0];
+    tiesa(/dėl kitų priežasčių nei pradinio tiekėjo reorganizavimas, restruktūrizavimas ar bankrotas/.test(tp[1]) && /PĮ 97 str\. 4 d\. 4 p\./.test(G.ESM_PAAISK.tiekejas) && /PĮ 97 str\. 1 d\. 4 p\. pagrindu/.test(G.ESM_PAAISK.tiekejas), G.ESM_PAAISK.tiekejas);
+    const sar = G.viesasSarasas([{ nr: "A", pav: "Lietuvos standartų ir kitų leidinių neriboto skaitymo paslaugos" }, { nr: "B", pav: "Neris tinklo priežiūra" }, { nr: "C", pav: "Nerimi pavadintas objektas" }]);
+    lygu(G.ieskok(sar, "Neries", { dabar: "2026-11-29" }).rasta.map(r => r.x.nr).sort(), ["B", "C"], "„Neries“ - ne „neriboto“");
+    lygu([G.siulomaForma("Pastatų remonto ir techninės priežiūros darbai", "darbai", { viesaVerte: 712690 }), G.siulomaForma("Pastatų remonto darbai", "darbai", { verte: 50000 }),
+      G.siulomaForma("Pastatų remonto darbai", "darbai", { verte: 174000 }), G.siulomaForma("Pastatų remonto darbai", "darbai", {}), G.siulomaForma("Pastatų remonto darbai", "darbai", { viesaVerte: 200000 })],
+      ["", "DARBAI", "", "DARBAI", "DARBAI"], "„mažoji“ darbų sutartis - tik mažos vertės darbams (paskelbta vertė - atėmus PVM: 200 000 / 1,21 < 174 000)");
+    lygu([G.senaForma({ data: "2016-05-01", forma: "DARBAI" }), G.senaForma({ data: "2016-05-01", forma: "KITA" }), G.senaForma({ data: "2024-08-02", forma: "PSR" }), G.senaForma({ data: "", forma: "PSR" })], [true, false, false, false]);
+    const v = G.viesasSarasas([{ nr: "26VP-SUT-63", pav: "X", sudaryta: "2026-02-10", galioja: "2027-02-10", verte: 100, pakeitimai: [{ nr: "26VP-SUT-63", sudaryta: "2026-02-10", verte: 100, galioja: "2030-01-01" }, { nr: "26VP-SUTP-5", sudaryta: "2026-05-01", verte: 110 }] }])[0];
+    lygu([v.pakeitimai.map(p => !!p.dublis), v.galiojaV], [[true, false], "2027-02-10"], "įrašas Sutarties numeriu tą pačią dieną - dublis, galiojimo neprailgina");
+    const S = G.naujaSutartis("testas-5", new Date("2026-11-29T10:00:00Z")), r = G.isSaraso(S, v, { dabar: "2026-11-29" });
+    lygu([S.ankstesni.map(a => a.regNr), S.rengiamas.nr, r.abejotini.map(p => [p.nr, p.priezastis])], [["26VP-SUTP-5"], "2", [["26VP-SUT-63", "dublis"]]], "dublis - tik siūlymas, rengiamas Nr. 2");
+  });
+  await testas("Telefonas 375 px: pasirinkus sutartį „Liko įrašyti“ matomas be ilgo slinkimo; seno formato sutarties užuomina; dublio paaiškinimas", async () => {
+    await modulis(375);
+    const U = W.GP_PAKEITIMAI_UI;
+    U.naudokFetch(sarFetch([], { sar: [{ nr: "SUT-9-16", sudaryta: "2016-05-01", galioja: "2027-05-01", pirkimoNr: "1", pav: "Pastatų remonto ir techninės priežiūros darbai", verte: 712690, bvpz: "45453000",
+      tiekejas: { pav: "UAB „Pavyzdys“", kodas: "300000001" }, tiekeju: 1, pakeitimai: [{ nr: "SUT-9-16", sudaryta: "2016-05-01", verte: 712690 }] }] }));
+    q("#psQ").value = "remonto"; await U.ieskokDabar();
+    spausk(".ps-rz");
+    const tr = q(".ps-truksta"), y = tr.getBoundingClientRect().top + W.scrollY;
+    const mat = ["header", ".gp-portalas, [class*=portal]", "#infoPanelMount", ".ps-zingsniai", "#psKortele", ".ps-card h2", ".ps-truksta"].map(k => { const e = q(k); return e ? k + ":" + Math.round(e.getBoundingClientRect().top + W.scrollY) + "/" + Math.round(e.getBoundingClientRect().height) : k + ":-"; });
+    tiesa(y < 820, "„Liko įrašyti“ per toli nuo viršaus: " + Math.round(y) + " px " + mat.join(" "));
+    const t = q("#psTurinys").textContent;
+    tiesa(/Sutartis sudaryta 2016-05-01 - anksčiau nei dabartinės LITGRID formos/.test(t) && !/siūloma: Darbų pirkimo-pardavimo/.test(t), "užuomina ir be „mažosios“ sutarties siūlymo");
+    tiesa(/tikėtina, tai pačios Sutarties registracija/.test(t) && ui().S.ankstesni.length === 0, "dublio paaiškinimas");
+    tiesa(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, "neslenka į šoną");
+  });
   await testas("Sąsaja: panašaus pavadinimo pakeitimas - atskiras paaiškinimas ir „Pridėti“ pagal numerį ir datą", async () => {
     await modulis();
     const U = W.GP_PAKEITIMAI_UI, z = [];

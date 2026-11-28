@@ -228,9 +228,10 @@ sutartimi susietas tik pirkimo numeriu, o 2026 m. 18 iš 84 VDA pakeitimų jo ne
 žinomas numeris; `pagal: "nr"`), pagal tokį patį pavadinimą (be raidžių dydžio, diakritikų ir skyrybos; kelios tokio pavadinimo sutartys - tik
 ta, kurios tiekėjas tas pats; `pagal: "pav"`) arba pagal panašų pavadinimą (retesni žodžiai sveria daugiau, panašumas ne mažesnis kaip 0,8 ir
 bent 0,15 didesnis už antrą; `pagal: "panasus"` - tik siūlymas: įrankis tokio pakeitimo pats neprideda). Visais atvejais sutartis ne vėlesnė
-už pakeitimą, o kai abiejų tiekėjai žinomi - jie sutampa. Patikrinta su 2026 m. LITGRID AB duomenimis: iš 18 nepriskirtų 9 priskiriami pagal
-numerį ar pavadinimą, 2 - siūlomi, likę 7 - bendri pavadinimai be numerio („Pašto paslaugų sutarties pakeitimas“) arba kelios tokio paties
-pavadinimo sutartys, kurias išskirti galima tik pagal tiekėją. Paieška pagal numerį (`sutartis`) šių taisyklių netaiko - jai nematomos kitos pirkimo vykdytojo sutartys.
+už pakeitimą, o kai abiejų tiekėjai žinomi - jie sutampa. Įdiegta 2026-11-29; gyvai su LITGRID AB sąrašu (2 741 sutartis): pagal pirkimo
+numerį priskirti 411 pakeitimų, pagal numerį pavadinime - 12, pagal tokį patį pavadinimą - 29, siūlomi pagal panašų pavadinimą - 24. Iš 18
+anksčiau nepriskirtų 2026 m. pakeitimų: 8 priskirti, 2 siūlomi, 5 - bendri pavadinimai be numerio („Pašto paslaugų sutarties pakeitimas“), o
+3 į sąrašą nepatenka visai: šaltinyje jiems neįrašyta nė viena šalis (sąrašas renkamas pagal pirkimo vykdytojo šalies įrašus). Paieška pagal numerį (`sutartis`) šių taisyklių netaiko - jai nematomos kitos pirkimo vykdytojo sutartys.
 
 ### Saugumas
 

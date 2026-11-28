@@ -220,12 +220,16 @@
     ["salyga", "Ar pakeitimu nustatoma sąlyga, kurią įtraukus į pradinį pirkimą būtų galima priimti kitų dalyvių pasiūlymus ar pirkimas būtų sudominęs daugiau tiekėjų?"],
     ["pusiausvyra", "Ar dėl pakeitimo ekonominė Sutarties pusiausvyra pasikeičia kitos Šalies naudai taip, kaip nebuvo aptarta Sutartyje?"],
     ["apimtis", "Ar pakeitimu labai padidėja Sutarties apimtis?"],
-    ["tiekejas", "Ar kitą Šalį (tiekėją) pakeičia naujas tiekėjas?"]
+    ["tiekejas", "Ar kitą Šalį (tiekėją) pakeičia naujas tiekėjas dėl kitų priežasčių nei pradinio tiekėjo reorganizavimas, restruktūrizavimas ar bankrotas, iš anksto Sutartyje numatyta sąlyga ar perkančiojo subjekto prisiimti tiekėjo įsipareigojimai subtiekėjams?"]
   ];
   var ESM_PAAISK = {
     salyga: "Vertinama kaip galimybė, ne ar tiekėjai tikrai būtų dalyvavę (LAT byla Nr. e3K-3-39-378/2020). Pavyzdžiui, VPT gairėse esminiu laikomas trumpo prekių pristatymo termino pratęsimas, kai Sutartyje pratęsimo galimybės nebuvo: trumpas terminas galėjo atbaidyti dalį tiekėjų.",
     pusiausvyra: "Pavyzdžiui, VPT gairėse esminiu laikomas avanso ar mokėjimo už į statybvietę pristatytas medžiagas įvedimas, kai Sutartyje jų nebuvo, ir darbų atsisakymas mažesniais nei Sutarties įkainiais."
   };
+  /* tiekėjo pakeitimas: esminis, kai ne dėl įstatyme nurodytų priežasčių; dėl jų - atskiras pakeitimo pagrindas (teisės nuorodos - iš registro) */
+  Object.defineProperty(ESM_PAAISK, "tiekejas", { enumerable: true, get: function () {
+    return "Esminiu laikomas tiekėjo pakeitimas dėl kitų priežasčių, negu nurodytos įstatyme (" + cit("keitimas_tiekejo_pakeitimas") + "). Kai teises ir pareigas perima kitas tiekėjas dėl pradinio tiekėjo reorganizavimo, restruktūrizavimo ar bankroto (jis turi atitikti pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus), pagal Sutartyje iš anksto numatytą sąlygą arba perkantysis subjektas pats prisiima tiekėjo įsipareigojimus subtiekėjams, - atsakykite „Ne“: toks pakeitimas daromas " + cit("keitimas_salies") + " pagrindu.";
+  } });
   function objektas(s) {
     if (s && (s.objektas === "darbai" || s.objektas === "prekes" || s.objektas === "paslaugos")) return s.objektas;
     var f = s && s.forma;
@@ -1152,7 +1156,7 @@
     var v = ats.sutartis, s = S.sutartis, pildyta = [], abejotini = [];
     function dek(k, val, pav) { if (val && !s[k]) { s[k] = val; pildyta.push(pav); } }
     var galV = dataISO(v.galioja);
-    (Array.isArray(ats.pakeitimai) ? ats.pakeitimai : []).forEach(function (p) { var g = p && !p.bendras && !p.panasus ? dataISO(p.galioja) : ""; if (g && g > galV) galV = g; });
+    (Array.isArray(ats.pakeitimai) ? ats.pakeitimai : []).forEach(function (p) { var g = p && !p.bendras && !p.panasus && !p.dublis ? dataISO(p.galioja) : ""; if (g && g > galV) galV = g; });
     dek("nr", eilute1(v.nr, 60), "numeris"); dek("data", dataISO(v.sudaryta), "sudarymo data"); dek("galiojaIki", galV, "galiojimo pabaiga");
     dek("pirkimoNr", eilute1(v.pirkimoNr, 40), "pirkimo numeris");
     /* Kitos Šalies kodas pildomas tik kartu su viešu pavadinimu: ranka įrašytam kitam pavadinimui svetimas kodas nepriskiriamas. */
@@ -1165,7 +1169,7 @@
     (Array.isArray(ats.pakeitimai) ? ats.pakeitimai : []).slice(0, RIBOS.ankstesniu).forEach(function (p) {
       var reg = eilute1(p && p.nr, 40), d = dataISO(p && p.sudaryta);
       if (!reg || yra[pakRaktas(reg, d)] || S.ankstesni.length >= RIBOS.ankstesniu) return;
-      if (p.bendras || p.panasus) { abejotini.push({ nr: reg, sudaryta: d, verte: teig(p.verte), galioja: dataISO(p.galioja), priezastis: p.panasus ? "panasus" : "bendras" }); return; }
+      if (p.bendras || p.panasus || p.dublis) { abejotini.push({ nr: reg, sudaryta: d, verte: teig(p.verte), galioja: dataISO(p.galioja), priezastis: p.dublis ? "dublis" : p.panasus ? "panasus" : "bendras" }); return; }
       yra[pakRaktas(reg, d)] = 1; nauju++;
       S.ankstesni.push(ankstesnioForma({ nr: "", data: d, regNr: reg, esme: "", pokytis: null, saltinis: "cvpis", viesaVerte: p && p.verte }));
     });
@@ -1219,8 +1223,11 @@
       p = p && typeof p === "object" ? p : {};
       return { nr: eilute1(p.nr, 40), sudaryta: dataISO(p.sudaryta), verte: teig(p.verte), galioja: dataISO(p.galioja), bendras: false, panasus: p.pagal === "panasus" };
     }).filter(function (p) { return p.nr; });
+    /* pakeitimas Sutarties numeriu ir ta pačia diena kaip Sutartis - tikėtina pačios Sutarties registracija, ne pakeitimas (2026-11: LITGRID - 59 tokie) */
+    var sud = dataISO(x.sudaryta);
+    pak.forEach(function (p) { if (p.nr === nr && sud && p.sudaryta === sud) p.dublis = true; });
     var gal = dataISO(x.galioja), galV = gal, verteV = teig(x.verte);
-    pak.forEach(function (p) { if (p.panasus) return; if (p.galioja && p.galioja > galV) galV = p.galioja; if (p.verte != null) verteV = p.verte; });
+    pak.forEach(function (p) { if (p.panasus || p.dublis) return; if (p.galioja && p.galioja > galV) galV = p.galioja; if (p.verte != null) verteV = p.verte; });
     var o = { nr: nr, pav: pav, sudaryta: dataISO(x.sudaryta), galioja: gal, galiojaV: galV, pirkimoNr: eilute1(x.pirkimoNr, 40), verte: teig(x.verte), verteV: verteV,
       bvpz: typeof x.bvpz === "string" && /^\d{8}$/.test(x.bvpz) ? x.bvpz : "",
       tiekejas: tp ? { pav: tp, kodas: typeof t.kodas === "string" && /^\d{7,9}$/.test(t.kodas) ? t.kodas : "" } : null,
@@ -1239,7 +1246,7 @@
       x.pakeitimai.forEach(function (p) { if (kiek[pakRaktas(p.nr, p.sudaryta)] > 1) { p.bendras = true; bendri++; } });
       if (!bendri) return;
       x.galiojaV = x.galioja; x.verteV = x.verte;
-      x.pakeitimai.forEach(function (p) { if (p.bendras || p.panasus) return; if (p.galioja && p.galioja > x.galiojaV) x.galiojaV = p.galioja; if (p.verte != null) x.verteV = p.verte; });
+      x.pakeitimai.forEach(function (p) { if (p.bendras || p.panasus || p.dublis) return; if (p.galioja && p.galioja > x.galiojaV) x.galiojaV = p.galioja; if (p.verte != null) x.verteV = p.verte; });
     });
     return sar;
   }
@@ -1279,7 +1286,8 @@
   function zodzioBalasT(z, t) {
     var i = (" " + t + " ").indexOf(" " + z);
     if (i >= 0) { var po = (" " + t + " ").charAt(i + 1 + z.length); return po === " " ? 1 : 0.9; }
-    if (kamienai(z).some(function (k) { return (" " + t).indexOf(" " + k) >= 0; })) return 0.6;
+    /* 4 raidžių kamienas („neri“ iš „Neries“) atitinka tik trumpą žodį („Neris“, „Nerimi“), ne „neriboto“ */
+    if (kamienai(z).some(function (k) { return t.split(" ").some(function (w) { return w.indexOf(k) === 0 && (k.length > 4 || w.length <= k.length + 3); }); })) return 0.6;
     if (z.length >= 3 && t.indexOf(z) >= 0) return 0.5;
     return 0;
   }
@@ -1340,13 +1348,25 @@
     return d === 45 ? "darbai" : (d >= 3 && d <= 44) || d === 48 ? "prekes" : d >= 50 && d <= 98 ? "paslaugos" : "";
   }
   /* Sutarties formos pasiūlymas pagal pavadinimą ir objektą - tik pasiūlymas, pasirenka žmogus */
-  function siulomaForma(pav, obj) {
+  /* o.verte - Sutarties kaina be PVM, o.viesaVerte - paskelbta vertė (gali būti su PVM). „Mažoji“ darbų pirkimo-pardavimo sutartis - tik mažos
+     vertės darbams (kaip Pirkimo sąlygų generatoriuje): kai vertė (paskelbta - net atėmus PVM) ne mažesnė už mažos vertės darbų ribą, nesiūloma. */
+  function mazaVerte(o) {
+    var T = global.GP_THRESHOLDS, r = T && T.PI && T.PI.mv_works, t = pvmTarifas();
+    if (!r) return null;
+    var v = o && o.verte != null ? o.verte : o && o.viesaVerte != null ? (t != null ? o.viesaVerte / (1 + t) : o.viesaVerte) : null;
+    return v == null ? null : v < r;
+  }
+  function siulomaForma(pav, obj, o) {
     var n = norm(pav);
     if (obj !== "prekes" && /(^| )(eksploatavim|trasu valym)/.test(n)) return "EKS";
-    if (obj === "darbai") return /(^| )projektavim/.test(n) ? "PSR" : /(^| )(rekonstr|statyb|rangos)/.test(n) ? "SR" : /(^| )(remont|paprast)/.test(n) ? "DARBAI" : "";
+    if (obj === "darbai") return /(^| )projektavim/.test(n) ? "PSR" : /(^| )(rekonstr|statyb|rangos)/.test(n) ? "SR" : /(^| )(remont|paprast)/.test(n) && mazaVerte(o) !== false ? "DARBAI" : "";
     if (obj === "paslaugos") return /(^| )(projektavim|techninio projekto|darbo projekto)/.test(n) && !/ekspertiz/.test(n) ? "PPS" : "PASLAUGOS";
     return obj === "prekes" ? "PREKES" : "";
   }
+  /* Sutartis sudaryta iki dabartinių LITGRID sutarčių formų (G-Procure formos - pagal 2024-2026 m. redakcijas; prekių ir paslaugų - pagal 2024 m.
+     VPT tipines sąlygas): punktai ir kainos peržiūros taisyklė gali skirtis */
+  var FORMU_NUO = "2024-01-01";
+  function senaForma(s) { return !!(s && s.data && s.data < FORMU_NUO && s.forma !== "KITA"); }
   /* Būdvardžiai (dalyviai) prieš „paslaugos“ / „darbai“ vardininku daugiskaita -> kilmininkas: „teisinės, susijusios“ -> „teisinių, susijusių“,
      „papildomi, smulkūs“ -> „papildomų, smulkių“. Nekeičiama, kai prieš daiktavardį ne būdvardis („remonto darbai“). Kai prieš būdvardį yra
      „ir“ / „bei“ ar galūnė dviprasmė (moteriškos giminės „-os“, „-ės“ gali būti ir vienaskaitos kilmininkas) - null (pavadinimo nesiūlome). */
@@ -1437,6 +1457,6 @@
     susitarimas: susitarimas, skaiciavimoDok: skaiciavimoDok, blokoPagrindas: blokoPagrindas, skaiciuokPap: skaiciuokPap, skaiciuokTer: skaiciuokTer,
     patikslinta: patikslinta, ribos: ribos, objektas: objektas, apzvalga: apzvalga, artimiausi: artimiausi, pazymekAtlikta: pazymekAtlikta, PRAKTIKA: PRAKTIKA, LITEKO: LITEKO, blokoPraktika: blokoPraktika, praktikosEilute: praktikosEilute, ESM: ESM, ESM_PAAISK: ESM_PAAISK, OBJ: OBJ, TERMINAI: TERMINAI, SALTINIAI: SALTINIAI, saltiniaiSusitarimui: saltiniaiSusitarimui, pagrindimoDok: pagrindimoDok, terminai: terminai, esme: esme, uzbaik: uzbaik, isViesu: isViesu, paskutinisInd: paskutinisInd,
     lygink: lygink, norm: norm, viesaSutartis: viesaSutartis, viesasSarasas: viesasSarasas, viesosBusena: viesosBusena, paieskosZodziai: paieskosZodziai, ieskok: ieskok, zymiuVietos: zymiuVietos,
-    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm
+    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm
   };
 })(typeof window !== "undefined" ? window : this);
