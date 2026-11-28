@@ -222,6 +222,16 @@ paprašius (klientas laukia iki ~2 min., 202 „ruošiama“). Sutarties tipas �
 „8“ - žodinė sutartis, kiti (1, 2, 3, 4, 9 ...) - rašytinės sutartys; nuo 2026-11-28 ir paieška pagal numerį (`sutartis`) sutartimi laiko visus
 tipus, išskyrus „5“ ir „8“ (iki tol - tik „1“, todėl dalis sutarčių pagal numerį nebuvo randamos).
 
+Pakeitimų priskyrimas sąraše (nuo 2026-11-29, versija 2026-11-29.1; pilotas su paskelbtais LITGRID susitarimais): šaltinyje pakeitimas su
+sutartimi susietas tik pirkimo numeriu, o 2026 m. 18 iš 84 VDA pakeitimų jo neturi arba jis kitas nei sutarties. Tokiam pakeitimui
+(`pakeitimuPriskyrimas`) sutartis ieškoma: pagal sutarties numerį pakeitimo pavadinime („... SUTARTIES NR. 24VP-SUT-74 ...“; tik vienas
+žinomas numeris; `pagal: "nr"`), pagal tokį patį pavadinimą (be raidžių dydžio, diakritikų ir skyrybos; kelios tokio pavadinimo sutartys - tik
+ta, kurios tiekėjas tas pats; `pagal: "pav"`) arba pagal panašų pavadinimą (retesni žodžiai sveria daugiau, panašumas ne mažesnis kaip 0,8 ir
+bent 0,15 didesnis už antrą; `pagal: "panasus"` - tik siūlymas: įrankis tokio pakeitimo pats neprideda). Visais atvejais sutartis ne vėlesnė
+už pakeitimą, o kai abiejų tiekėjai žinomi - jie sutampa. Patikrinta su 2026 m. LITGRID AB duomenimis: iš 18 nepriskirtų 9 priskiriami pagal
+numerį ar pavadinimą, 2 - siūlomi, likę 7 - bendri pavadinimai be numerio („Pašto paslaugų sutarties pakeitimas“) arba kelios tokio paties
+pavadinimo sutartys, kurias išskirti galima tik pagal tiekėją. Paieška pagal numerį (`sutartis`) šių taisyklių netaiko - jai nematomos kitos pirkimo vykdytojo sutartys.
+
 ### Saugumas
 
 Kaip CVP IS ir sankcijų paslaugos: atskira systemd paslauga (`DynamicUser`, griežta izoliacija, be raktų ir be rašomo katalogo - į diską nieko

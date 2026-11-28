@@ -21,7 +21,7 @@
   "use strict";
 
   var VERSIJA = "2026-11-28", SCHEMA = 1, RAKTAS = "gprocure.pakeitimai";
-  var RIBOS = { sutarciu: 200, ankstesniu: 60, bloku: 12, eiluciu: 8, tekstas: 300, ilgas: 4000 };
+  var RIBOS = { sutarciu: 200, ankstesniu: 60, bloku: 12, eiluciu: 8, tekstas: 300, ilgas: 4000, nariu: 9 };
 
   /* ---------- pagalbinės ---------- */
   function turi(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
@@ -258,7 +258,7 @@
     /* Kainos punktas - perimamas iš jau pridėto kainą keičiančio pakeitimo, kad nereikėtų rašyti du kartus. */
     var kp = ((S && S.rengiamas && S.rengiamas.blokai) || []).filter(function (x) { return x.kainosPunktas; })[0];
     var kd = kp ? kp.kainosDok : "", kpn = kp ? kp.kainosPunktas : "";
-    if (tipas === "pap") return { tipas: "pap", pagrindas: "", aprasymas: "", verte: null, priezastis: "", iniciatorius: "pirkejas", rastoData: "", rastoNr: "",
+    if (tipas === "pap") return { tipas: "pap", pagrindas: "", aprasymas: "", verte: null, priezastis: "", iniciatorius: "pirkejas", rastoData: "", rastoNr: "", pasiulymoData: "", pasiulymoNr: "",
       kainosBudas: "", kainosPagrindimas: "", dok: "", punktas: "", galimybe: "", ribaEur: null, negalimaKeisti: "", keitimoPagrindimas: "", nepatogumai: false,
       aplinkybes: "", suzinota: "", pobudisNesikeicia: false, nebaigta: false, atlikimoTerminas: "", samata: false, kainosDok: kd, kainosPunktas: kpn, garantija: t.garantija ? "" : "netaikoma" };
     if (tipas === "ats") return { tipas: "ats", pagrindas: "", aprasymas: "", verte: null, priezastis: "", iniciatorius: "pirkejas", rastoData: "", rastoNr: "",
@@ -308,6 +308,7 @@
     if (b.tipas === "pap") {
       return { tipas: "pap", pagrindas: pagr, aprasymas: txt(b.aprasymas, 1000).replace(/\n+/g, " "), verte: teig(b.verte), priezastis: txt(b.priezastis, 1000).replace(/\n+/g, " "), iniciatorius: init,
         rastoData: dataISO(b.rastoData), rastoNr: laukas(b, "rastoNr", 60), kainosBudas: vien("kainosBudas", ["ikainiai", "tvarka", "pasiulymas"]), kainosPagrindimas: laukas(b, "kainosPagrindimas", 600),
+        pasiulymoData: dataISO(b.pasiulymoData), pasiulymoNr: laukas(b, "pasiulymoNr", 60),
         dok: dok("dok"), punktas: laukas(b, "punktas", 40), galimybe: laukas(b, "galimybe", 600), ribaEur: teig(b.ribaEur), negalimaKeisti: vien("negalimaKeisti", ["ekonomines", "technines", "abi"]),
         keitimoPagrindimas: txt(b.keitimoPagrindimas, 1000).replace(/\n+/g, " "), nepatogumai: b.nepatogumai === true, aplinkybes: txt(b.aplinkybes, 1000).replace(/\n+/g, " "), suzinota: dataISO(b.suzinota),
         pobudisNesikeicia: b.pobudisNesikeicia === true, nebaigta: b.nebaigta === true, atlikimoTerminas: laukas(b, "atlikimoTerminas", 200), samata: b.samata === true,
@@ -348,6 +349,8 @@
     if (teig(a.viesaVerte) != null) o.viesaVerte = teig(a.viesaVerte);
     return o;
   }
+  /* Viešuose duomenyse nurodytas Sutarties tiekėjų skaičius (tiekėjų grupė - daugiau kaip 1) */
+  function viesiTiekeju(n) { return typeof n === "number" && Math.floor(n) === n && n >= 1 && n <= 50 ? n : null; }
   function sutartiesForma(S) {
     if (!S || typeof S !== "object") return null;
     var s = S.sutartis && typeof S.sutartis === "object" ? S.sutartis : {}, r = S.rengiamas && typeof S.rengiamas === "object" ? S.rengiamas : {};
@@ -359,7 +362,9 @@
         tiekejoPav: laukas(s, "tiekejoPav", 200), tiekejoKodas: laukas(s, "tiekejoKodas", 20), tiekejoAdresas: laukas(s, "tiekejoAdresas", 200), pradineVerte: teig(s.pradineVerte), dabartineVerte: teig(s.dabartineVerte),
         objektas: ["darbai", "prekes", "paslaugos"].indexOf(s.objektas) >= 0 ? s.objektas : "", pirkimoRusis: ["tarptautinis", "supaprastintas", "mazos"].indexOf(s.pirkimoRusis) >= 0 ? s.pirkimoRusis : "",
         pasiulymuData: dataISO(s.pasiulymuData), isigaliojo: dataISO(s.isigaliojo), galiojaIki: dataISO(s.galiojaIki), pirkimoNr: laukas(s, "pirkimoNr", 40), viesaVerte: teig(s.viesaVerte), viesaPav: laukas(s, "viesaPav", 300), gauta: laukas(s, "gauta", 40),
-        bvpz: /^\d{8}$/.test(s.bvpz || "") ? s.bvpz : "", pavS: s.pavS === "cvpis" ? "cvpis" : "" },
+        bvpz: /^\d{8}$/.test(s.bvpz || "") ? s.bvpz : "", pavS: s.pavS === "cvpis" ? "cvpis" : "",
+        nariai: (Array.isArray(s.nariai) ? s.nariai : []).slice(0, RIBOS.nariu).map(function (n) { n = n && typeof n === "object" ? n : {}; return { pav: laukas(n, "pav", 200), kodas: laukas(n, "kodas", 20), adresas: laukas(n, "adresas", 200) }; }),
+        viesiTiekejai: viesiTiekeju(s.viesiTiekejai) },
       ankstesni: (Array.isArray(S.ankstesni) ? S.ankstesni : []).slice(0, RIBOS.ankstesniu).map(ankstesnioForma),
       rengiamas: { nr: laukas(r, "nr", 10), data: dataISO(r.data), regNr: laukas(r, "regNr", 40), vieta: laukas(r, "vieta", 60) || "Vilnius",
         blokai: (Array.isArray(r.blokai) ? r.blokai : []).slice(0, RIBOS.bloku).map(blokoForma).filter(Boolean) } };
@@ -737,6 +742,10 @@
     });
     if (s.pavadinimasKilm && !/sutarties$/i.test(s.pavadinimasKilm)) out.push(P("tikrinti", "Sutarties pavadinimas turėtų būti kilmininku ir baigtis žodžiu „sutarties“ (pvz. „... eksploatavimo darbų pirkimo sutarties“) - kitaip antraštė ir pirmas punktas skambės netaisyklingai.", "s.pavadinimasKilm"));
     if (!s.tiekejoKodas) out.push(P("tikrinti", "Neįrašytas kitos Šalies juridinio asmens kodas - susitarime jis liks tuščias.", "s.tiekejoKodas"));
+    if (!s.forma) out.push(P("klaida", "Pasirinkite Sutarties formą (1 žingsnis) - nuo jos priklauso Šalių pavadinimai (pvz. „Užsakovas“ ir „Rangovas“), Sutarties punktai ir kainos peržiūros taisyklė. Jei Sutarties formos sąraše nėra - „Kita arba ankstesnė sutarties forma“.", "s.forma"));
+    var gr = grupe(s);
+    if (s.viesiTiekejai > 1 && gr.length + 1 < s.viesiTiekejai) out.push(P("tikrinti", "Pagal viešus CVP IS duomenis Sutartį sudarė tiekėjų grupė (" + s.viesiTiekejai + " tiekėjai), o susitarime nurodyt" + (gr.length ? "i " + (gr.length + 1) : "as vienas") + ". Įrašykite kitus grupės narius 1 žingsnyje (Šalių duomenys) - kitaip susitarime kita Šalis bus nurodyta netiksliai.", "s.nariai"));
+    gr.forEach(function (n, i) { if (!n.kodas || !n.adresas) out.push(P("tikrinti", "Tiekėjų grupės nario " + n.pav + " " + (!n.kodas ? "juridinio asmens kodas" : "buveinė") + " neįrašyt" + (!n.kodas ? "as" : "a") + " - susitarime liks tuščia vieta.", "n." + i + "." + (!n.kodas ? "kodas" : "adresas"))); });
     if (!s.tiekejoAdresas) out.push(P("tikrinti", "Neįrašyta kitos Šalies buveinė - susitarime ji liks tuščia.", "s.tiekejoAdresas"));
     if (!r.blokai.length) out.push(P("klaida", "Nepridėtas nė vienas pakeitimas (2 žingsnis)."));
     var nr = parseInt(r.nr, 10);
@@ -753,7 +762,7 @@
     });
     /* Keisti galima tik Sutarties galiojimo laikotarpiu (PĮ 97 str.; Teisingumo Teismo byla C-820/24) */
     var siand = r.data || siandienISO();
-    if (s.galiojaIki && s.galiojaIki < siand) out.push(P("tikrinti", "Pagal įrašytą galiojimo datą Sutartis baigė galioti " + dataZ(s.galiojaIki) + ". Keisti galima tik Sutarties galiojimo laikotarpiu (" + cit("sutarties_keitimas") + ") - jei Sutartis buvo pratęsta ar dar vykdoma, patikslinkite galiojimo datą 1 žingsnyje.", "s.galiojaIki"));
+    if (s.galiojaIki && s.galiojaIki < siand) out.push(P("tikrinti", "Pagal įrašytą galiojimo datą Sutartis baigė galioti " + dataZ(s.galiojaIki) + " Keisti galima tik Sutarties galiojimo laikotarpiu (" + cit("sutarties_keitimas") + ") - jei Sutartis buvo pratęsta ar dar vykdoma, patikslinkite galiojimo datą 1 žingsnyje.", "s.galiojaIki"));
     r.blokai.forEach(function (b, i) { blokoPatikros(b, S, i).forEach(function (p) { if (p.lygis !== "ok") { p.blokas = i; out.push(p); } }); });
     var ind = r.blokai.filter(function (b) { return b.tipas === "ind"; }).length;
     if (ind > 1) out.push(P("klaida", "Viename susitarime gali būti tik vienas kainos perskaičiavimas pagal indeksą."));
@@ -788,6 +797,14 @@
     return (pav || "__________") + " (toliau - „" + toliau + "“), pagal Lietuvos Respublikos įstatymus įsteigta ir veikianti įmonė, juridinio asmens kodas " + (kodas || "__________") +
       ", kurios registruota buveinė yra " + (adresas || "______________________") + ", duomenys apie bendrovę kaupiami ir saugomi Lietuvos Respublikos juridinių asmenų registre, atstovaujama ______________________, " + puse;
   }
+  /* Tiekėjų grupė: kita Šalis - kelios įmonės, grupei atstovauja pirmoji (Sutartyje nurodytas tiekėjas) */
+  function grupe(s) { return (s.nariai || []).filter(function (n) { return n && n.pav; }); }
+  function grupesTekstas(s, toliau) {
+    var visi = [{ pav: s.tiekejoPav, kodas: s.tiekejoKodas, adresas: s.tiekejoAdresas }].concat(grupe(s)).map(function (n) {
+      return (n.pav || "__________") + ", pagal Lietuvos Respublikos įstatymus įsteigta ir veikianti įmonė, juridinio asmens kodas " + (n.kodas || "__________") + ", kurios registruota buveinė yra " + (n.adresas || "______________________");
+    });
+    return "Tiekėjų grupė, susidedanti iš " + visi.slice(0, -1).join(", ") + ", ir " + visi[visi.length - 1] + " (toliau - „" + toliau + "“), kuriai atstovauja " + (s.tiekejoPav || "__________") + ", atstovaujama ______________________, iš kitos pusės,";
+  }
   /* Indekso pavadinimas kilmininku sakiniui „... reikšmė“: „... kainų indeksas „X““ -> „... kainų indekso „X““; kitaip - „indekso „pavadinimas““. */
   function indKilm(pav) {
     pav = String(pav || "");
@@ -818,6 +835,8 @@
     if (b.tipas === "pap" || b.tipas === "ats") {
       var pap = b.tipas === "pap";
       pre.push(kas + " " + rastoTekstas(b) + " kreipėsi į " + link(kam, "g") + " dėl " + (pap ? "papildomų " + O[0] + " poreikio" : "dalies " + O[0] + " atsisakymo"));
+      var pasR = pap && b.kainosBudas === "pasiulymas" && (b.pasiulymoData || b.pasiulymoNr);
+      if (pasR) pre.push(Tk + " " + rastoTekstas({ rastoData: b.pasiulymoData, rastoNr: b.pasiulymoNr }) + " pateikė pasiūlymą " + VEIKS[c.o][0]);
       if (b.priezastis) pre.push(be(b.priezastis));
       if (pg === "perziuros_salygos") pre.push((vp || "Sutartyje") + " numatyta galimybė " + (pap ? "įsigyti papildomų " + O[0] : "atsisakyti dalies " + O[0]) + (b.galimybe ? " (" + be(b.galimybe) + ")" : ""));
       if (pap && pg === "keitimas_papildomi") pre.push(link(Tk, "k") + " pakeitimas kitu tiekėju negalimas dėl " + (b.negalimaKeisti === "abi" ? "ekonominių ir techninių" : b.negalimaKeisti === "technines" ? "techninių" : "ekonominių") +
@@ -843,13 +862,15 @@
         if (b.samata) punktai.push({ tekstas: "Atsisakomų " + O[0] + " sąrašas ir vertės apskaičiavimas pateikti Susitarimo " + c.priedas("Atsisakomų " + O[0] + " sąrašas ir vertės apskaičiavimas") + " priede." });
       }
       if (b.rastoData || b.rastoNr) c.priedas(priedoRastas(b, kas));
+      if (pasR) c.priedas(priedoRastas({ rastoData: b.pasiulymoData, rastoNr: b.pasiulymoNr }, Tk) + " (pasiūlymas)");
     } else if (b.tipas === "ter") {
       var T = TERMINAI[b.kas] || ["terminą", "termino"];
       pre.push(kas + " " + rastoTekstas(b) + " kreipėsi į " + link(kam, "g") + " dėl " + T[1] + " pratęsimo");
       if (b.priezastis) pre.push(be(b.priezastis));
       if (pg === "perziuros_salygos") pre.push((vp || "Sutartyje") + " numatyta galimybė pratęsti " + T[0] + (b.aplinkybe ? ", kai " + be(b.aplinkybe) : ""));
       if (pg === "keitimas_neesminis" && esmVisiNe(b)) pre.push(esmSakinys(Tk));
-      punktai.push({ tekstas: "Pratęsti " + (vp ? vp + " nurodytą " : "") + T[0] + " iki " + (b.naujas ? dataZ(b.naujas) : "20__ m. ____________ d.") + (b.dabartinis ? " (iki šiol - " + dataZ(b.dabartinis) + ")" : "") + "." });
+      var dn = dienuTarp(b.dabartinis, b.naujas);
+      punktai.push({ tekstas: "Pratęsti " + (vp ? vp + " nurodytą " : "") + T[0] + (dn > 0 ? " " + dn + " " + dienuKilm(dn) + " laikotarpiui, t. y." : "") + " iki " + (b.naujas ? dataZ(b.naujas) : "20__ m. ____________ d.") + (b.dabartinis ? " (iki šiol - " + dataZ(b.dabartinis) + ")" : "") + "." });
       if (b.grafikas) punktai.push({ tekstas: "Atnaujintas Sutarties vykdymo grafikas pateiktas Susitarimo " + c.priedas("Atnaujintas Sutarties vykdymo grafikas") + " priede." });
       if (b.rastoData || b.rastoNr) c.priedas(priedoRastas(b, kas));
     } else {
@@ -875,7 +896,7 @@
     B.push({ t: "centras", tekstas: (r.data ? dataZ(r.data) : "20__ m. ____________ d.") + " Nr. " + (r.regNr || "__________") });
     B.push({ t: "centras", tekstas: r.vieta || "Vilnius" });
     B.push({ t: "p", tekstas: salisSuRekv(s.pirkejoPav, Pk, s.pirkejoKodas, s.pirkejoAdresas, "iš vienos pusės, ir") });
-    B.push({ t: "p", tekstas: salisSuRekv(s.tiekejoPav, Tk, s.tiekejoKodas, s.tiekejoAdresas, "iš kitos pusės,") });
+    B.push({ t: "p", tekstas: grupe(s).length ? grupesTekstas(s, Tk) : salisSuRekv(s.tiekejoPav, Tk, s.tiekejoKodas, s.tiekejoAdresas, "iš kitos pusės,") });
     B.push({ t: "p", tekstas: "toliau " + Pk + " ir " + Tk + " kartu vadinami Šalimis, o kiekvienas atskirai - Šalimi," });
     B.push({ t: "p", tekstas: "ATSIŽVELGDAMOS Į TAI, KAD:", pusjuodis: true });
 
@@ -1067,6 +1088,13 @@
   }
   /* Viešuose duomenyse pavadinimai rašomi su tiesiomis kabutėmis (UAB "Pavadinimas") - susitarime jos lietuviškos. */
   function kabutes(t) { return String(t || "").replace(/"([^"]+)"/g, function (m, a) { return "\u201E" + a + "\u201C"; }); }
+  /* Viešuose duomenyse - visas teisinės formos pavadinimas („Uždaroji akcinė bendrovė „X““); susitarimuose rašoma santrumpa („UAB „X““) */
+  var FORMU_SANTRUMPOS = [[/^uždaroji akcinė bendrovė\s+/i, "UAB "], [/^akcinė bendrovė\s+/i, "AB "], [/^viešoji įstaiga\s+/i, "VšĮ "], [/^mažoji bendrija\s+/i, "MB "], [/^individuali įmonė\s+/i, "IĮ "]];
+  function imonesPav(t) {
+    var x = kabutes(t);
+    FORMU_SANTRUMPOS.forEach(function (f) { x = x.replace(f[0], f[1]); });
+    return x;
+  }
 
   /* Pasirašytas susitarimas perkeliamas į ankstesnių pakeitimų sąrašą; rengiamas - išvalomas. */
   function uzbaik(S, o) {
@@ -1124,20 +1152,21 @@
     var v = ats.sutartis, s = S.sutartis, pildyta = [], abejotini = [];
     function dek(k, val, pav) { if (val && !s[k]) { s[k] = val; pildyta.push(pav); } }
     var galV = dataISO(v.galioja);
-    (Array.isArray(ats.pakeitimai) ? ats.pakeitimai : []).forEach(function (p) { var g = p && !p.bendras ? dataISO(p.galioja) : ""; if (g && g > galV) galV = g; });
+    (Array.isArray(ats.pakeitimai) ? ats.pakeitimai : []).forEach(function (p) { var g = p && !p.bendras && !p.panasus ? dataISO(p.galioja) : ""; if (g && g > galV) galV = g; });
     dek("nr", eilute1(v.nr, 60), "numeris"); dek("data", dataISO(v.sudaryta), "sudarymo data"); dek("galiojaIki", galV, "galiojimo pabaiga");
     dek("pirkimoNr", eilute1(v.pirkimoNr, 40), "pirkimo numeris");
     /* Kitos Šalies kodas pildomas tik kartu su viešu pavadinimu: ranka įrašytam kitam pavadinimui svetimas kodas nepriskiriamas. */
-    var tp = v.tiekejas ? kabutes(eilute1(v.tiekejas.pav, 200)) : "";
+    var tp = v.tiekejas ? imonesPav(eilute1(v.tiekejas.pav, 200)) : "";
     if (tp && (!s.tiekejoPav || s.tiekejoPav === tp)) { dek("tiekejoPav", tp, "kita Šalis"); dek("tiekejoKodas", eilute1(v.tiekejas.kodas, 20), "kitos Šalies kodas"); }
-    s.viesaPav = eilute1(v.pav, 300); s.viesaVerte = teig(v.verte);
+    s.viesaPav = eilute1(v.pav, 300); s.viesaVerte = teig(v.verte); s.viesiTiekejai = viesiTiekeju(v.tiekeju);
     var yra = {}, nauju = 0;
-    S.ankstesni.forEach(function (a) { if (a.regNr) yra[a.regNr] = 1; });
+    /* tas pats numeris su kita data - kitas pakeitimas (dalis paskelbtų pakeitimų pažymėti pačios sutarties numeriu) */
+    S.ankstesni.forEach(function (a) { if (a.regNr) yra[pakRaktas(a.regNr, a.data)] = 1; });
     (Array.isArray(ats.pakeitimai) ? ats.pakeitimai : []).slice(0, RIBOS.ankstesniu).forEach(function (p) {
       var reg = eilute1(p && p.nr, 40), d = dataISO(p && p.sudaryta);
-      if (!reg || yra[reg] || S.ankstesni.length >= RIBOS.ankstesniu) return;
-      if (p.bendras) { abejotini.push({ nr: reg, sudaryta: d, verte: teig(p.verte), galioja: dataISO(p.galioja) }); return; }
-      yra[reg] = 1; nauju++;
+      if (!reg || yra[pakRaktas(reg, d)] || S.ankstesni.length >= RIBOS.ankstesniu) return;
+      if (p.bendras || p.panasus) { abejotini.push({ nr: reg, sudaryta: d, verte: teig(p.verte), galioja: dataISO(p.galioja), priezastis: p.panasus ? "panasus" : "bendras" }); return; }
+      yra[pakRaktas(reg, d)] = 1; nauju++;
       S.ankstesni.push(ankstesnioForma({ nr: "", data: d, regNr: reg, esme: "", pokytis: null, saltinis: "cvpis", viesaVerte: p && p.verte }));
     });
     S.ankstesni.sort(function (a, b) { return (a.data || "9") < (b.data || "9") ? -1 : (a.data || "9") > (b.data || "9") ? 1 : 0; });
@@ -1145,10 +1174,11 @@
     if (!S.rengiamas.nr) S.rengiamas.nr = String(S.ankstesni.length + 1);
     return { ok: true, pildyta: pildyta, pakeitimu: nauju, abejotini: abejotini };
   }
+  function pakRaktas(nr, data) { return String(nr || "") + "|" + String(data || ""); }
   /* Žmogaus pasirinktas paskelbtas pakeitimas (iš abejotinų) -> į ankstesnių sąrašą, eilės tvarka pagal datą */
   function pridekViesaPakeitima(S, p) {
-    var reg = eilute1(p && p.nr, 40);
-    if (!reg || S.ankstesni.some(function (a) { return a.regNr === reg; }) || S.ankstesni.length >= RIBOS.ankstesniu) return false;
+    var reg = eilute1(p && p.nr, 40), d = dataISO(p && p.sudaryta);
+    if (!reg || S.ankstesni.some(function (a) { return pakRaktas(a.regNr, a.data) === pakRaktas(reg, d); }) || S.ankstesni.length >= RIBOS.ankstesniu) return false;
     S.ankstesni.push(ankstesnioForma({ nr: "", data: dataISO(p.sudaryta), regNr: reg, esme: "", pokytis: null, saltinis: "cvpis", viesaVerte: p.verte }));
     S.ankstesni.sort(function (a, b) { return (a.data || "9") < (b.data || "9") ? -1 : (a.data || "9") > (b.data || "9") ? 1 : 0; });
     S.ankstesni.forEach(function (a, i) { a.nr = String(i + 1); });
@@ -1184,31 +1214,32 @@
     if (!x || typeof x !== "object") return null;
     var pav = eilute1(x.pav, 300), nr = eilute1(x.nr, 60);
     if (!pav && !nr) return null;
-    var t = x.tiekejas && typeof x.tiekejas === "object" ? x.tiekejas : null, tp = t && typeof t.pav === "string" ? kabutes(eilute1(t.pav, 200)) : "";
+    var t = x.tiekejas && typeof x.tiekejas === "object" ? x.tiekejas : null, tp = t && typeof t.pav === "string" ? imonesPav(eilute1(t.pav, 200)) : "";
     var pak = (Array.isArray(x.pakeitimai) ? x.pakeitimai : []).slice(0, RIBOS.ankstesniu).map(function (p) {
       p = p && typeof p === "object" ? p : {};
-      return { nr: eilute1(p.nr, 40), sudaryta: dataISO(p.sudaryta), verte: teig(p.verte), galioja: dataISO(p.galioja), bendras: false };
+      return { nr: eilute1(p.nr, 40), sudaryta: dataISO(p.sudaryta), verte: teig(p.verte), galioja: dataISO(p.galioja), bendras: false, panasus: p.pagal === "panasus" };
     }).filter(function (p) { return p.nr; });
     var gal = dataISO(x.galioja), galV = gal, verteV = teig(x.verte);
-    pak.forEach(function (p) { if (p.galioja && p.galioja > galV) galV = p.galioja; if (p.verte != null) verteV = p.verte; });
+    pak.forEach(function (p) { if (p.panasus) return; if (p.galioja && p.galioja > galV) galV = p.galioja; if (p.verte != null) verteV = p.verte; });
     var o = { nr: nr, pav: pav, sudaryta: dataISO(x.sudaryta), galioja: gal, galiojaV: galV, pirkimoNr: eilute1(x.pirkimoNr, 40), verte: teig(x.verte), verteV: verteV,
       bvpz: typeof x.bvpz === "string" && /^\d{8}$/.test(x.bvpz) ? x.bvpz : "",
       tiekejas: tp ? { pav: tp, kodas: typeof t.kodas === "string" && /^\d{7,9}$/.test(t.kodas) ? t.kodas : "" } : null,
-      tiekejasNerodomas: !tp && !!t, pakeitimai: pak, keliosSutartys: x.keliosSutartys === true };
+      tiekejasNerodomas: !tp && !!t, tiekeju: viesiTiekeju(x.tiekeju), pakeitimai: pak, keliosSutartys: x.keliosSutartys === true };
     o._p = norm(pav) + santrumpos(norm(pav)); o._t = norm(tp); o._n = norm([nr].concat(pak.map(function (p) { return p.nr; })).join(" ")); o._k = norm(o.pirkimoNr);
     return o;
   }
   /* Sąrašas. Paskelbtas pakeitimas, kurį šaltinis priskiria kelioms to paties pirkimo sutartims (susiejama tik pagal pirkimo numerį ir tiekėją),
      pažymimas „bendras“: jis neprailgina galiojimo, neskaičiuojamas ir automatiškai nepridedamas - žmogus pasirenka, ar jis šios sutarties. */
   function viesasSarasas(a) {
+    /* skaičiuojama, kelioms sutartims priskirtas tas pats pakeitimas (numeris ir data); kelis kartus toje pačioje sutartyje - ne */
     var sar = (Array.isArray(a) ? a : []).slice(0, SARASO_RIBA).map(viesaSutartis).filter(Boolean), kiek = {};
-    sar.forEach(function (x) { x.pakeitimai.forEach(function (p) { kiek[p.nr] = (kiek[p.nr] || 0) + 1; }); });
+    sar.forEach(function (x) { var cia = {}; x.pakeitimai.forEach(function (p) { var r = pakRaktas(p.nr, p.sudaryta); if (!cia[r]) { cia[r] = 1; kiek[r] = (kiek[r] || 0) + 1; } }); });
     sar.forEach(function (x) {
       var bendri = 0;
-      x.pakeitimai.forEach(function (p) { if (kiek[p.nr] > 1) { p.bendras = true; bendri++; } });
+      x.pakeitimai.forEach(function (p) { if (kiek[pakRaktas(p.nr, p.sudaryta)] > 1) { p.bendras = true; bendri++; } });
       if (!bendri) return;
       x.galiojaV = x.galioja; x.verteV = x.verte;
-      x.pakeitimai.forEach(function (p) { if (p.bendras) return; if (p.galioja && p.galioja > x.galiojaV) x.galiojaV = p.galioja; if (p.verte != null) x.verteV = p.verte; });
+      x.pakeitimai.forEach(function (p) { if (p.bendras || p.panasus) return; if (p.galioja && p.galioja > x.galiojaV) x.galiojaV = p.galioja; if (p.verte != null) x.verteV = p.verte; });
     });
     return sar;
   }
@@ -1241,12 +1272,16 @@
   /* Kaip žodis z atitinka tekstą t (abu - norm): visas žodis - 1, žodžio pradžia - 0,9, kamienas - 0,6 (mažiau už tikslų tiekėjo pavadinimą), žodžio vidurys - 0,5, neatitinka - 0 */
   function zodzioBalas(z, t) {
     if (!t) return 0;
+    /* žodžiai su brūkšneliu („E-Neris“, „Vilnius-Neris“) - ir kaip atskiri žodžiai: „Neris“ atitinka visą žodį */
+    if (t.indexOf("-") >= 0 && !/\d/.test(z)) return Math.max(zodzioBalasT(z, t), zodzioBalasT(z, t.replace(/-/g, " ")));
+    return zodzioBalasT(z, t);
+  }
+  function zodzioBalasT(z, t) {
     var i = (" " + t + " ").indexOf(" " + z);
     if (i >= 0) { var po = (" " + t + " ").charAt(i + 1 + z.length); return po === " " ? 1 : 0.9; }
     if (kamienai(z).some(function (k) { return (" " + t).indexOf(" " + k) >= 0; })) return 0.6;
     if (z.length >= 3 && t.indexOf(z) >= 0) return 0.5;
-    /* žodžiai su brūkšneliu („E-Neris“, „Vilnius-Neris“) - ieškoma ir kaip atskirų žodžių */
-    return t.indexOf("-") >= 0 && !/\d/.test(z) ? zodzioBalas(z, t.replace(/-/g, " ")) : 0;
+    return 0;
   }
   var PAIESKOS_LAUKAI = { pav: [["_p", 3, "pav"]], tiekejas: [["_t", 3, "tiekejas"]], nr: [["_n", 3, "nr"], ["_k", 2, "pirkimoNr"]],
     visur: [["_p", 3, "pav"], ["_n", 2.5, "nr"], ["_t", 2, "tiekejas"], ["_k", 1.5, "pirkimoNr"]] };
@@ -1347,6 +1382,8 @@
     if ((m = /^(.*\S)\s+paslaugos$/i.exec(p))) { var pk = budvardziai(m[1], "mot"); return pk == null ? "" : pk + " paslaugų pirkimo sutarties"; }
     if ((m = /^(.*\S)\s+darbai$/i.exec(p))) { var dk = budvardziai(m[1], "vyr"); return dk == null ? "" : dk + " darbų pirkimo sutarties"; }
     if (/\s(paslaugų|darbų|prekių)$/i.test(p)) return p + " pirkimo sutarties";
+    /* „... skirstyklos rekonstravimas“, „... remontas“, „... rekonstravimas su ryšio bokšto įrengimu“ -> „... rekonstravimo (su ...) pirkimo sutarties“ */
+    if ((m = /^(.*\S)\s+(\S+(?:imas|ymas)|remontas)(\s+su\s+\S.*)?$/i.exec(p))) return m[1] + " " + m[2].slice(0, -2) + "o" + (m[3] || "") + " pirkimo sutarties";
     return "";
   }
   /* BVPŽ kodas, objektas pagal jį ir pavadinimo kilmininku pasiūlymas iš viešos sutarties (sąrašo ar paieškos numeriu) */
@@ -1361,7 +1398,7 @@
   function isSaraso(S, x, o) {
     o = o || {};
     if (!S || !x) return { ok: false };
-    var r = isViesu(S, { sutartis: { nr: x.nr, sudaryta: x.sudaryta, galioja: x.galiojaV || x.galioja, pirkimoNr: x.pirkimoNr, pav: x.pav, verte: x.verte, tiekejas: x.tiekejas }, pakeitimai: x.pakeitimai, keliosSutartys: x.keliosSutartys });
+    var r = isViesu(S, { sutartis: { nr: x.nr, sudaryta: x.sudaryta, galioja: x.galiojaV || x.galioja, pirkimoNr: x.pirkimoNr, pav: x.pav, verte: x.verte, tiekejas: x.tiekejas, tiekeju: x.tiekeju }, pakeitimai: x.pakeitimai, keliosSutartys: x.keliosSutartys });
     if (!r.ok) return r;
     papildyk(S, x, r.pildyta);
     var s = S.sutartis;

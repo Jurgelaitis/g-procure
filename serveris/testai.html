@@ -1369,6 +1369,48 @@ async function testaiSutarciuSarasas1128(){
     tiesa(/d\.tipas === "sarasas"/.test(src) && /L\.NUOLATINIAI/.test(src) && /fone: true/.test(src) && /function sildyk\(\)/.test(src), "serveris: sąrašo darbas, paruošimas iš anksto ir atnaujinimas fone");
     tiesa(/SILDYTI_PO_KLAIDOS_MS = 10 \* 60000/.test(src) && /if \(nepavyko && !sildymoKartojimas\) sildymoKartojimas = setTimeout\(/.test(src) && /catch \(err\) \{ nepavyko = true;/.test(src), "serveris: nepavykęs paruošimas kartojamas po 10 min., ne po 6 val.");
   });
+  await testas("Pakeitimai be pirkimo numerio ryšio: numeris pavadinime, toks pat pavadinimas (tiekėjas išskiria), panašus - tik siūlymas", () => {
+    const B = (id, nr, data, pav, pirk) => ({ id: id, tipas: "1", nr: nr, pirkimoNr: pirk || null, pav: pav, verte: 1000, sudaryta: data, galioja: "2027-01-01", cpv: [] });
+    const P = (id, nr, data, pav, pirk, kita) => Object.assign({ id: id, tipas: "5", nr: nr, pirkimoNr: pirk || null, pav: pav, verte: 2000, sudaryta: data, galioja: "2027-06-01", cpv: [] }, kita || {});
+    const T = (dok, kodas) => ({ dok: dok, kodas: kodas, pav: "UAB X", viesas: true, juridinis: true, tiekejas: true });
+    const irasai = [
+      B("1", "24VP-SUT-74", "2024-04-30", "110/10 kV Kartenos TP 110 kV skirstyklos rekonstravimas", "111"),
+      B("2", "24VP-SUT-146", "2024-08-02", "110-10 kV Rumšiškių TP 110 kV skirstyklos rekonstravimas", "222"),
+      B("3", "25VP-SUT-39", "2025-03-06", "110-35-10 kV Šeštokų TP 110 kV skirstyklos rekonstravimas", "333"),
+      B("4", "21VP-SUT-13", "2021-01-21", "110-35-10 kV Šeštokų TP 110 kV skirstyklos rekonstravimas", "444"),
+      B("5", "25VP-SUT-112", "2025-06-10", "Sveikatos draudimas", "555"), B("6", "24VP-SUT-123", "2024-06-19", "Sveikatos draudimas", "666"),
+      B("7", "24VP-SUT-63", "2024-04-09", "110/10 kV Rudaminos TP 110 kV skirstyklos rekonstrukcijos darbai", "777"),
+      B("8", "25VP-SUT-205", "2025-09-02", "Teisinių paslaugų teikimo sutartis (1 Pirkimo objekto dalis)", "888"), B("9", "25VP-SUT-206", "2025-11-15", "Teisinių paslaugų teikimo sutartis (2 Pirkimo objekto dalis)", "889"),
+      B("10", "26VP-SUT-180", "2026-07-31", "110-10 kV Židikų TP 110 kV skirstyklos rekonstravimas", "990"),
+      B("11", "24VP-SUT-142", "2024-07-19", "110/10 kV Šventosios TP 110 kV skirstyklos rekonstravimas", "991"),
+      P("101", "26VP-SUTP-88", "2026-07-31", "DĖL 2024 M. BALANDŽIO 30 D. 110/10 KV KARTENOS TP ... SUTARTIES NR. 24VP-SUT-74 PAKEITIMO", "704089"),
+      P("102", "26VP-SUTP-108", "2026-08-04", "Susitarimas Nr. 1 Dėl sutarties kainos ir įkainių perskaičiavimo (24VP-SUT-248)"),
+      P("103", "26VP-SUTP-85", "2026-07-29", "110-35-10 kV Šeštokų TP 110 kV skirstyklos rekonstravimas", "732973"),
+      P("104", "26VP-SUTP-14", "2026-02-05", "Sveikatos draudimas"),
+      P("105", "26VP-SUTP-81", "2026-07-27", "Susitarimas Nr. 1 110/10 kV Rumšiškių TP 110 kV skirstyklos rekonstravimao (1as SUT vertės indeksavimas)"),
+      P("106", "26VP-SUTP-82", "2026-07-27", "Susitarimas Nr. 1 110/10 kV Rudaminos TP 110 kV skirstyklos rekonstravimao (1as SUT vertės indeksavimas)"),
+      P("107", "26VP-SUTP-17", "2026-02-12", "Susitarimas dėl teisinių paslaugų teikimo sutarties pakeitimo"),
+      P("108", "24VP-SUTP-1", "2023-01-01", "110/10 kV Kartenos TP 110 kV skirstyklos rekonstravimas"),
+      P("109", "26VP-SUTP-77", "2026-05-01", "Susitarimas prie sutarčių Nr. 24VP-SUT-74 ir 24VP-SUT-146"),
+      P("110", "26VP-SUTP-90", "2026-06-01", "110/10 kV Kartenos TP 110 kV skirstyklos rekonstravimas", "111"),
+      P("111", "26VP-SUTP-78", "2026-07-21", "SUSITARIMAS NR. 3 DĖL 2024 M. LIEPOS 19 D. 110/10 KV ŠVENTOSIOS TP ... SUTARTIES NR. 24VP-SUT-142 PAKEITIMO", null),
+      P("112", "26VP-SUTP-79", "2026-07-22", "Sutarties Nr. 24VP-SUT-142 pakeitimas"),
+    ];
+    const salys = [T("3", "300000003"), T("4", "300000004"), T("103", "300000003"), T("6", "300000006"), T("104", "300000005"), T("111", "300000009"), T("11", "300000011")];
+    const r = VS.sarasoSuvestine(irasai, salys), pg = nr => r.sutartys.filter(x => x.nr === nr)[0].pakeitimai.map(p => [p.nr, p.pagal || "pirkimas"]);
+    lygu(pg("24VP-SUT-74"), [["26VP-SUTP-90", "pirkimas"], ["26VP-SUTP-88", "nr"]], "numeris pavadinime - nors pirkimo numeris kitas; to paties pavadinimo, bet senesnis už sutartį - ne; dviejų sutarčių numeriai - ne");
+    lygu(pg("25VP-SUT-39"), [["26VP-SUTP-85", "pav"]], "toks pat pavadinimas kelioms sutartims - pagal tiekėją");
+    lygu(pg("21VP-SUT-13"), [], "kito tiekėjo sutarčiai nepriskiriama");
+    lygu([pg("25VP-SUT-112"), pg("24VP-SUT-123")], [[["26VP-SUTP-14", "panasus"]], []], "toks pat pavadinimas kelioms sutartims, tiekėjas nežinomas - tik siūlymas; kito tiekėjo - ne");
+    lygu(pg("24VP-SUT-146"), [["26VP-SUTP-81", "panasus"]], "panašus pavadinimas - siūlymas");
+    lygu(pg("24VP-SUT-63"), [["26VP-SUTP-82", "panasus"]], "retesnis vietovės žodis lemia");
+    lygu([pg("25VP-SUT-205"), pg("25VP-SUT-206"), pg("26VP-SUT-180")], [[], [], []], "dvi vienodai panašios sutartys - nesiūloma; vėlesnė už pakeitimą - ne");
+    lygu(pg("24VP-SUT-142"), [["26VP-SUTP-79", "nr"]], "numeris pavadinime, bet kito tiekėjo - nepriskiriama; to paties - taip");
+    lygu([VS.numeriaiPavadinime("Sutarties Nr. 24VP-SUT-74 (110/10 kV, 2024-08-02) 1234567"), VS.pavKamienai("Susitarimas Nr. 1 dėl 110/10 kV Rumšiškių TP rekonstravimao")],
+      [["24VP-SUT-74", "1234567"], ["rumsis", "rekons"]], "numeriai (ne datos ir trumpi skaičiai) ir kamienai (be dažnų žodžių, trumpų skaičių ir santrumpų)");
+    const kitas = VS.sarasoSuvestine(irasai.filter(x => x.id !== "1"), salys);
+    tiesa(!kitas.sutartys.some(x => x.pakeitimai.some(p => p.nr === "26VP-SUTP-88")), "be tos sutarties pakeitimas niekam nepriskiriamas");
+  });
 }
 
 async function testaiDiServerioVienetas1123(){

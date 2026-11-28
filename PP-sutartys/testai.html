@@ -427,14 +427,14 @@ async function testaiForma(){
     const S3 = G.naujaSutartis("s-viesa-3"); S3.sutartis.nr = "24VP-SUT-001";
     const a3 = { sutartis: { nr: "24VP-SUT-001", tiekejas: { pav: 'Uždaroji akcinė bendrovė "Ardynas $& ir Ko"', kodas: "133884372" } }, pakeitimai: [] };
     G.isViesu(S3, a3);
-    lygu([S3.sutartis.tiekejoPav, S3.sutartis.tiekejoKodas], ["Uždaroji akcinė bendrovė „Ardynas $& ir Ko“", "133884372"], "viešame pavadinime tiesios kabutės - lietuviškos");
+    lygu([S3.sutartis.tiekejoPav, S3.sutartis.tiekejoKodas], ["UAB „Ardynas $& ir Ko“", "133884372"], "viešame pavadinime tiesios kabutės - lietuviškos, teisinė forma - santrumpa");
     S3.sutartis.tiekejoKodas = ""; G.isViesu(S3, a3);
     lygu(S3.sutartis.tiekejoKodas, "133884372", "tas pats viešas pavadinimas antrą kartą - kodas papildomas");
   });
   await testas("Bendros patikros: privalomi sutarties duomenys, eilės numeris, vienas kainos perskaičiavimas", async () => {
     const S = G.naujaSutartis("s-pat-1");
     let p = G.patikros(S);
-    lygu(p.filter(x => x.lygis === "klaida").map(x => x.laukas), ["s.nr", "s.data", "s.pavadinimasKilm", "s.tiekejoPav", "", "r.nr"]);
+    lygu(p.filter(x => x.lygis === "klaida").map(x => x.laukas), ["s.nr", "s.data", "s.pavadinimasKilm", "s.tiekejoPav", "s.forma", "", "r.nr"]);
     const S2 = sutartis("EKS", x => { x.sutartis.pavadinimasKilm = "Eksploatavimo darbai"; x.rengiamas.nr = "3"; });
     indBlokas(S2); indBlokas(S2);
     p = G.patikros(S2);
@@ -611,7 +611,7 @@ async function testaiEtapas2(){
     tiesa(yra(pat(S, 0), "klaida", /Nauja data turi būti vėlesnė/), "nauja data ne vėlesnė - klaida");
     b.naujas = "2027-03-31"; b.garantija = "taip"; b.kainaNesikeicia = true; b.dok = "specialiųjų sąlygų";
     const t = tekstas(G.susitarimas(S));
-    tiesa(/Pratęsti Sutarties specialiųjų sąlygų 4\.1 punkte nurodytą Darbų atlikimo terminą iki 2027 m\. kovo 31 d\. \(iki šiol - 2026 m\. gruodžio 31 d\.\)\./.test(t), t);
+    tiesa(/Pratęsti Sutarties specialiųjų sąlygų 4\.1 punkte nurodytą Darbų atlikimo terminą 90 kalendorinių dienų laikotarpiui, t\. y\. iki 2027 m\. kovo 31 d\. \(iki šiol - 2026 m\. gruodžio 31 d\.\)\./.test(t), t);
     tiesa(/Susitarimu Sutarties kaina nekeičiama\./.test(t) && /pratęsia Sutarties įvykdymo užtikrinimo ir draudimo galiojimą pagal pratęstą terminą/.test(t) && /numatyta galimybė pratęsti Darbų atlikimo terminą, kai darbai vėluoja dėl Užsakovo/.test(t), "kaina, užtikrinimas, sąlyga");
     const tm = G.terminai(S, "2026-12-01");
     tiesa(tm.some(x => x.kas === "terminas" && x.iki === "2027-03-01") && tm.some(x => x.kas === "garantija" && /pratęstą/.test(x.tekstas)), JSON.stringify(tm));
@@ -845,7 +845,8 @@ async function testaiSavininkas1128(){
     lygu(ids("TP"), ["B", "D"], "santrumpa randa pilną pavadinimą");
     lygu(ids("transformatorių pastotė"), ["D", "B"], "pilnas pavadinimas randa santrumpą");
     tiesa(ids("neries").indexOf("C") >= 0, "žodis su brūkšneliu");
-    lygu(ids("neris").slice(0, 2), ["D", "E"], "tikslus tiekėjo pavadinimas pirmiau už kamieną pavadinime");
+    const n = ids("neris");
+    tiesa(n[0] === "C" && n.indexOf("D") < n.indexOf("B") && n.indexOf("E") < n.indexOf("B"), "žodis su brūkšneliu - kaip visas žodis, tikslus tiekėjo pavadinimas pirmiau už kamieną pavadinime: " + n);
     lygu([G.zymiuVietos("Pastočių remontas", ["pastotes"]), G.zymiuVietos("E-Neris tinklo", ["neries"])], [[[0, 8]], [[2, 7]]], "pažymimas visas rastas žodis");
     lygu([G.kamienai("pastotes"), G.kamienai("pastociu"), G.kamienai("neris"), G.kamienai("tp")], [["pastot", "pastoc"], ["pastoc", "pastot"], ["neri"], []]);
   });
@@ -936,6 +937,149 @@ async function testaiSavininkas1128(){
     const s = ui().S.sutartis;
     lygu([z, s.nr, s.data, s.objektas, s.pavadinimasKilm, ui().S.ankstesni.length], [[["22VP-SUTP-131", W.GP_ORG.rekvizitai("litgrid").kodas]], "21VP-SUT-156", "2021-09-10", "darbai", "330/110/10 kV Neries TP rekonstravimo pirkimo sutarties", 2]);
     tiesa(/sutarties numeris 21VP-SUT-156 \(įrašytas 22VP-SUTP-131 - pakeitimo numeris\)/.test(q("#psRastiBusena").textContent), q("#psRastiBusena").textContent);
+  });
+}
+
+/* Pilotas su tikrais paskelbtais LITGRID susitarimais (2026-11-28): kainos perskaičiavimas (Rumšiškių TP), papildomi darbai (Šventosios TP),
+   termino pratęsimas (Biruliškių TP), subtiekėjas (OL Lietuvos E - Neris). Skaičiai - iš paskelbtų susitarimų ir jų priedų. */
+async function testaiPilotas1128(){
+  grupe("Pilotas su tikrais paskelbtais susitarimais (2026-11-28)");
+  await testas("Kainos perskaičiavimas pagal projektavimo ir statybos rangos formą: tie patys indeksai ir koeficientai kaip paskelbtame akte, K - 3 skaitmenimis", () => {
+    const S = sutartis("PSR", S => { S.sutartis.pradineVerte = 1509000; S.sutartis.pasiulymuData = "2024-05-31"; });
+    const b = indBlokas(S, b => { b.pradzia = "2024-05"; b.pabaiga = "2026-05"; b.darbuAktoData = "2026-06-30"; });
+    reiksmes(b, 0, 126.8971, 133.9701); reiksmes(b, 1, 121.1567, 121.0297, 734300); reiksmes(b, 2, 124.7655, 129.0025, 66800); reiksmes(b, 3, 140.7594, 166.448, 293800);
+    const r = G.skaiciuokInd(b, S);
+    lygu(r.eilutes.map(e => e.K), [1.056, 0.999, 1.034, 1.183], "koeficientai kaip paskelbtame susitarime");
+    lygu([r.slenkstis.pasiektas, r.laikotarpis.tinka, r.perskaiciuojama, r.nauja], [true, true, 1094900, 1564302.3], "su 1,183 (formoje - 3 skaitmenys); paskelbtame akte skaičiuota su 1,1825 - 1 564 155,40");
+    tiesa(/8\.3 punkte/.test(tekstas(G.susitarimas(S))), "projektavimo ir statybos rangos formos punktas");
+  });
+  await testas("Papildomi darbai (PĮ 97 str. 2 d.): kaina po pakeitimo ir ribų suma sutampa su paskelbtu susitarimu", () => {
+    const S = sutartis("PSR", S => { S.sutartis.pradineVerte = 4080000; });
+    G.isViesu(S, { sutartis: { nr: "24VP-SUT-001" }, pakeitimai: [{ nr: "24VP-SUTP-52", sudaryta: "2024-09-19" }, { nr: "25VP-SUTP-65", sudaryta: "2025-11-28" }, { nr: "26VP-SUTP-78", sudaryta: "2026-07-21" }] });
+    Object.assign(S.ankstesni[0], { esme: "ypatingojo statinio projekto vadovo pakeitimo", pokytis: 0 });
+    Object.assign(S.ankstesni[1], { esme: "papildomų darbų", pokytis: 9365, pagal2d: 9365 });
+    Object.assign(S.ankstesni[2], { esme: "Sutarties kainos indeksavimo", pokytis: 35154.02, indMenuo: "2026-05", perziura: 35154.02 });
+    S.rengiamas.nr = "4";
+    const b = Object.assign(G.naujasBlokas("pap", S), { pagrindas: "keitimas_mazos_vertes", verte: 2540, pobudisNesikeicia: true, nebaigta: true, aprasymas: "keturių RRL greitaveikos pakėlimo licencijų įsigijimą", priezastis: "x",
+      kainosBudas: "pasiulymas", pasiulymoData: "2026-08-05", pasiulymoNr: "KS26-42", rastoData: "2026-07-27", rastoNr: "26SD-2779", kainosDok: "specialiųjų sąlygų", kainosPunktas: "11" });
+    S.rengiamas.blokai.push(b);
+    const Rz = G.rezultatas(S);
+    lygu([Rz.galutine, Rz.pvm.pvm, Rz.pvm.viso], [4127059.02, 866682.39, 4993741.41], "paskelbto susitarimo sumos");
+    lygu(G.skaiciuokPap(b, S, 0).viso, 11905, "visų pakeitimų pagal 2 d. suma");
+    const t = tekstas(G.susitarimas(S));
+    tiesa(/Rangovas 2026 m\. rugpjūčio 5 d\. raštu Nr\. KS26-42 pateikė pasiūlymą atlikti papildomus Darbus/.test(t) && /Rangovo 2026 m\. rugpjūčio 5 d\. raštas Nr\. KS26-42 \(pasiūlymas\)/.test(t), "kitos Šalies pasiūlymo raštas - preambulėje ir prieduose");
+    tiesa(/Užsakovo 2026 m\. liepos 27 d\. raštas Nr\. 26SD-2779/.test(t), "ir užsakovo raštas");
+    b.kainosBudas = "ikainiai";
+    tiesa(!/KS26-42/.test(tekstas(G.susitarimas(S))), "pagal įkainius - pasiūlymo rašto nėra");
+    lygu(G.blokoForma({ tipas: "pap", pasiulymoData: "2026-02-30", pasiulymoNr: "x".repeat(80) }).pasiulymoData, "", "netikra data");
+  });
+  await testas("Termino pratęsimas: kiek kalendorinių dienų - su tinkama linksnio forma", () => {
+    function tx(dab, nauj){ const S = sutartis("SR"); S.rengiamas.blokai.push(Object.assign(G.naujasBlokas("ter", S), { pagrindas: "perziuros_salygos", kas: "darbu", dok: "specialiųjų sąlygų", punktas: "3", dabartinis: dab, naujas: nauj, priezastis: "x" })); return tekstas(G.susitarimas(S)); }
+    tiesa(/terminą 109 kalendorinių dienų laikotarpiui, t\. y\. iki 2026 m\. gegužės 22 d\. \(iki šiol - 2026 m\. vasario 2 d\.\)/.test(tx("2026-02-02", "2026-05-22")), "paskelbto susitarimo pavyzdys");
+    tiesa(/terminą 21 kalendorinės dienos laikotarpiui/.test(tx("2026-02-02", "2026-02-23")) && /terminą 11 kalendorinių dienų laikotarpiui/.test(tx("2026-02-02", "2026-02-13")), "21 - kalendorinės dienos, 11 - kalendorinių dienų");
+    tiesa(/terminą iki 2026 m\. vasario 2 d\./.test(tx("", "2026-02-02")), "be dabartinio termino - dienų nėra");
+    tiesa(/terminą 1 kalendorinės dienos laikotarpiui/.test(tx("2026-02-02", "2026-02-03")) && /terminą iki 2026 m\. vasario 2 d\./.test(tx("2026-02-02", "2026-02-02")), "1 diena; ta pati data - dienų nėra");
+  });
+  await testas("Tiekėjų grupė: viešas tiekėjų skaičius, pastaba, kol neįrašyti kiti nariai, Šalies tekstas susitarime", () => {
+    const x = G.viesasSarasas([{ nr: "24VP-SUT-146", pav: "110-10 kV Rumšiškių TP 110 kV skirstyklos rekonstravimas", sudaryta: "2024-08-02", tiekejas: { pav: 'Uždaroji akcinė bendrovė "Elmova"', kodas: "234007320" }, tiekeju: 2 },
+      { nr: "A", pav: "B", tiekeju: 999 }, { nr: "C", pav: "D", tiekeju: "2" }, { nr: "E", pav: "F", tiekeju: 0 }, { nr: "G", pav: "H", tiekeju: 1 }]);
+    lygu([x[0].tiekeju, x[0].tiekejas.pav, x[1].tiekeju, x[2].tiekeju, x[3].tiekeju, x[4].tiekeju], [2, "UAB „Elmova“", null, null, null, 1], "tiekėjų skaičius ir teisinė forma santrumpa");
+    const S = G.naujaSutartis("testas-3", new Date("2026-11-28T10:00:00Z"));
+    G.isSaraso(S, x[0], { dabar: "2026-11-28" });
+    Object.assign(S.sutartis, { forma: "PSR", tiekejoAdresas: "Goštautų g. 3, LT-48324 Kaunas", pradineVerte: 1509000 });
+    lygu([S.sutartis.viesiTiekejai, S.sutartis.tiekejoPav, S.sutartis.pavadinimasKilm], [2, "UAB „Elmova“", "110-10 kV Rumšiškių TP 110 kV skirstyklos rekonstravimo pirkimo sutarties"]);
+    let p = G.patikros(S).filter(q => /tiekėjų grupė/.test(q.tekstas));
+    tiesa(p.length === 1 && p[0].lygis === "tikrinti" && p[0].laukas === "s.nariai" && /\(2 tiekėjai\)/.test(p[0].tekstas), "pastaba: " + p.map(q => q.tekstas));
+    tiesa(/^UAB „Elmova“ \(toliau - „Rangovas“\)/m.test(tekstas(G.susitarimas(S))), "be narių - vienas tiekėjas");
+    S.sutartis.nariai = [{ pav: "", kodas: "300941572", adresas: "" }];
+    tiesa(/^UAB „Elmova“ \(toliau - „Rangovas“\)/m.test(tekstas(G.susitarimas(S))) && G.patikros(S).some(q => /tiekėjų grupė \(2 tiekėjai\), o susitarime nurodytas vienas/.test(q.tekstas)), "narys be pavadinimo - neskaičiuojamas");
+    S.sutartis.nariai = [{ pav: "UAB „Voltmita“", kodas: "300941572", adresas: "" }];
+    p = G.patikros(S);
+    tiesa(!p.some(q => /tiekėjų grupė \(2/.test(q.tekstas)) && p.some(q => q.laukas === "n.0.adresas" && /UAB „Voltmita“ buveinė neįrašyta/.test(q.tekstas)), "įrašius narį - lieka tik trūkstama buveinė");
+    S.sutartis.nariai[0].adresas = "Draugystės g. 19, Kaunas";
+    tiesa(/^Tiekėjų grupė, susidedanti iš UAB „Elmova“, pagal Lietuvos Respublikos įstatymus įsteigta ir veikianti įmonė, juridinio asmens kodas 234007320, kurios registruota buveinė yra Goštautų g\. 3, LT-48324 Kaunas, ir UAB „Voltmita“, pagal Lietuvos Respublikos įstatymus įsteigta ir veikianti įmonė, juridinio asmens kodas 300941572, kurios registruota buveinė yra Draugystės g\. 19, Kaunas \(toliau - „Rangovas“\), kuriai atstovauja UAB „Elmova“, atstovaujama _+, iš kitos pusės,$/m.test(tekstas(G.susitarimas(S))), tekstas(G.susitarimas(S)).slice(0, 900));
+    const F2 = G.sutartiesForma(Object.assign({}, S, { sutartis: Object.assign({}, S.sutartis, { nariai: Array(20).fill({ pav: "<b>", kodas: 5, x: 1 }), viesiTiekejai: 2.5 }) }));
+    lygu([F2.sutartis.nariai.length, F2.sutartis.nariai[0], F2.sutartis.viesiTiekejai], [9, { pav: "<b>", kodas: "5", adresas: "" }, null], "nepatikimi duomenys: tik žinomi laukai, ne daugiau 9");
+    for (const [v, k] of [["Akcinė bendrovė \"Amber Grid\"", "AB „Amber Grid“"], ["Viešoji įstaiga \"Kultūros paveldo išsaugojimo pajėgos\"", "VšĮ „Kultūros paveldo išsaugojimo pajėgos“"], ["\"Žilinskis ir Co\", UAB", "„Žilinskis ir Co“, UAB"], ["UAB Gelmesta", "UAB Gelmesta"]])
+      lygu(G.viesaSutartis({ nr: "X", pav: "Y", tiekejas: { pav: v, kodas: "300000001" } }).tiekejas.pav, k, v);
+  });
+  await testas("Sutarties forma privaloma; pasibaigusios Sutarties pastaba - be dvigubo taško; pavadinimas kilmininku iš „... rekonstravimas“", () => {
+    const S = sutartis("PSR"); S.sutartis.forma = ""; S.sutartis.galiojaIki = "2026-09-02"; S.rengiamas.data = "2026-11-28";
+    S.rengiamas.blokai.push(Object.assign(G.naujasBlokas("asm", S), { kieno: "pirkejo", punktas: "17", redakcija: "17.1. x." }));
+    const p = G.patikros(S);
+    tiesa(p.some(q => q.lygis === "klaida" && q.laukas === "s.forma" && /Kita arba ankstesnė sutarties forma/.test(q.tekstas)), "formos klaida");
+    tiesa(p.some(q => /baigė galioti 2026 m\. rugsėjo 2 d\. Keisti/.test(q.tekstas)) && !p.some(q => /d\.\./.test(q.tekstas)), "be dvigubo taško");
+    for (const [v, k] of [["110/10 kV Šventosios TP transformatorių pastotės 110 kV skirstyklos rekonstravimas su ryšio bokšto įrengimu", "110/10 kV Šventosios TP transformatorių pastotės 110 kV skirstyklos rekonstravimo su ryšio bokšto įrengimu pirkimo sutarties"],
+      ["Pastatų remontas", "Pastatų remonto pirkimo sutarties"], ["Biruliškių TP elektroninių apsaugos sistemų diegimas", "Biruliškių TP elektroninių apsaugos sistemų diegimo pirkimo sutarties"],
+      ["Transformatorių pirkimas", "Transformatorių pirkimo sutarties"], ["Atramų pastatymas", "Atramų pastatymo pirkimo sutarties"], ["Neries TP rekonstravimo darbai", "Neries TP rekonstravimo darbų pirkimo sutarties"], ["Rekonstravimas", ""]])
+      lygu(G.pavadinimasKilmininku(v), k, v);
+  });
+  await testas("Paskelbti pakeitimai tuo pačiu numeriu (sutarties numeriu) - kiekvienas atskirai; panašaus pavadinimo - tik siūlymas", () => {
+    const sar = G.viesasSarasas([
+      { nr: "22VP-SUT-267", pav: "Pastatų remontas", sudaryta: "2022-06-01", galioja: "2024-06-01", pirkimoNr: "1", verte: 100, pakeitimai: [
+        { nr: "22VP-SUT-267", sudaryta: "2023-01-10", verte: 110, galioja: "2025-01-01" }, { nr: "22VP-SUT-267", sudaryta: "2023-05-10", verte: 120, galioja: "2025-06-01" },
+        { nr: "22VP-SUT-267", sudaryta: "2024-02-10", verte: 130, galioja: "2026-06-01" }, { nr: "26VP-SUTP-81", sudaryta: "2026-07-27", verte: 999, galioja: "2030-01-01", pagal: "panasus" }] }]);
+    lygu([sar[0].pakeitimai.map(p => [p.bendras, p.panasus]), sar[0].galiojaV, sar[0].verteV], [[[false, false], [false, false], [false, false], [false, true]], "2026-06-01", 130], "tie patys numeriai vienoje sutartyje - ne „bendri“; panašus - į galiojimą ir vertę neįskaičiuojamas");
+    const S = G.naujaSutartis("testas-4", new Date("2026-11-28T10:00:00Z")), r = G.isSaraso(S, sar[0], { dabar: "2026-11-28" });
+    lygu([S.ankstesni.map(a => a.regNr + ":" + a.data + ":" + a.nr), S.rengiamas.nr, S.sutartis.galiojaIki], [["22VP-SUT-267:2023-01-10:1", "22VP-SUT-267:2023-05-10:2", "22VP-SUT-267:2024-02-10:3"], "4", "2026-06-01"], "visi trys pakeitimai - ankstesnių sąraše, rengiamas Nr. 4");
+    lygu(r.abejotini.map(p => [p.nr, p.priezastis]), [["26VP-SUTP-81", "panasus"]], "panašus - siūlymas su priežastimi");
+    tiesa(G.pridekViesaPakeitima(S, r.abejotini[0]) && S.rengiamas.nr === "5" && S.sutartis.galiojaIki === "2030-01-01", "pridėjus - galiojimas ir numeris");
+    tiesa(!G.pridekViesaPakeitima(S, { nr: "22VP-SUT-267", sudaryta: "2023-05-10" }) && G.pridekViesaPakeitima(S, { nr: "22VP-SUT-267", sudaryta: "2025-01-15" }), "tas pats numeris ir data - nepridedama, kita data - pridedama");
+  });
+  await testas("Sąsaja: panašaus pavadinimo pakeitimas - atskiras paaiškinimas ir „Pridėti“ pagal numerį ir datą", async () => {
+    await modulis();
+    const U = W.GP_PAKEITIMAI_UI, z = [];
+    U.naudokFetch(sarFetch(z, { sar: [{ nr: "24VP-SUT-146", sudaryta: "2024-08-02", galioja: "2027-06-02", pirkimoNr: "720313", pav: "110-10 kV Rumšiškių TP 110 kV skirstyklos rekonstravimas", verte: 1509000,
+      tiekejas: { pav: "UAB „Elmova“", kodas: "234007320" }, tiekeju: 1, pakeitimai: [{ nr: "24VP-SUT-146", sudaryta: "2025-03-01" }, { nr: "26VP-SUTP-81", sudaryta: "2026-07-27", verte: 1820000, pagal: "panasus" }] }] }));
+    q("#psQ").value = "Rumšiškių"; await U.ieskokDabar();
+    tiesa(/paskelbtų pakeitimų: 1(?!\d)/.test(q(".ps-rz").textContent), "sąraše suskaičiuojami tik priskirti: " + q(".ps-rz").textContent);
+    spausk(".ps-rz");
+    lygu(ui().S.ankstesni.map(a => a.regNr), ["24VP-SUT-146"]);
+    const t = q("#psTurinys").textContent;
+    tiesa(/Šie paskelbti pakeitimai gali būti šios Sutarties/.test(t) && !/priskirti kelioms to paties pirkimo sutartims/.test(t), "paaiškinimas pagal priežastį");
+    spausk('[data-veiksmas="psPridekViesa"][data-nr="26VP-SUTP-81"][data-d="2026-07-27"]');
+    lygu(ui().S.ankstesni.map(a => a.regNr), ["24VP-SUT-146", "26VP-SUTP-81"]);
+    tiesa(!/Šie paskelbti pakeitimai gali būti šios Sutarties/.test(q("#psTurinys").textContent), "pridėjus - siūlymas dingsta");
+  });
+  await testas("Sąsaja: tiekėjų grupės nariai, susitarimo numeris seka ankstesnių pakeitimų sąrašą, formos užuominos", async () => {
+    await modulis();
+    const U = W.GP_PAKEITIMAI_UI, z = [];
+    U.naudokFetch(sarFetch(z, { sar: [{ nr: "24VP-SUT-146", sudaryta: "2024-08-02", galioja: "2027-06-02", pirkimoNr: "720313", pav: "110-10 kV Rumšiškių TP 110 kV skirstyklos rekonstravimas", verte: 1509000, bvpz: "45222000",
+      tiekejas: { pav: 'Uždaroji akcinė bendrovė "Elmova"', kodas: "234007320" }, tiekeju: 2, pakeitimai: [] }] }));
+    q("#psQ").value = "Rumšiškių"; await U.ieskokDabar();
+    spausk(".ps-rz");
+    lygu([ui().S.sutartis.tiekejoPav, ui().S.sutartis.viesiTiekejai, q('[data-dalis="salys"]').open], ["UAB „Elmova“", 2, true], "grupė - Šalių dalis atverta");
+    tiesa(/Sutartį sudarė 2 tiekėjai/.test(q(".ps-nariai").textContent) && /Paskelbtų pakeitimų nerasta \(naujausi pakeitimai viešuose duomenyse atsiranda po kelių savaičių/.test(q("#psTurinys").textContent), "pastabos");
+    tiesa(/Jei pagal Sutartį Rangovas ir projektuoja - pasirinkite „Projektavimo ir statybos rangos sutartis“/.test(q("#psTurinys").textContent), "statybos ar projektavimo ir statybos rangos užuomina");
+    spausk('[data-veiksmas="psPridekNari"]');
+    lygu(D.activeElement && D.activeElement.getAttribute("data-kelias"), "n.0.pav", "fokusas į naujo nario pavadinimą");
+    rasyk("n.0.pav", "UAB „Voltmita“"); rasyk("n.0.kodas", "300941572"); rasyk("n.0.adresas", "Draugystės g. 19, Kaunas");
+    lygu(ui().S.sutartis.nariai, [{ pav: "UAB „Voltmita“", kodas: "300941572", adresas: "Draugystės g. 19, Kaunas" }]);
+    tiesa(/Visi grupės nariai įrašyti/.test(q(".ps-nariai").textContent) && /\(tiekėjų grupė\)/.test(q('[data-dalis="salys"] summary').textContent), "įrašius - pastaba pasikeičia, santraukoje - grupė");
+    spausk('[data-veiksmas="psSalinkNari"][data-i="0"]');
+    lygu(ui().S.sutartis.nariai.length, 0);
+    for (let i = 0; i < 9; i++) spausk('[data-veiksmas="psPridekNari"]');
+    tiesa(ui().S.sutartis.nariai.length === 9 && !q('[data-veiksmas="psPridekNari"]'), "ne daugiau 9 grupės narių - mygtuko nebėra");
+    for (let i = 0; i < 9; i++) spausk('[data-veiksmas="psSalinkNari"][data-i="0"]');
+    rasyk("s.vykdytojas", "amber-grid");
+    lygu(ui().S.sutartis.pirkejoPav, "AB „Amber Grid“", "pakeitus pirkimo vykdytoją - pavadinimas su teisine forma");
+    rasyk("s.vykdytojas", "litgrid");
+    lygu(ui().S.sutartis.pirkejoPav, "LITGRID AB");
+    lygu(ui().S.rengiamas.nr, "1");
+    spausk('[data-veiksmas="psPridekAnkstesni"]'); spausk('[data-veiksmas="psPridekAnkstesni"]');
+    lygu(ui().S.rengiamas.nr, "3", "pridėjus du ankstesnius - Nr. 3");
+    spausk('[data-veiksmas="psSalinkAnkstesni"][data-i="1"]');
+    lygu(ui().S.rengiamas.nr, "2", "pašalinus - Nr. 2");
+    ui().S.rengiamas.nr = "7";
+    spausk('[data-veiksmas="psPridekAnkstesni"]');
+    lygu(ui().S.rengiamas.nr, "7", "žmogaus įrašytas numeris nekeičiamas");
+    spausk("#psToliau");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="pap"]');
+    const bi = ui().S.rengiamas.blokai.length - 1;
+    tiesa(!q('[data-kelias="b.' + bi + '.pasiulymoData"]'), "pasiūlymo rašto laukų nėra, kol kaina ne pagal pasiūlymą");
+    rasyk("b." + bi + ".kainosBudas", "pasiulymas");
+    rasyk("b." + bi + ".pasiulymoData", "2026-08-05"); rasyk("b." + bi + ".pasiulymoNr", "KS26-42");
+    lygu([ui().S.rengiamas.blokai[bi].pasiulymoData, ui().S.rengiamas.blokai[bi].pasiulymoNr], ["2026-08-05", "KS26-42"], "pasiūlymo rašto laukai");
   });
 }
 
@@ -1247,7 +1391,7 @@ async function testaiSasaja(){
     rasyk("b.3.kas", "priedas");
     tiesa(q('[data-kelias="b.3.priedoNr"]') && !q('[data-kelias="b.3.redakcija"]'), "priedo laukai");
     spausk("#psToliau");
-    tiesa(/Rangovas įsipareigoja atlikti papildomus Darbus/.test(q("#psPerziura").textContent) && /Pratęsti Darbų atlikimo terminą iki 2027 m\. kovo 31 d\./.test(q("#psPerziura").textContent), "peržiūroje - nauji punktai");
+    tiesa(/Rangovas įsipareigoja atlikti papildomus Darbus/.test(q("#psPerziura").textContent) && /Pratęsti Darbų atlikimo terminą 90 kalendorinių dienų laikotarpiui, t\. y\. iki 2027 m\. kovo 31 d\./.test(q("#psPerziura").textContent), "peržiūroje - nauji punktai");
     tiesa(q('[data-veiksmas="psWord"][data-dok="susitarimas"]').disabled, "su klaidomis Word nerengiamas");
   });
   await testas("Sąraše: artimiausi darbai ir apžvalgos žymos, „Atlikta“ įrašoma ir fokusas lieka", async () => {
@@ -1334,7 +1478,7 @@ async function testaiPaieska1128(){
     lygu([a[2].tiekejas, a[2].tiekejasNerodomas, a[4].verte], [null, true, null]);
     lygu(G.viesasSarasas(null), []); lygu(G.viesasSarasas({ a: 1 }), []);
     lygu(G.viesaSutartis({ nr: "A-1", pav: "X", sudaryta: "2026-02-30", galioja: "ne data", bvpz: "123", verte: -5, tiekejas: { pav: 5 }, pakeitimai: "x" }),
-      Object.assign({ nr: "A-1", pav: "X", sudaryta: "", galioja: "", galiojaV: "", pirkimoNr: "", verte: null, verteV: null, bvpz: "", tiekejas: null, tiekejasNerodomas: true, pakeitimai: [], keliosSutartys: false }, { _p: "x", _t: "", _n: "a-1", _k: "" }));
+      Object.assign({ nr: "A-1", pav: "X", sudaryta: "", galioja: "", galiojaV: "", pirkimoNr: "", verte: null, verteV: null, bvpz: "", tiekejas: null, tiekejasNerodomas: true, tiekeju: null, pakeitimai: [], keliosSutartys: false }, { _p: "x", _t: "", _n: "a-1", _k: "" }));
     lygu([G.norm("  „Žilinskis ir Co“, UAB "), G.norm("330/110/10 kV Neries TP"), G.lygink("Ąžuolų g.").length], ["zilinskis ir co uab", "330/110/10 kv neries tp", 9]);
   });
   await testas("Paieška: visi žodžiai turi atitikti, be diakritikų ir didžiųjų raidžių, linksniai pagal kamieną, kur ieškoti, galiojimo filtras ir skaičiai", () => {
@@ -1511,6 +1655,7 @@ async function testaiPaieska1128(){
     await testaiPaieska1128();
     await testaiDokumentoPatikra1128();
     await testaiSavininkas1128();
+    await testaiPilotas1128();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

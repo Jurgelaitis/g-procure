@@ -43,7 +43,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSIJA = "2026-11-28.3";
+  var VERSIJA = "2026-11-29.1";
   var KILMES = ["https://g-procure.com", "https://www.g-procure.com"];
   var VIETINE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 
@@ -613,9 +613,71 @@
     var vs = tiek.filter(function (x) { return x.viesas; })[0];
     return vs ? { pav: vs.pav, kodas: vs.kodas } : (tiek.length ? { paslepta: true, priezastis: tiek[0].priezastis } : null);
   }
+  /* Pakeitimai be pirkimo numerio ryšio (2026-11-28, pilotas su paskelbtais LITGRID susitarimais: 2026 m. 18 iš 84 VDA pakeitimų prie sutarties
+     nepriskirti - pirkimo numerio nėra arba jis kitas nei sutarties). Pakeitimas priskiriamas, kai:
+     nr - jo pavadinime nurodytas vienos šio pirkimo vykdytojo sutarties numeris („... SUTARTIES NR. 24VP-SUT-74 ...“, „(24VP-SUT-248)“);
+     pav - jo pavadinimas toks pat kaip vienos sutarties (be raidžių dydžio, diakritikų ir skyrybos; kelios - tik ta, kurios tiekėjas tas pats);
+     panasus - pavadinimas panašus (retesni žodžiai sveria daugiau) - tik siūlymas: įrankis jo pats neprideda, sprendžia žmogus.
+     Visais atvejais sutartis ne vėlesnė už pakeitimą, o kai abiejų tiekėjai žinomi - jie sutampa. */
+  var PAK_STOP = { susitarimas: 1, susitarimo: 1, nr: 1, del: 1, pakeitimo: 1, pakeitimas: 1, sutarties: 1, sutartis: 1, sutarciai: 1, pirkimo: 1, pirkimas: 1, prie: 1, ir: 1, su: 1, kv: 1,
+    darbai: 1, darbu: 1, darbas: 1, paslaugos: 1, paslaugu: 1, paslauga: 1, prekes: 1, prekiu: 1 };
+  var PANASUS_NUO = 0.8, PANASUS_SKIRTUMAS = 0.15;
+  function pavRaktas(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function pavKamienai(t) {
+    var k = {};
+    pavRaktas(t).split(" ").forEach(function (w) { if (w.length >= 3 && !PAK_STOP[w] && !/^\d{1,4}$/.test(w)) k[w.slice(0, 6)] = 1; });
+    return Object.keys(k);
+  }
+  function numeriaiPavadinime(t) {
+    var m = String(t || "").toUpperCase().match(/[A-Z0-9][A-Z0-9\-\/]*[0-9]/g) || [];
+    return unikalus(m.filter(function (x) { return x.length >= 6 && (/[A-Z]/.test(x) || x.length >= 7) && !/^\d{4}-\d{2}-\d{2}$/.test(x); }));
+  }
+  function pakeitimuPriskyrimas(baz, irasai, pagalDok, baziniu) {
+    var pagalNr = {}, pagalPav = {}, df = {}, kam = {}, pagalKam = {}, out = {};
+    function kodai(id) { return (pagalDok[id] || []).filter(function (x) { return x.tiekejas && x.kodas; }).map(function (x) { return x.kodas; }); }
+    function tinka(b, c) {
+      if (b.sudaryta && c.sudaryta && b.sudaryta > c.sudaryta) return false;
+      var kb = kodai(b.id), kc = kodai(c.id);
+      return !kb.length || !kc.length || kc.some(function (x) { return kb.indexOf(x) >= 0; });
+    }
+    baz.forEach(function (b) {
+      if (b.nr) (pagalNr[String(b.nr).toUpperCase()] = pagalNr[String(b.nr).toUpperCase()] || []).push(b);
+      var r = pavRaktas(b.pav); if (r) (pagalPav[r] = pagalPav[r] || []).push(b);
+      kam[b.id] = pavKamienai(b.pav);
+      kam[b.id].forEach(function (x) { df[x] = (df[x] || 0) + 1; (pagalKam[x] = pagalKam[x] || []).push(b); });
+    });
+    var N = baz.length, retas = Math.max(3, N * 0.05);
+    function idf(x) { return Math.log((N + 1) / (df[x] || 1)); }
+    function prisek(b, c, pagal) { (out[b.id] = out[b.id] || []).push({ c: c, pagal: pagal }); }
+    irasai.forEach(function (c) {
+      if (c.tipas !== "5" || !c.nr || (c.pirkimoNr && baziniu[c.pirkimoNr])) return;
+      var nrs = numeriaiPavadinime(c.pav).filter(function (x) { return x !== String(c.nr).toUpperCase() && pagalNr[x] && pagalNr[x].length === 1; });
+      if (nrs.length === 1 && tinka(pagalNr[nrs[0]][0], c)) return prisek(pagalNr[nrs[0]][0], c, "nr");
+      /* kelios to paties pavadinimo sutartys - tik ta, kurios tiekėjas tikrai tas pats (nežinomas tiekėjas neišskiria) */
+      var tp = pagalPav[pavRaktas(c.pav)] || [], kc = kodai(c.id);
+      tp = tp.length > 1 ? (kc.length ? tp.filter(function (b) { return tinka(b, c) && kodai(b.id).some(function (x) { return kc.indexOf(x) >= 0; }); }) : tp.filter(function (b) { return tinka(b, c); }))
+        : tp.filter(function (b) { return tinka(b, c); });
+      if (tp.length === 1) return prisek(tp[0], c, "pav");
+      if (tp.length > 1) return;
+      var ck = pavKamienai(c.pav), kand = {};
+      ck.forEach(function (x) { if (df[x] && df[x] <= retas) pagalKam[x].forEach(function (b) { kand[b.id] = b; }); });
+      var sc = Object.keys(kand).map(function (id) {
+        var b = kand[id], bs = kam[id];
+        if (bs.length < 2 || !tinka(b, c)) return null;
+        var vis = 0, bend = 0;
+        bs.forEach(function (x) { var w = idf(x); vis += w; if (ck.indexOf(x) >= 0) bend += w; });
+        return vis > 0 ? { b: b, s: bend / vis } : null;
+      }).filter(Boolean).sort(function (a, b) { return b.s - a.s; });
+      if (sc.length && sc[0].s >= PANASUS_NUO && (sc.length < 2 || sc[0].s - sc[1].s >= PANASUS_SKIRTUMAS)) prisek(sc[0].b, c, "panasus");
+    });
+    return out;
+  }
   /* Pirkimo vykdytojo rašytinių sutarčių sąrašas paieškai naršyklėje: kiekviena sutartis su kita Šalimi ir paskelbtais pakeitimais
      (tas pats pavidalas kaip sutartiesSuvestine atsakymo - įrankis pasirinktą sutartį užpildo be antros užklausos).
-     irasai - visi pirkimo vykdytojo įrašai (sutartiesIrasas), salys - jų tiekėjai (su puse). Naujausios pirmos, ne daugiau MAX_SARASO. */
+     irasai - visi pirkimo vykdytojo įrašai (sutartiesIrasas), salys - jų tiekėjai (su puse). Naujausios pirmos, ne daugiau MAX_SARASO.
+     Pakeitimas be pirkimo numerio ryšio - pagal pakeitimuPriskyrimas (laukas pagal: "nr", "pav" arba "panasus"). */
   function sarasoSuvestine(irasai, salys) {
     var pagalDok = {}, pagalPirk = {}, baziniu = {}, matyti = {}, baz = [];
     salys.forEach(function (x) { (pagalDok[x.dok] = pagalDok[x.dok] || []).push(x); });
@@ -629,12 +691,24 @@
       if (c.pirkimoNr) baziniu[c.pirkimoNr] = (baziniu[c.pirkimoNr] || 0) + 1;
     });
     baz.sort(function (a, b) { return (a.sudaryta || "") > (b.sudaryta || "") ? -1 : (a.sudaryta || "") < (b.sudaryta || "") ? 1 : 0; });
+    var kiti = pakeitimuPriskyrimas(baz, irasai, pagalDok, baziniu);
     var sut = baz.slice(0, MAX_SARASO).map(function (b) {
       var tiek = (pagalDok[b.id] || []).filter(function (x) { return x.tiekejas; });
       var kelios = !!b.pirkimoNr && baziniu[b.pirkimoNr] > 1;
+      var pak = b.pirkimoNr ? sutartiesPakeitimai(b, pagalPirk[b.pirkimoNr] || [], pagalDok, kelios, true) : [];
+      if (kiti[b.id]) {
+        var yra = {};
+        pak.forEach(function (p) { yra[p.nr + "|" + (p.sudaryta || "")] = 1; });
+        kiti[b.id].forEach(function (x) {
+          var r = x.c.nr + "|" + (x.c.sudaryta || "");
+          if (yra[r]) return;
+          yra[r] = 1;
+          pak.push({ nr: x.c.nr, sudaryta: x.c.sudaryta, verte: x.c.verte, galioja: x.c.galioja, pagal: x.pagal });
+        });
+        pak.sort(function (x, y) { return (x.sudaryta || "9") < (y.sudaryta || "9") ? -1 : (x.sudaryta || "9") > (y.sudaryta || "9") ? 1 : 0; });
+      }
       return { nr: b.nr, sudaryta: b.sudaryta, galioja: b.galioja, pirkimoNr: b.pirkimoNr, pav: b.pav, verte: b.verte, bvpz: b.cpv && b.cpv.length ? b.cpv[0] : null,
-        tiekejas: tiekejoIrasas(tiek), tiekeju: tiek.length,
-        pakeitimai: b.pirkimoNr ? sutartiesPakeitimai(b, pagalPirk[b.pirkimoNr] || [], pagalDok, kelios, true).slice(0, MAX_PAKEITIMU) : [], keliosSutartys: kelios };
+        tiekejas: tiekejoIrasas(tiek), tiekeju: tiek.length, pakeitimai: pak.slice(0, MAX_PAKEITIMU), keliosSutartys: kelios };
     });
     return { sutartys: sut, viso: baz.length, apribota: baz.length > MAX_SARASO };
   }
@@ -900,7 +974,7 @@
     pirkejoZemelapis: pirkejoZemelapis, rinkosSuvestine: rinkosSuvestine, tedSuvestine: tedSuvestine, pajamuSuvestine: pajamuSuvestine, pajegumas: pajegumas,
     sutartiesNr: sutartiesNr, uzklausaSutartisNr: uzklausaSutartisNr, uzklausaPirkimoSutartys: uzklausaPirkimoSutartys, uzklausaSalys: uzklausaSalys,
     sutartiesIrasas: sutartiesIrasas, sutartiesSuvestine: sutartiesSuvestine, vykdykSutartis: vykdykSutartis, MAX_PAKEITIMU: MAX_PAKEITIMU,
-    NUOLATINIAI: NUOLATINIAI, uzklausaSarasoSutartys: uzklausaSarasoSutartys, bazine: bazine, sarasoSuvestine: sarasoSuvestine, vykdykSarasas: vykdykSarasas, MAX_SARASO: MAX_SARASO,
+    NUOLATINIAI: NUOLATINIAI, uzklausaSarasoSutartys: uzklausaSarasoSutartys, bazine: bazine, sarasoSuvestine: sarasoSuvestine, pakeitimuPriskyrimas: pakeitimuPriskyrimas, numeriaiPavadinime: numeriaiPavadinime, pavKamienai: pavKamienai, vykdykSarasas: vykdykSarasas, MAX_SARASO: MAX_SARASO,
     vykdykPirkejas: vykdykPirkejas, vykdykRinka: vykdykRinka, vykdykFinansai: vykdykFinansai, lygiagreciai: lygiagreciai,
     marsrutas: marsrutas, atsakymasDarbo: atsakymasDarbo, kilmesAntraste: kilmesAntraste, jsonAtsakymas: json
   };
