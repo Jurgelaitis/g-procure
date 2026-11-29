@@ -42,7 +42,8 @@ planas neeksportuojamas kaip nulių failas. Tikri naudotojo duomenys įsimenami 
 <script>
 /* Tikri naudotojo duomenys (planas, apžvalgos pasirinkimai, skilties būsena) - atkuriami po testų ir uždarant. */
 const APSAUGA = GP_TESTU_APSAUGA.pradek(k => k.indexOf("epsog_mpp") === 0 || k.indexOf("epsog_dash") === 0
-  || k === "gprocure_help_collapsed" || k === "gprocure.infoPanel.pp-plan" || k.indexOf("gprocure.planas.organizacijos") === 0);
+  || k === "gprocure_help_collapsed" || k === "gprocure.infoPanel.pp-plan" || k.indexOf("gprocure.planas.organizacijos") === 0
+  || k.indexOf("gprocure.planas.stulpeliai") === 0);
 const PLANAS = "epsog_mpp_v1";
 
 const R = { ok: 0, blogai: 0 };
@@ -2001,6 +2002,130 @@ async function testaiTestuotojai1129(){
   });
 }
 
+/* Stulpelių susiejimas ranka importuojant (2026-11-29, naudotojo pasirinktas kitas žingsnis): neatpažinti stulpeliai su duomenimis -
+   importas sustoja ir paklausia; siūlymai pagal pavadinimą; pasirinkimas įsimenamas; lapas be žinomų pavadinimų - antraštės eilutė. */
+async function testaiStulpeliai1129(){
+  grupe("Stulpelių susiejimas ranka importuojant (2026-11-29)");
+  W.confirm = () => true; W.alert = () => {};
+  const failas = (aoa, lapas) => { const X = W.XLSX, wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa), lapas || "Planas"); return new W.File([X.write(wb, { type: "array", bookType: "xlsx" })], "kita.xlsx"); };
+  const stulpNuo = s => W.eval("STULP = " + JSON.stringify({ schema: 1, susiejimai: s || {} }) + "; STULP_SKAITYMAS = 'nera'; stulpIrasyk();");
+  const st = () => D.getElementById("importStatus");
+  const txt = s => String(s).replace(/\s+/g, " ");
+  const eil = () => [...st().querySelectorAll("select[data-stulp]")].map(s => [s.closest("tr").querySelector("th").firstChild.textContent.trim(), s.value, s.closest("td").querySelector(".stulp-b").textContent]);
+  const nustatyk = (raktas, v) => { const s = st().querySelector('select[data-stulp="' + raktas + '"]'); s.value = v; s.dispatchEvent(new W.Event("change", { bubbles: true })); };
+  const testi = () => st().querySelector('[data-veiksmas="stulpTesti"]').click();
+  const A = [["Pirkimo poreikio Nr.", "Pirkimo objektas", "Lėšos (Eur be PVM)", "Atsakingas skyrius", "Komentaras", "Pirkimo vertė su PVM", "Eil. Nr.", "Finansavimo šaltinis"],
+    ["S-1", "Kanceliarinės prekės", "12000", "Administracijos skyrius", "Kasmetinis", "14520", "1", "Biudžetas"], ["S-2", "Valymo paslaugos", "45 000", "Ūkio skyrius", "", "54450", "2", "Biudžetas"]];
+  const B = [["Įstaigos pirkimų planas 2027"], [], ["Poreikis", "Kaina", "Skyrius"], ["Popierius", "900", "Ūkio skyrius"], ["Dažai", "1 500", "Ūkio skyrius"]];
+
+  await testas("Neatpažinti stulpeliai su duomenimis: importas sustoja, siūlymai pagal pavadinimą (patikrinkite), eilės numeris ir vertė su PVM - be klausimo; „Tęsti importą“ įkelia ir įsimena; tas pats failas kitą kartą - be klausimų", async () => {
+    tiesa(W.XLSX, "Excel biblioteka neįsikėlė");
+    stulpNuo({}); svarus(); W.atverkImporta();
+    W.handleFile(failas(A));
+    tiesa(await laukTol(() => st().querySelector("select[data-stulp]")), "susiejimo langas neatsivėrė: " + txt(st().textContent).slice(0, 300));
+    lygu(W.eval("DATA.procurements.length"), 0, "iki „Tęsti importą“ nieko neįkelta");
+    lygu(eil().map(e => [e[0], e[1]]), [["Lėšos (Eur be PVM)", "verte"], ["Atsakingas skyrius", "padalinys"], ["Komentaras", "pastabos"], ["Finansavimo šaltinis", ""]], "rodomi tik neatpažinti, su siūlymais");
+    tiesa(eil().slice(0, 3).every(e => /siūloma pagal pavadinimą, patikrinkite/.test(e[2])) && /^neatpažinta$/.test(eil()[3][2]), "būsenos: " + JSON.stringify(eil()));
+    tiesa(D.activeElement && D.activeElement.matches("select[data-stulp]"), "fokusas ne į pirmą neatpažintą stulpelį: " + (D.activeElement && D.activeElement.outerHTML.slice(0, 80)));
+    st().querySelector('[data-veiksmas="stulpVisi"]').click();
+    const v = eil();
+    tiesa(v.length === 8 && /atpažinta pagal pavadinimą/.test(v[0][2]) && v.some(e => e[0] === "Pirkimo vertė su PVM" && e[1] === "" && /vertė su PVM/.test(e[2]))
+      && v.some(e => e[0] === "Eil. Nr." && e[1] === "" && /eilės numeris/.test(e[2])), "visi stulpeliai: " + JSON.stringify(v));
+    tiesa(st().querySelector('[data-veiksmas="stulpNauji"]'), "nėra „Rodyti tik neatpažintus“");
+    testi();
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 2), "įkelta: " + W.eval("DATA.procurements.length") + " " + txt(st().textContent).slice(0, 300));
+    lygu(W.eval("DATA.procurements").map(p => [p.nr, p.objektas, p.verte, p.padalinys, p.pastabos || null]),
+      [["S-1", "Kanceliarinės prekės", 12000, "Administracijos skyrius", "Kasmetinis"], ["S-2", "Valymo paslaugos", 45000, "Ūkio skyrius", null]], "įkelta su susietais laukais");
+    const isim = { "lesos (eur be pvm)": "verte", "atsakingas skyrius": "padalinys", "komentaras": "pastabos", "finansavimo saltinis": "" };
+    lygu([W.eval("STULP.susiejimai"), JSON.parse(W.localStorage.getItem("gprocure.planas.stulpeliai")).susiejimai], [isim, isim], "įsiminta naršyklėje");
+    tiesa(/Stulpelių susiejimas: Lėšos \(Eur be PVM\) → Vertė be PVM/.test(txt(st().textContent)) && st().querySelector('[data-veiksmas="stulpeliaiPerziureti"]'), "žurnalas ir mygtukas: " + txt(st().textContent).slice(0, 400));
+    // tas pats formatas kitą kartą - be klausimų (ir su įsimintu „neimportuoti“)
+    svarus(); W.handleFile(failas(A));
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 2), "pakartotinai neįkelta");
+    tiesa(!st().querySelector("select[data-stulp]") && W.eval("DATA.procurements[0].verte") === 12000, "pakartotinai vėl klausta");
+  });
+
+  await testas("Lapas be žinomų pavadinimų: spėta antraštės eilutė (po pavadinimo ir tuščios eilutės), keičiama; be pirkimo objekto - klaida ir fokusas, neįkeliama; su objektu ir verte - įkelta", async () => {
+    stulpNuo({}); svarus(); W.atverkImporta();
+    W.handleFile(failas(B, "Lapas1"));
+    tiesa(await laukTol(() => st().querySelector("select[data-lapas]")), "nėra antraštės eilutės pasirinkimo: " + txt(st().textContent).slice(0, 300));
+    lygu(st().querySelector("select[data-lapas]").value, "2", "spėta antraštės eilutė");
+    tiesa(/nerasta žinomų stulpelių pavadinimų/.test(txt(st().textContent)), "įžanga");
+    lygu(eil().map(e => [e[0], e[1]]), [["Poreikis", "objektas"], ["Kaina", ""], ["Skyrius", "padalinys"]], "stulpeliai iš 3 eilutės");
+    nustatyk("poreikis", "");
+    testi();
+    tiesa(/Pasirinkite stulpelį, kuriame yra pirkimo objektas/.test(D.getElementById("stulpKlaida").textContent) && D.activeElement.matches("select[data-stulp]"), "klaida ar fokusas");
+    lygu(W.eval("DATA.procurements.length"), 0, "be objekto neįkelta");
+    const sa = () => st().querySelector("select[data-lapas]");
+    sa().value = "0"; sa().dispatchEvent(new W.Event("change", { bubbles: true }));
+    lygu(eil().map(e => e[0]), ["Įstaigos pirkimų planas 2027"], "1 eilutė kaip antraštė");
+    tiesa(D.activeElement === sa(), "fokusas ne ant antraštės eilutės pasirinkimo");
+    sa().value = "2"; sa().dispatchEvent(new W.Event("change", { bubbles: true }));
+    lygu(eil().map(e => [e[0], e[1]]), [["Poreikis", ""], ["Kaina", ""], ["Skyrius", "padalinys"]], "grįžus - žmogaus pasirinkimas išlieka");
+    nustatyk("poreikis", "objektas"); nustatyk("kaina", "verte");
+    testi();
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 2), "įkelta: " + W.eval("DATA.procurements.length"));
+    lygu(W.eval("DATA.procurements").map(p => [p.objektas, p.verte, p.padalinys]), [["Popierius", 900, "Ūkio skyrius"], ["Dažai", 1500, "Ūkio skyrius"]], "įkelta");
+  });
+
+  await testas("Susiejimo keitimas po importo: „Stulpelių susiejimas“ - visi stulpeliai su būsena „įsiminta“, pakeistas laukas - palyginimas su lauko pavadinimu, įrašoma patvirtinus", async () => {
+    st().querySelector('[data-veiksmas="stulpeliaiPerziureti"]').click();
+    tiesa(await laukTol(() => st().querySelector("select[data-stulp]")), "langas neatsivėrė");
+    tiesa(eil().every(e => /įsiminta šioje naršyklėje/.test(e[2])), "būsenos: " + JSON.stringify(eil()));
+    nustatyk("skyrius", "vykdantisPadalinys");
+    testi();
+    tiesa(await laukTol(() => st().querySelector('[data-veiksmas="importuotiPatvirtinti"]')), "palyginimas neparodytas: " + txt(st().textContent).slice(0, 300));
+    const t = txt(st().querySelector(".imp-pal").textContent);
+    tiesa(/Pakeisti[^:]*: 2/.test(t) && /pirkimo padalinys vykdantis pirkimą/.test(t) && !/vykdantisPadalinys/.test(t), t.slice(0, 500));
+    st().querySelector('[data-veiksmas="importuotiPatvirtinti"]').click();
+    tiesa(await laukTol(() => W.eval("DATA.procurements[0].vykdantisPadalinys") === "Ūkio skyrius"), "neatnaujinta");
+    lygu(W.eval("STULP.susiejimai.skyrius"), "vykdantisPadalinys", "įsiminta");
+  });
+
+  await testas("Susietas tik vienas laukas (pirkimo objektas): žmogaus pasirinkta antraštės eilutė galioja, nors žinomų pavadinimų mažiau kaip du (kitaip lapas būtų praleistas)", async () => {
+    // susietas tik vienas laukas - žmogaus antraštės eilutė galioja, nors žinomų pavadinimų mažiau kaip du (kitaip lapas būtų praleistas)
+    stulpNuo({}); svarus();
+    W.handleFile(failas([["Sąrašas"], ["Daiktas", "Pastaba X"], ["Popierius", "a"]], "L2"));
+    tiesa(await laukTol(() => st().querySelector("select[data-lapas]")), "langas neatsivėrė");
+    lygu(st().querySelector("select[data-lapas]").value, "1", "spėta antraštės eilutė");
+    nustatyk("daiktas", "objektas"); testi();
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 1), "vieno lauko lapas neįkeltas: " + txt(st().textContent).slice(0, 300));
+    lygu(W.eval("DATA.procurements[0].objektas"), "Popierius", "objektas");
+  });
+
+  await testas("Tas pats laukas keliems stulpeliams - įspėjimas; stulpelio pavadinimas ir pavyzdžiai iš failo - tekstas, ne HTML; „Pamiršti įsimintus susiejimus“", async () => {
+    stulpNuo({ "senas stulpelis": "verte" }); svarus(); window.__stx = 0;
+    const H = '<img src=x onerror="parent.__stx=1">';
+    W.handleFile(failas([["Pirkimo poreikio Nr.", "Pirkimo objektas", H, "Trumpas aprašas"], ["X-1", "Kėdės", '<b onmouseover="parent.__stx=2">x</b>', "Biuro kėdės"]]));
+    tiesa(await laukTol(() => st().querySelector("select[data-stulp]")), "langas neatsivėrė");
+    await lauk(150);
+    lygu([st().querySelectorAll("img, b").length, window.__stx, txt(st().textContent).includes(H)], [0, 0, true], "ekranavimas");
+    nustatyk(W.stulpRaktas("Trumpas aprašas"), "objektas");
+    tiesa(/Laukas „Pirkimo objektas \(pavadinimas\)“ pasirinktas keliems stulpeliams \(„Pirkimo objektas“, „Trumpas aprašas“\): eilutėje įkeliama paskutinio netuščio stulpelio reikšmė/.test(txt(D.getElementById("stulpIspejimai").textContent)), "įspėjimas: " + D.getElementById("stulpIspejimai").textContent);
+    const pm = st().querySelector('[data-veiksmas="stulpPamirsti"]');
+    tiesa(pm && /\(1\)/.test(pm.textContent), "„Pamiršti“ mygtukas: " + (pm && pm.textContent));
+    pm.click();
+    lygu([W.eval("STULP.susiejimai"), JSON.parse(W.localStorage.getItem("gprocure.planas.stulpeliai")).susiejimai, /pamiršti/.test(D.getElementById("stulpIspejimai").textContent)], [{}, {}, true], "pamiršta");
+    st().querySelector('[data-veiksmas="importuotiAtsaukti"]').click();
+    tiesa(/Importas atšauktas/.test(st().textContent) && W.eval("DATA.procurements.length") === 0, "atšaukta");
+    delete window.__stx;
+  });
+
+  await testas("Įsiminti susiejimai - nepatikimi duomenys (tik žinomi laukai, be prototipo raktų); sugadintas įrašas neperrašomas - susiejimas galioja šiam importui, žurnale pasakyta", async () => {
+    lygu(W.stulpForma({ susiejimai: { a: "verte", b: "nera-tokio", c: "", constructor: "objektas", d: 5, demo: "demo", e: "demo" } }), { schema: 1, susiejimai: { a: "verte", c: "" } }, "forma");
+    lygu(W.stulpForma(null), { schema: 1, susiejimai: {} }, "be duomenų");
+    W.localStorage.setItem("gprocure.planas.stulpeliai", "{sugadinta");
+    W.eval("stulpSkaityk()");
+    lygu(W.eval("STULP_SKAITYMAS"), "sugadinta", "skaitymas");
+    svarus(); W.handleFile(failas(B, "Lapas1"));
+    tiesa(await laukTol(() => st().querySelector("select[data-lapas]")), "langas neatsivėrė");
+    nustatyk("kaina", "verte"); testi();
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 2), "neįkelta");
+    lygu([W.localStorage.getItem("gprocure.planas.stulpeliai"), /įsiminti nepavyko - galioja tik šiam importui/.test(txt(st().textContent))], ["{sugadinta", true], "neperrašyta ir pasakyta");
+    W.localStorage.removeItem("gprocure.planas.stulpeliai"); stulpNuo({}); svarus();
+  });
+}
+
 (async function(){
   try {
     await modulis();
@@ -2030,6 +2155,8 @@ async function testaiTestuotojai1129(){
     await testaiUniversalus1129();
     await modulis();
     await testaiTestuotojai1129();
+    await modulis();
+    await testaiStulpeliai1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

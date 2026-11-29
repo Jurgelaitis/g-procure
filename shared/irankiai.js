@@ -52,13 +52,13 @@
       sumLt: "Metinio pirkimų plano analizė: pirkimų sąrašas su pastabomis, vertės ribos pagal to paties tipo pirkimų grupes, terminai ir centralizavimo galimybės.",
       sumEn: "Annual procurement plan analysis: a procurement list with remarks, value thresholds by groups of same-type procurements, timelines and centralisation opportunities.",
       galiLt: [
-        "Planą įkelia iš Excel ar CSV ir prie kiekvieno pirkimo parodo, ką pataisyti",
+        "Planą įkelia iš Excel ar CSV (neatpažintus stulpelius susiejate patys, pasirinkimas įsimenamas) ir prie kiekvieno pirkimo parodo, ką pataisyti",
         "To paties tipo pirkimus grupuoja pagal VPT vertės skaičiavimo metodiką ir tikrina, ar pirkimo būdas tinka visos grupės vertei",
         "Neplaninis pirkimas: kurie pirkimo būdai galimi, pridėjus jį prie jau suplanuotų",
         "Terminai ir komandos krūvis pagal standartines pirkimų trukmes"
       ],
       galiEn: [
-        "Imports the plan from Excel or CSV and shows what to fix for each procurement",
+        "Imports the plan from Excel or CSV (you map unrecognised columns yourself, the choice is remembered) and shows what to fix for each procurement",
         "Groups same-type procurements under the VPT value calculation methodology and checks whether the procedure fits the value of the whole group",
         "Unplanned procurement: which procedures are possible once it is added to those already planned",
         "Timelines and team workload based on standard procurement durations"

@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cja8XwfKlAzz4EAy2U4ZAqYLlJhiZ59NZZyYHd0W33Y=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-k6Zz3GSig/Zj6maEtTxqfrMOcakCksyRZWJirBTl5w0=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -56,6 +56,21 @@ button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
 .ij-org{border-style:solid;color:var(--color-emerald-strong);margin-left:auto}
 .pradzia-btn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .imp-pal{margin:6px 0 0 18px;padding:0}
+/* Stulpelių susiejimas (2026-11-29) */
+.stulp-wrap{overflow-x:auto;margin:8px 0;max-width:100%}
+.stulp-lent{min-width:0;width:100%;border-collapse:collapse;font-size:13px}
+.stulp-lent th,.stulp-lent td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--color-graphite-15);overflow-wrap:anywhere}
+.stulp-lent thead th{font-size:12px;color:var(--color-graphite-50-strong);font-weight:600}
+.stulp-lent tbody th{font-weight:600;min-width:120px}
+.stulp-lent select{max-width:100%;min-width:0;width:100%}
+.stulp-pvz{color:var(--color-graphite-50-strong);min-width:110px}
+.stulp-b{font-size:12px;color:var(--color-graphite-50-strong);margin-top:3px}
+.stulp-b--nauja{color:var(--color-warning-strong);font-weight:600}
+.stulp-b--isiminta{color:var(--color-green-strong)}
+.stulp-lent tr.stulp-nauja{background:var(--color-graphite-5)}
+.stulp-antr{margin:6px 0 10px}.stulp-antr label{display:block;font-size:13px;font-weight:600;margin-bottom:3px}.stulp-antr select{max-width:100%}
+.stulp-isp{font-size:13px;margin-top:6px;color:var(--color-warning-strong)}
+.stulp-kl{font-size:13px;margin-top:6px;color:var(--color-error-strong);font-weight:600}
 .eksp-apimtis{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:var(--color-graphite-5);font-size:13px}.imp-pal li{margin:2px 0}
 .org-sar{list-style:none;margin:6px 0 0;padding:0}
 .org-sar li{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--color-graphite-15);flex-wrap:wrap}
@@ -677,6 +692,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
     <div class="hint" style="margin-top:12px">
       💡 Eilutėms be organizacijos priskiriama lauke „Organizacija eilutėms, kuriose ji nenurodyta“ pasirinkta organizacija, o kai jos nėra, - organizacija lieka nenustatyta
       (nežinoma, ar taikomas PĮ ar VPĮ) ir ją reikia pasirinkti sąraše. Neatpažinta organizacija (pvz., „LG“) lieka nenustatyta - importo peržiūra jas išvardija; organizacijų sąrašą galima papildyti mygtuku „Organizacijos“.
+      Kai faile yra stulpelių su duomenimis, kurių pavadinimai neatpažinti, prieš įkeliant paklausiama, į kurį plano lauką juos įkelti; pasirinkimas įsimenamas šioje naršyklėje.
     </div>
   </details>
 </div></div>
@@ -1058,6 +1074,7 @@ function save(){
 }
 function load(){
   orgSkaityk();
+  stulpSkaityk();
   loadPlana();
   perkraukImones();
   // BVPŽ žodynas - tik kai plane yra kodų (kitaip ~790 KB neįkeliama); įkėlus - kodai papildomi ir pastabos perpiešiamos
@@ -1516,7 +1533,56 @@ for(const [k,v] of Object.entries(FIELD_MAP)){
 
 /* Antraštė - ir su žvaigždute ar dvitaškiu („Pirkimo pavadinimas *“), o nežinoma - pagal žodžius: vertė tik „be PVM“ (vertė su PVM
    neimama - plane sumos be PVM), BVPŽ ar CPV kodas, ketvirtis (be „iki“), pirkimo pavadinimas, organizacija. */
+/* Stulpelių susiejimas ranka (2026-11-29, naudotojo pasirinktas kitas žingsnis po universalaus plano): kitų organizacijų planų stulpeliai
+   vadinami įvairiai, o neatpažinto stulpelio duomenys iki tol tyliai neįkeliami (tik žurnale). Dabar, kai faile yra neatpažintų stulpelių su
+   duomenimis ar nerastas pirkimo objekto stulpelis, importas sustoja ir paklausia, į kurį plano lauką juos įkelti. Pasirinkimas (ir
+   „neimportuoti“) įsimenamas šioje naršyklėje pagal stulpelio pavadinimą (STULP_KEY), todėl to paties formato failas kitą kartą įkeliamas
+   be klausimų. Kai neatpažintas joks lapas - tas pats langas su antraštės eilutės pasirinkimu. Automatinį atpažinimą galima pakeisti
+   mygtuku „Stulpelių susiejimas“ palyginimo ar rezultato lange. Eilės numeris ir vertė su PVM - žinomai neimportuojami (be klausimo). */
+const STULP_KEY = "gprocure.planas.stulpeliai";
+const STULP_RIBA = 500;
+const STULP_LEIDZIAMI = new Set(Object.values(FIELD_MAP).filter(k => k !== "demo"));
+let STULP = { schema: 1, susiejimai: {} }, STULP_SKAITYMAS = "nera";
+function stulpRaktas(h){ return normField(h).replace(/\*/g, " ").replace(/\s+/g, " ").replace(/[\s:.,;]+$/, "").trim(); }
+function stulpForma(v){
+  const s = {};
+  const x = v && v.susiejimai && typeof v.susiejimai === "object" && !Array.isArray(v.susiejimai) ? v.susiejimai : {};
+  Object.keys(x).filter(k => k && k.length <= 200 && !/^(__proto__|constructor|prototype)$/.test(k)).slice(-STULP_RIBA)
+    .forEach(k => { if(x[k] === "" || STULP_LEIDZIAMI.has(x[k])) s[k] = x[k]; });
+  return { schema: 1, susiejimai: s };
+}
+function stulpSkaityk(){
+  const r = GP_SAUGYKLA.skaityk(STULP_KEY, { tikrink: v => (v && typeof v === "object" && v.susiejimai && typeof v.susiejimai === "object") || "netinkama stulpelių susiejimo sandara" });
+  STULP_SKAITYMAS = r.busena;
+  if(r.busena === "yra") STULP = stulpForma(r.reiksme);
+}
+function stulpIrasyk(){
+  if(STULP_SKAITYMAS === "sugadinta" || STULP_SKAITYMAS === "neprieinama") return { ok: false, kodas: "neperskaityta" };
+  const r = GP_SAUGYKLA.rasyk(STULP_KEY, STULP);
+  if(r.ok) STULP_SKAITYMAS = "yra";
+  return r;
+}
+function vartotojoLaukas(h){
+  const k = stulpRaktas(h);
+  return k && Object.prototype.hasOwnProperty.call(STULP.susiejimai, k) ? STULP.susiejimai[k] : undefined;
+}
+const NEIMPORTUOJAMI = [
+  [/^(eil|eiles) ?(nr|numeris)( ?p ?k)?$|^nr ?p ?k$|^eil$/, "eilės numeris faile"],
+  [/su pvm/, "vertė su PVM - plane sumos be PVM"],
+  [/^pvm( suma)?( eur)?$/, "PVM suma - plane sumos be PVM"]
+];
+function neimportuojamaPriezastis(h){
+  const n = stulpRaktas(h).replace(/[.()]/g, " ").replace(/\s+/g, " ").trim();
+  const r = NEIMPORTUOJAMI.find(([re]) => re.test(n));
+  return r ? r[1] : "";
+}
+/* Stulpelio laukas: pirma naudotojo susiejimas (ir „neimportuoti“), tada automatinis atpažinimas pagal pavadinimą */
 function lookupField(header){
+  const u = vartotojoLaukas(header);
+  if(u !== undefined) return u || null;
+  return automatinisLaukas(header);
+}
+function automatinisLaukas(header){
   const direct = FIELD_MAP[header];
   if(direct) return direct;
   const n0 = normField(header);
@@ -1572,19 +1638,10 @@ function handleFile(f){
       const kod = csv ? csvTekstas(ev.target.result) : null;
       const wb = csv ? XLSX.read(kod.tekstas, {type:"string", raw:true}) : XLSX.read(ev.target.result, {type:"array", cellDates:true, raw:true});
       const R = skaitykPlanoFaila(wb, f, kod);
-      // BVPŽ kodai be kontrolinio skaitmens papildomi iš žodyno (įkeliamas tik dabar); be žodyno - lieka kaip faile
-      ikelkBvpzZodyna().then(() => {
-        try {
-          R.irasai.forEach(normalizuokIrasa);
-          if(!DATA.procurements.length) return baikImporta(R, R.irasai, []);
-          const pal = palyginkSuPlanu(R.irasai);
-          IMPORTO_LAUKIA = { R, pal };
-          rodykPalyginima(R, pal);
-        } catch(err){
-          status.innerHTML = `<div class="alert error"><span class="alert-icon">❌</span><div class="alert-body"><div class="alert-title">Klaida apdorojant failą</div>${escapeHtml(err.message)}</div></div>`;
-          console.error(err);
-        }
-      });
+      IMPORTO_FAILAS = { wb, f, kod, antrastes: {} }; SUSIEJIMAS = null;
+      // neatpažinti stulpeliai su duomenimis ar nerastas pirkimo objektas - pirma susiejimas (2026-11-29)
+      if(reikiaSusieti(R)) return rodykSusiejima(R);
+      toliauImportuok(R);
     } catch(err){
       status.innerHTML = `<div class="alert error"><span class="alert-icon">❌</span><div class="alert-body"><div class="alert-title">Klaida apdorojant failą</div>${escapeHtml(err.message)}</div></div>`;
       console.error(err);
@@ -1592,8 +1649,29 @@ function handleFile(f){
   };
   reader.readAsArrayBuffer(f);
 }
-/* Failo eilutės -> įrašai (dar neįrašomi). Kiekviena eilutė su duomenimis apskaitoma: įrašas arba praleista su priežastimi. */
-function skaitykPlanoFaila(wb, f, kod){
+function stulpMygtukas(){ return IMPORTO_FAILAS ? `<button class="btn ghost sm" data-veiksmas="stulpeliaiPerziureti">Stulpelių susiejimas</button>` : ""; }
+function toliauImportuok(R){
+  const status = document.getElementById("importStatus");
+  // BVPŽ kodai be kontrolinio skaitmens papildomi iš žodyno (įkeliamas tik dabar); be žodyno - lieka kaip faile
+  ikelkBvpzZodyna().then(() => {
+    try {
+      R.irasai.forEach(normalizuokIrasa);
+      if(!DATA.procurements.length) return baikImporta(R, R.irasai, []);
+      const pal = palyginkSuPlanu(R.irasai);
+      IMPORTO_LAUKIA = { R, pal };
+      rodykPalyginima(R, pal);
+    } catch(err){
+      status.innerHTML = `<div class="alert error"><span class="alert-icon">❌</span><div class="alert-body"><div class="alert-title">Klaida apdorojant failą</div>${escapeHtml(err.message)}</div></div>`;
+      console.error(err);
+    }
+  });
+}
+/* Failo eilutės -> įrašai (dar neįrašomi). Kiekviena eilutė su duomenimis apskaitoma: įrašas arba praleista su priežastimi.
+   opts.antrastes - lapo antraštės eilutė, kurią pasirinko naudotojas (susiejimo lange; tada žinomų pavadinimų skaičius nesvarbus).
+   Grąžina ir lapus (lapai - atpažinti, kandidatai - neatpažinti) susiejimo langui. */
+function skaitykPlanoFaila(wb, f, kod, opts){
+  const antrastes = (opts && opts.antrastes) || {};
+  const lapai = [], kandidatai = [];
   const defaultCompany = importoImone();
   const log = [], irasai = [], praleista = [], pst = new Map();
   log.push(`📂 Failas: ${f.name}`);
@@ -1613,11 +1691,18 @@ function skaitykPlanoFaila(wb, f, kod){
       const matches = row.filter(c => lookupField(String(c||"").trim())).length;
       if(matches > bestMatches){ bestMatches = matches; headerRowIdx = i; }
     }
-    if(bestMatches < 2){ log.push(`  ⏭ "${sn}": antraštės nerasta (rasta ${bestMatches} žinomų laukų - gali būti instrukcijų/katalogų lapas)`); return; }
+    const priverstine = Object.prototype.hasOwnProperty.call(antrastes, sn) && antrastes[sn] >= 0 && antrastes[sn] < aoa.length;
+    if(priverstine) headerRowIdx = antrastes[sn];
+    else if(bestMatches < 2){
+      log.push(`  ⏭ "${sn}": antraštės nerasta (rasta ${bestMatches} žinomų laukų - gali būti instrukcijų/katalogų lapas)`);
+      const k = spekAntraste(aoa); if(k >= 0) kandidatai.push({ sn, aoa, headerRowIdx: k });
+      return;
+    }
     const headers = aoa[headerRowIdx].map(h => String(h||"").trim());
     if((headers.includes("Lygis") && headers.includes("Aprašymas")) || headers.includes("Pirkimų skaičius")){
       log.push(`  ⏭ "${sn}": G-Procure eksporto suvestinė ar validacija - ne pirkimų sąrašas`); return;
     }
+    lapai.push({ sn, aoa, headerRowIdx });
     const mappedHeaders = headers.map(h => ({raw:h, key:lookupField(h)}));
     const matchedCount = mappedHeaders.filter(m=>m.key).length;
     log.push(`  ✓ "${sn}": antraštės eilutėje ${headerRowIdx+1} - atpažinta ${matchedCount}/${headers.filter(Boolean).length} laukų: ${mappedHeaders.filter(m => m.key).map(m => m.raw + " → " + m.key).join("; ")}`);
@@ -1668,8 +1753,187 @@ function skaitykPlanoFaila(wb, f, kod){
     }
     log.push(`     → pirkimų eilučių: ${sheetImported}, praleista: ${sheetSkipped}`);
   });
-  return { log, irasai, praleista, pst, defaultCompany };
+  return { log, irasai, praleista, pst, defaultCompany, lapai, kandidatai };
 }
+/* ---- Stulpelių susiejimo langas (importo lange, #importStatus) ---- */
+let IMPORTO_FAILAS = null;      // paskutinis perskaitytas failas - susiejimui pakeisti be pakartotinio įkėlimo
+let SUSIEJIMAS = null;          // atverto susiejimo būsena
+const STULP_PAGRINDINIAI = ["objektas", "verte", "nr", "imone", "istatymas", "rusis", "budas", "bvpz", "bvpzExtra", "ketvirtis", "sutarciesData", "pirkimoData", "inicData", "trukme", "iniciatorius", "padalinys", "pastabos"];
+function stulpLaukoPav(k){
+  if(k === "imone") return orgStulpelis();
+  if(k === "verte") return "Vertė be PVM";
+  if(k === "objektas") return "Pirkimo objektas (pavadinimas)";
+  const e = EKSPORTO_LAUKAI.find(x => x[1] === k);
+  return e ? e[0] : k;
+}
+/* Antraštės eilutės stulpeliai: pavadinimas, laukas ir iš kur jis, pavyzdžiai, kiek eilučių su duomenimis */
+function stulpeliuInfo(aoa, hi){
+  const headers = (aoa[hi] || []).map(h => String(h == null ? "" : h).trim());
+  return headers.map((raw, j) => {
+    if(!raw) return null;
+    const u = vartotojoLaukas(raw), a = automatinisLaukas(raw), ne = neimportuojamaPriezastis(raw);
+    const key = u !== undefined ? (u || null) : a;
+    const saltinis = u !== undefined ? "vartotojo" : a ? "auto" : ne ? "neimportuojama" : null;
+    const pavyzdziai = []; let duomenu = 0;
+    for(let i = hi + 1; i < aoa.length; i++){
+      const s = String(aoa[i] && aoa[i][j] != null ? aoa[i][j] : "").trim();
+      if(!s) continue;
+      duomenu++;
+      if(pavyzdziai.length < 2 && !pavyzdziai.includes(s)) pavyzdziai.push(s.length > 60 ? s.slice(0, 58) + "…" : s);
+    }
+    return { j, raw, raktas: stulpRaktas(raw), key, auto: a, saltinis, priezastis: ne, siuloma: saltinis === null ? stulpSiulymas(raw) : "", pavyzdziai, duomenu };
+  }).filter(Boolean);
+}
+/* Pasiūlymas neatpažintam stulpeliui - tik kai pavadinimas vienareikšmis; rodomas „siūloma - patikrinkite“, įsimenamas tik paspaudus
+   „Tęsti importą“. Suma siūloma tik su „be PVM“ (plane sumos be PVM), padalinys - ne vykdantis pirkimą. */
+const STULP_SIULYMAI = [
+  [/^(pirkimo )?(poreikis|poreikio pavadinimas|pirkimas|pirkimo aprasymas|aprasymas|objekto pavadinimas|prekes paslaugos darbai)$/, "objektas"],
+  [/(lesos|lesu|biudzet|kaina|suma|verte).*be pvm|be pvm.*(lesos|lesu|biudzet|kaina|suma|verte)/, "verte"],
+  [/^(atsakingas |iniciatoriaus |poreikio )?(skyrius|padalinys|departamentas)$/, "padalinys"],
+  [/^(atsakingas asmuo|atsakingas darbuotojas|kontaktinis asmuo|poreikio teikejas)$/, "iniciatorius"],
+  [/^(komentar(as|ai)|pastaba|pastabos|papildoma informacija)$/, "pastabos"],
+  [/^(pirkimo budas|budas|procedura|pirkimo procedura)$/, "budas"],
+  [/^(objekto tipas|tipas|pirkimo tipas)$/, "rusis"]
+];
+function stulpSiulymas(raw){
+  const n = stulpRaktas(raw).replace(/[.()]/g, " ").replace(/\s+/g, " ").trim();
+  if(/su pvm/.test(n)) return "";
+  const r = STULP_SIULYMAI.find(([re]) => re.test(n));
+  return r ? r[1] : "";
+}
+/* Kandidatė antraštės eilutė lapui be žinomų pavadinimų: daugiausia tekstinių langelių pirmose 15 eilučių (bent 2) */
+function spekAntraste(aoa){
+  let geriausia = -1, n0 = 1;
+  for(let i = 0; i < Math.min(aoa.length - 1, 15); i++){
+    const n = (aoa[i] || []).filter(c => { const s = String(c == null ? "" : c).trim(); return s && !/^[\d\s.,%€()-]+$/.test(s); }).length;
+    if(n > n0){ n0 = n; geriausia = i; }
+  }
+  return geriausia;
+}
+// Susiejimo eilutės - po vieną kiekvienam skirtingam stulpelio pavadinimui (keli lapai tais pačiais pavadinimais - viena eilutė)
+function susiejimoEilutes(lapai){
+  const m = new Map();
+  lapai.forEach(l => stulpeliuInfo(l.aoa, l.headerRowIdx).forEach(s => {
+    const e = m.get(s.raktas);
+    if(e){ e.duomenu += s.duomenu; if(!e.lapai.includes(l.sn)) e.lapai.push(l.sn); s.pavyzdziai.forEach(p => { if(e.pavyzdziai.length < 2 && !e.pavyzdziai.includes(p)) e.pavyzdziai.push(p); }); }
+    else m.set(s.raktas, Object.assign({}, s, { lapai: [l.sn] }));
+  }));
+  return [...m.values()];
+}
+function reikiaSusieti(R){
+  if(!R.lapai.length) return R.kandidatai.length > 0;
+  const E = susiejimoEilutes(R.lapai);
+  return !E.some(e => e.key === "objektas") || E.some(e => e.saltinis === null && e.duomenu > 0);
+}
+function stulpPasirinkimai(dabar){
+  const opt = k => `<option value="${k}"${k === dabar ? " selected" : ""}>${escapeHtml(stulpLaukoPav(k))}</option>`;
+  const kiti = EKSPORTO_LAUKAI.map(x => x[1]).filter(k => STULP_LEIDZIAMI.has(k) && !STULP_PAGRINDINIAI.includes(k));
+  return `<option value=""${dabar ? "" : " selected"}>- neimportuoti -</option><optgroup label="Pagrindiniai laukai">${STULP_PAGRINDINIAI.map(opt).join("")}</optgroup><optgroup label="Kiti laukai">${kiti.map(opt).join("")}</optgroup>`;
+}
+const STULP_BUSENOS = {
+  auto: ["", "atpažinta pagal pavadinimą"], vartotojo: ["stulp-b--isiminta", "įsiminta šioje naršyklėje"],
+  neimportuojama: ["", "neimportuojama"], null: ["stulp-b--nauja", "neatpažinta"]
+};
+function rodykSusiejima(R, rezimas){
+  IMPORTO_LAUKIA = null;
+  const beAntrasciu = !R.lapai.length, lapai = beAntrasciu ? R.kandidatai : R.lapai;
+  const E = susiejimoEilutes(lapai);
+  const beObjekto = !E.some(e => e.key === "objektas");
+  SUSIEJIMAS = { R, lapai, beAntrasciu, beObjekto, pasirinkta: (SUSIEJIMAS && SUSIEJIMAS.R === R && SUSIEJIMAS.pasirinkta) || {},
+    rezimas: rezimas || (beAntrasciu || beObjekto ? "visi" : "nauji") };
+  pieskSusiejima();
+  const pirmas = document.querySelector("#importStatus .stulp-nauja select, #importStatus select[data-stulp]");
+  (pirmas || document.getElementById("stulpPav")).focus();
+}
+function pieskSusiejima(){
+  const S = SUSIEJIMAS, status = document.getElementById("importStatus");
+  const E = susiejimoEilutes(S.lapai);
+  const nauji = E.filter(e => e.saltinis === null && e.duomenu > 0);
+  const rodomi = S.rezimas === "visi" ? E : nauji;
+  const reiksme = e => Object.prototype.hasOwnProperty.call(S.pasirinkta, e.raktas) ? S.pasirinkta[e.raktas] : (e.key || e.siuloma || "");
+  const antrSel = S.beAntrasciu ? S.lapai.map(l => {
+    const opts = [];
+    for(let i = 0; i < Math.min(l.aoa.length - 1, 15); i++){
+      const t = (l.aoa[i] || []).map(c => String(c == null ? "" : c).trim()).filter(Boolean).join(" | ");
+      opts.push(`<option value="${i}"${i === l.headerRowIdx ? " selected" : ""}>${i + 1} eil.${t ? ": " + escapeHtml(t.length > 70 ? t.slice(0, 68) + "…" : t) : " (tuščia)"}</option>`);
+    }
+    return `<div class="stulp-antr"><label for="stulpAntr-${escapeHtml(l.sn)}">Lapas „${escapeHtml(l.sn)}“ - antraštės eilutė</label><select id="stulpAntr-${escapeHtml(l.sn)}" data-lapas="${escapeHtml(l.sn)}" data-veiksmas-change="stulpAntraste">${opts.join("")}</select></div>`;
+  }).join("") : "";
+  const ivadas = S.beAntrasciu
+    ? "Faile nerasta žinomų stulpelių pavadinimų. Pasirinkite antraštės eilutę ir nurodykite, kuriame stulpelyje yra pirkimo objektas, vertė ir kiti duomenys."
+    : S.beObjekto
+      ? "Faile nerastas pirkimo objekto (pavadinimo) stulpelis - be jo eilutės neįkeliamos. Nurodykite, kuriame stulpelyje jis yra."
+      : `Faile yra ${nauji.length === 1 ? "stulpelis" : "stulpelių"} su duomenimis, ${nauji.length === 1 ? "kurio pavadinimas neatpažintas" : "kurių pavadinimai neatpažinti"}: pasirinkite, į kurį plano lauką ${nauji.length === 1 ? "jį" : "juos"} įkelti, arba palikite „- neimportuoti -“.`;
+  const eil = rodomi.map(e => {
+    const siul = e.siuloma && !Object.prototype.hasOwnProperty.call(S.pasirinkta, e.raktas);
+    const [kl, b] = siul ? ["stulp-b--nauja", "neatpažinta - siūloma pagal pavadinimą, patikrinkite"] : STULP_BUSENOS[e.saltinis];
+    const busena = b + (e.priezastis && !e.key ? ` (${e.priezastis})` : "") + (e.duomenu ? "" : " - stulpelis tuščias");
+    return `<tr class="${e.saltinis === null && e.duomenu ? "stulp-nauja" : ""}"><th scope="row">${escapeHtml(e.raw)}${S.lapai.length > 1 ? `<div class="muted">${escapeHtml(e.lapai.join(", "))}</div>` : ""}</th>
+      <td class="stulp-pvz">${e.pavyzdziai.length ? e.pavyzdziai.map(p => `<div>${escapeHtml(p)}</div>`).join("") : `<span class="muted">-</span>`}</td>
+      <td><select data-stulp="${escapeHtml(e.raktas)}" data-veiksmas-change="stulpKeistas" aria-label="${escapeHtml("Plano laukas stulpeliui „" + e.raw + "“")}">${stulpPasirinkimai(reiksme(e))}</select>
+      <div class="stulp-b ${kl}">${escapeHtml(busena)}</div></td></tr>`;
+  }).join("");
+  const isimintu = Object.keys(STULP.susiejimai).length;
+  const kiti = E.length - rodomi.length;
+  status.innerHTML = `<div class="alert warn"><span class="alert-icon">⇄</span><div class="alert-body">
+    <div class="alert-title" id="stulpPav" tabindex="-1">Stulpelių susiejimas</div>
+    <p style="margin:4px 0 8px">${escapeHtml(ivadas)} Pasirinkimas įsimenamas šioje naršyklėje: kitą kartą tokiais pavadinimais pavadinti stulpeliai bus atpažinti patys.</p>
+    ${antrSel}
+    ${rodomi.length ? `<div class="stulp-wrap"><table class="stulp-lent"><thead><tr><th scope="col">Stulpelis faile</th><th scope="col">Pavyzdžiai</th><th scope="col">Plano laukas</th></tr></thead><tbody>${eil}</tbody></table></div>` : `<p class="muted">Šioje eilutėje stulpelių pavadinimų nėra - pasirinkite kitą antraštės eilutę.</p>`}
+    <div id="stulpIspejimai" role="status"></div>
+    <div id="stulpKlaida" role="alert"></div>
+    <div class="pradzia-btn">
+      <button class="btn" data-veiksmas="stulpTesti">Tęsti importą</button>
+      ${S.rezimas === "nauji" && kiti ? `<button class="btn secondary" data-veiksmas="stulpVisi">Rodyti visus stulpelius (${E.length})</button>` : ""}
+      ${S.rezimas === "visi" && !S.beAntrasciu && !S.beObjekto && nauji.length && nauji.length < E.length ? `<button class="btn secondary" data-veiksmas="stulpNauji">Rodyti tik neatpažintus (${nauji.length})</button>` : ""}
+      <button class="btn ghost" data-veiksmas="importuotiAtsaukti">Atšaukti</button>
+      ${isimintu ? `<button class="btn ghost sm" data-veiksmas="stulpPamirsti">Pamiršti įsimintus susiejimus (${isimintu})</button>` : ""}
+    </div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--color-emerald-strong);font-weight:600">Importo žurnalas ▾</summary><div class="debug-log">${escapeHtml(S.R.log.join("\n"))}</div></details>
+  </div></div>`;
+  stulpIspejimai();
+}
+function stulpGalutinis(E){
+  const S = SUSIEJIMAS;
+  return E.map(e => ({ e, laukas: Object.prototype.hasOwnProperty.call(S.pasirinkta, e.raktas) ? S.pasirinkta[e.raktas] : (e.key || e.siuloma || "") }));
+}
+// Tas pats laukas keliems stulpeliams - įspėjimas (ne kliūtis): eilutėje įkeliama paskutinio netuščio (ketvirtis - pirmo) reikšmė
+function stulpIspejimai(){
+  const el = document.getElementById("stulpIspejimai"); if(!el || !SUSIEJIMAS) return;
+  const pagal = {};
+  stulpGalutinis(susiejimoEilutes(SUSIEJIMAS.lapai)).forEach(({ e, laukas }) => { if(laukas) (pagal[laukas] = pagal[laukas] || []).push(e.raw); });
+  const dv = Object.entries(pagal).filter(([, a]) => a.length > 1);
+  el.innerHTML = dv.length ? `<div class="stulp-isp">${dv.map(([k, a]) => `Laukas „${escapeHtml(stulpLaukoPav(k))}“ pasirinktas keliems stulpeliams (${a.map(x => "„" + escapeHtml(x) + "“").join(", ")}): eilutėje įkeliama ${k === "ketvirtis" ? "pirmo" : "paskutinio"} netuščio stulpelio reikšmė.`).join("<br>")}</div>` : "";
+}
+function stulpTesti(){
+  const S = SUSIEJIMAS, F = IMPORTO_FAILAS; if(!S || !F) return;
+  const G = stulpGalutinis(susiejimoEilutes(S.lapai));
+  const kl = document.getElementById("stulpKlaida");
+  if(!G.some(g => g.laukas === "objektas")){
+    kl.innerHTML = `<div class="stulp-kl">Pasirinkite stulpelį, kuriame yra pirkimo objektas (pavadinimas): be jo eilutės neįkeliamos.</div>`;
+    const s = document.querySelector("#importStatus select[data-stulp]"); if(s) s.focus();
+    return;
+  }
+  // Įsimenama: kas skiriasi nuo automatinio atpažinimo, ir neatpažinti stulpeliai (ir „neimportuoti“ - kad kitą kartą nebūtų klausiama)
+  const keista = [];
+  G.forEach(({ e, laukas }) => {
+    if(!Object.prototype.hasOwnProperty.call(S.pasirinkta, e.raktas) && (e.saltinis !== null || !e.duomenu)) return;
+    const numatyta = e.auto || "";
+    if(laukas !== numatyta || (!e.auto && !e.priezastis)){ delete STULP.susiejimai[e.raktas]; STULP.susiejimai[e.raktas] = laukas; }
+    else delete STULP.susiejimai[e.raktas];
+    if(laukas !== (e.key || "")) keista.push(`${e.raw} → ${laukas ? stulpLaukoPav(laukas) : "neimportuoti"}`);
+  });
+  const raktai = Object.keys(STULP.susiejimai);
+  raktai.slice(0, Math.max(0, raktai.length - STULP_RIBA)).forEach(k => delete STULP.susiejimai[k]);
+  const r = stulpIrasyk();
+  const antrastes = S.beAntrasciu ? Object.fromEntries(S.lapai.map(l => [l.sn, l.headerRowIdx])) : (F.antrastes || {});
+  F.antrastes = antrastes;
+  SUSIEJIMAS = null;
+  const R = skaitykPlanoFaila(F.wb, F.f, F.kod, { antrastes });
+  R.log.push(`⇄ Stulpelių susiejimas: ${keista.length ? keista.join("; ") : "pakeitimų nėra"}${r.ok ? "" : " (įsiminti nepavyko - galioja tik šiam importui: " + GP_SAUGYKLA.pranesimas(r, "Stulpelių susiejimas") + ")"}`);
+  toliauImportuok(R);
+}
+
 /* Failo įrašai prieš planą. Tas pats pirkimas: tas pats Nr. ir organizacija, o be Nr. - organizacija, objektas ir sutarties data ar ketvirtis. */
 function importoRaktas(p){
   const im = p.imone || ("?" + normField(p.imoneTekstas || ""));
@@ -1719,12 +1983,12 @@ function rodykPalyginima(R, pal){
   const status = document.getElementById("importStatus");
   const n = pal.nauji.length, m = pal.pakeisti.length, k = pal.sutampa.length, t = pal.nauji.concat(pal.pakeisti.map(x => x.r)).filter(reikiaTaisyti).length;
   if(!n && !m){
-    status.innerHTML = `<div class="alert"><span class="alert-icon">✅</span><div class="alert-body"><div class="alert-title">Planas nepakeistas</div>Visi ${pirkSk(k)} iš failo jau yra plane su tais pačiais duomenimis.${R.praleista.length ? ` Praleista eilučių be pirkimo objekto ar sumų eilučių: ${R.praleista.length}.` : ""}
+    status.innerHTML = `<div class="alert"><span class="alert-icon">✅</span><div class="alert-body"><div class="alert-title">Planas nepakeistas</div>Visi ${pirkSk(k)} iš failo jau yra plane su tais pačiais duomenimis.${R.praleista.length ? ` Praleista eilučių be pirkimo objekto ar sumų eilučių: ${R.praleista.length}.` : ""}${stulpMygtukas() ? `<div class="pradzia-btn">${stulpMygtukas()}</div>` : ""}
       <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--color-emerald-strong);font-weight:600">Importo žurnalas ▾</summary><div class="debug-log">${escapeHtml(R.log.join("\n"))}</div></details></div></div>`;
     return;
   }
   const sar = a => a.slice(0, 5).map(x => escapeHtml(x)).join("; ") + (a.length > 5 ? ` ir dar ${a.length - 5}` : "");
-  const pak = pal.pakeisti.map(x => `${x.r.nr || x.r.objektas}: ${x.laukai.map(l => IMPORTO_LAUKU_PAV[l] || l).join(", ")}`);
+  const pak = pal.pakeisti.map(x => `${x.r.nr || x.r.objektas}: ${x.laukai.map(l => IMPORTO_LAUKU_PAV[l] || stulpLaukoPav(l).toLowerCase()).join(", ")}`);
   const nera = (pal.nera || []).map(p => p.nr ? `${p.nr} ${p.objektas || ""}`.trim() : (p.objektas || ""));
   const pagr = n && m ? `Įkelti naujus (${n}) ir atnaujinti pakeistus (${m})` : n ? `Įkelti naujus (${n})` : `Atnaujinti pakeistus (${m})`;
   status.innerHTML = `<div class="alert warn"><span class="alert-icon">⚖</span><div class="alert-body">
@@ -1741,6 +2005,7 @@ function rodykPalyginima(R, pal){
       <button class="btn" data-veiksmas="importuotiPatvirtinti">${pagr}</button>
       ${m && n ? `<button class="btn secondary" data-veiksmas="importuotiNaujus">Įkelti tik naujus (${n})</button>` : ""}
       <button class="btn ghost" data-veiksmas="importuotiAtsaukti">Atšaukti</button>
+      ${stulpMygtukas()}
     </div>
     <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--color-emerald-strong);font-weight:600">Importo žurnalas ▾</summary><div class="debug-log">${escapeHtml(R.log.join("\n"))}</div></details>
   </div></div>`;
@@ -1790,7 +2055,7 @@ function baikImporta(R, nauji, atnaujinti, sutampa){
     <div class="alert-body">
       <div class="alert-title">${titleMsg}</div>
       ${detailMsg}
-      ${viso > 0 ? `<button class="btn ghost sm" data-veiksmas="importasISarasa" style="margin-top:8px">Atverti pirkimų sąrašą →</button>` : ""}
+      <div class="pradzia-btn">${viso > 0 ? `<button class="btn ghost sm" data-veiksmas="importasISarasa">Atverti pirkimų sąrašą →</button>` : ""}${stulpMygtukas()}</div>
       <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--color-emerald-strong);font-weight:600">Importo žurnalas ▾</summary>
         <div class="debug-log">${escapeHtml(R.log.join("\n"))}</div>
       </details>
@@ -1926,7 +2191,14 @@ GP_IVYKIAI.veiksmai({
   importas: () => atverkImporta(),
   importuotiPatvirtinti: () => patvirtinkImporta(true),
   importuotiNaujus: () => patvirtinkImporta(false),
-  importuotiAtsaukti: () => { IMPORTO_LAUKIA = null; document.getElementById("importStatus").innerHTML = `<div class="alert info"><span class="alert-icon">ℹ</span><div class="alert-body">Importas atšauktas - planas nepakeistas.</div></div>`; },
+  stulpTesti: () => stulpTesti(),
+  stulpKeistas: el => { if(!SUSIEJIMAS) return; SUSIEJIMAS.pasirinkta[el.dataset.stulp] = el.value; stulpIspejimai(); const k = document.getElementById("stulpKlaida"); if(k) k.innerHTML = ""; },
+  stulpAntraste: el => { if(!SUSIEJIMAS) return; const l = SUSIEJIMAS.lapai.find(x => x.sn === el.dataset.lapas); if(l){ l.headerRowIdx = +el.value; pieskSusiejima(); const s = document.getElementById(el.id); if(s) s.focus(); } },
+  stulpVisi: () => { if(SUSIEJIMAS){ SUSIEJIMAS.rezimas = "visi"; pieskSusiejima(); document.getElementById("stulpPav").focus(); } },
+  stulpNauji: () => { if(SUSIEJIMAS){ SUSIEJIMAS.rezimas = "nauji"; pieskSusiejima(); document.getElementById("stulpPav").focus(); } },
+  stulpPamirsti: () => { STULP.susiejimai = {}; const r = stulpIrasyk(); if(SUSIEJIMAS){ pieskSusiejima(); document.getElementById("stulpIspejimai").innerHTML = `<div class="stulp-isp">${r.ok ? "Įsiminti susiejimai pamiršti - stulpeliai atpažįstami tik pagal pavadinimą." : escapeHtml(GP_SAUGYKLA.pranesimas(r, "Stulpelių susiejimas"))}</div>`; document.getElementById("stulpPav").focus(); } },
+  stulpeliaiPerziureti: () => { const F = IMPORTO_FAILAS; if(!F) return; rodykSusiejima(skaitykPlanoFaila(F.wb, F.f, F.kod, { antrastes: F.antrastes }), "visi"); },
+  importuotiAtsaukti: () => { IMPORTO_LAUKIA = null; SUSIEJIMAS = null; document.getElementById("importStatus").innerHTML = `<div class="alert info"><span class="alert-icon">ℹ</span><div class="alert-body">Importas atšauktas - planas nepakeistas.</div></div>`; },
   organizacijos: () => atverkOrganizacijas(),
   orgIsImporto: el => { uzdarykLanga("importLangas"); atverkOrganizacijas({ pavadinimas: el.dataset.pav || "" }); },
   orgRedaguoti: el => { ORG_REDAG = el.dataset.kodas; renderOrgLangas(); document.getElementById("orgPavadinimas").focus(); },
