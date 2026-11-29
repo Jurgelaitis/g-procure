@@ -793,6 +793,9 @@
       bendra: { a: "VVM", p: "2.10" } },
     vvm_nereguliarios: { tikrinta: "2026-11-07", apie: "nereguliaraus pobūdžio sutarties, kurios nenumatoma atnaujinti, pirkimo vertė - tos sutarties vertė; reguliaraus ir nereguliaraus pobūdžio to paties tipo sutarčių vertės skaičiuojamos atskirai",
       bendra: { a: "VVM", p: "13" } },
+    // 2026-11-29 (PP-plan: mišri pirkimo objekto rūšis) - perskaityta e-tar, suvestinė redakcija
+    vvm_misrios: { tikrinta: "2026-11-29", apie: "kai viena pirkimo sutartis sudaroma dėl kelių ne to paties tipo prekių ir (ar) paslaugų, jos vertė - visų jų verčių suma, o skaičiuojant kitų pirkimų vertes ši sutartis laikoma sudaryta dėl to tipo prekių ar paslaugų, kurių vertė didžiausia",
+      bendra: { a: "VVM", p: "17" } },
     vvm_finansiniai_metai: { tikrinta: "2026-11-07", apie: "rengiant planus einamiesiems finansiniams metams vertė įprastai skaičiuojama pagal metodikos 14.1 papunktį - pagal metodikos pavyzdį sumuojamos per finansinius metus numatomų sudaryti to paties tipo sutarčių vertės (nepriklausomai nuo to, ar sutartis bus sudaryta, ar tik pradėtos pirkimo procedūros); galima pasirinkti ir 14.2 papunkčio būdą - 12 mėnesių nuo pirmojo prekių pristatymo ar paslaugų suteikimo",
       bendra: { a: "VVM", p: "15" } },
     vvm_darbai: { tikrinta: "2026-11-07", apie: "darbų pirkimo vertė - visų darbų, kurie kartu savarankiškai atlieka vieną ūkinę ar techninę funkciją, sutarčių verčių suma: pagal vieną statinio projektą ar techninę specifikaciją statiniui, o be projekto - identiškų ar panašių (tos pačios veiklos klasės) to paties statinio darbų",

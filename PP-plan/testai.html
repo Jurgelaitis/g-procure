@@ -175,7 +175,7 @@ async function testaiKelias(){
     tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 3), "įkelta: " + W.eval("DATA.procurements.length"));
     const P = W.eval("DATA.procurements");
     lygu(P.map(p => [p.nr, p.imone, p.verte]), [["27PP-1", "LITGRID", 120000], ["27PP-2", "AMBER", 1500000], ["27PP-4", "EPSO-G", 14900]], "įkelti pirkimai (EU ir JAV sumų formatai; „14.900“ - tūkstančiai)");
-    tiesa(/Sėkmingai importuota/.test(D.getElementById("importStatus").textContent) && /Praleista neužbaigtų: 1/.test(D.getElementById("importStatus").textContent), D.getElementById("importStatus").textContent.slice(0, 200));
+    tiesa(/Sėkmingai importuota/.test(D.getElementById("importStatus").textContent) && /Praleista eilučių be pirkimo objekto ar sumų eilučių: 1/.test(D.getElementById("importStatus").textContent), D.getElementById("importStatus").textContent.slice(0, 200));
   });
 
   await testas("Excel skaitiniai langeliai - tikra reikšmė, ne SheetJS tekstas: 14 999,99 / 1,21 ir „0.000“ formatas nevirsta 1 239 668 595 ir 1 500 125 EUR", async () => {
@@ -672,7 +672,7 @@ async function testaiPatikra1026(){
     const P = await importuok(failas, 2);
     const e1 = P.find(p => p.nr === "E-1"), e2 = P.find(p => p.nr === "E-2");
     lygu([e1.esLesos, e1.natSaugumas, e1.busena, e1.prioritetas, e1.tiekejai, e2.imone, e2.imoneTekstas], ["Taip", "Taip", "Planuojama", "Aukštas", "3", "", "LG"], "grąžinti laukai");
-    tiesa(/Praleista neužbaigtų: 0/.test(D.getElementById("importStatus").textContent) && /G-Procure eksporto suvestinė/.test(D.getElementById("importStatus").textContent), D.getElementById("importStatus").textContent.slice(0, 300));
+    tiesa(/Praleista eilučių be pirkimo objekto ar sumų eilučių: 0/.test(D.getElementById("importStatus").textContent) && /G-Procure eksporto suvestinė/.test(D.getElementById("importStatus").textContent), D.getElementById("importStatus").textContent.slice(0, 300));
   });
 
   await testas("D4: „Perskaičiuoti datas“ klausia prieš perrašant įrašytas datas; atšaukus - nekeičiama", async () => {
@@ -1517,7 +1517,7 @@ async function testaiUniversalus1129(){
     D.querySelector('input[name="orgIstatymas"][value="VPI"]').checked = true; D.getElementById("orgSinonimai").value = "Miesto biblioteka"; D.getElementById("orgJar").value = "190000001";
     D.getElementById("orgForma").requestSubmit();
     const b1 = () => W.eval("DATA.procurements.find(p => p.id === 'b1')");
-    lygu([W.eval("ORG.organizacijos.map(o => [o.kodas, o.istatymas, o.sinonimai])"), b1().imone, /Priskirta 1 pirkimas/.test(D.getElementById("orgBusena").textContent)], [[["ORG-1", "VPI", ["Miesto biblioteka"]]], "ORG-1", true], "išsaugota ir priskirta");
+    lygu([W.eval("ORG.organizacijos.map(o => [o.kodas, o.istatymas, o.sinonimai])"), b1().imone, /priskirta pirkimų, kurių faile įrašytas šis pavadinimas: 1/.test(D.getElementById("orgBusena").textContent)], [[["ORG-1", "VPI", ["Miesto biblioteka"]]], "ORG-1", true], "išsaugota ir priskirta");
     tiesa(JSON.parse(localStorage.getItem("gprocure.planas.organizacijos")).organizacijos.length === 1, "neįrašyta į naršyklę");
     lygu([W.procCategory(b1()), W.imonesKodas("190000001")], ["Supaprastintas", "ORG-1"], "VPĮ ir kodas");
     tiesa(/Miesto viešoji biblioteka/.test(D.getElementById("ijMygtukai").textContent) && D.getElementById("ijPav").textContent === "Organizacijos planas" && /Visos organizacijos/.test(D.getElementById("ijMygtukai").textContent), "juosta");
@@ -1580,7 +1580,7 @@ async function testaiUniversalus1129(){
     lygu([PP.every(p => p.imone === "ORG-1"), Math.round(PP.reduce((a, p) => a + p.verte, 0) * 100), PP.map(p => p.verte > 0), PP.map(p => p.ketvirtis)[0], /^22110000-\d$/.test(PP[0].bvpz), W.pirkimoMetai(PP[0])],
       [true, 2034567, [true, true, false, false, false], "2027 m. I ketv.", true, 2027], "įrašai");
     lygu([PP[3].verteTekstas, PP[4].verteTekstas], ["-500", "0"], "neigiama ir nulis - su pastaba");
-    tiesa(/Praleista neužbaigtų: 1/.test(st) && /Iš viso/.test(st) && /neatpažinti stulpeliai \(neįkeliami\): Eil\. Nr\.; Pirkimo vertė su PVM/.test(st) && /"Taisyklės": antraštės nerasta/.test(st), st.slice(0, 700));
+    tiesa(/Praleista eilučių be pirkimo objekto ar sumų eilučių: 1/.test(st) && /Iš viso/.test(st) && /neatpažinti stulpeliai \(neįkeliami\): Eil\. Nr\.; Pirkimo vertė su PVM/.test(st) && /"Taisyklės": instrukcijų ar pavyzdžių lapas - praleistas/.test(st), st.slice(0, 700));
     // tas pats failas antrą kartą - planas nepakeistas
     W.handleFile(failas(forma("12 345,67")));
     tiesa(await laukTol(() => /Planas nepakeistas/.test(D.getElementById("importStatus").textContent), 15000), "pakartotinis: " + txt(D.getElementById("importStatus").textContent).slice(0, 300));
@@ -1589,7 +1589,7 @@ async function testaiUniversalus1129(){
     W.handleFile(failas(forma("13 000", [["6", "Kompiuteriai", "Prekės", "30213100-6", "4 000", "", org, "2027 m. II ketv."]])));
     tiesa(await laukTol(() => D.querySelector('#importStatus [data-veiksmas="importuotiPatvirtinti"]'), 15000), "palyginimas neparodytas");
     const ps = txt(D.getElementById("importStatus").textContent);
-    tiesa(/Nauji: 1/.test(ps) && /Pakeisti \(tas pats pirkimo Nr\. ir organizacija\): 1/.test(ps) && /vertė/.test(ps) && /Sutampa su planu \(neįkeliami\): 4/.test(ps) && /reikia taisyti \(vertė, organizacija ar įstatymas\): 0/.test(ps), ps.slice(0, 500));
+    tiesa(/Nauji: 1/.test(ps) && /Pakeisti \(tas pats pirkimas - pagal Nr\., o be jo - pagal organizaciją ir objektą\): 1/.test(ps) && /vertė/.test(ps) && /Sutampa su planu \(neįkeliami\): 4/.test(ps) && /reikia taisyti \(vertė, organizacija ar įstatymas\): 0/.test(ps), ps.slice(0, 500));
     lygu(W.eval("DATA.procurements.length"), 5, "iki patvirtinimo nieko neįrašyta");
     D.querySelector('#importStatus [data-veiksmas="importuotiPatvirtinti"]').click();
     tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 6), "po patvirtinimo: " + W.eval("DATA.procurements.length"));
@@ -1808,6 +1808,165 @@ async function testaiSutarciuZemelapis1119(){
   });
 }
 
+
+/* Testuotojų radiniai 2026-11-29 (kita organizacija ir LITGRID su senu planu): K1, K2, D1-D6, L1-L16, V1-V8, M1-M7 */
+async function testaiTestuotojai1129(){
+  grupe("Testuotojų radiniai 2026-11-29: organizacijų kodai faile, eksporto apimtis, pakartotinis importas, abu įstatymai, tekstai");
+  W.confirm = () => true; W.alert = () => {};
+  const planas = arr => W.eval("DATA = { procurements: " + JSON.stringify(arr) + " }; PLANO_SKAITYMAS = 'ok'; save(); perpieskViska();");
+  const orgNuo = (org, grupe) => W.eval("ORG = " + JSON.stringify({ schema: 1, grupesImones: grupe !== false, organizacijos: org || [] }) + "; ORG_SKAITYMAS = 'nera'; orgIrasyk(); perkraukImones(); renderImonesJuosta();");
+  const P = (id, o) => Object.assign({ id, nr: id.toUpperCase(), imone: "LITGRID", objektas: "Pirkimas " + id, iniciatorius: "Vardenis", padalinys: "Skyrius", rusis: "Prekės",
+    bvpz: "30192000-1", verte: 10000, pirkimoData: "2027-03-01", sutarciesData: "2027-06-01" }, o);
+  const BIBL = { kodas: "ORG-1", pavadinimas: "Žalgirių miesto viešoji biblioteka", istatymas: "VPI", jarKodas: "190000001", sinonimai: [] };
+  const ARCH = { kodas: "ORG-2", pavadinimas: "Valstybės archyvas", istatymas: "VPI_CVA", jarKodas: "190000002", sinonimai: [] };
+  const MISR = { kodas: "ORG-3", pavadinimas: "UAB Miesto vandenys", istatymas: "ABU", jarKodas: "", sinonimai: [] };
+  const excel = async (filtras, apimtis) => {
+    const tikras = W.XLSX.writeFile; let wb = null; W.XLSX.writeFile = w => { wb = w; };
+    try { D.getElementById("exportCompany").value = filtras; D.getElementById("exportInclude").value = apimtis || "full"; await W.exportExcel(); } finally { W.XLSX.writeFile = tikras; }
+    return wb;
+  };
+
+  await testas("K1, L2: „ORG-n“ iš failo nepriimamas, eksporte - organizacijos pavadinimas; pavadinimas su juridinio asmens kodu atpažįstamas, prieštaringas - ne; antros LITGRID AB sukurti negalima", async () => {
+    orgNuo([BIBL]);
+    const k = (v, f) => W.imonesKodas(v, f);
+    lygu([k("ORG-1"), k("ORG-1", true), k("org-1", true), k("LITGRID AB (302564383)", true), k("LITGRID AB, įm. k. 302564383", true), k("AB Amber Grid (303090867)", true),
+      k("LITGRID AB (303090867)", true), k("EPSO-G grupė", true), k("Žalgirių miesto viešoji biblioteka (190000001)", true), k("Žalgirių miesto viešoji biblioteka", true)],
+      ["ORG-1", "", "", "LITGRID", "LITGRID", "AMBER", "", "", "ORG-1", "ORG-1"], "atpažinimas");
+    planas([P("b1", { imone: "ORG-1" }), P("l1")]);
+    const wb = await excel("ORG-1", "full");
+    tiesa(wb, "Excel nesudarytas");
+    const visas = JSON.stringify(wb.SheetNames.map(n => W.XLSX.utils.sheet_to_json(wb.Sheets[n])));
+    tiesa(visas.indexOf("ORG-1") < 0 && visas.indexOf("LITGRID") < 0, "faile yra vidinis kodas ar kita organizacija: " + visas.slice(0, 400));
+    const eil = W.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])[0];
+    lygu([eil["Organizacija"], eil["Įmonė"]], ["Žalgirių miesto viešoji biblioteka", undefined], "organizacijos stulpelis - pavadinimu");
+    // kita naršyklė: ORG-1 - kita organizacija; failo pirkimas pagal pavadinimą tenka bibliotekai, „ORG-1“ tekstas - neatpažįstamas
+    orgNuo([{ kodas: "ORG-1", pavadinimas: "UAB Rytų šilumos tinklai", istatymas: "PI", jarKodas: "", sinonimai: [] }, Object.assign({}, BIBL, { kodas: "ORG-2" })]);
+    lygu([k("Žalgirių miesto viešoji biblioteka", true), k("ORG-1", true)], ["ORG-2", ""], "kitoje naršyklėje - pagal pavadinimą");
+    // organizacijų lange - pavadinimas su kodu jau esančios grupės įmonės: klaida
+    orgNuo([]);
+    W.atverkOrganizacijas();
+    D.getElementById("orgPavadinimas").value = "LITGRID AB (302564383)";
+    D.querySelector('input[name="orgIstatymas"][value="PI"]').checked = true;
+    D.getElementById("orgForma").requestSubmit();
+    tiesa(/jau priskirtas organizacijai LITGRID AB/.test(D.getElementById("orgKlaida").textContent) && W.eval("ORG.organizacijos.length") === 0, "antra LITGRID AB: " + D.getElementById("orgKlaida").textContent);
+    W.uzdarykLanga("orgLangas");
+  });
+
+  await testas("D1, L3, L13, V8, D5: Excel - ketvirtis ir taikomas įstatymas išlieka, suma centais, būdas nenurodytas atskirai, grupių rūšis tikra, pastabose - ne vidinis id", async () => {
+    orgNuo([]);
+    planas([P("a", { istatymas: "VPI", verte: 300000, budas: W.GP_METHODS.label("S-AK") }), P("b", { ketvirtis: "2027 m. III ketv.", sutarciesData: "", verte: 40200.42, budas: "" }),
+      P("c", { verte: 26351.04, budas: "" }), P("d", { rusis: "Paslaugos", bvpz: "79410000-1", verte: 3448.54, nr: "" })]);
+    const wb = await excel("LITGRID", "full");
+    const lapas = n => W.XLSX.utils.sheet_to_json(wb.Sheets[n]);
+    const L = lapas("LITGRID");
+    lygu([L[0]["Taikomas įstatymas"], L[1]["Ketvirtis"]], ["VPĮ", "2027 m. III ketv."], "įstatymas ir ketvirtis eksporte");
+    const S = lapas("Suvestinė")[0];
+    lygu([S["Bendra vertė €"], S["Būdas nenurodytas"]], [370000, 3], "suvestinė: suma centais ir būdas nenurodytas");
+    const G = lapas("Grupės"), rus = new Set(G.map(g => g["Rūšis"]));
+    tiesa(!rus.has("Prekės ir paslaugos") && rus.has("Paslaugos") && rus.has("Prekės"), "grupių rūšys: " + [...rus].join(", "));
+    const Pst = lapas("Pastabos");
+    tiesa(Pst.length && Pst.every(x => !/^imp_|^rec/.test(String(x["Pirkimas"]))), "pastabose vidinis id: " + JSON.stringify(Pst.slice(0, 2)));
+    // grąžinamas į tuščią planą - įstatymas ir ketvirtis išlieka
+    const R = W.skaitykPlanoFaila(wb, { name: "MPP.xlsx" }, null);
+    const a = R.irasai.find(r => r.nr === "A"), b = R.irasai.find(r => r.nr === "B");
+    lygu([a && a.istatymas, b && b.ketvirtis, R.irasai.length], ["VPI", "2027 m. III ketv.", 4], "grąžinta be nuostolių");
+    // Ribose - būdas nenurodytas atskirai
+    const d = W.eval("ribosImonesDuomenys(analizuokPlana(), 'LITGRID', 2027)");
+    lygu([d.be.n, Math.round(d.be.v * 100)], [3, 7000000], "ribose - būdas nenurodytas");
+  });
+
+  await testas("D2, L1, L12: pakeistas ketvirtis - tas pats pirkimas; failas be organizacijos - pagal Nr.; plane yra, faile nėra - parodoma; išvestiniai laukai nelyginami", async () => {
+    orgNuo([]);
+    planas([P("x1", { nr: "", objektas: "Langų valymo paslaugos", rusis: "Paslaugos", bvpz: "90911300-9", ketvirtis: "III ketv.", sutarciesData: "" }),
+      P("x2", { nr: "", objektas: "Kanceliarinės prekės", ketvirtis: "I ketv.", sutarciesData: "" }), P("x3", { nr: "27PP-101", verte: 0, verteTekstas: "vertė neįrašyta" })]);
+    const sk = W.eval("DATA.procurements").map(p => Object.assign({}, p));
+    const f1 = Object.assign({}, sk[0], { id: "f1", ketvirtis: "IV ketv." }), f3 = Object.assign({}, sk[2], { id: "f3", imone: "", verteTekstas: "0" });
+    const pal = W.palyginkSuPlanu([f1, f3]);
+    lygu([pal.nauji.length, pal.pakeisti.length, pal.pakeisti[0] && pal.pakeisti[0].laukai, pal.sutampa.length, pal.nera.map(p => p.objektas)],
+      [0, 1, ["ketvirtis"], 1, ["Kanceliarinės prekės"]], "palyginimas");
+    lygu(pal.sutampa[0].r.imone, "LITGRID", "be organizacijos - perimta iš plano");
+    W.rodykPalyginima({ praleista: [], log: ["x"] }, pal);
+    const st = D.getElementById("importStatus").textContent.replace(/\s+/g, " ");
+    tiesa(/Plane yra, faile nėra: 1/.test(st) && /Atnaujinti pakeistus \(1\)/.test(st) && !/naujus \(0\)/.test(st), st.slice(0, 500));
+  });
+
+  await testas("K2, L9: vienos organizacijos centralizavimo PDF - be kitų organizacijų pavadinimų, pirkimų ir sumų; visų - pavadinimais, ne kodais", async () => {
+    tiesa(W.jspdf && W.jspdf.jsPDF, "jsPDF neįsikėlė");
+    orgNuo([BIBL, ARCH]);
+    planas([P("b1", { imone: "ORG-1", objektas: "Asmeniniai kompiuteriai bibliotekai", bvpz: "30213000-5", verte: 150000 }),
+      P("a1", { imone: "ORG-2", objektas: "Asmeniniai kompiuteriai archyvui", bvpz: "30213000-5", verte: 160000 })]);
+    tiesa(W.centralizavimoKandidatai(true).length === 1, "kandidatų: " + W.centralizavimoKandidatai(true).length);
+    const tikras = W.jspdf, lent = [];
+    W.jspdf = { jsPDF: function (...a) { const d = new tikras.jsPDF(...a); const at = d.autoTable.bind(d); d.autoTable = o => { lent.push(o); return at(o); }; d.save = () => {}; return d; } };
+    try {
+      D.getElementById("exportPdfType").value = "central";
+      D.getElementById("exportCompany").value = "ORG-1"; await W.exportPdf();
+      D.getElementById("exportCompany").value = "ALL"; await W.exportPdf();
+    } finally { W.jspdf = tikras; }
+    const vienos = JSON.stringify(lent[0].body), visu = JSON.stringify(lent[1].body);
+    tiesa(lent[0].body.length === 1 && !/archyv|160 000|310 000|ORG-/i.test(vienos) && /150 000/.test(vienos), "vienos organizacijos: " + vienos);
+    tiesa(!/ORG-\d/.test(visu) && /Zalgiriu|Valstybes archyvas/.test(visu) && /310 000/.test(visu), "visų: " + visu);
+  });
+
+  await testas("D4, L8, M4: organizacija pagal abu įstatymus - ribose žyma PĮ / VPĮ, atskiros lentelės pagal įstatymą, neįtraukti pirkimai su tikra priežastimi", async () => {
+    orgNuo([MISR]);
+    planas([P("m0", { imone: "ORG-3", verte: 250000, bvpz: "38430000-8" }), P("m1", { imone: "ORG-3", istatymas: "PI", bvpz: "38430000-8", verte: 100000 }),
+      P("m2", { imone: "ORG-3", istatymas: "VPI", bvpz: "38430000-8", verte: 100000 }), P("m3", { imone: "ORG-3", istatymas: "PI", bvpz: "99999999-9", verte: 1000 })]);
+    await W.ikelkBvpzZodyna();
+    D.getElementById("companyFilter").value = "ORG-3"; W.renderImonesJuosta(); W.renderRibos();
+    const r = D.getElementById("ribosRez"), t = r.textContent.replace(/\s+/g, " ");
+    tiesa(/UAB Miesto vandenys \(PĮ \/ VPĮ\)/.test(t), "antraštė: " + t.slice(0, 200));
+    const pav = [...r.querySelectorAll(".rb-pav")].map(x => x.textContent);
+    lygu(pav, ["Prekės (PĮ)", "Prekės (VPĮ)"], "lentelės pagal įstatymą");
+    const rk = [...r.querySelectorAll(".rusies-blokas .rb-kaip")].map(x => x.textContent);
+    tiesa(rk[0].indexOf(W.fmtMoney(W.GP_THRESHOLDS.PI.intl_goods)) > 0 && rk[1].indexOf(W.fmtMoney(W.GP_THRESHOLDS.VPI.intl_goods)) > 0, "ribos pagal įstatymą: " + rk.join(" | "));
+    tiesa(/Į grupes neįtraukta: 2 pirkimai/.test(t) && /1 - BVPŽ kodo žodyne nėra/.test(t) && /1 - nenurodytas taikomas įstatymas/.test(t), "neįtraukti: " + t.slice(t.indexOf("Į grupes"), t.indexOf("Į grupes") + 250));
+    D.getElementById("companyFilter").value = "ALL"; W.renderImonesJuosta();
+  });
+
+  await testas("D6, L5, V2, V7, D3, L6: valdyba - tik grupės įmonėms; kortelė gauna įstatymą; mišri rūšis - neatpažinta su 17 p.; sutarčių žemėlapis - organizacijos kodu; tekstai pagal metodiką", async () => {
+    orgNuo([BIBL]);
+    const vT = Math.ceil(W.GP_THRESHOLDS.VPI.intl_goods / 1000) * 1000 + 1000;
+    lygu([W.boardPending(P("v1", { imone: "ORG-1", verte: vT })), W.boardPending(P("v2", { imone: "ORG-1", verte: vT, valdyba: "Ne" })), W.boardPending(P("v3", { imone: "EPSO-G", verte: vT }))],
+      [false, true, true], "valdybos priminimas");
+    lygu([W.kortelesLaukaiIsPlano(P("k1", { istatymas: "VPI" })).rezimas, W.kortelesLaukaiIsPlano(P("k2")).rezimas, W.kortelesLaukaiIsPlano(P("k3", { imone: "ORG-1" })).rezimas],
+      ["VPI", undefined, "VPI"], "kortelės įstatymas");
+    lygu([W.rusisK("prekės ir paslaugos"), W.rusisK("Prekės"), W.rusisK("paslaugos (IT)")], [null, "Prekės", "Paslaugos"], "mišri rūšis");
+    const msg = W.validateProc(P("r1", { rusis: "prekės ir paslaugos" })).map(i => i.msg).join(" | ");
+    tiesa(msg.indexOf(W.GP_TEISE.cit("vvm_misrios", "PI")) > 0, "mišrios rūšies pranešimas: " + msg.slice(0, 300));
+    lygu([W.szImonesKodas("ORG-1"), W.szImonesKodas("LITGRID")], ["190000001", W.GP_ORG.pagalId("litgrid").jarKodas], "sutarčių žemėlapio kodas");
+    const src = await (await fetch("EPSO-G_pirkimu_planavimas_MVP.html")).text();
+    tiesa(src.indexOf("teikimo sritis identiška ar panaši ir jas įprastai teikia vienas tiekėjas") > 0 && src.indexOf("identiška ar panaši arba jas įprastai teikia") < 0, "2.7 p. tekstas");
+    tiesa(src.indexOf("(vienkartinis, nenumatomas atnaujinti) skaičiuojamas atskirai") < 0, "„Kaip skaičiuojama“ - nereguliarus be sąlygų");
+  });
+
+  await testas("V1, V3, V4, V6, M7, L14: pradžios kortelė Apžvalgos viršuje; instrukcijų lapas praleidžiamas; tą patį failą galima įkelti dar kartą; neplaninis - tik tos pačios rūšies grupės; kitoms organizacijoms - „Organizacija“", async () => {
+    orgNuo([]);
+    planas([]);
+    const kpi = D.getElementById("kpiRow"), eh = D.getElementById("emptyHint");
+    tiesa(eh.textContent.indexOf("Pradėkite nuo duomenų") >= 0 && (eh.compareDocumentPosition(kpi) & 4), "pradžios kortelė prieš rodiklius");
+    const X = W.XLSX, wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Pirkimo pavadinimas", "Pirkimo vertė be PVM", "Organizacija"], ["Kompiuteriai", 1000, "LITGRID AB"]]), "Planas");
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Pirkimo pavadinimas", "Pirkimo vertė be PVM", "Organizacija"], ["Pavyzdinis pirkimas", 1000, "LITGRID AB"]]), "Taisyklės");
+    const R = W.skaitykPlanoFaila(wb, { name: "f.xlsx" }, null);
+    lygu([R.irasai.length, R.irasai[0] && R.irasai[0].objektas], [1, "Kompiuteriai"], "instrukcijų lapas praleistas");
+    const src = await (await fetch("EPSO-G_pirkimu_planavimas_MVP.html")).text();
+    tiesa(/const f = fi\.files\[0\]; fi\.value = ""/.test(src), "failo laukas nenunulinamas");
+    planas([P("p1", { bvpz: "30192000-1" }), P("s1", { rusis: "Paslaugos", bvpz: "79410000-1" })]);
+    D.getElementById("npImone").value = "LITGRID"; D.getElementById("npRusis").value = "Paslaugos"; D.getElementById("npBvpz").value = "90911200-8";
+    W.npGrupes();
+    const opt = [...D.getElementById("npGrupe").options].map(o => o.textContent).join(" | ");
+    tiesa(opt.indexOf("301") < 0 && opt.indexOf("794") >= 0, "neplaninio grupės: " + opt);
+    orgNuo([BIBL]); planas([P("o1", { imone: "ORG-1" }), P("o2")]);
+    D.getElementById("companyFilter").value = "ALL"; W.renderImonesJuosta(); W.renderRegister();
+    tiesa([...D.querySelectorAll("#sec-register th")].some(th => th.textContent === "Organizacija"), "sąrašo stulpelis „Organizacija“");
+    W.atverkOrganizacijas();
+    await new Promise(r => setTimeout(r, 80));
+    lygu(D.getElementById("orgLangas").scrollTop, 0, "organizacijų langas atsidaro nuo viršaus");
+    W.uzdarykLanga("orgLangas");
+  });
+}
+
 (async function(){
   try {
     await modulis();
@@ -1835,6 +1994,8 @@ async function testaiSutarciuZemelapis1119(){
     await testaiSutarciuZemelapis1119();
     await modulis();
     await testaiUniversalus1129();
+    await modulis();
+    await testaiTestuotojai1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);
