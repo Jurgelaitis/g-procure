@@ -197,8 +197,22 @@
     PPS: { pav: "Projektavimo paslaugų sutartis", pirkejas: "Užsakovas", tiekejas: "Projektuotojas", sub: "subtiekėjas" },
     PREKES: { pav: "Prekių pirkimo-pardavimo sutartis", pirkejas: "Pirkėjas", tiekejas: "Tiekėjas", sub: "subtiekėjas" },
     PASLAUGOS: { pav: "Paslaugų pirkimo-pardavimo sutartis", pirkejas: "Pirkėjas", tiekejas: "Tiekėjas", sub: "subtiekėjas" },
+    /* VPT tipinės sąlygos (VPĮ 87 str. 1 d.) - perkančiųjų organizacijų (UAB „EPSO-G“) sutartims, nuo 2026-11-29 */
+    VPT_PREKES: { pav: "Prekių pirkimo-pardavimo sutartis (VPT tipinės sąlygos)", pirkejas: "Pirkėjas", tiekejas: "Tiekėjas", sub: "subtiekėjas", vpt: "prekes" },
+    VPT_PASLAUGOS: { pav: "Paslaugų pirkimo-pardavimo sutartis (VPT tipinės sąlygos)", pirkejas: "Pirkėjas", tiekejas: "Tiekėjas", sub: "subtiekėjas", vpt: "paslaugos" },
     KITA: { pav: "Kita arba ankstesnė sutarties forma", pirkejas: "Pirkėjas", tiekejas: "Tiekėjas", sub: "subtiekėjas" }
   };
+  /* VPT tipinės sutarčių sąlygos (perskaityta e-tar 2026-11-29; aktuali redakcija nuo 2025-05-01). nuo - taikomos pirkimo procedūroms, pradėtoms
+     nuo šios dienos (įsakymų 2.2 p.); neskelbiamų derybų, mažos vertės ir VPĮ 87 str. 5 d. pirkimams - rekomendacinės (2.1 p.).
+     Prekių tipinių sąlygų pradinėje redakcijoje (iki 2025-04-17 įsakymo Nr. 1S-51, galioja nuo 2025-05-01) kainų pokyčio ribos nebuvo, o laikotarpis
+     skaičiuotas nuo Sutarties įsigaliojimo dienos; paslaugų - 5.3.3.1 papunktis nuo pradžios toks kaip dabar. */
+  var VPT_TIPINES = {
+    prekes: { aktas: "VPT direktoriaus 2024-02-08 įsakymas Nr. 1S-19", redakcija: "2025-04-17 įsakymo Nr. 1S-51 redakcija", nuo: "2024-03-01", redakcijaNuo: "2025-05-01",
+      url: "https://www.e-tar.lt/portal/lt/legalAct/383cf990c70811eea5a28c81c82193a8/asr" },
+    paslaugos: { aktas: "VPT direktoriaus 2024-12-30 įsakymas Nr. 1S-209", redakcija: "2025-04-17 įsakymo Nr. 1S-52 redakcija", nuo: "2025-03-01", redakcijaNuo: "",
+      url: "https://www.e-tar.lt/portal/lt/legalAct/c9633836c69e11efa5ddd96c482819f5/asr" }
+  };
+  function vptTipines(s) { var f = turi(FORMOS, s && s.forma) ? FORMOS[s.forma] : null; return f && f.vpt ? VPT_TIPINES[f.vpt] : null; }
   function forma(s) { return turi(FORMOS, s && s.forma) ? FORMOS[s.forma] : FORMOS.KITA; }
   function salisP(s) { return (s && s.salisP) || forma(s).pirkejas; }
   function salisT(s) { return (s && s.salisT) || forma(s).tiekejas; }
@@ -220,10 +234,16 @@
       eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Prekėms, kurios nėra priimtos ir apmokėtos." },
     PASLAUGOS: { formule: "proc", slenkstis: 5, grieztas: true, minMen: 6, pirmamTaikoma: true, kTikslumas: 1, pradzia: "isigaliojimo", dok: "specialiųjų sąlygų", punktas: "5.3.1.2",
       eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Paslaugoms, kurios nėra priimtos ir apmokėtos." },
+    /* VPT tipinių sąlygų SS 5.3.3: riba - „viršija 5 procentus“ (Pirkėjas gali įrašyti kitą), trumpiausią laikotarpį ir jo pradžią (pasiūlymų pateikimo
+       termino ar Sutarties įsigaliojimo diena) įrašo Pirkėjas (5.3.3.1), k - vienu skaitmeniu, indeksai - keturiais (5.3.3.7). irasyti - kas įrašoma Sutartyje. */
+    VPT_PREKES: { formule: "proc", slenkstis: 5, grieztas: true, minMen: null, pirmamTaikoma: true, kTikslumas: 1, pradzia: "", irasyti: true, dok: "specialiųjų sąlygų", punktas: "5.3.3",
+      eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Prekėms, kurios nėra priimtos ir apmokėtos." },
+    VPT_PASLAUGOS: { formule: "proc", slenkstis: 5, grieztas: true, minMen: null, pirmamTaikoma: true, kTikslumas: 1, pradzia: "", irasyti: true, dok: "specialiųjų sąlygų", punktas: "5.3.3",
+      eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Paslaugoms, kurios nėra priimtos ir apmokėtos." },
     KITA: { formule: "koef", slenkstis: null, grieztas: false, minMen: null, pirmamTaikoma: true, kTikslumas: null, pradzia: "", dok: "", punktas: "", eilutes: [["", "", true, true]], taikymas: "" }
   };
   var SUB = { EKS: ["bendrųjų sąlygų", "5.2"], SR: ["bendrųjų sąlygų", "4.2"], PSR: ["bendrųjų sąlygų", "5.2"], DARBAI: ["bendrųjų sąlygų", ""], PPS: ["bendrųjų sąlygų", "4.2"],
-    PREKES: ["bendrųjų sąlygų", "3.2"], PASLAUGOS: ["bendrųjų sąlygų", "3.2"], KITA: ["", ""] };
+    PREKES: ["bendrųjų sąlygų", "3.2"], PASLAUGOS: ["bendrųjų sąlygų", "3.2"], VPT_PREKES: ["bendrųjų sąlygų", "3.2"], VPT_PASLAUGOS: ["bendrųjų sąlygų", "3.2"], KITA: ["", ""] };
   var DOKAI = ["", "bendrųjų sąlygų", "specialiųjų sąlygų"];
   var PRADZIOS = {
     pasiulymu: "Pirmam perskaičiavimui - pasiūlymų pateikimo termino pabaigos mėnuo; vėlesniam - paskutinio perskaičiavimo metu naudotos indekso reikšmės mėnuo.",
@@ -234,7 +254,7 @@
      kreipimosi - prekių ir paslaugų SS 5.3.1.2.1: kreiptis ne anksčiau kaip po 6 mėn. nuo Sutarties įsigaliojimo (po perskaičiavimo - nuo jo susitarimo);
      akto - rangos, darbų ir eksploatavimo BS: laikotarpis nuo pasiūlymų termino pabaigos (po perskaičiavimo - nuo jo) iki paskutinio atliktų darbų akto (pažymos);
      indeksu - projektavimo paslaugų BS: indekso reikšmė pakinta „per 6 mėnesius ar ilgesnį laikotarpį“ - lyginami indeksų mėnesiai. */
-  var LAIK_MATAS = { PREKES: "kreipimosi", PASLAUGOS: "kreipimosi", SR: "akto", PSR: "akto", DARBAI: "akto", EKS: "akto" };
+  var LAIK_MATAS = { PREKES: "kreipimosi", PASLAUGOS: "kreipimosi", VPT_PREKES: "kreipimosi", VPT_PASLAUGOS: "kreipimosi", SR: "akto", PSR: "akto", DARBAI: "akto", EKS: "akto" };
   function laikotarpioMatas(S) { var f = S && S.sutartis && S.sutartis.forma; return turi(LAIK_MATAS, f) ? LAIK_MATAS[f] : "indeksu"; }
   /* Paskutinio kainos perskaičiavimo susitarimo data (ankstesnis su vėliausiu indekso mėnesiu) */
   function paskutinioIndData(S) {
@@ -293,7 +313,7 @@
   function objektas(s) {
     if (s && (s.objektas === "darbai" || s.objektas === "prekes" || s.objektas === "paslaugos")) return s.objektas;
     var f = s && s.forma;
-    return f === "EKS" || f === "SR" || f === "PSR" || f === "DARBAI" ? "darbai" : f === "PPS" || f === "PASLAUGOS" ? "paslaugos" : f === "PREKES" ? "prekes" : "";
+    return f === "EKS" || f === "SR" || f === "PSR" || f === "DARBAI" ? "darbai" : f === "PPS" || f === "PASLAUGOS" || f === "VPT_PASLAUGOS" ? "paslaugos" : f === "PREKES" || f === "VPT_PREKES" ? "prekes" : "";
   }
   /* Objekto žodžiai susitarimo tekstui: [kilmininkas dgs., „atliekamų / teikiamų / tiekiamų“]. */
   var OBJ = { darbai: ["darbų", "atliekamų darbų", "Darbų"], paslaugos: ["paslaugų", "teikiamų paslaugų", "Paslaugų"], prekes: ["prekių", "tiekiamų prekių", "Prekių"], "": ["darbų (paslaugų, prekių)", "vykdomų įsipareigojimų", "Sutarties objekto"] };
@@ -580,10 +600,14 @@
     out.laikotarpis = { reikia: reikiaMen ? t.minMen : null, men: out.men, tinka: out.men == null ? null : (!reikiaMen || out.men >= t.minMen) };
     if (reikiaMen && lm !== "indeksu") {
       /* Sutartis laikotarpį skaičiuoja datomis - indeksų mėnesiai (dėl skelbimo vėlavimo trumpesni) tik orientyras. */
-      var pd = paskutinioIndData(S), ss = S.sutartis, nuo = pd || (lm === "kreipimosi" ? ss.isigaliojo : ss.pasiulymuData), iki = lm === "kreipimosi" ? b.rastoData : b.darbuAktoData;
-      var L2 = { reikia: t.minMen, men: out.men, datos: lm, nuo: nuo, iki: iki, nuoK: pd ? "paskutinio perskaičiavimo susitarimas" : lm === "kreipimosi" ? "Sutarties įsigaliojimas" : "pasiūlymų pateikimo termino pabaiga",
+      /* Pradžia: rangos ir eksploatavimo formose - pasiūlymų termino pabaiga; kreipimosi formose - taisyklės pradžia (VPT tipinėse sąlygose ją
+         Sutartyje pasirenka Pirkėjas: pasiūlymų pateikimo termino ar Sutarties įsigaliojimo diena; nepasirinkta - pasakoma) */
+      var ss = S.sutartis, pd = paskutinioIndData(S), nuoPas = lm === "akto" || t.pradzia === "pasiulymu", neparinkta = lm === "kreipimosi" && !t.pradzia && !pd;
+      var nuo = pd || (neparinkta ? "" : nuoPas ? ss.pasiulymuData : ss.isigaliojo), iki = lm === "kreipimosi" ? b.rastoData : b.darbuAktoData;
+      var L2 = { reikia: t.minMen, men: out.men, datos: lm, nuo: nuo, iki: iki, nuoK: pd ? "paskutinio perskaičiavimo susitarimas" : nuoPas ? "pasiūlymų pateikimo termino pabaiga" : "Sutarties įsigaliojimas",
         ikiK: lm === "kreipimosi" ? "kreipimasis" : "paskutinis atliktų darbų aktas", truksta: [] };
-      if (!nuo) L2.truksta.push(lm === "kreipimosi" ? "Sutarties įsigaliojimo datą (1 žingsnis)" : "pasiūlymų pateikimo termino pabaigos datą (1 žingsnis)");
+      if (neparinkta) L2.neparinkta = true;
+      else if (!nuo) L2.truksta.push(nuoPas ? "pasiūlymų pateikimo termino pabaigos datą (1 žingsnis)" : "Sutarties įsigaliojimo datą (1 žingsnis)");
       if (!iki) L2.truksta.push(lm === "kreipimosi" ? "kreipimosi (rašto) datą" : "paskutinio atliktų darbų akto (pažymos) datą");
       if (nuo && iki) { L2.leidziama = pridekMen(nuo, t.minMen); L2.tinka = iki >= L2.leidziama; } else L2.tinka = null;
       out.laikotarpis = L2;
@@ -642,8 +666,12 @@
       var r = skaiciuokInd(b, S), t = b.taisykle;
       if (b.punktas) out.push(P("ok", "Kainos peržiūra numatyta " + punktoTekstas(b.dok, b.punktas) + "."));
       else out.push(P("klaida", "Nurodykite Sutarties punktą, kuriame numatyta kainos peržiūra. Jei Sutartyje tokios sąlygos nėra, šiuo pagrindu kainos keisti negalima.", L("punktas")));
-      var LT = r.laikotarpis, lk = LT.datos === "kreipimosi" ? "rastoData" : "darbuAktoData";
-      if (LT.datos && LT.truksta.length) out.push(P("tikrinti", "Sutartyje " + LT.reikia + " mėn. laikotarpis skaičiuojamas datomis - įrašykite " + LT.truksta.join(" ir ") + "." + (r.men != null ? " Pagal indeksų mėnesius - " + r.men + " mėn." : ""), L(LT.iki ? "pradzia" : lk)));
+      var LT = r.laikotarpis, lk = LT.datos === "kreipimosi" ? "rastoData" : "darbuAktoData", IF = turi(IND, s.forma) ? IND[s.forma] : null;
+      /* VPT tipinės sąlygos: trumpiausią laikotarpį ir jo pradžią Pirkėjas įrašo Sutartyje (SS 5.3.3.1) - įrankis jų nespėja */
+      if (IF && IF.irasyti && t.minMen == null) out.push(P("tikrinti", "VPT tipinėse sąlygose trumpiausią laikotarpį, po kurio galima kreiptis dėl kainos peržiūros, Pirkėjas įrašo Sutarties specialiųjų sąlygų 5.3.3.1 papunktyje. Įrašykite jį peržiūros taisyklėje (mėnesiais) - kitaip laikotarpis netikrinamas.", L("minMen")));
+      if (IF && IF.irasyti && !t.pradzia && !paskutinisInd(S)) out.push(P("tikrinti", "Pasirinkite peržiūros taisyklėje, nuo kurios dienos Sutartis skaičiuoja laikotarpį: nuo pasiūlymų pateikimo termino ar nuo Sutarties įsigaliojimo dienos (VPT tipinėse sąlygose tai nurodoma specialiųjų sąlygų 5.3.3.1 papunktyje). Nuo to priklauso ir pirmojo perskaičiavimo indekso pradžios mėnuo.", L("t.pradzia")));
+      if (LT.neparinkta) { /* laikotarpis netikrinamas, kol nepasirinkta pradžia */ }
+      else if (LT.datos && LT.truksta.length) out.push(P("tikrinti", "Sutartyje " + LT.reikia + " mėn. laikotarpis skaičiuojamas datomis - įrašykite " + LT.truksta.join(" ir ") + "." + (r.men != null ? " Pagal indeksų mėnesius - " + r.men + " mėn." : ""), L(LT.iki ? "pradzia" : lk)));
       else if (LT.datos && LT.tinka) out.push(P("ok", "Laikotarpis nuo " + dataZ(LT.nuo) + " (" + LT.nuoK + ") iki " + dataZ(LT.iki) + " (" + LT.ikiK + ") - ne trumpesnis kaip " + LT.reikia + " mėn."));
       else if (LT.datos) out.push(P("klaida", "Laikotarpis nuo " + dataZ(LT.nuo) + " (" + LT.nuoK + ") iki " + dataZ(LT.iki) + " (" + LT.ikiK + ") trumpesnis nei " + LT.reikia + " mėn., nustatyti Sutartyje: jie sueina " + dataZ(LT.leidziama) + ".", L(lk)));
       else if (r.laikotarpis.tinka === true && r.laikotarpis.reikia != null) out.push(P("ok", "Laikotarpis - " + r.men + " mėn. (Sutartyje - ne trumpesnis kaip " + r.laikotarpis.reikia + " mėn.)."));
@@ -1548,7 +1576,9 @@
     return v == null ? null : v < r;
   }
   function siulomaForma(pav, obj, o) {
-    var n = norm(pav);
+    var n = norm(pav), rz = o && (o.rezimas === "VPI" || o.rezimas === "PI") ? o.rezimas : REZ;
+    /* Perkančiosios organizacijos (VPĮ) sutartys - VPT tipinės prekių ir paslaugų sąlygos; darbams VPT tipinių sąlygų nėra - nesiūloma */
+    if (rz === "VPI") return obj === "prekes" ? "VPT_PREKES" : obj === "paslaugos" ? "VPT_PASLAUGOS" : "";
     if (obj !== "prekes" && /(^| )(eksploatavim|trasu valym)/.test(n)) return "EKS";
     if (obj === "darbai") return /(^| )projektavim/.test(n) ? "PSR" : /(^| )(rekonstr|statyb|rangos)/.test(n) ? "SR" : /(^| )(remont|paprast)/.test(n) && mazaVerte(o) !== false ? "DARBAI" : "";
     if (obj === "paslaugos") return /(^| )(projektavim|techninio projekto|darbo projekto)/.test(n) && !/ekspertiz/.test(n) ? "PPS" : "PASLAUGOS";
@@ -1557,7 +1587,17 @@
   /* Sutartis sudaryta iki dabartinių LITGRID sutarčių formų (G-Procure formos - pagal 2024-2026 m. redakcijas; prekių ir paslaugų - pagal 2024 m.
      VPT tipines sąlygas): punktai ir kainos peržiūros taisyklė gali skirtis */
   var FORMU_NUO = "2024-01-01";
-  function senaForma(s) { return !!(s && s.data && s.data < FORMU_NUO && s.forma !== "KITA"); }
+  function senaForma(s) { var v = vptTipines(s); return !!(s && s.data && s.forma !== "KITA" && (v ? s.data < v.nuo || (!!v.redakcijaNuo && s.data < v.redakcijaNuo) : s.data < FORMU_NUO)); }
+  /* VPT tipinių sąlygų redakcija pagal Sutarties datą: „pries“ - Sutartis sudaryta anksčiau, nei tipinės sąlygos pradėtos taikyti; „ankstesne“ - prekių
+     sutartis iki 2025-05-01 (galėjo būti sudaryta pagal pradinę redakciją); "" - dabartinė arba data nežinoma */
+  function vptRedakcija(s) { var v = vptTipines(s); if (!v || !s.data) return ""; return s.data < v.nuo ? "pries" : v.redakcijaNuo && s.data < v.redakcijaNuo ? "ankstesne" : ""; }
+  /* Ar formą galima įrašyti automatiškai (pasirinkus sutartį iš sąrašo): LITGRID AB formos - LITGRID AB sutartims nuo FORMU_NUO; VPT tipinės - kai
+     Sutartis sudaryta po jų taikymo pradžios */
+  function formaAutomatiskai(s, f) {
+    if (!f || !turi(FORMOS, f)) return false;
+    if (FORMOS[f].vpt) return !!s.data && s.data >= VPT_TIPINES[FORMOS[f].vpt].nuo;
+    return s.vykdytojas === "litgrid" && !(s.data && s.data < FORMU_NUO);
+  }
   /* Būdvardžiai (dalyviai) prieš „paslaugos“ / „darbai“ vardininku daugiskaita -> kilmininkas: „teisinės, susijusios“ -> „teisinių, susijusių“,
      „papildomi, smulkūs“ -> „papildomų, smulkių“. Nekeičiama, kai prieš daiktavardį ne būdvardis („remonto darbai“). Kai prieš būdvardį yra
      „ir“ / „bei“ ar galūnė dviprasmė (moteriškos giminės „-os“, „-ės“ gali būti ir vienaskaitos kilmininkas) - null (pavadinimo nesiūlome). */
@@ -1660,10 +1700,11 @@
     if (s.pavS) r.pildyta.push("pavadinimas kilmininku (pasiūlytas)");
     /* pradinė kaina - iš viešos vertės, su žyma (patikrina žmogus) */
     if (s.pradineVerte == null) { var k = kainaIsViesos(s.viesaVerte); if (k) { s.pradineVerte = k.verte; s.verS = k.kaip; r.pildyta.push("pradinė kaina be PVM (iš CVP IS vertės)"); } }
-    /* sutarties forma - tik LITGRID AB sutartims (G-Procure formos - LITGRID AB formų pagrindu); kitiems - tik pasiūlymas prie lauko */
-    if (!s.forma && s.vykdytojas === "litgrid") {
-      var f = siulomaForma(s.viesaPav || s.pavadinimasKilm, objektas(s) || objektasIsBvpz(s.bvpz), { verte: s.pradineVerte, viesaVerte: s.viesaVerte });
-      if (f && !(s.data && s.data < FORMU_NUO)) { s.forma = f; s.formaS = "siuloma"; r.pildyta.push("sutarties forma (pasiūlyta)"); }
+    /* sutarties forma - LITGRID AB sutartims (G-Procure formos - LITGRID AB formų pagrindu) ir perkančiųjų organizacijų (VPĮ) prekių ir paslaugų
+       sutartims (VPT tipinės sąlygos); kitiems - tik pasiūlymas prie lauko */
+    if (!s.forma) {
+      var f = siulomaForma(s.viesaPav || s.pavadinimasKilm, objektas(s) || objektasIsBvpz(s.bvpz), { verte: s.pradineVerte, viesaVerte: s.viesaVerte, rezimas: rezimas(S) });
+      if (formaAutomatiskai(s, f)) { s.forma = f; s.formaS = "siuloma"; r.pildyta.push("sutarties forma (pasiūlyta)"); }
     }
     s.gauta = dataISO(o.dabar) || s.gauta;
     r.keliosSutartys = x.keliosSutartys;
@@ -1711,7 +1752,7 @@
     susitarimas: susitarimas, skaiciavimoDok: skaiciavimoDok, blokoPagrindas: blokoPagrindas, skaiciuokPap: skaiciuokPap, skaiciuokTer: skaiciuokTer,
     patikslinta: patikslinta, ribos: ribos, objektas: objektas, apzvalga: apzvalga, artimiausi: artimiausi, pazymekAtlikta: pazymekAtlikta, PRAKTIKA: PRAKTIKA, LITEKO: LITEKO, blokoPraktika: blokoPraktika, praktikosEilute: praktikosEilute, ESM: ESM, ESM_PAAISK: ESM_PAAISK, OBJ: OBJ, TERMINAI: TERMINAI, SALTINIAI: SALTINIAI, saltiniaiSusitarimui: saltiniaiSusitarimui, pagrindimoDok: pagrindimoDok, terminai: terminai, esme: esme, uzbaik: uzbaik, isViesu: isViesu, paskutinisInd: paskutinisInd,
     lygink: lygink, norm: norm, viesaSutartis: viesaSutartis, viesasSarasas: viesasSarasas, viesosBusena: viesosBusena, paieskosZodziai: paieskosZodziai, ieskok: ieskok, zymiuVietos: zymiuVietos,
-    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
+    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, VPT_TIPINES: VPT_TIPINES, vptTipines: vptTipines, vptRedakcija: vptRedakcija, formaAutomatiskai: formaAutomatiskai, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
     BUDAI: BUDAI, naujas: naujas, subVardas: subVardas,
     rezimas: rezimas, rezimasPagalVykdytoja: rezimasPagalVykdytoja, nustatykRezima: nustatykRezima, santrumpa: santrumpa, istatymoPav: istatymoPav, vykdytojoSav: vykdytojoSav,
     pagrindas: pagrindas, PAGRINDAI_VPI: PAGRINDAI_VPI, kainaIsViesos: kainaIsViesos, pavadinimasKabutese: pavadinimasKabutese, lietuviskaDalis: lietuviskaDalis,

@@ -28,11 +28,17 @@
     for (var i = 0; i < v.length; i++) if (v[i].sutartis && G.norm(v[i].sutartis.nr || "") === n) return v[i];
     return null;
   }
+  /* Perkančioji organizacija (VPĮ) arba nuoroda į specialiųjų sąlygų 5.3.3 punktą (VPT tipinės sąlygos) - VPT tipinių sąlygų forma; darbams jų nėra */
   function siulomaForma(a) {
+    var f = siulomaFormaPagalTeksta(a), fp = a.formosPozymiai || {};
+    if (rezimas() === "VPI" || (fp.ss533 && !fp.ss5312)) return f === "PREKES" ? "VPT_PREKES" : f === "PASLAUGOS" || f === "PPS" ? "VPT_PASLAUGOS" : "";
+    return f;
+  }
+  function siulomaFormaPagalTeksta(a) {
     var t = G.norm(a.pavadinimas || ""), tk = G.norm(a.tiekejoTerminas || ""), fp = a.formosPozymiai || {};
     if (/(^| )(eksploatavim|trasu valym)/.test(t) || (fp.eksploatavimo && tk === "rangovas")) return "EKS";
     if (/(^| )projektavim\S* ir statyb/.test(t) || (/projektavim/.test(t) && tk === "rangovas") || (tk === "rangovas" && (fp.projStat || fp.bs83))) return "PSR";
-    if (tk === "tiekejas" && fp.ss5312) return /(^| )paslaug/.test(t) ? "PASLAUGOS" : "PREKES";
+    if (tk === "tiekejas" && (fp.ss5312 || fp.ss533)) return /(^| )paslaug/.test(t) ? "PASLAUGOS" : "PREKES";
     if (tk === "projektuotojas") return "PPS";
     if (tk === "rangovas") return /(^| )(rekonstr|statyb|rangos)/.test(t) ? "SR" : "";
     if (tk === "tiekejas") return /(^| )paslaug/.test(t) ? "PASLAUGOS" : /(^| )(prek|iranga|irangos|transformator|kabel)/.test(t) ? "PREKES" : "";

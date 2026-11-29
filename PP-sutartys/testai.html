@@ -2091,6 +2091,104 @@ function vkiDocs(tekstas, kiti){
 }
 /* 2026-11-29 (naudotojo užduotis): UAB „EPSO-G“ - ketvirta organizacija (perkančioji organizacija - Viešųjų pirkimų įstatymas, VPĮ 89 str.,
    perskaityta e-tar 2026-11-29), pasirinkus sutartį - pavadinimas kilmininku visada užpildytas, pradinė kaina - iš viešos vertės su žyma. */
+async function testaiVptFormos1129(){
+  grupe("VPT tipinių sąlygų formos UAB „EPSO-G“ sutartims (2026-11-29)");
+  const vpt = (f, keisk) => sutartis(f, S => { Object.assign(S.sutartis, { vykdytojas: "epso-g", pirkejoPav: "UAB „EPSO-G“", objektas: f === "VPT_PREKES" ? "prekes" : "paslaugos", data: "2025-09-01", isigaliojo: "2025-09-05", pasiulymuData: "2025-07-15" }); if (keisk) keisk(S); });
+  await testas("Formos ir kainos peržiūros taisyklė - kaip VPT tipinių sąlygų SS 5.3.3 punktas", () => {
+    for (const f of ["VPT_PREKES", "VPT_PASLAUGOS"]) {
+      const S = vpt(f), b = indBlokas(S), t = b.taisykle;
+      lygu([G.FORMOS[f].pirkejas, G.FORMOS[f].tiekejas, G.FORMOS[f].vpt], ["Pirkėjas", "Tiekėjas", f === "VPT_PREKES" ? "prekes" : "paslaugos"]);
+      lygu([t.formule, t.slenkstis, t.grieztas, t.minMen, t.kTikslumas, t.pradzia, b.dok, b.punktas], ["proc", 5, true, null, 1, "", "specialiųjų sąlygų", "5.3.3"], f + ": riba „viršija 5 %“, laikotarpis ir pradžia - įrašomi Sutartyje");
+      lygu(b.eilutes.map(e => [e.indeksas, e.suSuma, e.slenksciui]), [["vki", true, true]]);
+      lygu([G.objektas(S.sutartis), G.laikotarpioMatas(S)], [f === "VPT_PREKES" ? "prekes" : "paslaugos", "kreipimosi"]);
+      tiesa(G.IND[f].taikymas.indexOf(f === "VPT_PREKES" ? "Prekėms, kurios nėra priimtos ir apmokėtos" : "Paslaugoms, kurios nėra priimtos ir apmokėtos") > 0, "taikymas - SS 5.3.3.2");
+      const sub = G.naujasBlokas("sub", S);
+      lygu([sub.dok, sub.punktas], ["bendrųjų sąlygų", "3.2"], "subtiekėjai - BS 3.2");
+    }
+  });
+  await testas("Kol neįrašyti laikotarpis ir jo pradžia - „Patikrinkite“; įrašius - skaičiuojama nuo pasirinktos dienos", () => {
+    const S = vpt("VPT_PREKES"), b = indBlokas(S, x => { x.pradzia = "2025-07"; x.pabaiga = "2026-09"; x.rastoData = "2026-10-05"; });
+    reiksmes(b, 0, 100, 106.04, 200000);
+    let p = G.blokoPatikros(b, S, 0);
+    const min = p.filter(x => /trumpiausią laikotarpį/.test(x.tekstas))[0], pr = p.filter(x => /nuo kurios dienos Sutartis skaičiuoja laikotarpį/.test(x.tekstas))[0];
+    tiesa(min && min.lygis === "tikrinti" && min.laukas === "b0.minMen" && /5\.3\.3\.1 papunktyje/.test(min.tekstas), "trumpiausias laikotarpis - įrašyti: " + (min && min.tekstas));
+    tiesa(pr && pr.lygis === "tikrinti" && pr.laukas === "b0.t.pradzia", "pradžia - pasirinkti: " + (pr && pr.laukas));
+    let r = G.skaiciuokInd(b, S);
+    lygu([r.eilutes[0].K, r.eilutes[0].nauja, r.tinka], [6, 212000, true], "k = 6,0 % (1 skaitmuo), a1 = a × (1 + k / 100); kol taisyklė nepapildyta - neblokuoja");
+    Object.assign(b.taisykle, { minMen: 12 });
+    r = G.skaiciuokInd(b, S);
+    tiesa(r.laikotarpis.neparinkta && r.laikotarpis.tinka === null && !G.blokoPatikros(b, S, 0).some(x => x.lygis === "klaida" && /Laikotarpis nuo/.test(x.tekstas)), "pradžios nepasirinkus laikotarpis netikrinamas (ne klaida)");
+    Object.assign(b.taisykle, { pradzia: "pasiulymu" });
+    r = G.skaiciuokInd(b, S);
+    lygu([r.laikotarpis.nuo, r.laikotarpis.nuoK, r.laikotarpis.leidziama, r.laikotarpis.tinka], ["2025-07-15", "pasiūlymų pateikimo termino pabaiga", "2026-07-15", true], "nuo pasiūlymų termino");
+    Object.assign(b.taisykle, { pradzia: "isigaliojimo" });
+    r = G.skaiciuokInd(b, S);
+    lygu([r.laikotarpis.nuo, r.laikotarpis.nuoK, r.laikotarpis.tinka], ["2025-09-05", "Sutarties įsigaliojimas", true], "nuo Sutarties įsigaliojimo");
+    b.rastoData = "2026-09-01";
+    tiesa(G.skaiciuokInd(b, S).laikotarpis.tinka === false && G.blokoPatikros(b, S, 0).some(x => x.lygis === "klaida" && /2026 m\. rugsėjo 5 d\./.test(x.tekstas)), "kreiptasi anksčiau nei po 12 mėn. - klaida su data");
+    p = G.blokoPatikros(b, S, 0);
+    tiesa(!p.some(x => /trumpiausią laikotarpį|nuo kurios dienos Sutartis/.test(x.tekstas)), "įrašius - priminimų nebėra");
+    reiksmes(b, 0, 100, 105, 200000); b.rastoData = "2026-10-05";
+    tiesa(G.skaiciuokInd(b, S).slenkstis.pasiektas === false, "lygiai 5 % - riba „viršija“ nepasiekta");
+    tiesa(/Sutarties specialiųjų sąlygų 5\.3\.3 punkte/.test(DK.tekstas(G.susitarimas(S))), "susitarime - specialiųjų sąlygų 5.3.3 punktas");
+  });
+  await testas("LITGRID AB prekių forma nepakito: laikotarpis nuo įsigaliojimo, be VPT priminimų", () => {
+    const S = sutartis("PREKES", x => { x.sutartis.isigaliojo = "2026-03-10"; }), b = indBlokas(S, x => { x.pradzia = "2026-03"; x.pabaiga = "2026-08"; x.rastoData = "2026-09-15"; });
+    reiksmes(b, 0, 100, 107, 100000);
+    const r = G.skaiciuokInd(b, S);
+    lygu([b.taisykle.minMen, b.taisykle.pradzia, r.laikotarpis.nuo, r.laikotarpis.nuoK, r.laikotarpis.tinka], [6, "isigaliojimo", "2026-03-10", "Sutarties įsigaliojimas", true]);
+    tiesa(!G.blokoPatikros(b, S, 0).some(x => /trumpiausią laikotarpį|nuo kurios dienos Sutartis/.test(x.tekstas)), "LITGRID formoje - be VPT priminimų");
+  });
+  await testas("Forma pagal įstatymą: VPĮ - VPT tipinės prekių ir paslaugų sąlygos, darbams - nesiūloma; datos ir redakcija", () => {
+    lygu(["prekes", "paslaugos", "darbai"].map(o => G.siulomaForma("Pavyzdys", o, { rezimas: "VPI" })), ["VPT_PREKES", "VPT_PASLAUGOS", ""]);
+    lygu(["prekes", "paslaugos"].map(o => G.siulomaForma("Pavyzdys", o, { rezimas: "PI" })), ["PREKES", "PASLAUGOS"], "PĮ - kaip iki tol");
+    lygu(G.siulomaForma("Elektros linijų projektavimo paslaugos", "paslaugos", { rezimas: "VPI" }), "VPT_PASLAUGOS", "VPĮ projektavimo paslaugos - VPT paslaugų sąlygos");
+    const fa = (f, data, vyk) => G.formaAutomatiskai({ data, vykdytojas: vyk || "epso-g" }, f);
+    lygu([fa("VPT_PREKES", "2024-02-20"), fa("VPT_PREKES", "2024-06-01"), fa("VPT_PASLAUGOS", "2025-02-27"), fa("VPT_PASLAUGOS", "2025-04-01"), fa("VPT_PREKES", "")],
+      [false, true, false, true, false], "automatiškai - tik po tipinių sąlygų taikymo pradžios (prekių 2024-03-01, paslaugų 2025-03-01)");
+    lygu([fa("PREKES", "2025-06-01", "litgrid"), fa("PREKES", "2025-06-01", "epso-g")], [true, false], "LITGRID AB formos - tik LITGRID AB");
+    lygu([G.vptRedakcija({ forma: "VPT_PREKES", data: "2024-01-10" }), G.vptRedakcija({ forma: "VPT_PREKES", data: "2025-03-01" }), G.vptRedakcija({ forma: "VPT_PREKES", data: "2025-06-01" }), G.vptRedakcija({ forma: "VPT_PASLAUGOS", data: "2025-04-01" })],
+      ["pries", "ankstesne", "", ""]);
+    lygu([G.senaForma({ forma: "VPT_PREKES", data: "2025-03-01" }), G.senaForma({ forma: "VPT_PREKES", data: "2025-06-01" }), G.senaForma({ forma: "VPT_PASLAUGOS", data: "2025-02-01" }), G.senaForma({ forma: "PREKES", data: "2023-05-01" })], [true, false, true, true]);
+    const S = G.naujaSutartis("t-vpt-1"); S.sutartis.vykdytojas = "epso-g";
+    G.isSaraso(S, { nr: "2025-SUT-11", sudaryta: "2025-10-01", pav: "Biuro baldų pirkimas", verte: 12100, bvpz: "39130000", pakeitimai: [] }, { dabar: "2026-11-29" });
+    lygu([S.sutartis.forma, S.sutartis.formaS], ["VPT_PREKES", "siuloma"], "EPSO-G prekės - VPT prekių forma");
+    const D2 = G.naujaSutartis("t-vpt-2"); D2.sutartis.vykdytojas = "epso-g";
+    G.isSaraso(D2, { nr: "2025-SUT-12", sudaryta: "2025-10-01", pav: "Biuro remonto darbai", verte: 12100, bvpz: "45453000", pakeitimai: [] }, { dabar: "2026-11-29" });
+    lygu(D2.sutartis.forma, "", "EPSO-G darbai - forma neparenkama");
+    const L = G.naujaSutartis("t-vpt-3"); L.sutartis.vykdytojas = "litgrid"; L.sutartis.istatymas = "VPI";
+    G.isSaraso(L, { nr: "25VP-SUT-9", sudaryta: "2025-10-01", pav: "Kompiuterinės įrangos pirkimas", verte: 121000, bvpz: "30200000", pakeitimai: [] }, { dabar: "2026-11-29" });
+    lygu(L.sutartis.forma, "VPT_PREKES", "LITGRID AB centralizuotas pirkimas pagal VPĮ - VPT tipinės sąlygos");
+  });
+  await testas("Parengto susitarimo patikra: nuoroda į specialiųjų sąlygų 5.3.3 punktą atpažįstama", () => {
+    const P = window.GP_SUSITARIMO_PATIKRA;
+    const a = P.analizuok([{ name: "Susitarimas.docx", blocks: [{ text: "SUSITARIMAS NR. 1 DĖL SUTARTIES NR. 2025-SUT-11 PAKEITIMO" }, { text: "Vadovaudamosi Sutarties specialiųjų sąlygų 5.3.3 punktu, Pirkėjas ir Tiekėjas susitaria perskaičiuoti Sutarties kainą." }] }]);
+    tiesa(a.formosPozymiai && a.formosPozymiai.ss533 === true && a.formosPozymiai.ss5312 === false, "5.3.3 - VPT tipinės sąlygos: " + JSON.stringify(a.formosPozymiai));
+  });
+  await testas("Sąsaja: VPT formos sąrašo pradžioje, taisyklės pradžios pasirinkimas, pastabos; darbams - be VPT formos", async () => {
+    await modulis();
+    const U = W.GP_PAKEITIMAI_UI;
+    spausk('[data-veiksmas="psNauja"]');
+    rasyk("s.vykdytojas", "epso-g");
+    rasyk("s.objektas", "darbai");
+    const opt = [...q('[data-kelias="s.forma"]').options].map(o => o.value);
+    lygu(opt.slice(0, 3), ["", "VPT_PREKES", "VPT_PASLAUGOS"], "VPĮ - VPT formos pirmos");
+    tiesa(/VPT tipinių darbų sutarties sąlygų nėra/.test(q("#psTurinys").textContent) && /VPĮ 87 str\. 1 d\./.test(q("#psTurinys").textContent) && /VPĮ 87 str\. 5 d\./.test(q("#psTurinys").textContent), "darbai - pastaba ir teisės nuorodos iš registro");
+    rasyk("s.objektas", "prekes");
+    spausk('[data-veiksmas="psForma"][data-f="VPT_PREKES"]');
+    rasyk("s.data", "2025-03-01");
+    tiesa(/pradinė VPT tipinių prekių sutarties sąlygų redakcija/.test(q("#psTurinys").textContent), "senesnė prekių sutartis - pastaba apie ankstesnę redakciją");
+    rasyk("s.data", "2025-09-01");
+    tiesa(/VPT direktoriaus 2024-02-08 įsakymas Nr\. 1S-19/.test(q("#psTurinys").textContent), "pasirinkus - tipinių sąlygų aktas ir redakcija");
+    spausk("#psToliau");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="ind"]');
+    const pr = q('[data-kelias="b.0.t.pradzia"]');
+    tiesa(pr && pr.value === "" && [...pr.options].map(o => o.value).join() === ",pasiulymu,isigaliojimo", "taisyklėje - pradžios pasirinkimas be numatytojo");
+    tiesa(/VPT tipinėse sąlygose \(specialiųjų sąlygų 5\.3\.3 punktas\)/.test(q("#psTurinys").textContent), "taisyklės pastaba");
+    rasyk("b.0.t.pradzia", "pasiulymu");
+    lygu(U.busena().S.rengiamas.blokai[0].taisykle.pradzia, "pasiulymu");
+  });
+}
 async function testaiEpso1129(){
   grupe("UAB „EPSO-G“ (VPĮ) ir automatinis pildymas (2026-11-29)");
   const DABAR = "2026-11-29";
@@ -2142,8 +2240,8 @@ async function testaiEpso1129(){
     lygu([G.kainaIsViesos(null), G.kainaIsViesos(0), G.kainaIsViesos(-5)], [null, null, null]);
     const S = G.naujaSutartis("t-kaina-1"); S.sutartis.vykdytojas = "epso-g";
     G.isSaraso(S, { nr: "2026-SUT-062", sudaryta: "2026-08-17", pav: "(2026-PS-029) Konferencinių salių nuomos pirkimo sutartis", verte: 18150, bvpz: "70220000", pakeitimai: [] }, { dabar: DABAR });
-    lygu([S.sutartis.pradineVerte, S.sutartis.verS, S.sutartis.pavadinimasKilm, S.sutartis.pavS, S.sutartis.forma], [15000, "su-tiketina", "Konferencinių salių nuomos pirkimo sutarties", "cvpis", ""], "EPSO-G: kaina ir pavadinimas, forma automatiškai neparenkama (formos - LITGRID AB)");
-    lygu(G.pasiulytos(S).map(x => x.k), ["s.pavadinimasKilm", "s.pradineVerte"]);
+    lygu([S.sutartis.pradineVerte, S.sutartis.verS, S.sutartis.pavadinimasKilm, S.sutartis.pavS, S.sutartis.forma, S.sutartis.formaS], [15000, "su-tiketina", "Konferencinių salių nuomos pirkimo sutarties", "cvpis", "VPT_PASLAUGOS", "siuloma"], "EPSO-G: kaina, pavadinimas ir VPT tipinių sąlygų forma - pasiūlyti");
+    lygu(G.pasiulytos(S).map(x => x.k), ["s.pavadinimasKilm", "s.pradineVerte", "s.forma"]);
     G.patvirtinkPasiulytas(S);
     lygu([G.pasiulytos(S).length, S.sutartis.pradineVerte], [0, 15000], "patvirtinus - žymos nuimamos, reikšmės lieka");
     const R = G.naujaSutartis("t-kaina-2"); R.sutartis.pradineVerte = 900;
@@ -2182,12 +2280,12 @@ async function testaiEpso1129(){
     lygu(z.filter(x => /\/sarasas\//.test(x.u)).map(x => x.u), ["https://api.g-procure.com/api/sutartys/sarasas/" + W.GP_ORG.pagalId("epso-g").jarKodas], "sąrašas - pagal EPSO-G kodą");
     spausk(".ps-rz");
     const s = ui().S.sutartis;
-    lygu([s.vykdytojas, s.pirkejoPav, s.pradineVerte, s.verS, s.forma], ["epso-g", "UAB „EPSO-G“", 15000, "su-tiketina", ""]);
+    lygu([s.vykdytojas, s.pirkejoPav, s.pradineVerte, s.verS, s.forma], ["epso-g", "UAB „EPSO-G“", 15000, "su-tiketina", "VPT_PASLAUGOS"]);
     tiesa(/VPĮ/.test(q("#psKortele .ps-k-z").textContent) && /viešųjų pirkimų įstatymas/i.test(q("#psKortele .ps-k-z .ps-zyme").getAttribute("title")), "kortelėje - VPĮ");
-    tiesa(/parengtos pagal LITGRID AB sutarčių formas/.test(q("#psTurinys").textContent), "EPSO-G - pastaba apie formas");
+    tiesa(/Parinkta pagal taikomą įstatymą ir objektą/.test(q("#psTurinys").textContent) && !/parengtos pagal LITGRID AB sutarčių formas/.test(q("#psTurinys").textContent), "EPSO-G - VPT tipinių sąlygų forma, be pastabos apie LITGRID AB formas");
     const ist = q('[data-kelias="s.istatymas"]');
     tiesa(ist && /pagal pirkimo vykdytoją - Viešųjų pirkimų įstatymas \(VPĮ\)/.test(ist.options[ist.selectedIndex].textContent), "„Taikomas įstatymas“ - pagal vykdytoją");
-    lygu([...D.querySelectorAll(".ps-truksta--siul .ps-truksta-m")].map(b => b.textContent), ["pavadinimas kilmininku", "pradinė kaina be PVM"]);
+    lygu([...D.querySelectorAll(".ps-truksta--siul .ps-truksta-m")].map(b => b.textContent), ["pavadinimas kilmininku", "pradinė kaina be PVM", "sutarties forma"]);
     spausk('[data-veiksmas="psPatvirtink"][data-k="pavadinimas"]');
     lygu([ui().S.sutartis.pavS, D.activeElement && D.activeElement.getAttribute("data-kelias")], ["", "s.pavadinimasKilm"], "pavadinimas patvirtintas, fokusas lauke");
     rasyk("s.pradineVerte", "15 500");
@@ -2300,6 +2398,7 @@ async function testaiVki1129(){
     await testaiSalis1129();
     await testaiVki1129();
     await testaiEpso1129();
+    await testaiVptFormos1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

@@ -298,7 +298,7 @@
     a.pirkejoKodas = kodai[0] || ""; a.tiekejoKodas = kodai[1] || "";
     /* Sutarties formos požymiai: pavadinimas preambulėje ir kainos peržiūros punktas bendrosiose sąlygose */
     var pre = n.slice(0, 5000);
-    a.formosPozymiai = { projStat: /projektavimo ir statybos/.test(pre), eksploatavimo: /eksploatavim|trasu valym/.test(pre), bs83: /bendruju salygu 8\.3/.test(n), bs73: /bendruju salygu 7\.3/.test(n), ss5312: /specialiuju salygu 5\.3\.1\.2/.test(n) };
+    a.formosPozymiai = { projStat: /projektavimo ir statybos/.test(pre), eksploatavimo: /eksploatavim|trasu valym/.test(pre), bs83: /bendruju salygu 8\.3/.test(n), bs73: /bendruju salygu 7\.3/.test(n), ss5312: /specialiuju salygu 5\.3\.1\.2/.test(n), ss533: /specialiuju salygu 5\.3\.3([^.\d]|\.\d)/.test(n) };
     a.pagrindai = pagrindai(P);
     a.kainos = trejetai(P);
     a.placeholderiai = placeholderiai(P);

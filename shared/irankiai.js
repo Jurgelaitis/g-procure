@@ -448,13 +448,13 @@
       sumEn: "Draft amendment agreement: indexation, additional works, term - with the statutory limits.",
       galiLt: [
         "Sutartis randama tarp viešai paskelbtų LITGRID AB, AB „Amber Grid“, UAB „EPSO-G“ ir UAB „Energy cells“ sutarčių pagal pirkimo objekto pavadinimo žodį, tiekėją ar numerį - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys, o pavadinimas kilmininku ir pradinė kaina be PVM - pasiūlomi patikrinti",
-        "Kainos perskaičiavimas: indeksų reikšmės iš Oficialiosios statistikos portalo, Sutartyje nustatytos ribos ir laikotarpio patikra",
+        "Kainos perskaičiavimas: indeksų reikšmės iš Oficialiosios statistikos portalo, Sutartyje nustatytos ribos ir laikotarpio patikra; taisyklė pasiūloma pagal LITGRID AB sutarčių formas, UAB „EPSO-G“ sutartims - pagal VPT tipines sąlygas",
         "Papildomi ir atsisakomi darbai, termino pratęsimas ir kitos sąlygos - su Pirkimų įstatymo (UAB „EPSO-G“ - Viešųjų pirkimų įstatymo) ribomis ir esminio pakeitimo klausimais",
         "Patikros remiasi VPT sutarčių keitimo gairėmis ir teismų praktika - su nuorodomis į sprendimus"
       ],
       galiEn: [
         "The contract is found among the published contracts of LITGRID AB, AB Amber Grid, UAB EPSO-G and UAB Energy cells by a word of the title, the supplier or the number - the number, dates, the other party and published amendments are filled in automatically, and the title and the original price excluding VAT are suggested for checking",
-        "Price indexation: index values from the Official Statistics Portal, a check of the threshold and period set in the contract",
+        "Price indexation: index values from the Official Statistics Portal, a check of the threshold and period set in the contract; the rule is suggested from the LITGRID AB contract forms, for UAB EPSO-G contracts - from the VPT standard terms",
         "Additional and withdrawn works, extension of the term and other terms - with the limits of the Law on Procurement (for UAB EPSO-G - the Law on Public Procurement) and questions on substantial modification",
         "The checks follow the VPT contract modification guidelines and case law - with links to the judgments"
       ],
