@@ -76,14 +76,15 @@
   /* ---------- teisės nuorodos (tik iš registro) ---------- */
   function cit(raktas) { var T = global.GP_TEISE; try { return T ? T.cit(raktas, "PI") : ""; } catch (e) { return ""; } }
   function apie(raktas) { var T = global.GP_TEISE; try { return T ? T.apie(raktas, "PI") : ""; } catch (e) { return ""; } }
-  /* „PĮ 97 str. 1 d. 1 p.“ -> „... įstatymo 97 straipsnio 1 dalies 1 punktu“ (įnagininkas, kaip LITGRID susitarimuose). */
+  /* „PĮ 97 str. 1 d. 1 p.“ -> „... įstatymo 97 straipsnio 1 dalies 1 punktu“ (įnagininkas, kaip LITGRID susitarimuose);
+     „PĮ 97 str. 1 d. 4 p. b papunktis“ -> „... 97 straipsnio 1 dalies 4 punkto b papunkčiu“. */
   function ilgas(raktas) {
-    var m = /^PĮ (\d+) str\.(?: (\d+) d\.)?(?: (\d+) p\.)?$/.exec(cit(raktas)), T = global.GP_TEISE;
+    var m = /^PĮ (\d+) str\.(?: (\d+) d\.)?(?: (\d+) p\.)?(?: ([a-z]) papunktis)?$/.exec(cit(raktas)), T = global.GP_TEISE;
     if (!m || !T) return "";
     var pav = T.aktas("PI").pavadinimas.replace(/įstatymas$/, "įstatymo");
-    return pav + " " + m[1] + (m[3] ? " straipsnio " + m[2] + " dalies " + m[3] + " punktu" : m[2] ? " straipsnio " + m[2] + " dalimi" : " straipsniu");
+    return pav + " " + m[1] + (m[4] && m[3] ? " straipsnio " + m[2] + " dalies " + m[3] + " punkto " + m[4] + " papunkčiu" : m[3] ? " straipsnio " + m[2] + " dalies " + m[3] + " punktu" : m[2] ? " straipsnio " + m[2] + " dalimi" : " straipsniu");
   }
-  /* Pagrindų sakiniai - pagal PĮ 97 str. tekstą (e-tar, aktuali redakcija, perskaityta 2026-11-28; registro raktai tie patys). */
+  /* Pagrindų sakiniai - pagal PĮ 97 str. tekstą (e-tar, aktuali redakcija, perskaityta 2026-11-28, 1 d. 4 p. - 2026-11-29; registro raktai tie patys). */
   var PAGRINDAI = {
     perziuros_salygos: { trumpai: "iš anksto numatyta peržiūros sąlyga ar pasirinkimo galimybė",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo piniginę vertę, iš anksto buvo aiškiai, tiksliai ir nedviprasmiškai suformuluotas pirkimo dokumentuose nustatant Sutarties peržiūros, įskaitant kainos indeksavimą, sąlygas ar pasirinkimo galimybes, įskaitant Sutarties termino, perkamų kiekių, apimties pakeitimą" },
@@ -94,7 +95,14 @@
     keitimas_mazos_vertes: { trumpai: "nedidelės vertės pakeitimas (vertės ribos)",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai bendra atskirų pakeitimų pagal šią dalį vertė neviršija tarptautinio pirkimo vertės ribų ir 10 procentų pradinės Sutarties vertės prekių ar paslaugų pirkimo atveju arba 15 procentų - darbų pirkimo atveju, o pakeitimu iš esmės nepakeičiamas Sutarties pobūdis" },
     keitimas_neesminis: { trumpai: "pakeitimas nėra esminis",
-      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo vertę, nėra esminis" }
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo vertę, nėra esminis" },
+    /* PĮ 97 str. 1 d. 4 p. (perskaityta e-tar 2026-11-29) */
+    keitimas_salies_perimimas: { trumpai: "pradinio tiekėjo reorganizavimas, atskyrimas, restruktūrizavimas ar bankrotas",
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai dėl pradinio tiekėjo reorganizavimo, įskaitant jungimą ir skaidymą, atskyrimo, restruktūrizavimo ar bankroto procedūros pradinio tiekėjo teises ir pareigas visiškai arba iš dalies perima kitas tiekėjas, atitinkantis anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus, o toks tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų" },
+    keitimas_salies_salyga: { trumpai: "tiekėjo pakeitimas pagal iš anksto numatytą Sutarties sąlygą",
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai Sutarties šalis, su kuria perkantysis subjektas sudarė Sutartį, pakeičiama nauja Sutarties šalimi įgyvendinant pirkimo dokumentuose iš anksto nedviprasmiškai suformuluotą Sutarties peržiūros sąlygą ar pasirinkimo galimybę" },
+    keitimas_salies_subtiekejai: { trumpai: "perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjams",
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pats perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjų atžvilgiu, o pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė" }
   };
   /* Šaltiniai, kuriais remiasi patikros (rodomi įrankyje ir pagrindime). VPT gairės - rekomendacinio pobūdžio ir parengtos iki 2022-12-13 įstatymo
      pakeitimo: jose minima bendra 100 procentų riba papildomiems darbams ir nenumatytoms aplinkybėms įstatyme nebėra. */
@@ -135,6 +143,7 @@
     if (b.tipas === "ats") o.push("e3K-3-245-916/2023", "e3K-3-26-969/2021");
     if (b.tipas === "ter") o.push("e3K-3-220-969/2020", "eA-227-415/2025");
     if (b.tipas === "sub") o.push("e2A-455-790/2024", "e2A-193-934/2026");
+    if (pg === "keitimas_salies_salyga") o.push("e3K-3-349-469/2023");
     if (pg === "keitimas_neesminis" && b.tipas !== "sub" && b.tipas !== "asm") o.push("e3K-3-39-378/2020");
     return o.filter(function (x, i, a) { return a.indexOf(x) === i; });
   }
@@ -205,8 +214,18 @@
     ter: { pav: "Termino pratęsimas", pagrindai: ["perziuros_salygos", "keitimas_neesminis"], esme: "termino pratęsimo" },
     sub: { pav: "Subtiekėjo pasitelkimas ar pakeitimas", pagrindas: "keitimas_neesminis", esme: "subtiekėjų pasitelkimo" },
     asm: { pav: "Atsakingų asmenų pakeitimas", pagrindas: "keitimas_neesminis", esme: "atsakingų asmenų pakeitimo" },
-    kit: { pav: "Kitos Sutarties sąlygos pakeitimas", pagrindai: ["keitimas_neesminis", "perziuros_salygos"], esme: "Sutarties sąlygų patikslinimo" }
+    kit: { pav: "Kitos Sutarties sąlygos pakeitimas", pagrindai: ["keitimas_neesminis", "perziuros_salygos"], esme: "Sutarties sąlygų patikslinimo" },
+    /* 2026-11-29: PĮ 97 str. 1 d. 4 p. - Sutarties šalis pakeičiama nauja (a - Sutarties sąlyga, b - perėmimas, c - įsipareigojimai subtiekėjams) */
+    salis: { pav: "Tiekėjo pakeitimas", pagrindai: ["keitimas_salies_perimimas", "keitimas_salies_salyga", "keitimas_salies_subtiekejai"], zyme: "keitimas_salies", esme: "tiekėjo pakeitimo" }
   };
+  /* Tiekėjo pakeitimas (PĮ 97 str. 1 d. 4 p. b papunktis): dėl ko naujasis tiekėjas perima teises ir pareigas - [pasirinkimas, kilmininkas sakiniui „Dėl Rangovo ...“] */
+  var BUDAI = { jungimas: ["reorganizavimas jungimo būdu", "reorganizavimo jungimo būdu"], skaidymas: ["reorganizavimas skaidymo būdu", "reorganizavimo skaidymo būdu"],
+    reorganizavimas: ["kitas reorganizavimo būdas", "reorganizavimo"], atskyrimas: ["atskyrimas", "atskyrimo"], restrukturizavimas: ["restruktūrizavimas", "restruktūrizavimo"],
+    bankrotas: ["bankroto procedūra", "bankroto procedūros"], kita: ["kita priežastis", ""] };
+  /* „Naujasis Rangovas“ ir jo linksniai: k - „Naujojo Rangovo“, n - „Naujajam Rangovui“, g - „Naująjį Rangovą“, i - „Naujuoju Rangovu“ */
+  var NAUJ = { k: "Naujojo", n: "Naujajam", g: "Naująjį", i: "Naujuoju" };
+  function naujas(s, l) { var Tk = salisT(s); return (l && NAUJ[l] ? NAUJ[l] + " " + link(Tk, l) : "Naujasis " + Tk); }
+  function subVardas(s) { var z = forma(s).sub; return z.charAt(0).toUpperCase() + z.slice(1); }
   /* Bloko pagrindas: fiksuotas pagal rūšį arba žmogaus pasirinktas („“ - dar nepasirinktas). */
   function blokoPagrindas(b) {
     var tp = TIPAI[b.tipas];
@@ -228,7 +247,7 @@
   };
   /* tiekėjo pakeitimas: esminis, kai ne dėl įstatyme nurodytų priežasčių; dėl jų - atskiras pakeitimo pagrindas (teisės nuorodos - iš registro) */
   Object.defineProperty(ESM_PAAISK, "tiekejas", { enumerable: true, get: function () {
-    return "Esminiu laikomas tiekėjo pakeitimas dėl kitų priežasčių, negu nurodytos įstatyme (" + cit("keitimas_tiekejo_pakeitimas") + "). Kai teises ir pareigas perima kitas tiekėjas dėl pradinio tiekėjo reorganizavimo, restruktūrizavimo ar bankroto (jis turi atitikti pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus), pagal Sutartyje iš anksto numatytą sąlygą arba perkantysis subjektas pats prisiima tiekėjo įsipareigojimus subtiekėjams, - atsakykite „Ne“: toks pakeitimas daromas " + cit("keitimas_salies") + " pagrindu.";
+    return "Esminiu laikomas tiekėjo pakeitimas dėl kitų priežasčių, negu nurodytos įstatyme (" + cit("keitimas_tiekejo_pakeitimas") + "). Kai teises ir pareigas perima kitas tiekėjas dėl pradinio tiekėjo reorganizavimo, restruktūrizavimo ar bankroto (jis turi atitikti pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus), pagal Sutartyje iš anksto numatytą sąlygą arba perkantysis subjektas pats prisiima tiekėjo įsipareigojimus subtiekėjams, - atsakykite „Ne“: toks pakeitimas daromas " + cit("keitimas_salies") + " pagrindu - pakeitimų rūšimi „Tiekėjo pakeitimas“.";
   } });
   function objektas(s) {
     if (s && (s.objektas === "darbai" || s.objektas === "prekes" || s.objektas === "paslaugos")) return s.objektas;
@@ -259,6 +278,9 @@
       return { tipas: "sub", veiksmas: "pridedamas", pav: "", kodas: "", senas: "", darbai: "", rastoData: "", rastoNr: "", rastoPav: "", dok: p[0], punktas: p[1], priedoNr: "", priedoPav: "", ivertinta: false, pajegumai: "" };
     }
     if (tipas === "asm") return { tipas: "asm", kieno: "", dok: "specialiųjų sąlygų", punktas: "", redakcija: "", priezastis: "" };
+    if (tipas === "salis") return { tipas: "salis", pagrindas: "", pav: "", kodas: "", adresas: "", budas: "", apimtis: "", dalisAprasas: "", dokumentas: "", perimaNuo: "",
+      dok: "", punktas: "", galimybe: "", kvalifikacija: false, nekeicia: false, ankstesni: false, pasiraso: "", uztikrinimas: "", kreipesi: "tiekejas", rastoData: "", rastoNr: "", rastoPav: "",
+      subPav: "", subKodas: "", subAdresas: "", isipareigojimai: "", tiesioginis: false };
     /* Kainos punktas - perimamas iš jau pridėto kainą keičiančio pakeitimo, kad nereikėtų rašyti du kartus. */
     var kp = ((S && S.rengiamas && S.rengiamas.blokai) || []).filter(function (x) { return x.kainosPunktas; })[0];
     var kd = kp ? kp.kainosDok : "", kpn = kp ? kp.kainosPunktas : "";
@@ -331,6 +353,14 @@
         maxPrat: teig(b.maxPrat), maxVnt: b.maxVnt === "d" ? "d" : "men", ankstesniPrat: teig(b.ankstesniPrat), iniciatorius: b.iniciatorius === "pirkejas" ? "pirkejas" : "tiekejas",
         rastoData: dataISO(b.rastoData), rastoNr: laukas(b, "rastoNr", 60), kainaNesikeicia: b.kainaNesikeicia === true, grafikas: b.grafikas === true,
         vertinimoKriterijus: vien("vertinimoKriterijus", ["taip", "ne"]), garantija: vien("garantija", ["taip", "galioja", "netaikoma"]), esm: esm };
+    }
+    if (b.tipas === "salis") {
+      return { tipas: "salis", pagrindas: pagr, pav: laukas(b, "pav", 200), kodas: laukas(b, "kodas", 20), adresas: laukas(b, "adresas", 300), budas: vien("budas", Object.keys(BUDAI)),
+        apimtis: vien("apimtis", ["visos", "dalis"]), dalisAprasas: laukas(b, "dalisAprasas", 600), dokumentas: laukas(b, "dokumentas", 400), perimaNuo: dataISO(b.perimaNuo),
+        dok: dok("dok"), punktas: laukas(b, "punktas", 40), galimybe: laukas(b, "galimybe", 600), kvalifikacija: b.kvalifikacija === true, nekeicia: b.nekeicia === true, ankstesni: b.ankstesni === true,
+        pasiraso: vien("pasiraso", ["trys", "naujas"]), uztikrinimas: vien("uztikrinimas", ["taip", "galioja", "netaikoma"]), kreipesi: vien("kreipesi", ["tiekejas", "naujas", "sub", "pirkejas"]) || "tiekejas",
+        rastoData: dataISO(b.rastoData), rastoNr: laukas(b, "rastoNr", 60), rastoPav: laukas(b, "rastoPav", 300), subPav: laukas(b, "subPav", 200), subKodas: laukas(b, "subKodas", 20),
+        subAdresas: laukas(b, "subAdresas", 300), isipareigojimai: txt(b.isipareigojimai, 1000).replace(/\n+/g, " "), tiesioginis: b.tiesioginis === true };
     }
     if (b.tipas === "kit") {
       return { tipas: "kit", pagrindas: pagr, kas: b.kas === "priedas" ? "priedas" : "punktas", dok: dok("dok"), punktas: laukas(b, "punktas", 40), priedoNr: laukas(b, "priedoNr", 20),
@@ -609,6 +639,8 @@
       if (b.pajegumai === "") out.push(P("tikrinti", "Nepažymėta, ar tiekėjas rėmėsi " + (b.veiksmas === "keiciamas" ? "keičiamo " : "") + link(z, "k") + " pajėgumais kvalifikacijai pagrįsti.", L("pajegumai")));
       else if (b.pajegumai === "taip") out.push(P("tikrinti", "Tiekėjas remiasi šio " + link(z, "k") + " pajėgumais: jis turi atitikti pirkimo dokumentuose nustatytus kvalifikacijos reikalavimus, kuriems pagrįsti pasitelkiamas."));
       out.push(P("info", "Perkantysis subjektas gali patikrinti, ar nėra " + link(z, "k") + " pašalinimo pagrindų (" + cit("subtiekejo_pasalinimo_patikra") + "). Nacionalinio saugumo ir sankcijų patikrą, jei jos reikalauja Sutartis ar vidaus tvarka, atlieka atsakingas padalinys."));
+    } else if (b.tipas === "salis") {
+      salisPatikros(b, S, out, L);
     } else if (b.tipas === "asm") {
       if (!b.kieno) out.push(P("klaida", "Pasirinkite, kurios Šalies atsakingi asmenys keičiami.", L("kieno")));
       if (!b.punktas) out.push(P("klaida", "Nurodykite keičiamą Sutarties punktą.", L("punktas")));
@@ -618,6 +650,56 @@
       naujuPatikros(b, S, bi, out, L);
     }
     return out;
+  }
+  /* Tiekėjo pakeitimas (PĮ 97 str. 1 d. 4 p.): a - pagal Sutarties sąlygą, b - perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto,
+     c - perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjams (tik kai pirkimo dokumentuose buvo tiesioginio atsiskaitymo galimybė). */
+  function salisPatikros(b, S, out, L) {
+    var s = S.sutartis, pg = blokoPagrindas(b), Tk = salisT(s), Pk = salisP(s), NT = naujas(s), bl = S.rengiamas.blokai;
+    if (!pg) out.push(P("klaida", "Pasirinkite pakeitimo pagrindą - dėl ko keičiama Sutarties šalis.", L("pagrindas")));
+    if (bl.filter(function (x) { return x.tipas === "salis"; }).length > 1) out.push(P("klaida", "Viename susitarime gali būti tik vienas tiekėjo pakeitimas.", L("pagrindas")));
+    if (pg === "keitimas_salies_subtiekejai") {
+      var z = forma(s).sub;
+      if (!b.subPav) out.push(P("klaida", "Įrašykite " + link(z, "k") + ", kurio atžvilgiu prisiimami įsipareigojimai, pavadinimą.", L("subPav")));
+      if (!b.subKodas) out.push(P("tikrinti", "Neįrašytas " + link(z, "k") + " juridinio asmens kodas - susitarime liks tuščia vieta.", L("subKodas")));
+      if (!b.isipareigojimai) out.push(P("klaida", "Aprašykite, kokius " + link(Tk, "k") + " įsipareigojimus " + link(z, "k") + " atžvilgiu prisiima " + Pk + ".", L("isipareigojimai")));
+      if (b.tiesioginis) out.push(P("ok", "Pažymėta, kad pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė (" + cit("tiesioginis_atsiskaitymas_subtiekejams") + ")."));
+      else out.push(P("klaida", "Toks pakeitimas galimas, tik jeigu pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė (" + cit("keitimas_salies_subtiekejai") + ", " + cit("tiesioginis_atsiskaitymas_subtiekejams") + "). Pažymėkite, kai tai patikrinsite.", L("tiesioginis")));
+      out.push(P("tikrinti", "Susitarime nurodykite, kaip " + link(z, "n") + " sumokėtos sumos įskaitomos atsiskaitant su " + link(Tk, "i") + " - šios nuostatos įrankis nerašo.", L("isipareigojimai")));
+      if (!b.rastoData) out.push(P("tikrinti", "Neįrašyta kreipimosi data - susitarime ji liks tuščia.", L("rastoData")));
+      return;
+    }
+    if (pg) {
+      if (!b.pav) out.push(P("klaida", "Įrašykite naujojo tiekėjo pavadinimą.", L("pav")));
+      if (!b.kodas) out.push(P("klaida", "Įrašykite naujojo tiekėjo juridinio asmens kodą.", L("kodas")));
+      else if (s.tiekejoKodas && norm(b.kodas).replace(/\s+/g, "") === norm(s.tiekejoKodas).replace(/\s+/g, "")) out.push(P("klaida", "Naujojo tiekėjo juridinio asmens kodas sutampa su dabartinio tiekėjo kodu - tai tas pats juridinis asmuo (pvz., pasikeitęs pavadinimas), o ne tiekėjo pakeitimas.", L("kodas")));
+      if (!b.adresas) out.push(P("tikrinti", "Neįrašytas naujojo tiekėjo buveinės adresas - susitarime liks tuščia vieta.", L("adresas")));
+      if (!b.apimtis) out.push(P("klaida", "Pasirinkite, ar " + NT + " perima visas " + link(Tk, "k") + " teises ir pareigas pagal Sutartį, ar jų dalį.", L("apimtis")));
+      else if (b.apimtis === "dalis" && !b.dalisAprasas) out.push(P("klaida", "Aprašykite, kokias teises ir pareigas pagal Sutartį perima " + NT + ".", L("dalisAprasas")));
+      if (!b.pasiraso) out.push(P("klaida", "Pasirinkite, kas pasirašo susitarimą.", L("pasiraso")));
+      else if (b.apimtis === "dalis" && b.pasiraso === "naujas") out.push(P("klaida", "Kai perimama tik dalis teisių ir pareigų, dėl likusios Sutarties dalies Sutarties šalimi lieka " + Tk + " - susitarimą turi pasirašyti ir jis (trišalis susitarimas).", L("pasiraso")));
+      if (!b.uztikrinimas) out.push(P("klaida", "Pasirinkite, kaip bus užtikrintas Sutarties įvykdymas po tiekėjo pakeitimo.", L("uztikrinimas")));
+      else if (b.uztikrinimas === "galioja") out.push(P("tikrinti", "Turėkite užtikrinimą išdavusio banko ar draudimo bendrovės patvirtinimą, kad užtikrinimas galioja " + naujas(s, "k") + " įsipareigojimams; jo nesant pasirinkite, kad " + NT + " pateikia naują užtikrinimą.", L("uztikrinimas")));
+      if (!b.rastoData) out.push(P("tikrinti", "Neįrašyta kreipimosi dėl tiekėjo pakeitimo data - susitarime ji liks tuščia.", L("rastoData")));
+    }
+    if (pg === "keitimas_salies_perimimas") {
+      if (!b.budas) out.push(P("klaida", "Pasirinkite, dėl ko " + NT + " perima teises ir pareigas.", L("budas")));
+      else if (b.budas === "kita") out.push(P("klaida", "Šiuo pagrindu tiekėją galima pakeisti tik dėl pradinio tiekėjo reorganizavimo (įskaitant jungimą ir skaidymą), atskyrimo, restruktūrizavimo ar bankroto procedūros (" + cit("keitimas_salies_perimimas") + "). Dėl kitų priežasčių tiekėjo pakeitimas laikomas esminiu (" + cit("keitimas_tiekejo_pakeitimas") + ") - reikia naujos pirkimo procedūros (" + cit("keitimas_naujas_pirkimas") + ").", L("budas")));
+      if (!b.dokumentas) out.push(P("tikrinti", "Nurodykite dokumentą, kuriuo grindžiamas teisių ir pareigų perėmimas (pvz., reorganizavimo ar atskyrimo sąlygos, teismo nutartis).", L("dokumentas")));
+      if (!b.perimaNuo) out.push(P("tikrinti", "Neįrašyta, nuo kada " + NT + " perima teises ir pareigas - susitarime bus „nuo Susitarimo įsigaliojimo dienos“.", L("perimaNuo")));
+      if (b.kvalifikacija) out.push(P("ok", "Pažymėta, kad " + NT + " atitinka anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus."));
+      else out.push(P("klaida", "Įstatymas reikalauja, kad naujasis tiekėjas atitiktų anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus (" + cit("keitimas_salies_perimimas") + "). Pažymėkite, kai jo dokumentai įvertinti.", L("kvalifikacija")));
+      if (b.nekeicia) out.push(P("ok", "Pažymėta, kad tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų."));
+      else out.push(P("klaida", "Pažymėkite, kad tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų: jei lemia, šiuo pagrindu keisti negalima (" + cit("keitimas_salies_perimimas") + ").", L("nekeicia")));
+      if (bl.some(function (x) { return x.tipas !== "salis" && x.tipas !== "asm"; })) out.push(P("tikrinti", "Šiame susitarime yra ir kitų pakeitimų - patikrinkite, ar jie nėra tiekėjo pakeitimo pasekmė: tiekėjo pakeitimas negali lemti kitų esminių Sutarties pakeitimų.", L("nekeicia")));
+      if ((b.budas === "jungimas" || b.budas === "skaidymas") && b.pasiraso === "trys") out.push(P("tikrinti", "Jei pradinis tiekėjas po jungimo ar skaidymo jau išregistruotas, jis susitarimo pasirašyti negali - tada pasirinkite, kad pasirašo tik " + Pk + " ir " + NT + ".", L("pasiraso")));
+    } else if (pg === "keitimas_salies_salyga") {
+      if (b.punktas) out.push(P("ok", "Tiekėjo pakeitimo sąlyga numatyta " + punktoTekstas(b.dok, b.punktas) + "."));
+      else out.push(P("klaida", "Nurodykite Sutarties punktą, kuriame iš anksto numatyta tiekėjo pakeitimo sąlyga. Jei tokios sąlygos nėra, šiuo pagrindu keisti negalima.", L("punktas")));
+      if (!b.galimybe) out.push(P("tikrinti", "Aprašykite, ką numato sąlyga: kokiomis aplinkybėmis ir kam gali būti perduotos teisės ir pareigos. Keitimo sąlyga turi nustatyti pakeitimų apimtį, pobūdį ir aplinkybes (" + bylos("e3K-3-349-469/2023") + ").", L("galimybe")));
+      if (!b.kvalifikacija) out.push(P("tikrinti", "Pažymėkite, kai įsitikinsite, kad " + NT + " atitinka Sutarties sąlygoje nustatytus reikalavimus.", L("kvalifikacija")));
+    }
+    if (pg) out.push(P("info", "Pirkimo dokumentuose nustatytų pašalinimo pagrindų, nacionalinio saugumo ir sankcijų patikrą, jei jos reikalauja pirkimo dokumentai, Sutartis ar vidaus tvarka, atlieka atsakingas padalinys."));
+    out.push(P("info", "Kai tiekėją pakeičia naujas tiekėjas dėl kitų priežasčių, negu nurodytos įstatyme, pakeitimas laikomas esminiu (" + cit("keitimas_tiekejo_pakeitimas") + ") - tada reikia naujos pirkimo procedūros (" + cit("keitimas_naujas_pirkimas") + ")."));
   }
   /* Esminio pakeitimo klausimai (PĮ 97 str. 4 d.) - kai pagrindas „pakeitimas nėra esminis“. */
   function esmPatikros(b, out, L) {
@@ -803,11 +885,11 @@
   }
   /* Tiekėjų grupė: kita Šalis - kelios įmonės, grupei atstovauja pirmoji (Sutartyje nurodytas tiekėjas) */
   function grupe(s) { return (s.nariai || []).filter(function (n) { return n && n.pav; }); }
-  function grupesTekstas(s, toliau) {
+  function grupesTekstas(s, toliau, puse) {
     var visi = [{ pav: s.tiekejoPav, kodas: s.tiekejoKodas, adresas: s.tiekejoAdresas }].concat(grupe(s)).map(function (n) {
       return (n.pav || "__________") + ", pagal Lietuvos Respublikos įstatymus įsteigta ir veikianti įmonė, juridinio asmens kodas " + (n.kodas || "__________") + ", kurios registruota buveinė yra " + (n.adresas || "______________________");
     });
-    return "Tiekėjų grupė, susidedanti iš " + visi.slice(0, -1).join(", ") + ", ir " + visi[visi.length - 1] + " (toliau - „" + toliau + "“), kuriai atstovauja " + (s.tiekejoPav || "__________") + ", atstovaujama ______________________, iš kitos pusės,";
+    return "Tiekėjų grupė, susidedanti iš " + visi.slice(0, -1).join(", ") + ", ir " + visi[visi.length - 1] + " (toliau - „" + toliau + "“), kuriai atstovauja " + (s.tiekejoPav || "__________") + ", atstovaujama ______________________, " + (puse || "iš kitos pusės,");
   }
   /* Indekso pavadinimas kilmininku sakiniui „... reikšmė“: „... kainų indeksas „X““ -> „... kainų indekso „X““; kitaip - „indekso „pavadinimas““. */
   function indKilm(pav) {
@@ -899,12 +981,22 @@
     B.push({ t: "antraste", tekstas: "DĖL " + (dataZ(s.data) || "20__ m. ____________ d.").toUpperCase() + " " + didz(s.pavadinimasKilm || "__________ sutarties") + " NR. " + (s.nr || "__________") + " PAKEITIMO" });
     B.push({ t: "centras", tekstas: (r.data ? dataZ(r.data) : "20__ m. ____________ d.") + " Nr. " + (r.regNr || "__________") });
     B.push({ t: "centras", tekstas: r.vieta || "Vilnius" });
-    B.push({ t: "p", tekstas: salisSuRekv(s.pirkejoPav, Pk, s.pirkejoKodas, s.pirkejoAdresas, "iš vienos pusės, ir") });
-    B.push({ t: "p", tekstas: grupe(s).length ? grupesTekstas(s, Tk) : salisSuRekv(s.tiekejoPav, Tk, s.tiekejoKodas, s.tiekejoAdresas, "iš kitos pusės,") });
-    B.push({ t: "p", tekstas: "toliau " + Pk + " ir " + Tk + " kartu vadinami Šalimis, o kiekvienas atskirai - Šalimi," });
+    /* Tiekėjo pakeitimas: naujasis tiekėjas (ar subtiekėjas, kai perkantysis subjektas prisiima įsipareigojimus jam) - trečioji Šalis;
+       kai pasirašo tik naujasis tiekėjas (pradinis išregistruotas) - jis vietoje pradinio */
+    var sb = r.blokai.filter(function (x) { return x.tipas === "salis"; })[0], sbPg = sb ? blokoPagrindas(sb) : "", NT = naujas(s), trecia = null, beSeno = false;
+    if (sb) {
+      if (sbPg === "keitimas_salies_subtiekejai") trecia = { pav: sb.subPav, kodas: sb.subKodas, adresas: sb.subAdresas, vardas: subVardas(s), k: link(subVardas(s), "k") };
+      else if (sb.pasiraso === "naujas") beSeno = true;
+      else trecia = { pav: sb.pav, kodas: sb.kodas, adresas: sb.adresas, vardas: NT, k: naujas(s, "k") };
+    }
+    B.push({ t: "p", tekstas: salisSuRekv(s.pirkejoPav, Pk, s.pirkejoKodas, s.pirkejoAdresas, trecia ? "iš vienos pusės," : "iš vienos pusės, ir") });
+    if (beSeno) B.push({ t: "p", tekstas: salisSuRekv(sb.pav, NT, sb.kodas, sb.adresas, "iš kitos pusės,") });
+    else B.push({ t: "p", tekstas: grupe(s).length ? grupesTekstas(s, Tk, trecia ? "ir" : "") : salisSuRekv(s.tiekejoPav, Tk, s.tiekejoKodas, s.tiekejoAdresas, trecia ? "ir" : "iš kitos pusės,") });
+    if (trecia) B.push({ t: "p", tekstas: salisSuRekv(trecia.pav, trecia.vardas, trecia.kodas, trecia.adresas, "iš kitos pusės,") });
+    B.push({ t: "p", tekstas: "toliau " + (beSeno ? Pk + " ir " + NT : trecia ? Pk + ", " + Tk + " ir " + trecia.vardas : Pk + " ir " + Tk) + " kartu vadinami Šalimis, o kiekvienas atskirai - Šalimi," });
     B.push({ t: "p", tekstas: "ATSIŽVELGDAMOS Į TAI, KAD:", pusjuodis: true });
 
-    pre.push("Šalys " + (dataZ(s.data) || "20__ m. ____________ d.") + " sudarė " + sutG + " Nr. " + (s.nr || "__________") + " (toliau - Sutartis)");
+    pre.push((sb ? Pk + " ir " + (beSeno ? (s.tiekejoPav || "__________") + " (toliau - „" + Tk + "“)" : Tk) : "Šalys") + " " + (dataZ(s.data) || "20__ m. ____________ d.") + " sudarė " + sutG + " Nr. " + (s.nr || "__________") + " (toliau - Sutartis)");
     if (S.ankstesni.length) {
       pre.push("Sutartis buvo pakeista: " + S.ankstesni.map(function (a, i) {
         return (a.data ? dataZ(a.data) : "20__ m. ____________ d.") + " susitarimu" + (a.nr ? " Nr. " + a.nr : "") + (a.regNr ? " (registracijos Nr. " + a.regNr + ")" : "") + (a.esme ? " dėl " + a.esme : "");
@@ -947,6 +1039,8 @@
         if (b.taikymas) punktai.push({ tekstas: b.taikymas });
       } else if (b.tipas === "pap" || b.tipas === "ats" || b.tipas === "ter" || b.tipas === "kit") {
         naujiTekstai(b, S, { pre: pre, punktai: punktai, priedas: priedas, Pk: Pk, Tk: Tk, O: O, o: o, bi: bi });
+      } else if (b.tipas === "salis") {
+        salisTekstai(b, S, { pre: pre, punktai: punktai, priedas: priedas, Pk: Pk, Tk: Tk, NT: NT });
       } else if (b.tipas === "sub") {
         var z = forma(s).sub, vard = (b.pav || "__________") + (b.kodas ? " (juridinio asmens kodas " + b.kodas + ")" : ""), spk = punktoTekstas(b.dok, b.punktas);
         pre.push(Tk + " " + rastoTekstas(b) + " kreipėsi į " + link(Pk, "g") + ", prašydamas leisti " +
@@ -997,10 +1091,51 @@
       punktas({ tekstas: "Susitarimo priedai yra neatskiriama šio Susitarimo dalis. Prie Susitarimo pridedama:" });
       priedai.forEach(function (x, i) { B.push({ t: "papunktis", nr: n + "." + (i + 1) + ".", tekstas: (i + 1) + " priedas. " + x + "." }); });
     }
-    B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: link(Tk, "k") + " vardu:" });
+    if (beSeno) B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: naujas(s, "k") + " vardu:" });
+    else if (trecia) B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: link(Tk, "k") + " vardu:", trecia: trecia.k + " vardu:" });
+    else B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: link(Tk, "k") + " vardu:" });
     return { pavadinimas: "Susitarimas Nr. " + (r.nr || "") + " dėl sutarties Nr. " + (s.nr || "") + " pakeitimo", blokai: B, priedai: priedai };
   }
 
+  /* Tiekėjo pakeitimo preambulė ir punktai */
+  function salisTekstai(b, S, c) {
+    var s = S.sutartis, pg = blokoPagrindas(b), Pk = c.Pk, Tk = c.Tk, NT = c.NT, Z = subVardas(s);
+    var kas = b.kreipesi === "pirkejas" ? Pk : b.kreipesi === "naujas" ? NT : b.kreipesi === "sub" ? Z : Tk, kam = b.kreipesi === "pirkejas" ? Tk : Pk;
+    var kasK = b.kreipesi === "naujas" ? naujas(s, "k") : link(kas, "k");
+    var rastas = kasK + " " + (b.rastoData ? dataZ(b.rastoData) : "20__ m. ____________ d.") + " raštas" + (b.rastoNr ? " Nr. " + b.rastoNr : "") + (b.rastoPav ? " „" + b.rastoPav + "“" : "");
+    if (pg === "keitimas_salies_subtiekejai") {
+      if (b.tiesioginis) c.pre.push("Pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė");
+      c.pre.push(kas + " " + rastoTekstas(b) + " kreipėsi į " + link(kam, "g") + " dėl " + link(Tk, "k") + " įsipareigojimų " + link(Z, "k") + " atžvilgiu prisiėmimo");
+      c.punktai.push({ tekstas: Pk + " prisiima " + link(Tk, "k") + " įsipareigojimus " + link(Z, "k") + " atžvilgiu: " + (be(b.isipareigojimai) || "__________") + "." });
+      c.punktai.push({ tekstas: "Kitos " + link(Tk, "k") + " teisės ir pareigos pagal Sutartį nesikeičia." });
+      c.priedas(rastas);
+      return;
+    }
+    var dalis = b.apimtis === "dalis";
+    var apim = dalis ? "dalį " + link(Tk, "k") + " teisių ir pareigų pagal Sutartį (" + (be(b.dalisAprasas) || "__________") + ")" : "visas " + link(Tk, "k") + " teises ir pareigas pagal Sutartį";
+    var nuoKada = b.perimaNuo ? " nuo " + dataZ(b.perimaNuo) : "";
+    if (pg === "keitimas_salies_perimimas") {
+      c.pre.push("Dėl " + link(Tk, "k") + " " + (BUDAI[b.budas] && BUDAI[b.budas][1] ? BUDAI[b.budas][1] : "__________") + (b.dokumentas ? " (" + be(b.dokumentas) + ")" : "") + " " + NT + nuoKada + " perima " + apim);
+    } else {
+      var vp = punktoTekstas(b.dok, b.punktas);
+      c.pre.push((vp || "Sutartyje") + " numatyta Sutarties šalies pakeitimo sąlyga" + (b.galimybe ? ": " + be(b.galimybe) : ""));
+      c.pre.push("Įgyvendinant šią sąlygą, " + NT + nuoKada + " perima " + apim);
+    }
+    c.pre.push(kas + " " + rastoTekstas(b) + " kreipėsi į " + link(kam, "g") + " dėl tiekėjo pakeitimo");
+    if (b.kvalifikacija) c.pre.push(Pk + ", įvertinęs " + naujas(s, "k") + " pateiktus dokumentus, nustatė, kad " + NT + " atitinka " + (pg === "keitimas_salies_perimimas" ? "pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus" : "Sutarties sąlygoje nustatytus reikalavimus"));
+    if (pg === "keitimas_salies_perimimas" && b.nekeicia) c.pre.push("Tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų");
+    if (b.uztikrinimas === "galioja") c.pre.push("Sutarties įvykdymo užtikrinimą išdavęs asmuo patvirtino, kad užtikrinimas galioja " + naujas(s, "k") + " įsipareigojimams");
+    var nuo = b.perimaNuo ? "Nuo " + dataZ(b.perimaNuo) : "Nuo Susitarimo įsigaliojimo dienos";
+    if (dalis) {
+      c.punktai.push({ tekstas: nuo + " " + NT + " perima šias " + link(Tk, "k") + " teises ir pareigas pagal Sutartį: " + (be(b.dalisAprasas) || "__________") + "." });
+      c.punktai.push({ tekstas: "Dėl likusios Sutarties dalies Sutarties šalimi lieka " + Tk + "." });
+    } else c.punktai.push({ tekstas: nuo + " " + NT + " perima visas " + link(Tk, "k") + " teises ir pareigas pagal Sutartį ir tampa Sutarties šalimi vietoje " + link(Tk, "k") + "." });
+    c.punktai.push({ tekstas: NT + " Sutartį vykdo Sutartyje nustatytomis sąlygomis: dėl tiekėjo pakeitimo Sutarties kaina, įkainiai, terminai ir kitos sąlygos nesikeičia." });
+    if (b.ankstesni) c.punktai.push({ tekstas: NT + " atsako ir už " + link(Tk, "k") + " įsipareigojimus pagal Sutartį, atsiradusius iki teisių ir pareigų perėmimo, bet neįvykdytus." });
+    if (b.uztikrinimas === "taip") c.punktai.push({ tekstas: NT + " ne vėliau kaip per 10 darbo dienų nuo Susitarimo pasirašymo pateikia " + link(Pk, "n") + " Sutartyje reikalaujamus įvykdymo užtikrinimo ir draudimo dokumentus, išduotus " + naujas(s, "k") + " vardu." });
+    c.priedas(rastas);
+    if (pg === "keitimas_salies_perimimas" && b.dokumentas) c.priedas("Teisių ir pareigų perėmimą patvirtinančio dokumento (" + be(b.dokumentas) + ") kopija");
+  }
   function sutartiesEilutes(S) {
     var s = S.sutartis;
     return [["Sutartis", (s.pavadinimasKilm ? s.pavadinimasKilm.replace(/sutarties$/i, "sutartis") : "") + (s.nr ? " Nr. " + s.nr : "")], ["Sudaryta", dataZ(s.data)],
@@ -1076,6 +1211,10 @@
     bl.forEach(function (b) {
       if (b.tipas === "ind") out.push({ kas: "kitas", tekstas: "Kitas kainos perskaičiavimas negali apimti laikotarpio iki " + (menZ(b.pabaiga) || "šio laikotarpio pabaigos") + " - įrankis tai įsimins pakeitimų sąraše." });
       if (b.tipas === "ter" && b.naujas) out.push({ kas: "terminas", tekstas: "Pratęstas terminas baigiasi " + dataZ(b.naujas) + " - įrankis primins likus 30 dienų.", iki: pridekDienas(b.naujas, -30) });
+      if (b.tipas === "salis" && blokoPagrindas(b) && blokoPagrindas(b) !== "keitimas_salies_subtiekejai") {
+        if (b.uztikrinimas === "taip") out.push({ kas: "garantija", tekstas: naujas(s) + " per 10 darbo dienų nuo pasirašymo pateikia Sutarties įvykdymo užtikrinimą ir draudimo dokumentus savo vardu.", iki: darbo(10) });
+        if (b.apimtis === "visos" && b.pav) out.push({ kas: "salis", tekstas: "Įrašius pasirašytą susitarimą, įrankis Sutarties duomenyse kitą Šalį pakeis į " + b.pav + "." });
+      }
     });
     return out;
   }
@@ -1085,7 +1224,7 @@
     var r = [], O = OBJ[objektas(S.sutartis)];
     S.rengiamas.blokai.forEach(function (b) {
       var e = b.tipas === "pap" ? "papildomų " + O[0] + " įsigijimo" : b.tipas === "ats" ? "dalies " + O[0] + " atsisakymo" :
-        b.tipas === "ter" && TERMINAI[b.kas] ? TERMINAI[b.kas][1] + " pratęsimo" : TIPAI[b.tipas].esme;
+        b.tipas === "ter" && TERMINAI[b.kas] ? TERMINAI[b.kas][1] + " pratęsimo" : b.tipas === "salis" && blokoPagrindas(b) === "keitimas_salies_subtiekejai" ? "tiekėjo įsipareigojimų subtiekėjui prisiėmimo" : TIPAI[b.tipas].esme;
       if (r.indexOf(e) < 0) r.push(e);
     });
     return r.join(" ir ");
@@ -1112,6 +1251,12 @@
       indMenuo: ind ? ind.pabaiga : "", pagal2d: d2 ? r2(d2) : null, perziura: Rz.perziura, pasirasyta: pas, priminimai: prim, saltinis: "irankis" }));
     if (Rz.keiciasi && Rz.galutine != null && S.sutartis.dabartineVerte != null) S.sutartis.dabartineVerte = Rz.galutine;
     r.blokai.forEach(function (b) { if (b.tipas === "ter" && b.kas === "galiojimo" && b.naujas) S.sutartis.galiojaIki = b.naujas; });
+    /* Tiekėjo pakeitimas visa apimtimi - kita Šalis Sutarties duomenyse tampa naujuoju tiekėju */
+    r.blokai.forEach(function (b) {
+      var pg = blokoPagrindas(b);
+      if (b.tipas !== "salis" || !pg || pg === "keitimas_salies_subtiekejai" || b.apimtis !== "visos" || !b.pav) return;
+      S.sutartis.tiekejoPav = b.pav; S.sutartis.tiekejoKodas = b.kodas || ""; S.sutartis.tiekejoAdresas = b.adresas || "";
+    });
     S.rengiamas = { nr: String((parseInt(r.nr, 10) || S.ankstesni.length) + 1), data: "", regNr: "", vieta: r.vieta, blokai: [] };
     return true;
   }
@@ -1457,6 +1602,7 @@
     susitarimas: susitarimas, skaiciavimoDok: skaiciavimoDok, blokoPagrindas: blokoPagrindas, skaiciuokPap: skaiciuokPap, skaiciuokTer: skaiciuokTer,
     patikslinta: patikslinta, ribos: ribos, objektas: objektas, apzvalga: apzvalga, artimiausi: artimiausi, pazymekAtlikta: pazymekAtlikta, PRAKTIKA: PRAKTIKA, LITEKO: LITEKO, blokoPraktika: blokoPraktika, praktikosEilute: praktikosEilute, ESM: ESM, ESM_PAAISK: ESM_PAAISK, OBJ: OBJ, TERMINAI: TERMINAI, SALTINIAI: SALTINIAI, saltiniaiSusitarimui: saltiniaiSusitarimui, pagrindimoDok: pagrindimoDok, terminai: terminai, esme: esme, uzbaik: uzbaik, isViesu: isViesu, paskutinisInd: paskutinisInd,
     lygink: lygink, norm: norm, viesaSutartis: viesaSutartis, viesasSarasas: viesasSarasas, viesosBusena: viesosBusena, paieskosZodziai: paieskosZodziai, ieskok: ieskok, zymiuVietos: zymiuVietos,
-    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm
+    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
+    BUDAI: BUDAI, naujas: naujas, subVardas: subVardas
   };
 })(typeof window !== "undefined" ? window : this);

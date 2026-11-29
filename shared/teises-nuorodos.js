@@ -335,6 +335,13 @@
       PI: { a: "PI", s: 97, d: 1, p: 3 } },
     keitimas_salies: { tikrinta: "2026-11-29", apie: "sutarties šalis gali būti pakeičiama nauja šalimi įgyvendinant iš anksto nedviprasmiškai suformuluotą sutarties peržiūros sąlygą, kai dėl pradinio tiekėjo reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto procedūros jo teises ir pareigas perima kitas tiekėjas, atitinkantis pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus, arba kai perkantysis subjektas pats prisiima tiekėjo įsipareigojimus subtiekėjų atžvilgiu",
       PI: { a: "PI", s: 97, d: 1, p: 4 } },
+    /* PĮ 97 str. 1 d. 4 p. a-c papunkčiai (e-tar, aktuali redakcija, perskaityta 2026-11-29) - PP-sutartys pakeitimo rūšis „Tiekėjo pakeitimas“ */
+    keitimas_salies_salyga: { tikrinta: "2026-11-29", apie: "sutarties šalis pakeičiama nauja šalimi įgyvendinant pirkimo dokumentuose iš anksto nedviprasmiškai, laikantis 97 straipsnio 1 dalies 1 punkte nustatytų reikalavimų, suformuluotą sutarties peržiūros sąlygą ar pasirinkimo galimybę",
+      PI: { a: "PI", s: 97, d: 1, p: 4, pp: "a" } },
+    keitimas_salies_perimimas: { tikrinta: "2026-11-29", apie: "dėl pradinio tiekėjo reorganizavimo, įskaitant jungimą ir skaidymą, atskyrimo, restruktūrizavimo ar bankroto procedūros pradinio tiekėjo teises ir pareigas visiškai arba iš dalies perima kitas tiekėjas, atitinkantis anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus; toks tiekėjo pakeitimas negali lemti kitų esminių sutarties pakeitimų ir taip negali būti siekiama išvengti įstatymo taikymo",
+      PI: { a: "PI", s: 97, d: 1, p: 4, pp: "b" } },
+    keitimas_salies_subtiekejai: { tikrinta: "2026-11-29", apie: "perkantysis subjektas pats prisiima tiekėjo įsipareigojimus subtiekėjų atžvilgiu; toks sutarties pakeitimas galimas, jeigu pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė, kaip nustatyta 96 straipsnio 2 dalyje",
+      PI: { a: "PI", s: 97, d: 1, p: 4, pp: "c" } },
     keitimas_tiekejo_pakeitimas: { tikrinta: "2026-11-29", apie: "esminiu bet kuriuo atveju laikomas pakeitimas, kai tiekėją pakeičia naujas tiekėjas dėl kitų priežasčių, negu nurodyta įstatyme (97 straipsnio 1 dalies 4 punktas)",
       PI: { a: "PI", s: 97, d: 4, p: 4 } },
     keitimas_neesminis: { tikrinta: "2026-11-28", apie: "sutartis gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo vertę, nėra esminis",
@@ -1003,9 +1010,11 @@
     }
     var akt = AKTAI[n.a];
     if (!akt || !n.s) klaida("netinkama nuoroda " + JSON.stringify(n));
-    if (en && pilnas && akt.en) return "Article " + n.s + (n.d ? "(" + n.d + ")" : "") + (n.p ? "(" + n.p + ")" : "") + " of the " + akt.en;
-    if (en) return akt.trumpai + " Art. " + n.s + (n.d ? "(" + n.d + ")" : "") + (n.p ? "(" + n.p + ")" : "");
-    return akt.trumpai + " " + n.s + " str." + (n.d ? " " + n.d + " d." : "") + (n.p ? " " + n.p + " p." : "");
+    /* papunktis (nuo 2026-11-29): „PĮ 97 str. 1 d. 4 p. b papunktis“, EN „PĮ Art. 97(1)(4)(b)“ */
+    var pp = n.pp ? (en ? "(" + n.pp + ")" : " " + n.pp + " papunktis") : "";
+    if (en && pilnas && akt.en) return "Article " + n.s + (n.d ? "(" + n.d + ")" : "") + (n.p ? "(" + n.p + ")" : "") + pp + " of the " + akt.en;
+    if (en) return akt.trumpai + " Art. " + n.s + (n.d ? "(" + n.d + ")" : "") + (n.p ? "(" + n.p + ")" : "") + pp;
+    return akt.trumpai + " " + n.s + " str." + (n.d ? " " + n.d + " d." : "") + (n.p ? " " + n.p + " p." : "") + pp;
   }
 
   function irasas(raktas, rezimas) {

@@ -4,7 +4,7 @@
  * Turinį (blokų sąrašą) sudaro pakeitimai.js. Iš tų pačių blokų - html() peržiūrai, tekstas() kopijavimui ir
  * docx() Word failui, todėl peržiūra nuo failo nesiskiria.
  * Blokai: antraste, centras, p (pusjuodis), raide (zyme), punktas (nr), bruksnys, citata, papunktis (nr),
- *         lentele (plociai procentais, antrastes, eilutes, paskutinePusjuode), parasai (kaire, desine).
+ *         lentele (plociai procentais, antrastes, eilutes, paskutinePusjuode), parasai (kaire, desine, trecia - trišaliam susitarimui).
  * Word: oficialus pirkimo dokumento stilius (shared/docx-stiliai.js) - A4, Arial 10 pt, be spalvų, lentelės DXA ir
  * FIXED per teksto plotį, antraštės eilutė šviesiai pilka, be ilgųjų brūkšnių.
  * ========================================================================== */
@@ -31,7 +31,7 @@
           return "<tr" + (pus ? ' class="dk-b"' : "") + ">" + r.map(function (c, j) { return (!b.antrastes && j === 0 ? '<th scope="row">' + esc(c) + "</th>" : "<td>" + esc(c) + "</td>"); }).join("") + "</tr>";
         }).join("") + "</tbody></table></div>";
       }
-      if (b.t === "parasai") return '<div class="dk-parasai"><p>' + esc(b.kaire) + "</p><p>" + esc(b.desine) + "</p></div>";
+      if (b.t === "parasai") return '<div class="dk-parasai' + (b.trecia ? " dk-parasai--3" : "") + '"><p>' + esc(b.kaire) + "</p><p>" + esc(b.desine) + "</p>" + (b.trecia ? "<p>" + esc(b.trecia) + "</p>" : "") + "</div>";
       return "";
     }).join("");
   }
@@ -42,7 +42,7 @@
       if (b.t === "punktas" || b.t === "papunktis") return b.nr + " " + b.tekstas;
       if (b.t === "bruksnys") return "- " + b.tekstas;
       if (b.t === "lentele") return (b.antrastes ? [b.antrastes] : []).concat(b.eilutes).map(function (r) { return r.join("\t"); }).join("\n");
-      if (b.t === "parasai") return b.kaire + "\t" + b.desine;
+      if (b.t === "parasai") return b.kaire + "\t" + b.desine + (b.trecia ? "\t" + b.trecia : "");
       return b.tekstas || "";
     }).join("\n");
   }
@@ -96,10 +96,12 @@
       else if (b.t === "citata") ch.push(par([run(b.tekstas)], { indent: { left: 426 }, spacing: { after: 60 } }));
       else if (b.t === "lentele") lentele(b);
       else if (b.t === "parasai") {
-        var p = Math.floor(PLOTIS / 2), be = { style: D.BorderStyle.NONE, size: 0, color: "auto" }, remeliai = { top: be, bottom: be, left: be, right: be };
+        var tekstai = [b.kaire, b.desine].concat(b.trecia ? [b.trecia] : []), n = tekstai.length, p = Math.floor(PLOTIS / n);
+        var plociai = tekstai.map(function (x, i) { return i === n - 1 ? PLOTIS - p * (n - 1) : p; });
+        var be = { style: D.BorderStyle.NONE, size: 0, color: "auto" }, remeliai = { top: be, bottom: be, left: be, right: be };
         var c = function (t, plotis) { return new D.TableCell({ children: [new D.Paragraph({ children: [run(t)], alignment: D.AlignmentType.LEFT, spacing: { before: 360, after: 720 } })], width: { size: plotis, type: D.WidthType.DXA }, borders: remeliai }); };
-        ch.push(new D.Table({ columnWidths: [p, PLOTIS - p], width: { size: PLOTIS, type: D.WidthType.DXA }, layout: D.TableLayoutType.FIXED,
-          borders: { top: be, bottom: be, left: be, right: be, insideHorizontal: be, insideVertical: be }, rows: [new D.TableRow({ cantSplit: true, children: [c(b.kaire, p), c(b.desine, PLOTIS - p)] })] }));
+        ch.push(new D.Table({ columnWidths: plociai, width: { size: PLOTIS, type: D.WidthType.DXA }, layout: D.TableLayoutType.FIXED,
+          borders: { top: be, bottom: be, left: be, right: be, insideHorizontal: be, insideVertical: be }, rows: [new D.TableRow({ cantSplit: true, children: tekstai.map(function (x, i) { return c(x, plociai[i]); }) })] }));
       }
     });
     var doc = new D.Document({ creator: "G-Procure", title: dok.pavadinimas || "", description: o.pastaba || "",

@@ -40,8 +40,11 @@
   }
   function kontekstas() {
     var I = T.forma && G.IND[T.forma];
-    return { forma: T.forma || null, tarifas: G.pvmTarifas ? G.pvmTarifas() : null, kTikslumas: I ? I.kTikslumas : null, riba: I && I.formule === "koef" ? I.slenkstis : null,
-      garantija: I ? !!I.garantija : undefined, viesa: T.viesa, docs: T.docs };
+    /* Kaina iki pakeitimo - tik kai Sutartis įrašyta šioje naršyklėje ir šis susitarimas dar neįrašytas į jos pakeitimų sąrašą */
+    var S0 = T.irasyta, nr = T.a && T.a.susitarimoNr, kainaIki = null;
+    if (S0 && S0.sutartis && !(S0.ankstesni || []).some(function (x) { return nr != null && String(x.nr) === String(nr); })) { var dab = G.dabartine(S0); kainaIki = dab != null ? dab : null; }
+    return { forma: T.forma || null, tarifas: G.pvmTarifas ? G.pvmTarifas() : null, kTikslumas: I ? I.kTikslumas : null, riba: I ? I.slenkstis : null, formule: I ? I.formule : null,
+      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs };
   }
   function vertink() {
     T.a = P.analizuok(T.docs);

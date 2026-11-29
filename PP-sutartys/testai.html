@@ -662,7 +662,7 @@ async function testaiEtapas2(){
   });
   await testas("Teismų praktika ir VPT gairės: šaltiniai pagrindime, nuorodos į Liteko, sąrašas patikrintas", async () => {
     Object.keys(G.PRAKTIKA).forEach(n => { const x = G.PRAKTIKA[n]; tiesa(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x.id) && /^\d{4}-\d{2}-\d{2}$/.test(x.data) && ["LAT", "LVAT", "LApT"].indexOf(x.teismas) >= 0 && x.teze.length > 40, "byla: " + n); });
-    ["ind", "pap", "ats", "ter", "kit", "sub", "asm"].forEach(t => { const S = sutartis("EKS"), b = G.naujasBlokas(t, S); b.pagrindas = (G.TIPAI[t].pagrindai || [""])[0]; G.blokoPraktika(b).forEach(n => tiesa(G.PRAKTIKA[n], "nežinoma byla " + n)); });
+    ["ind", "pap", "ats", "ter", "kit", "sub", "asm", "salis"].forEach(t => { const S = sutartis("EKS"), b = G.naujasBlokas(t, S); b.pagrindas = (G.TIPAI[t].pagrindai || [""])[0]; G.blokoPraktika(b).forEach(n => tiesa(G.PRAKTIKA[n], "nežinoma byla " + n)); });
     const S = sutartis("EKS"); S.rengiamas.blokai.push(Object.assign(G.naujasBlokas("ter", S), { pagrindas: "keitimas_neesminis" }));
     const t = tekstas(G.pagrindimoDok(S, {}));
     tiesa(/Kuo remiasi patikros/.test(t) && /VPT Sutarčių keitimo gairės \(v1\.1, 2019-04-25\)/.test(t) && /bendros 100 procentų ribos/.test(t), "VPT gairės su pastaba apie pasenusią ribą");
@@ -1453,7 +1453,8 @@ async function testaiSasaja(){
       tikrink("sąrašas");
       await uzpildykSutarti(); spausk('[data-veiksmas="psPridekAnkstesni"]'); tikrink("1 žingsnis");
       spausk("#psToliau");
-      ["ind", "sub", "asm", "pap", "ats", "ter", "kit"].forEach(t => spausk('[data-veiksmas="psPridekBloka"][data-tipas="' + t + '"]'));
+      ["ind", "sub", "asm", "pap", "ats", "ter", "kit", "salis"].forEach(t => spausk('[data-veiksmas="psPridekBloka"][data-tipas="' + t + '"]'));
+      rasyk("b.7.pagrindas", "keitimas_salies_perimimas"); rasyk("b.7.apimtis", "dalis");
       rasyk("b.3.pagrindas", "keitimas_papildomi"); rasyk("b.4.pagrindas", "keitimas_neesminis"); rasyk("b.5.pagrindas", "perziuros_salygos");
       D.querySelectorAll(".ps-prakt").forEach(d => { d.open = true; });
       rasyk("b.0.pradzia", "2024-10"); rasyk("b.0.pabaiga", "2026-09"); rasyk("b.0.e.0.suma", "3370374,08");
@@ -1724,7 +1725,7 @@ function sintDocs(o){
 }
 function ptKontekstas(forma, docs, kita){
   const I = forma && G.IND[forma];
-  return Object.assign({ forma: forma || null, tarifas: G.pvmTarifas(), kTikslumas: I ? I.kTikslumas : null, riba: I && I.formule === "koef" ? I.slenkstis : null, garantija: I ? !!I.garantija : undefined, docs }, kita || {});
+  return Object.assign({ forma: forma || null, tarifas: G.pvmTarifas(), kTikslumas: I ? I.kTikslumas : null, riba: I ? I.slenkstis : null, formule: I ? I.formule : null, grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, docs }, kita || {});
 }
 function ptRadiniai(docs, forma, kita){ const a = PT.analizuok(docs); return Object.assign(PT.tikrink(a, ptKontekstas(forma, docs, kita)), { a }); }
 function ptYra(r, lygis, re){ return r.radiniai.some(x => x.lygis === lygis && re.test(x.tekstas)); }
@@ -1909,6 +1910,243 @@ async function testaiPatikraSasaja1129(){
   });
 }
 
+/* Tiekėjo pakeitimas (PĮ 97 str. 1 d. 4 p. a-c papunkčiai, 2026-11-29) */
+function salisBlokas(S, keisk){
+  const b = G.naujasBlokas("salis", S);
+  Object.assign(b, { pagrindas: "keitimas_salies_perimimas", budas: "atskyrimas", dokumentas: "atskyrimo sąlygos, įregistruotos Juridinių asmenų registre 2026-11-02", perimaNuo: "2026-12-01",
+    pav: "UAB „Nauja ranga“", kodas: "300000009", adresas: "Naujoji g. 5, Vilnius", apimtis: "visos", kvalifikacija: true, nekeicia: true, pasiraso: "trys", uztikrinimas: "taip", rastoData: "2026-11-10", rastoNr: "S-77" });
+  if (keisk) keisk(b);
+  S.rengiamas.blokai.push(b);
+  return b;
+}
+function salKlaidos(b, S){ return G.blokoPatikros(b, S, 0).filter(p => p.lygis === "klaida"); }
+function salYra(b, S, lygis, re){ return G.blokoPatikros(b, S, 0).some(p => p.lygis === lygis && re.test(p.tekstas)); }
+async function testaiSalis1129(){
+  grupe("Tiekėjo pakeitimas - PĮ 97 str. 1 d. 4 p. (2026-11-29)");
+  await testas("Registras ir tekstai: a, b, c papunkčiai LT ir EN, ilgoji forma, rūšis ir esminio pakeitimo paaiškinimas", async () => {
+    lygu(["keitimas_salies_salyga", "keitimas_salies_perimimas", "keitimas_salies_subtiekejai"].map(k => T.cit(k, "PI")), ["PĮ 97 str. 1 d. 4 p. a papunktis", "PĮ 97 str. 1 d. 4 p. b papunktis", "PĮ 97 str. 1 d. 4 p. c papunktis"], "trumpa forma");
+    lygu(T.cit("keitimas_salies_perimimas", "PI", "en"), "PĮ Art. 97(1)(4)(b)", "EN");
+    tiesa(/^Article 97\(1\)\(4\)\(b\) of the Law on Procurement by Contracting Entities/.test(T.cit("keitimas_salies_perimimas", "PI", "en", { pilnas: true })), "EN pilnu pavadinimu");
+    lygu(T.cit("keitimas_salies", "PI"), "PĮ 97 str. 1 d. 4 p.", "be papunkčio - kaip iki tol");
+    tiesa(/įstatymo 97 straipsnio 1 dalies 4 punkto b papunkčiu$/.test(G.ilgas("keitimas_salies_perimimas")) && /įstatymo 97 straipsnio 1 dalies 1 punktu$/.test(G.ilgas("perziuros_salygos")) && /97 straipsnio 2 dalimi$/.test(G.ilgas("keitimas_mazos_vertes")), "ilgoji forma: " + G.ilgas("keitimas_salies_perimimas"));
+    lygu(["keitimas_salies_salyga", "keitimas_salies_perimimas", "keitimas_salies_subtiekejai"].map(k => T.tikrinta(k)), ["2026-11-29", "2026-11-29", "2026-11-29"], "patikros data");
+    tiesa(/kvalifikacinius reikalavimus/.test(T.apie("keitimas_salies_perimimas", "PI")) && /negali lemti kitų esminių/.test(T.apie("keitimas_salies_perimimas", "PI")) && /tiesioginio atsiskaitymo/.test(T.apie("keitimas_salies_subtiekejai", "PI")) && /iš anksto nedviprasmiškai/.test(T.apie("keitimas_salies_salyga", "PI")), "aprašai pagal įstatymo tekstą");
+    lygu([G.TIPAI.salis.pav, G.TIPAI.salis.pagrindai, G.cit(G.TIPAI.salis.zyme)], ["Tiekėjo pakeitimas", ["keitimas_salies_perimimas", "keitimas_salies_salyga", "keitimas_salies_subtiekejai"], "PĮ 97 str. 1 d. 4 p."], "rūšis");
+    tiesa(/rūšimi „Tiekėjo pakeitimas“/.test(G.ESM_PAAISK.tiekejas), "esminio pakeitimo klausimas nukreipia į rūšį");
+    const sv = f => sutartis(f).sutartis;
+    lygu([G.naujas(sv("SR")), G.naujas(sv("SR"), "k"), G.naujas(sv("PREKES"), "n"), G.naujas(sv("PPS"), "i"), G.subVardas(sv("SR")), G.subVardas(sv("PREKES"))],
+      ["Naujasis Rangovas", "Naujojo Rangovo", "Naujajam Tiekėjui", "Naujuoju Projektuotoju", "Subrangovas", "Subtiekėjas"], "Šalių pavadinimai ir linksniai");
+    const f = G.blokoForma({ tipas: "salis", pagrindas: "kitas", budas: "<b>", apimtis: "x", pasiraso: "visi", uztikrinimas: "gal", kreipesi: "?", pav: "UAB „A“", kvalifikacija: "taip", perimaNuo: "2026-02-30" });
+    lygu([f.pagrindas, f.budas, f.apimtis, f.pasiraso, f.uztikrinimas, f.kreipesi, f.pav, f.kvalifikacija, f.perimaNuo], ["", "", "", "", "", "tiekejas", "UAB „A“", false, ""], "nepatikimi duomenys");
+  });
+  await testas("Perėmimas (b papunktis): privalomi duomenys, kita priežastis, tas pats juridinis asmuo, dalis ir pasirašymas, kiti pakeitimai", async () => {
+    let S = sutartis("SR"), b = G.naujasBlokas("salis", S); S.rengiamas.blokai.push(b);
+    lygu(salKlaidos(b, S).map(p => p.laukas), ["b0.pagrindas"], "be pagrindo - tik pagrindas");
+    b.pagrindas = "keitimas_salies_perimimas";
+    lygu(salKlaidos(b, S).map(p => p.laukas), ["b0.pav", "b0.kodas", "b0.apimtis", "b0.pasiraso", "b0.uztikrinimas", "b0.budas", "b0.kvalifikacija", "b0.nekeicia"], "privalomi");
+    tiesa(salYra(b, S, "tikrinti", /buveinės adresas/) && salYra(b, S, "tikrinti", /dokumentą, kuriuo grindžiamas/) && salYra(b, S, "tikrinti", /nuo kada Naujasis Rangovas perima/), "patikrinkite");
+    tiesa(salYra(b, S, "klaida", /atitiktų anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus \(PĮ 97 str\. 1 d\. 4 p\. b papunktis\)/), "kvalifikacija - su nuoroda");
+    S = sutartis("SR"); b = salisBlokas(S);
+    lygu(G.blokoPatikros(b, S, 0).filter(p => p.lygis !== "ok" && p.lygis !== "info").map(p => p.tekstas), [], "užpildžius - pastabų nėra");
+    tiesa(salYra(b, S, "info", /dėl kitų priežasčių, negu nurodytos įstatyme, pakeitimas laikomas esminiu \(PĮ 97 str\. 4 d\. 4 p\.\) - tada reikia naujos pirkimo procedūros \(PĮ 97 str\. 5 d\.\)/), "esminio pakeitimo priminimas");
+    b.budas = "kita";
+    tiesa(salYra(b, S, "klaida", /tik dėl pradinio tiekėjo reorganizavimo \(įskaitant jungimą ir skaidymą\), atskyrimo, restruktūrizavimo ar bankroto procedūros \(PĮ 97 str\. 1 d\. 4 p\. b papunktis\)\. Dėl kitų priežasčių tiekėjo pakeitimas laikomas esminiu \(PĮ 97 str\. 4 d\. 4 p\.\)/), "kita priežastis");
+    b.budas = "jungimas";
+    tiesa(salYra(b, S, "tikrinti", /po jungimo ar skaidymo jau išregistruotas/), "jungimas ir trišalis");
+    b.pasiraso = "naujas";
+    tiesa(!salYra(b, S, "tikrinti", /išregistruotas/), "pasirašo tik naujasis - pastabos nėra");
+    b.apimtis = "dalis"; b.dalisAprasas = "";
+    tiesa(salYra(b, S, "klaida", /Aprašykite, kokias teises ir pareigas/) && salYra(b, S, "klaida", /trišalis susitarimas/), "dalis: aprašas ir trišalis");
+    b.apimtis = "visos"; b.pasiraso = "trys"; b.kodas = "300 000 001";
+    tiesa(salYra(b, S, "klaida", /sutampa su dabartinio tiekėjo kodu - tai tas pats juridinis asmuo/), "tas pats kodas");
+    b.kodas = "300000009"; b.uztikrinimas = "galioja";
+    tiesa(salYra(b, S, "tikrinti", /patvirtinimą, kad užtikrinimas galioja Naujojo Rangovo įsipareigojimams/), "esamas užtikrinimas - patvirtinimas");
+    const p = G.naujasBlokas("pap", S); S.rengiamas.blokai.push(p);
+    tiesa(salYra(b, S, "tikrinti", /yra ir kitų pakeitimų - patikrinkite, ar jie nėra tiekėjo pakeitimo pasekmė/), "kiti pakeitimai tame pačiame susitarime");
+    S.rengiamas.blokai.push(G.naujasBlokas("salis", S));
+    tiesa(salYra(b, S, "klaida", /tik vienas tiekėjo pakeitimas/), "du tiekėjo pakeitimai");
+  });
+  await testas("Pagal Sutarties sąlygą (a) ir įsipareigojimai subtiekėjams (c): patikros ir teismų praktika", async () => {
+    let S = sutartis("SR"), b = salisBlokas(S, x => { x.pagrindas = "keitimas_salies_salyga"; x.kvalifikacija = false; });
+    tiesa(salYra(b, S, "klaida", /Nurodykite Sutarties punktą, kuriame iš anksto numatyta tiekėjo pakeitimo sąlyga/) && salYra(b, S, "tikrinti", /apimtį, pobūdį ir aplinkybes \(LAT byla Nr\. e3K-3-349-469\/2023\)/) && salYra(b, S, "tikrinti", /atitinka Sutarties sąlygoje nustatytus reikalavimus/), "sąlyga");
+    tiesa(!salKlaidos(b, S).some(p => /kvalifikacinius|budas|nekeicia/.test(p.tekstas + p.laukas)), "a papunkčiui - be perėmimo reikalavimų");
+    b.dok = "specialiųjų sąlygų"; b.punktas = "15.2"; b.galimybe = "Rangovas gali perleisti 2 etapo darbus"; b.kvalifikacija = true;
+    tiesa(salYra(b, S, "ok", /Tiekėjo pakeitimo sąlyga numatyta Sutarties specialiųjų sąlygų 15\.2 punkte/) && !salKlaidos(b, S).length, "užpildžius");
+    lygu(G.blokoPraktika(b), ["e3K-3-349-469/2023"], "praktika - keitimo sąlyga");
+    S = sutartis("SR"); b = G.naujasBlokas("salis", S); b.pagrindas = "keitimas_salies_subtiekejai"; S.rengiamas.blokai.push(b);
+    lygu(salKlaidos(b, S).map(p => p.laukas), ["b0.subPav", "b0.isipareigojimai", "b0.tiesioginis"], "c: privalomi - be naujojo tiekėjo duomenų");
+    tiesa(salYra(b, S, "klaida", /tik jeigu pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė \(PĮ 97 str\. 1 d\. 4 p\. c papunktis, PĮ 96 str\. 2 d\.\)/), "tiesioginis atsiskaitymas");
+    tiesa(salYra(b, S, "tikrinti", /kaip subrangovui sumokėtos sumos įskaitomos atsiskaitant su Rangovu/), "įskaitymas - Word programoje");
+    lygu(G.blokoPraktika(b), [], "c - be bylų");
+  });
+  await testas("Susitarimas: trišalis, tik naujasis tiekėjas, dalis, Sutarties sąlyga ir subtiekėjas - Šalys, preambulė, punktai, parašai", async () => {
+    let S = sutartis("SR"), b = salisBlokas(S), dok = G.susitarimas(S), B = dok.blokai, t = tekstas(dok);
+    tiesa(/iš vienos pusės,$/.test(B[4].tekstas) && /^UAB „Pavyzdinė ranga“ \(toliau - „Rangovas“\).*, ir$/.test(B[5].tekstas) && /^UAB „Nauja ranga“ \(toliau - „Naujasis Rangovas“\).*300000009.*Naujoji g\. 5, Vilnius.*iš kitos pusės,$/.test(B[6].tekstas), "trys Šalys: " + B[6].tekstas);
+    lygu(B[7].tekstas, "toliau Užsakovas, Rangovas ir Naujasis Rangovas kartu vadinami Šalimis, o kiekvienas atskirai - Šalimi,");
+    tiesa(t.indexOf("a) Užsakovas ir Rangovas 2024 m. lapkričio 20 d. sudarė Elektros perdavimo linijų eksploatavimo darbų pirkimo sutartį Nr. 24VP-SUT-001 (toliau - Sutartis);") >= 0, "pradinė Sutartis - dviejų Šalių");
+    tiesa(t.indexOf("b) Dėl Rangovo atskyrimo (atskyrimo sąlygos, įregistruotos Juridinių asmenų registre 2026-11-02) Naujasis Rangovas nuo 2026 m. gruodžio 1 d. perima visas Rangovo teises ir pareigas pagal Sutartį;") >= 0, "perėmimas");
+    tiesa(/c\) Rangovas 2026 m\. lapkričio 10 d\. raštu Nr\. S-77 kreipėsi į Užsakovą dėl tiekėjo pakeitimo;\nd\) Užsakovas, įvertinęs Naujojo Rangovo pateiktus dokumentus, nustatė, kad Naujasis Rangovas atitinka pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus;\ne\) Tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų;/.test(t), "kreipimasis, kvalifikacija, kiti pakeitimai");
+    tiesa(/vadovaujantis .* įstatymo 97 straipsnio 1 dalies 4 punkto b papunkčiu, Sutartis jos galiojimo laikotarpiu gali būti keičiama/.test(t), "pagrindas");
+    tiesa(t.indexOf("1. Nuo 2026 m. gruodžio 1 d. Naujasis Rangovas perima visas Rangovo teises ir pareigas pagal Sutartį ir tampa Sutarties šalimi vietoje Rangovo.\n2. Naujasis Rangovas Sutartį vykdo Sutartyje nustatytomis sąlygomis: dėl tiekėjo pakeitimo Sutarties kaina, įkainiai, terminai ir kitos sąlygos nesikeičia.\n3. Naujasis Rangovas ne vėliau kaip per 10 darbo dienų nuo Susitarimo pasirašymo pateikia Užsakovui Sutartyje reikalaujamus įvykdymo užtikrinimo ir draudimo dokumentus, išduotus Naujojo Rangovo vardu.") >= 0, "punktai: " + t);
+    lygu(dok.priedai, ["Rangovo 2026 m. lapkričio 10 d. raštas Nr. S-77", "Teisių ir pareigų perėmimą patvirtinančio dokumento (atskyrimo sąlygos, įregistruotos Juridinių asmenų registre 2026-11-02) kopija"], "priedai");
+    lygu(B[B.length - 1], { t: "parasai", kaire: "Užsakovo vardu:", desine: "Rangovo vardu:", trecia: "Naujojo Rangovo vardu:" }, "trys parašai");
+    tiesa(/dk-parasai dk-parasai--3"><p>Užsakovo vardu:<\/p><p>Rangovo vardu:<\/p><p>Naujojo Rangovo vardu:<\/p>/.test(DK.html(dok)), "peržiūra - trys stulpeliai");
+    tiesa(!/„Užsakovas“.*„Užsakovas“/s.test(t.split("ATSIŽVELGDAMOS")[0]) && !/Šalys 2024/.test(t), "Šalys neapibrėžiamos dukart");
+    S = sutartis("SR"); b = salisBlokas(S, x => { x.pasiraso = "naujas"; x.budas = "jungimas"; x.dokumentas = ""; x.ankstesni = true; x.uztikrinimas = "galioja"; x.kreipesi = "naujas"; });
+    dok = G.susitarimas(S); B = dok.blokai; t = tekstas(dok);
+    tiesa(/iš vienos pusės, ir$/.test(B[4].tekstas) && /^UAB „Nauja ranga“ \(toliau - „Naujasis Rangovas“\).*iš kitos pusės,$/.test(B[5].tekstas) && B[6].tekstas === "toliau Užsakovas ir Naujasis Rangovas kartu vadinami Šalimis, o kiekvienas atskirai - Šalimi,", "dvi Šalys: Užsakovas ir naujasis tiekėjas");
+    tiesa(t.indexOf("a) Užsakovas ir UAB „Pavyzdinė ranga“ (toliau - „Rangovas“) 2024 m. lapkričio 20 d. sudarė") >= 0 && t.indexOf("Dėl Rangovo reorganizavimo jungimo būdu Naujasis Rangovas nuo") >= 0, "pradinis tiekėjas apibrėžiamas preambulėje");
+    tiesa(/Naujasis Rangovas 2026 m\. lapkričio 10 d\. raštu Nr\. S-77 kreipėsi į Užsakovą/.test(t) && /įvykdymo užtikrinimą išdavęs asmuo patvirtino, kad užtikrinimas galioja Naujojo Rangovo įsipareigojimams/.test(t) && /Naujasis Rangovas atsako ir už Rangovo įsipareigojimus pagal Sutartį, atsiradusius iki teisių ir pareigų perėmimo, bet neįvykdytus\./.test(t) && !/per 10 darbo dienų nuo Susitarimo pasirašymo pateikia/.test(t), "kreipėsi naujasis, užtikrinimas galioja, ankstesni įsipareigojimai");
+    lygu([dok.priedai, B[B.length - 1]], [["Naujojo Rangovo 2026 m. lapkričio 10 d. raštas Nr. S-77"], { t: "parasai", kaire: "Užsakovo vardu:", desine: "Naujojo Rangovo vardu:" }], "priedai ir parašai");
+    S = sutartis("SR"); b = salisBlokas(S, x => { x.pagrindas = "keitimas_salies_salyga"; x.apimtis = "dalis"; x.dalisAprasas = "atlikti 2 etapo darbus."; x.dok = "specialiųjų sąlygų"; x.punktas = "15.2"; x.galimybe = "Rangovas, gavęs Užsakovo sutikimą, gali perleisti 2 etapo darbus"; x.perimaNuo = ""; });
+    t = tekstas(G.susitarimas(S));
+    tiesa(t.indexOf("b) Sutarties specialiųjų sąlygų 15.2 punkte numatyta Sutarties šalies pakeitimo sąlyga: Rangovas, gavęs Užsakovo sutikimą, gali perleisti 2 etapo darbus;\nc) Įgyvendinant šią sąlygą, Naujasis Rangovas perima dalį Rangovo teisių ir pareigų pagal Sutartį (atlikti 2 etapo darbus);") >= 0, "sąlyga ir dalis: " + t);
+    tiesa(/4 punkto a papunkčiu/.test(t) && t.indexOf("1. Nuo Susitarimo įsigaliojimo dienos Naujasis Rangovas perima šias Rangovo teises ir pareigas pagal Sutartį: atlikti 2 etapo darbus.\n2. Dėl likusios Sutarties dalies Sutarties šalimi lieka Rangovas.") >= 0, "a papunktis ir dalies punktai");
+    tiesa(/atitinka Sutarties sąlygoje nustatytus reikalavimus/.test(t) && !/Tiekėjo pakeitimas nelemia/.test(t) && !/perėmimą patvirtinančio dokumento/.test(t), "a papunkčiui - be perėmimo sakinių ir priedo");
+    S = sutartis("PREKES"); b = salisBlokas(S, x => { x.pagrindas = "keitimas_salies_subtiekejai"; x.subPav = "UAB „Kabeliai“"; x.subKodas = "300000005"; x.subAdresas = "Kabelių g. 2, Kaunas"; x.isipareigojimai = "atsiskaityti už pristatytas prekes;"; x.tiesioginis = true; x.kreipesi = "sub"; });
+    dok = G.susitarimas(S); B = dok.blokai; t = tekstas(dok);
+    tiesa(/^UAB „Kabeliai“ \(toliau - „Subtiekėjas“\).*iš kitos pusės,$/.test(B[6].tekstas) && B[7].tekstas === "toliau Pirkėjas, Tiekėjas ir Subtiekėjas kartu vadinami Šalimis, o kiekvienas atskirai - Šalimi,", "subtiekėjas - trečioji Šalis");
+    tiesa(/b\) Pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė;\nc\) Subtiekėjas 2026 m\. lapkričio 10 d\. raštu Nr\. S-77 kreipėsi į Pirkėją dėl Tiekėjo įsipareigojimų Subtiekėjo atžvilgiu prisiėmimo;/.test(t) && /4 punkto c papunkčiu/.test(t), "c: preambulė");
+    tiesa(t.indexOf("1. Pirkėjas prisiima Tiekėjo įsipareigojimus Subtiekėjo atžvilgiu: atsiskaityti už pristatytas prekes.\n2. Kitos Tiekėjo teisės ir pareigos pagal Sutartį nesikeičia.") >= 0 && !/Naujasis/.test(t), "c: punktai");
+    lygu(B[B.length - 1].trecia, "Subtiekėjo vardu:");
+    lygu(G.esme(S), "tiekėjo įsipareigojimų subtiekėjui prisiėmimo");
+  });
+  await testas("Word: trys parašų stulpeliai teksto pločio; terminai, esmė ir pasirašytas susitarimas pakeičia kitą Šalį", async () => {
+    let S = sutartis("SR"); salisBlokas(S);
+    const blob = await DK.docx(G.susitarimas(S), { pastaba: "testas" }), x = await (await JSZip.loadAsync(blob)).file("word/document.xml").async("string");
+    const gc = x.split("<w:tbl>").pop().match(/<w:gridCol w:w="(\d+)"\/>/g).map(g => +/(\d+)/.exec(g)[1]);
+    lygu([gc.length, gc.reduce((a, b) => a + b, 0)], [3, DK.PLOTIS], "trys stulpeliai per teksto plotį");
+    lygu((await GPDocx.wordPatikra(blob)).radiniai, [], "Word struktūra");
+    const tm = G.terminai(S, "2026-11-20");
+    tiesa(tm.some(t => t.kas === "garantija" && /^Naujasis Rangovas per 10 darbo dienų nuo pasirašymo pateikia/.test(t.tekstas) && t.iki === "2026-12-04") && tm.some(t => t.kas === "salis" && /kitą Šalį pakeis į UAB „Nauja ranga“/.test(t.tekstas)), "terminai: " + JSON.stringify(tm));
+    lygu(G.esme(S), "tiekėjo pakeitimo");
+    G.uzbaik(S, { data: "2026-11-20" });
+    lygu([S.sutartis.tiekejoPav, S.sutartis.tiekejoKodas, S.sutartis.tiekejoAdresas, S.ankstesni[0].esme, S.ankstesni[0].pagrindas], ["UAB „Nauja ranga“", "300000009", "Naujoji g. 5, Vilnius", "tiekėjo pakeitimo", "PĮ 97 str. 1 d. 4 p. b papunktis"], "po pasirašymo - naujasis tiekėjas");
+    S = sutartis("SR"); salisBlokas(S, x => { x.apimtis = "dalis"; x.dalisAprasas = "2 etapo darbai"; });
+    tiesa(!G.terminai(S, "2026-11-20").some(t => t.kas === "salis"), "dalis - kita Šalis nekeičiama");
+    G.uzbaik(S, { data: "2026-11-20" });
+    lygu(S.sutartis.tiekejoPav, "UAB „Pavyzdinė ranga“", "dalis - pradinis tiekėjas lieka");
+  });
+  await testas("Parengto susitarimo patikra atpažįsta tiekėjo pakeitimą (ir c papunktį - ne subtiekėjo pasitelkimas); įrankio susitarimuose klaidų nėra", async () => {
+    for (const keisk of [null, x => { x.pasiraso = "naujas"; x.budas = "jungimas"; }, x => { x.pagrindas = "keitimas_salies_subtiekejai"; x.subPav = "UAB „Kabeliai“"; x.subKodas = "300000005"; x.subAdresas = "Kabelių g. 2, Kaunas"; x.isipareigojimai = "atsiskaityti su Subrangovu už priimtus darbus"; x.tiesioginis = true; }]) {
+      const S = sutartis("SR"); salisBlokas(S, keisk);
+      const docs = await ptSugeneruotas(S), r = ptRadiniai(docs, "SR");
+      lygu([r.radiniai.filter(x => x.lygis !== "info").map(x => x.tekstas), r.a.tipai, ptBus(r, "pagrindas")], [[], { salis: true }, "gerai"], "tiekėjo pakeitimo susitarimas: " + S.rengiamas.blokai[0].pagrindas);
+    }
+    const r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: "e) Naujasis Rangovas perima visas Rangovo teises ir pareigas; vadovaujantis Pirkimų įstatymo 97 straipsnio 1 dalies 5 punktu;" }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /Pakeitimo rūšis - Sutarties šalies pakeitimas, bet susitarime nurodytas pagrindas .* Tinkami: PĮ 97 str\. 1 d\. 4 p\./), "šalies pakeitimas ne tuo pagrindu: " + r.radiniai.map(x => x.tekstas).join(" / "));
+  });
+  await testas("Sąsaja: rūšis, laukai pagal pagrindą, patikros gyvai, vienas tiekėjo pakeitimas; telefone 375 px puslapis neplatėja", async () => {
+    await modulis();
+    await uzpildykSutarti(); spausk("#psToliau");
+    const mg = spausk('[data-veiksmas="psPridekBloka"][data-tipas="salis"]');
+    lygu([mg.querySelector(".ps-tipas-p").textContent, mg.querySelector(".ps-tipas-s").textContent], ["Tiekėjo pakeitimas", "PĮ 97 str. 1 d. 4 p."], "mygtukas - punktas be papunkčių sąrašo");
+    tiesa(!q('[data-kelias="b.0.pav"]') && /Pasirinkite pagrindą/.test(q('[data-blokas="0"]').textContent), "be pagrindo - laukų nėra");
+    rasyk("b.0.pagrindas", "keitimas_salies_perimimas");
+    tiesa(q('[data-kelias="b.0.budas"]') && q('[data-kelias="b.0.pav"]') && q('[data-kelias="b.0.kvalifikacija"]') && q('[data-kelias="b.0.nekeicia"]') && !q('[data-kelias="b.0.punktas"]') && !q('[data-kelias="b.0.subPav"]') && !q('[data-kelias="b.0.dalisAprasas"]'), "perėmimo laukai");
+    lygu(q(".ps-zyme--pagr").textContent, "PĮ 97 str. 1 d. 4 p. b papunktis");
+    tiesa(/Naujasis Rangovas/.test(q('[data-blokas="0"]').textContent), "Šalies pavadinimas pagal formą");
+    rasyk("b.0.apimtis", "dalis");
+    tiesa(q('[data-kelias="b.0.dalisAprasas"]'), "dalis - aprašo laukas");
+    rasyk("b.0.pagrindas", "keitimas_salies_salyga");
+    tiesa(q('[data-kelias="b.0.punktas"]') && !q('[data-kelias="b.0.budas"]') && !q('[data-kelias="b.0.nekeicia"]'), "sąlygos laukai");
+    rasyk("b.0.pagrindas", "keitimas_salies_subtiekejai");
+    tiesa(q('[data-kelias="b.0.subPav"]') && q('[data-kelias="b.0.tiesioginis"]') && !q('[data-kelias="b.0.pav"]') && /pasirašo trys šalys: Užsakovas, Rangovas ir Subrangovas/.test(q('[data-blokas="0"]').textContent), "c papunkčio laukai");
+    rasyk("b.0.pagrindas", "keitimas_salies_perimimas");
+    for (const [k, v] of [["budas", "atskyrimas"], ["pav", "UAB „Nauja ranga“"], ["kodas", "300000009"], ["adresas", "Naujoji g. 5"], ["apimtis", "visos"], ["kvalifikacija", true], ["nekeicia", true], ["pasiraso", "trys"], ["uztikrinimas", "taip"], ["rastoData", "2026-11-10"], ["dokumentas", "atskyrimo sąlygos"], ["perimaNuo", "2026-12-01"]]) rasyk("b.0." + k, v);
+    tiesa(!/Reikia pataisyti/.test(q('[data-patikros="0"]').textContent), "užpildžius - klaidų nėra: " + q('[data-patikros="0"]').textContent);
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="salis"]');
+    lygu(ui().S.rengiamas.blokai.length, 1, "antras tiekėjo pakeitimas nepridedamas");
+    spausk("#psToliau");
+    tiesa(/Naujojo Rangovo vardu:/.test(q("#psDarbas").textContent), "3 žingsnis - susitarimas su trimis parašais");
+    await modulis(375);
+    await uzpildykSutarti(); spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="salis"]'); rasyk("b.0.pagrindas", "keitimas_salies_perimimas"); rasyk("b.0.apimtis", "dalis");
+    tiesa(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, "375 px: " + D.documentElement.scrollWidth);
+    spausk("#psToliau");
+    tiesa(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, "375 px, 3 žingsnis: " + D.documentElement.scrollWidth);
+  });
+}
+
+/* Vartotojų kainų indeksas parengtame prekių ir paslaugų susitarime (2026-11-29) */
+function vkiSutartis(forma, keisk){
+  const S = sutartis(forma || "PREKES", x => { x.sutartis.pavadinimasKilm = "Transformatorių pirkimo sutarties"; });
+  const b = G.naujasBlokas("ind", S); b.pradzia = "2025-01"; b.pabaiga = "2026-09"; b.rastoData = "2026-11-03"; b.garantija = "ne"; b.kainosDok = "specialiųjų sąlygų"; b.kainosPunktas = "5.1";
+  reiksmes(b, 0, 100.5, 108.9, 2000000);
+  if (keisk) keisk(b, S);
+  S.rengiamas.blokai.push(b);
+  return S;
+}
+/* Sugeneruoto susitarimo tekstas su pakeitimais - kaip rankiniu būdu taisytas dokumentas */
+function vkiDocs(tekstas, kiti){
+  return [{ name: "Susitarimas.docx", parseStatus: "parsed", blocks: tekstas.split("\n").map((x, i) => ({ text: x, loc: { paragraph: i + 1 } })) }].concat(kiti || []);
+}
+async function testaiVki1129(){
+  grupe("Parengto susitarimo patikra: vartotojų kainų indeksas (2026-11-29)");
+  await testas("Įrankio sugeneruotas prekių ir paslaugų susitarimas (Word per GP_DOK): k, indeksai, riba ir kaina - klaidų nėra", async () => {
+    for (const f of ["PREKES", "PASLAUGOS"]) {
+      const S = vkiSutartis(f), docs = await ptSugeneruotas(S), a = PT.analizuok(docs);
+      lygu([a.indeksai.vki.pr, a.indeksai.vki.pb, a.pokyciai.vki.v, a.kProc.v, a.kProc.dec, a.riba, a.ribaGriezta, a.sumos.neatlikta.v, a.kainos[0].be], [100.5, 108.9, 8.36, 8.4, 1, 5, true, 2000000, 5168000], f + ": faktai");
+      const r = ptRadiniai(docs, f, { kainaIki: 5000000 });
+      lygu(r.radiniai.filter(x => x.lygis !== "info").map(x => x.tekstas), [], f + ": pastabų nėra");
+      tiesa(ptBus(r, "indeksas") === "gerai" && /Perskaičiuota kaina sutampa su apskaičiuota/.test(r.patikros.find(p => p.id === "indeksas").tekstas) && ptBus(r, "ziniarastis") === "nėra", f + ": patikra: " + JSON.stringify(r.patikros));
+      const be = ptRadiniai(docs, f);
+      tiesa(/Perskaičiuota kaina nepatikrinta: nežinoma kaina iki pakeitimo - ji tekste nenurodyta, o Sutartis šioje naršyklėje neįrašyta/.test(be.patikros.find(p => p.id === "indeksas").tekstas), "be kainos iki pakeitimo - nepatikrinta su priežastimi");
+    }
+  });
+  await testas("Klaidos: neapvalintas pokytis kainoje, k tikslumas ir reikšmė, pokytis, riba (griežta ir ribinis atvejis), be k", async () => {
+    const S = vkiSutartis(), t0 = tekstas(G.susitarimas(S));
+    let r = ptRadiniai(vkiDocs(t0.replace("5 168 000,00 Eur be PVM, PVM - 1 085 280,00 Eur, iš viso - 6 253 280,00", "5 167 164,18 Eur be PVM, PVM - 1 085 104,48 Eur, iš viso - 6 252 268,66")), "PREKES", { kainaIki: 5000000 });
+    tiesa(ptYra(r, "klaida", /Perskaičiuota kaina \(5 167 164,18 Eur be PVM\) nesutampa su apskaičiuota: 5 000 000,00 \+ 2 000 000,00 × 8,4 \/ 100 = 5 168 000,00 Eur\. Kaina perskaičiuota pagal neapvalintą pokytį \(8,3582 %\), o taikomas suapvalintas k = 8,4 %\. Kaina iki pakeitimo - pagal šioje naršyklėje įrašytą Sutartį\./), "neapvalintas pokytis: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(vkiDocs(t0.replace("k = 8,4 %", "k = 8,36 %")), "PREKES", { kainaIki: 5000000 });
+    tiesa(ptYra(r, "klaida", /Kainų pokytis k nurodytas 2 skaitmenimis po kablelio \(8,36 %\), o pagal Sutarties formą jis apvalinamas iki 1 skaitmens po kablelio \(8,4 %\)/), "k tikslumas");
+    r = ptRadiniai(vkiDocs(t0.replace("k = 8,4 %", "k = 8,5 %")), "PREKES");
+    tiesa(ptYra(r, "klaida", /Kainų pokytis k nurodytas 8,5 %, o pagal indeksų reikšmes \(100,5 ir 108,9\) jis yra 8,4 %/), "k reikšmė");
+    r = ptRadiniai(vkiDocs(t0.split("8,36 %").join("8,46 %")), "PREKES");
+    tiesa(ptYra(r, "klaida", /Indekso pokytis \(vartotojų kainų indeksas\) nurodytas 8,46 %, o pagal indeksų reikšmes \(100,5 ir 108,9\) jis yra 8,36 %/), "pokytis");
+    const S2 = vkiSutartis("PREKES", b => { b.eilutes[0].pb = 105.525; }), t2 = tekstas(G.susitarimas(S2));
+    r = ptRadiniai(vkiDocs(t2), "PREKES");
+    tiesa(ptYra(r, "klaida", /Vartotojų kainų indekso pokytis \(5 %\) neviršija Sutartyje nustatytos ribos \(daugiau kaip 5 %\) - kainos peržiūros sąlyga neįvykdyta\. Sąlyga tikrinama pagal apskaičiuotą pokytį/), "lygiai 5 % - neviršija: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    const S3 = vkiSutartis("PREKES", b => { b.eilutes[0].pb = 105.56; }), t3 = tekstas(G.susitarimas(S3));
+    r = ptRadiniai(vkiDocs(t3), "PREKES");
+    tiesa(ptYra(r, "tikrinti", /pokytis \(5,0348 %\) viršija Sutartyje nustatytą ribą \(daugiau kaip 5 %\), nors suapvalintas k \(5,0 %\) jos neviršytų/) && !ptYra(r, "klaida", /neviršija/), "ribinis atvejis: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(vkiDocs(t0.replace(", perskaičiavimui taikomas kainų pokytis k = 8,4 %", "")), "PREKES");
+    tiesa(ptYra(r, "tikrinti", /nerastas perskaičiavimui taikomas kainų pokytis k/), "be k");
+    r = ptRadiniai(vkiDocs(t0.replace("Sutarties dalies, kuriai taikomas perskaičiavimas, vertė yra", "Neišpirktos Sutarties dalies vertė -")), "PREKES", { kainaIki: 5000000 });
+    tiesa(/Perskaičiuota kaina sutampa su apskaičiuota/.test(r.patikros.find(p => p.id === "indeksas").tekstas), "„Neišpirktos Sutarties dalies vertė“ - perskaičiuojama dalis: " + r.patikros.find(p => p.id === "indeksas").tekstas);
+    r = ptRadiniai(vkiDocs(t0.replace("k = 8,36 %", "k = 8,4 %")), "");
+    tiesa(/Sutarties forma nepasirinkta - k apvalinimas pagal formą nepatikrintas/.test(r.patikros.find(p => p.id === "indeksas").tekstas) && !r.radiniai.some(x => x.lygis === "klaida"), "be formos - k pagal savo tikslumą, riba iš teksto");
+  });
+  await testas("Įkainių lentelė (Excel): perskaičiuota su k - gerai; su neapvalintu pokyčiu - eilutės ir vieta; koeficientų žiniaraščio pastabos nėra", async () => {
+    const t0 = tekstas(G.susitarimas(vkiSutartis())), f = 1.084, fu = 108.9 / 100.5;
+    const lent = k => ({ name: "Įkainiai.xlsx", parseStatus: "parsed", blocks: [{ text: "Prekė | Mato vnt. | Įkainis iki | Perskaičiuotas įkainis", loc: { sheet: "Įkainiai", row: 1 } }].concat([["Transformatorius 110/10 kV", 1250000], ["Kabelis 110 kV", 185.4], ["Movos", 12.35]].map((e, i) => ({ text: e[0] + " | vnt. | " + e[1].toFixed(2).replace(".", ",") + " | " + (Math.round(e[1] * k * 100) / 100).toFixed(2).replace(".", ","), loc: { sheet: "Įkainiai", row: i + 2 } }))) });
+    let r = ptRadiniai(vkiDocs(t0, [lent(f)]), "PREKES");
+    lygu([ptBus(r, "ikainiai"), ptBus(r, "ziniarastis"), r.radiniai.filter(x => x.lygis === "klaida").length], ["gerai", "nėra", 0], "teisingi įkainiai");
+    r = ptRadiniai(vkiDocs(t0, [lent(fu)]), "PREKES");
+    const z = r.radiniai.find(x => /Įkainių lentelėje 3 eil\. įkainiai perskaičiuoti ne su k = 8,4 % - su neapvalintu pokyčiu \(8,3582 %\)/.test(x.tekstas));
+    tiesa(z && z.lygis === "klaida" && ptBus(r, "ikainiai") === "radinys", "neapvalintas pokytis: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    lygu([z.kur.failas, z.kur.vieta], ["Įkainiai.xlsx", "lapas Įkainiai, eil. 2"], "vieta");
+    const kitas = { name: "Kiekiai.xlsx", parseStatus: "parsed", blocks: [{ text: "Prekė | Kiekis | Kaina | Suma", loc: { sheet: "K", row: 1 } }, { text: "Movos | 10,00 | 12,35 | 123,50", loc: { sheet: "K", row: 2 } }] };
+    lygu(PT.ikainiuEilutes(PT.tekstas(kitas), 8.4), [], "kitokio santykio eilutės - ne įkainių perskaičiavimas");
+  });
+  await testas("Sąsaja: riba ir kaina iki pakeitimo - pagal šioje naršyklėje įrašytą prekių sutartį", async () => {
+    await modulis();
+    await uzpildykSutarti(); rasyk("s.forma", "PREKES"); rasyk("s.pavadinimasKilm", "Transformatorių pirkimo sutarties");
+    spausk('[data-veiksmas="psGrizk"]'); spausk('[data-veiksmas="psTkAtverk"]');
+    const U = W.GP_SUSITARIMO_PATIKRA_UI;
+    /* lygiai 5 % - riba tik iš Sutarties formos (sakinys apie ribą iš teksto pašalintas) */
+    const t5 = tekstas(G.susitarimas(vkiSutartis("PREKES", b => { b.eilutes[0].pb = 105.525; }))).replace(/, o Sutartyje nustatyta riba - daugiau kaip 5,00 %/, "");
+    U.pridek([new W.File([t5], "Susitarimas.txt", { type: "text/plain" })]);
+    await kol(() => U.busena().r, 15000);
+    lygu([U.busena().forma, U.busena().formaKilme], ["PREKES", "irasyta"], "forma - pagal įrašytą sutartį");
+    tiesa(U.busena().r.radiniai.some(x => x.lygis === "klaida" && /neviršija Sutartyje nustatytos ribos \(daugiau kaip 5 %\)/.test(x.tekstas)), "riba pagal formą: " + U.busena().r.radiniai.map(x => x.tekstas).join(" / "));
+    spausk('[data-veiksmas="psTkAtgal"]'); spausk('[data-veiksmas="psTkAtverk"]');
+    const t0 = tekstas(G.susitarimas(vkiSutartis())).replace("5 168 000,00 Eur be PVM, PVM - 1 085 280,00 Eur, iš viso - 6 253 280,00", "5 167 164,18 Eur be PVM, PVM - 1 085 104,48 Eur, iš viso - 6 252 268,66");
+    U.pridek([new W.File([t0], "Susitarimas.txt", { type: "text/plain" })]);
+    await kol(() => U.busena().r, 15000);
+    tiesa(U.busena().r.radiniai.some(x => x.lygis === "klaida" && /pagal neapvalintą pokytį \(8,3582 %\).*Kaina iki pakeitimo - pagal šioje naršyklėje įrašytą Sutartį/.test(x.tekstas)), "kaina iki - iš įrašytos sutarties: " + U.busena().r.radiniai.map(x => x.tekstas).join(" / "));
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -1923,6 +2161,8 @@ async function testaiPatikraSasaja1129(){
     await testaiPilotas1128();
     await testaiPatikra1129();
     await testaiPatikraSasaja1129();
+    await testaiSalis1129();
+    await testaiVki1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

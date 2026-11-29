@@ -325,7 +325,7 @@
     if (global.GP_SUSITARIMO_PATIKRA_UI) h += global.GP_SUSITARIMO_PATIKRA_UI.korteleHtml();
     h += '<section class="ps-kaip" id="psKaip" aria-labelledby="psKaipH"' + (P.sar[P.org] ? " hidden" : "") + '><h2 id="psKaipH" class="ps-sr">Kaip tai veikia</h2><ol class="ps-kaip-s">' +
       [[IKONOS.sutartis, "Raskite sutartį", "Pagal pavadinimo žodį, tiekėją ar numerį. Sutarties duomenys ir paskelbti pakeitimai užpildomi iš viešų CVP IS duomenų."],
-        [IKONOS.keisti, "Pasirinkite, ką keisti", "Kainos perskaičiavimas pagal indeksą, papildomi ar atsisakomi darbai, terminas, subtiekėjai, atsakingi asmenys. Įrankis patikrina Pirkimų įstatymo ribas."],
+        [IKONOS.keisti, "Pasirinkite, ką keisti", "Kainos perskaičiavimas pagal indeksą, papildomi ar atsisakomi darbai, terminas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys. Įrankis patikrina Pirkimų įstatymo ribas."],
         [IKONOS.dokumentas, "Gaukite dokumentus", "Susitarimo projektas, skaičiavimas ir pagrindimas Word formatu - belieka suderinti ir pasirašyti."]].map(function (z, i) {
         return '<li class="ps-kaip-z"><span class="ps-kaip-i">' + z[0] + '</span><span class="ps-kaip-n">' + (i + 1) + ' žingsnis</span><h3 class="ps-kaip-p">' + z[1] + '</h3><p class="ps-kaip-t">' + z[2] + "</p></li>"; }).join("") + "</ol></section>";
     h += '<div class="ps-kita"><span class="ps-kita-t">' + (yra ? "Sutartis nepaskelbta arba norite pildyti patys?" : "Pradėkite nuo sutarties duomenų.") + '</span><div class="ps-mygt">' +
@@ -530,6 +530,43 @@
       lauk({ k: K + "priezastis", pav: "Priežastis (neprivaloma)", v: b.priezastis, klase: "ps-lauk--plati", pvz: "pvz., pasikeitus projekto vadovui" }) +
       lauk({ k: K + "redakcija", pav: "Nauja punkto redakcija", v: b.redakcija, eil: 5, klase: "ps-lauk--plati", privalomas: true, uz: "Visas naujas punkto tekstas. Asmens duomenys išsaugomi tik šioje naršyklėje; prieš skelbiant susitarimą CVP IS jie pašalinami." }) + "</div>";
   }
+  /* Tiekėjo pakeitimas (PĮ 97 str. 1 d. 4 p.): laukai pagal pagrindą */
+  function salisHtml(b, i) {
+    var K = "b." + i + ".", s = S.sutartis, pg = G.blokoPagrindas(b), Tk = G.salisT(s), Pk = G.salisP(s), NT = G.naujas(s), z = G.forma(s).sub, Z = G.subVardas(s);
+    var h = '<div class="ps-tink">' + pagrindoLaukas(b, i) + "</div>";
+    if (!pg) return h + '<p class="ps-uz">Pasirinkite pagrindą - nuo jo priklauso, kokie duomenys reikalingi.</p>';
+    if (pg === "keitimas_salies_subtiekejai") {
+      h += '<h4 class="ps-h4">' + esc(Z) + ', kurio atžvilgiu prisiimami įsipareigojimai</h4><div class="ps-tink">' +
+        lauk({ k: K + "subPav", pav: Z + " (pavadinimas)", v: b.subPav, privalomas: true, pvz: "pvz., UAB „Pavyzdys“" }) + lauk({ k: K + "subKodas", pav: "Juridinio asmens kodas", v: b.subKodas }) +
+        lauk({ k: K + "subAdresas", pav: "Buveinės adresas", v: b.subAdresas, klase: "ps-lauk--plati" }) +
+        lauk({ k: K + "isipareigojimai", pav: "Kokius " + G.link(Tk, "k") + " įsipareigojimus prisiima " + Pk, v: b.isipareigojimai, eil: 3, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., atsiskaityti su " + G.link(z, "i") + " už jo atliktus ir priimtus darbus" }) +
+        lauk({ k: K + "tiesioginis", pav: "Pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė", tipas: "bool", v: b.tiesioginis, klase: "ps-lauk--plati", uz: G.cit("tiesioginis_atsiskaitymas_subtiekejams") + ": " + G.apie("tiesioginis_atsiskaitymas_subtiekejams") + "." }) + "</div>";
+      h += '<h4 class="ps-h4">Kreipimasis</h4><div class="ps-tink">' + lauk({ k: K + "kreipesi", pav: "Kas kreipėsi", v: b.kreipesi, parinktys: [["tiekejas", Tk], ["sub", Z], ["pirkejas", Pk]] }) +
+        lauk({ k: K + "rastoData", pav: "Kreipimosi (rašto) data", tipas: "data", v: b.rastoData }) + lauk({ k: K + "rastoNr", pav: "Rašto numeris", v: b.rastoNr }) + "</div>";
+      return h + '<p class="ps-uz">Susitarimą pasirašo trys šalys: ' + esc(Pk) + ", " + esc(Tk) + " ir " + esc(Z) + ".</p>";
+    }
+    if (pg === "keitimas_salies_perimimas") h += '<h4 class="ps-h4">Kodėl keičiamas tiekėjas</h4><div class="ps-tink">' +
+      lauk({ k: K + "budas", pav: "Teises ir pareigas perima dėl", v: b.budas, perpiesk: true, privalomas: true, parinktys: [["", "- pasirinkite -"]].concat(Object.keys(G.BUDAI).map(function (k) { return [k, G.BUDAI[k][0]]; })) }) +
+      lauk({ k: K + "dokumentas", pav: "Dokumentas, kuriuo grindžiamas perėmimas", v: b.dokumentas, klase: "ps-lauk--plati", pvz: "pvz., reorganizavimo sąlygos, įregistruotos Juridinių asmenų registre 2026-11-02" }) + "</div>";
+    else h += '<h4 class="ps-h4">Sutartyje numatyta sąlyga</h4><div class="ps-tink">' + sutPunktas(b, i, "Tiekėjo pakeitimo sąlyga numatyta Sutarties", "pvz., 15.2") +
+      lauk({ k: K + "galimybe", pav: "Ką numato sąlyga (aplinkybės ir kam gali būti perduotos teisės ir pareigos)", v: b.galimybe, eil: 2, klase: "ps-lauk--plati" }) + "</div>";
+    h += '<h4 class="ps-h4">' + esc(NT) + '</h4><div class="ps-tink">' +
+      lauk({ k: K + "pav", pav: "Naujojo tiekėjo pavadinimas", v: b.pav, privalomas: true, pvz: "pvz., UAB „Pavyzdys“" }) + lauk({ k: K + "kodas", pav: "Juridinio asmens kodas", v: b.kodas, privalomas: true }) +
+      lauk({ k: K + "adresas", pav: "Buveinės adresas", v: b.adresas, klase: "ps-lauk--plati" }) +
+      lauk({ k: K + "apimtis", pav: "Ką perima", v: b.apimtis, perpiesk: true, privalomas: true, parinktys: [["", "- pasirinkite -"], ["visos", "visas " + G.link(Tk, "k") + " teises ir pareigas pagal Sutartį"], ["dalis", "dalį teisių ir pareigų"]] }) +
+      (b.apimtis === "dalis" ? lauk({ k: K + "dalisAprasas", pav: "Kokias teises ir pareigas perima", v: b.dalisAprasas, eil: 2, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., atlikti 2 etapo darbus ir gauti už juos užmokestį" }) : "") +
+      lauk({ k: K + "perimaNuo", pav: "Perima nuo", tipas: "data", v: b.perimaNuo, uz: "Neįrašius - nuo Susitarimo įsigaliojimo dienos." }) +
+      lauk({ k: K + "kvalifikacija", pav: pg === "keitimas_salies_perimimas" ? "Naujojo tiekėjo dokumentai įvertinti: jis atitinka anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus" : "Įsitikinta, kad naujasis tiekėjas atitinka Sutarties sąlygoje nustatytus reikalavimus", tipas: "bool", v: b.kvalifikacija, klase: "ps-lauk--plati" }) +
+      (pg === "keitimas_salies_perimimas" ? lauk({ k: K + "nekeicia", pav: "Tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų (kaina, įkainiai, terminai ir kitos sąlygos lieka tie patys)", tipas: "bool", v: b.nekeicia, klase: "ps-lauk--plati" }) : "") +
+      lauk({ k: K + "ankstesni", pav: NT + " atsako ir už iki perėmimo atsiradusius, bet neįvykdytus įsipareigojimus (sakinys susitarime)", tipas: "bool", v: b.ankstesni, klase: "ps-lauk--plati" }) + "</div>";
+    h += '<h4 class="ps-h4">Užtikrinimas ir pasirašymas</h4><div class="ps-tink">' +
+      lauk({ k: K + "uztikrinimas", pav: "Sutarties įvykdymo užtikrinimas po tiekėjo pakeitimo", v: b.uztikrinimas, privalomas: true, parinktys: [["", "- pasirinkite -"], ["taip", NT + " pateikia naują užtikrinimą ir draudimą - per 10 darbo dienų"], ["galioja", "Esamas užtikrinimas galioja ir " + G.naujas(s, "k") + " įsipareigojimams"], ["netaikoma", "Netaikoma"]] }) +
+      lauk({ k: K + "pasiraso", pav: "Kas pasirašo susitarimą", v: b.pasiraso, perpiesk: true, privalomas: true, parinktys: [["", "- pasirinkite -"], ["trys", Pk + ", " + Tk + " ir " + NT + " (trišalis)"], ["naujas", Pk + " ir " + NT + " (pradinis tiekėjas išregistruotas)"]] }) + "</div>";
+    h += '<h4 class="ps-h4">Kreipimasis</h4><div class="ps-tink">' + lauk({ k: K + "kreipesi", pav: "Dėl tiekėjo pakeitimo kreipėsi", v: b.kreipesi, parinktys: [["tiekejas", Tk], ["naujas", NT], ["pirkejas", Pk]] }) +
+      lauk({ k: K + "rastoData", pav: "Kreipimosi (rašto) data", tipas: "data", v: b.rastoData }) + lauk({ k: K + "rastoNr", pav: "Rašto numeris", v: b.rastoNr }) +
+      lauk({ k: K + "rastoPav", pav: "Rašto pavadinimas", v: b.rastoPav, klase: "ps-lauk--plati" }) + "</div>";
+    return h;
+  }
   function pagrindoLaukas(b, i) {
     var tp = G.TIPAI[b.tipas];
     return lauk({ k: "b." + i + ".pagrindas", pav: "Pakeitimo pagrindas", v: b.pagrindas, perpiesk: true, privalomas: true, klase: "ps-lauk--plati",
@@ -656,11 +693,11 @@
       var tp = G.TIPAI[b.tipas];
       return '<section class="ps-card ps-blokas" data-blokas="' + i + '" aria-labelledby="psB' + i + '"><div class="ps-eil"><h2 id="psB' + i + '" tabindex="-1">' + (i + 1) + ". " + esc(tp.pav) + "</h2>" +
         '<div class="ps-mygt"><span class="ps-zyme ps-zyme--pagr"' + (G.blokoPagrindas(b) ? ' title="' + esc(G.apie(G.blokoPagrindas(b))) + '">' + esc(G.cit(G.blokoPagrindas(b))) : ">pagrindas nepasirinktas") + '</span><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkBloka" data-b="' + i + '">Pašalinti pakeitimą</button></div></div>' +
-        (b.tipas === "ind" ? indHtml(b, i) : b.tipas === "sub" ? subHtml(b, i) : b.tipas === "asm" ? asmHtml(b, i) : b.tipas === "pap" ? papHtml(b, i) : b.tipas === "ats" ? atsHtml(b, i) : b.tipas === "ter" ? terHtml(b, i) : kitHtml(b, i)) +
+        (b.tipas === "ind" ? indHtml(b, i) : b.tipas === "sub" ? subHtml(b, i) : b.tipas === "asm" ? asmHtml(b, i) : b.tipas === "pap" ? papHtml(b, i) : b.tipas === "ats" ? atsHtml(b, i) : b.tipas === "ter" ? terHtml(b, i) : b.tipas === "salis" ? salisHtml(b, i) : kitHtml(b, i)) +
         '<div class="ps-pat" data-patikros="' + i + '" aria-live="polite"></div>' + praktikaHtml(b) + "</section>";
     }).join("");
     h += '<section class="ps-card" aria-labelledby="psZ2p"><h2 id="psZ2p">Pridėti pakeitimą</h2><div class="ps-tipai">' + Object.keys(G.TIPAI).map(function (k) {
-      return '<button type="button" class="ps-tipas" data-veiksmas="psPridekBloka" data-tipas="' + k + '"><span class="ps-tipas-p">' + esc(G.TIPAI[k].pav) + '</span><span class="ps-tipas-s">' + esc(G.TIPAI[k].pagrindas ? G.cit(G.TIPAI[k].pagrindas) : G.TIPAI[k].pagrindai.map(function (x) { return G.cit(x).replace(/^PĮ /, ""); }).join(", ").replace(/^/, "PĮ ")) + "</span></button>";
+      return '<button type="button" class="ps-tipas" data-veiksmas="psPridekBloka" data-tipas="' + k + '"><span class="ps-tipas-p">' + esc(G.TIPAI[k].pav) + '</span><span class="ps-tipas-s">' + esc(G.TIPAI[k].pagrindas ? G.cit(G.TIPAI[k].pagrindas) : G.TIPAI[k].zyme ? G.cit(G.TIPAI[k].zyme) : G.TIPAI[k].pagrindai.map(function (x) { return G.cit(x).replace(/^PĮ /, ""); }).join(", ").replace(/^/, "PĮ ")) + "</span></button>";
     }).join("") + '</div><p class="ps-uz">Kai rūšiai galimi keli pagrindai, juos pasirenkate pakeitime - nuo pagrindo priklauso patikros ir susitarimo tekstas. Jei pakeitimas netelpa į čia esančias rūšis, susitarimą renkite įprastu būdu.</p></section>';
     return h;
   }
@@ -1012,6 +1049,7 @@
       var b = G.naujasBlokas(el.getAttribute("data-tipas"), S);
       if (!b || S.rengiamas.blokai.length >= G.RIBOS.bloku) return;
       if (b.tipas === "ind" && S.rengiamas.blokai.some(function (x) { return x.tipas === "ind"; })) { pranesk("Viename susitarime gali būti tik vienas kainos perskaičiavimas.", "ispejimas"); return; }
+      if (b.tipas === "salis" && S.rengiamas.blokai.some(function (x) { return x.tipas === "salis"; })) { pranesk("Viename susitarime gali būti tik vienas tiekėjo pakeitimas.", "ispejimas"); return; }
       S.rengiamas.blokai.push(b); issaugok(); piesk("#psB" + (S.rengiamas.blokai.length - 1));
     },
     psSalinkBloka: function (el) { S.rengiamas.blokai.splice(+el.getAttribute("data-b"), 1); issaugok(); piesk('[data-veiksmas="psPridekBloka"]'); },
@@ -1045,11 +1083,11 @@
 
   /* ---------- informacinė skiltis ---------- */
   var INFO = { lt: { title: "Kas tai ir kaip naudotis",
-    purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, atsakingi asmenys ir kitos sąlygos.",
+    purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, tiekėjo pakeitimas (perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto, pagal Sutarties sąlygą arba perkančiajam subjektui prisiimant įsipareigojimus subtiekėjams), atsakingi asmenys ir kitos sąlygos.",
     stepsTitle: "Kaip naudotis", steps: ["<b>Sutartis.</b> Įrašykite pirkimo objekto pavadinimo žodį, tiekėją ar sutarties numerį ir pasirinkite sutartį iš viešai paskelbtų - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys. Belieka pasirinkti sutarties formą ir patikrinti kainą be PVM. Nepaskelbtą sutartį galima įrašyti ranka.",
       "<b>Pakeitimai.</b> Pridėkite vieną ar kelis pakeitimus ir pasirinkite pagrindą. Įrankis patikrina įstatymo sąlygas ir ribas (pakeitimų vertę, pirkimo rūšies ribą, termino pratęsimo galimybę, esminio pakeitimo požymius); kainos perskaičiavimui indeksų reikšmes gauna iš Oficialiosios statistikos portalo.",
       "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą.",
-      "<b>Jau parengtas susitarimas.</b> Pradžios puslapyje „Tikrinti susitarimą“: įkelkite susitarimą (Word ar PDF) ir priedus (aktą, žiniaraštį Excel formatu, tiekėjo raštą) - prieš pasirašant bus patikrintos sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraščio eilutes, pakeitimo pagrindas, ankstesni pakeitimai, priedai ir neužpildytos vietos. Prie kiekvienos pastabos - citata ir vieta faile."],
+      "<b>Jau parengtas susitarimas.</b> Pradžios puslapyje „Tikrinti susitarimą“: įkelkite susitarimą (Word ar PDF) ir priedus (aktą, žiniaraštį Excel formatu, tiekėjo raštą) - prieš pasirašant bus patikrintos sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraščio eilutes, prekių ir paslaugų sutartyse - vartotojų kainų indekso pokytis k, riba, perskaičiuota kaina ir įkainiai, pakeitimo pagrindas, ankstesni pakeitimai, priedai ir neužpildytos vietos. Prie kiekvienos pastabos - citata ir vieta faile."],
     noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu, VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Kol kas - tik Pirkimų įstatymą taikantys perkantieji subjektai." } };
   INFO.en = INFO.lt;
 
