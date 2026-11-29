@@ -9,7 +9,7 @@
 | Statybos rangos sutarties specialiųjų sąlygų forma, atkurta iš paskelbto pirkimo sutarties projekto | `PP-salygos/templates/sutartys/AG_SR_LT_SS.docx` | AB „Amber Grid“ |
 | Įmonių logotipai | `shared/img/epso-g-logo.svg`, `shared/img/litgrid-logo-mono.png`, `shared/img/logo-data.js`, `shared/img/amber-grid-logo-mono.png`, `shared/img/amber-grid-logo-mono.svg`; įrankio ekrano vaizde `shared/img/irankiai/pp-graphs.webp` matomas LITGRID AB logotipas (kaip pačiame įrankyje) | UAB „EPSO-G“, LITGRID AB, AB „Amber Grid“ - jų prekių ženklai |
 | Programų bibliotekos | `shared/vendor/` | Kiekviena - pagal savo licenciją (licencijos failas bibliotekos kataloge; sąrašas - `shared/vendor/bibliotekos.json`) |
-| Šriftas Nunito Sans | `shared/sriftai/` | SIL Open Font License 1.1 (`shared/sriftai/OFL.txt`) |
+| Šriftas Nunito Sans (WOFF2 svetainei, TTF PDF failams) | `shared/sriftai/` | SIL Open Font License 1.1 (`shared/sriftai/OFL.txt`) |
 | BVPŽ (CPV) kodų žodynas | `shared/cpv-data.js` | Reglamentas (EB) Nr. 2195/2002 |
 | eForms SDK 1.16.0 ištraukos: laukų id ir pavadinimai (`fields/fields.json`), kodų sąrašų kodai (`codelists/`); ne visas SDK | `shared/eforms-susiejimas.js` | Europos Sąjungos leidinių biuras, Creative Commons Attribution 4.0 International (CC BY 4.0), šaltinis - https://github.com/OP-TED/eForms-SDK/tree/1.16.0 |
 | Teisės aktų ištraukos ir nuorodos | moduliai, `shared/teises-nuorodos.js` | e-tar, EUR-Lex |

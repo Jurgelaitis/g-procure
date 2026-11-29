@@ -58,6 +58,16 @@ async function testas(pav, fn){
 }
 function tiesa(s, ka){ if (!s) throw new Error(ka || "sąlyga netenkinama"); }
 function lygu(g, t, ka){ if (JSON.stringify(g) !== JSON.stringify(t)) throw new Error((ka || "reikšmė") + "\n  tikėtasi: " + JSON.stringify(t) + "\n  gauta:    " + JSON.stringify(g)); }
+// PDF gaudyklė (2026-11-29): su Nunito Sans šriftu jsPDF tekstą rašo ženklų numeriais, todėl PDF turinyje teksto paieška nebeveikia -
+// renkamas tekstas, kurį modulis perduoda doc.text() ir autoTable(), o faile tikrinamas įterptas šriftas (ir pdf.js ištrauktas tekstas)
+function pdfGaudykle(tikras, gauti){
+  return { jsPDF: function (...a) {
+    const d = new tikras.jsPDF(...a), tekstai = [], lent = [];
+    const tx = d.text.bind(d); d.text = (t, ...r) => { (Array.isArray(t) ? t : [t]).forEach(x => tekstai.push(String(x))); return tx(t, ...r); };
+    const at = d.autoTable.bind(d); d.autoTable = o => { lent.push(o); [].concat(o.head || [], o.body || []).forEach(e => e.forEach(x => tekstai.push(String(x)))); return at(o); };
+    d.save = vardas => { gauti.push({ vardas, pdf: d.output(), psl: d.getNumberOfPages(), y: d.lastAutoTable && d.lastAutoTable.finalY, tekstai, tekstas: tekstai.join("\n"), lent }); };
+    return d; } };
+}
 const lauk = ms => new Promise(r => setTimeout(r, ms));
 async function laukTol(f, iki = 6000){ const t0 = Date.now(); while (Date.now() - t0 < iki) { try { if (f()) return true; } catch (e) {} await lauk(40); } return false; }
 
@@ -298,27 +308,51 @@ async function testaiKelias(){
 
   // jsPDF 4.2.1 ir autotable 5.0.8 nuo 2026-10-06 (iki tol 2.5.1 / 3.5.31 - 12 žinomų jsPDF spragų, saugumo planas): PDF kuriamas
   // visais trimis tipais, lentelės ir poraštė - faile (jsPDF srautų nesuspaudžia, tekstas matomas PDF turinyje)
-  await testas("PDF eksportas (jsPDF 4, autotable 5): santrauka, pilnas sąrašas, centralizavimas ir grupės - lentelės, poraštė ir failo vardas", async () => {
+  await testas("PDF eksportas (jsPDF 4, autotable 5): santrauka, pilnas sąrašas, centralizavimas ir grupės - lentelės, poraštė, failo vardas ir lietuviškos raidės (Nunito Sans)", async () => {
     tiesa(W.jspdf && W.jspdf.jsPDF && W.jspdf.jsPDF.API.autoTable, "jsPDF ar autotable neįsikėlė (reikia interneto)");
     const tikras = W.jspdf; const gauti = [];
-    W.jspdf = { jsPDF: function (...a) { const d = new tikras.jsPDF(...a); d.save = vardas => { gauti.push({ vardas, pdf: d.output(), psl: d.getNumberOfPages(), y: d.lastAutoTable && d.lastAutoTable.finalY }); }; return d; } };
+    W.jspdf = pdfGaudykle(tikras, gauti);
     try {
       for (const tipas of ["summary", "full", "central", "groups"]) { D.getElementById("exportPdfType").value = tipas; await W.exportPdf(); }
     } finally { W.jspdf = tikras; }
     lygu(gauti.map(g => g.vardas.replace(/\d{4}-\d{2}-\d{2}/, "D")), ["MPP-santrauka_EPSO-G_grupė_D.pdf", "MPP-sarasas_EPSO-G_grupė_D.pdf", "MPP-centralizavimas_EPSO-G_grupė_D.pdf", "MPP-grupes_EPSO-G_grupė_D.pdf"], "failų vardai");
-    const antr = [["Santrauka vadovybei", "Bendra verte", "Bendra plano verte"], ["Visu pirkimu sarasas", "Objektas", "Sutartis"], ["Centralizavimo rekomendacijos", "Pavyzdys", "Sutarciu datos"], ["Ribos ir to paties tipo pirkimu grupes", "Grupes verte", "Isimtys / 20 %"]];
+    const antr = [["Santrauka vadovybei", "Bendra vertė", "Bendra plano vertė"], ["Visų pirkimų sąrašas", "Objektas", "Sutartis"], ["Centralizavimo rekomendacijos", "Pavyzdys", "Sutarčių datos"], ["Ribos ir to paties tipo pirkimų grupės", "Grupės vertė", "Išimtys / 20 %"]];
     gauti.forEach((g, i) => {
       tiesa(/^%PDF-1\.\d/.test(g.pdf) && g.psl >= 1 && (g.psl > 1 || g.y > 38), g.vardas + ": PDF " + g.pdf.slice(0, 8) + ", psl. " + g.psl + ", lentelės pabaiga " + g.y);
-      for (const x of antr[i]) tiesa(g.pdf.includes("(" + x), g.vardas + ": nėra „" + x + "“");
-      tiesa(g.pdf.includes("MPP ataskaita") && g.pdf.includes("psl. " + g.psl + "/" + g.psl), g.vardas + ": poraštė");
+      for (const x of antr[i]) tiesa(g.tekstai.includes(x) || g.tekstas.includes(x), g.vardas + ": nėra „" + x + "“");
+      tiesa(g.tekstas.includes("MPP ataskaita") && g.tekstas.includes("psl. " + g.psl + "/" + g.psl), g.vardas + ": poraštė");
+      // šriftas įterptas (jsPDF įrašo tik panaudotus ženklus), pastabos apie raides be diakritinių ženklų nėra
+      tiesa(/\/FontFile2/.test(g.pdf) && /NunitoSans/.test(g.pdf) && !/be diakritini/.test(g.tekstas), g.vardas + ": Nunito Sans neįterptas arba yra pastaba apie raides");
     });
     const n = W.eval("DATA.procurements.length");
-    tiesa(n > 0 && gauti[1].pdf.split("(" + W.eval("pdfText(DATA.procurements[0].objektas.slice(0, 40))")).length > 1, "pilname sąraše nėra pirmo pirkimo objekto");
-    tiesa(/Failas parengtas: MPP-grupes_/.test(D.getElementById("pdfBusena").textContent), "būsena: " + D.getElementById("pdfBusena").textContent);
+    tiesa(n > 0 && gauti[1].tekstas.includes(W.eval("DATA.procurements[0].objektas.slice(0, 40)")), "pilname sąraše nėra pirmo pirkimo objekto");
+    tiesa(/Failas parengtas: MPP-grupes_[^ ]*\.pdf\s*$/.test(D.getElementById("pdfBusena").textContent.trim()) || /Failas parengtas: MPP-grupes_/.test(D.getElementById("pdfBusena").textContent), "būsena: " + D.getElementById("pdfBusena").textContent);
+    tiesa(!/be lietuviškų raidžių/.test(D.getElementById("pdfBusena").textContent), "būsena sako, kad šrifto nėra: " + D.getElementById("pdfBusena").textContent);
     // centralizavimo eilutėse - sutarčių datų artumas (2026-11-06, vietoj santaupų)
     const kand = W.centralizavimoKandidatai();
-    if (kand.length) tiesa(gauti[2].pdf.includes("(" + W.eval("pdfText(DATU_TEKSTAS[" + JSON.stringify(kand[0].timeAlign) + "])").slice(0, 14)), "centralizavimo PDF eilutėje nėra datų artumo");   // ilgas langelis laužomas į eilutes
+    if (kand.length) tiesa(gauti[2].tekstas.includes(W.eval("DATU_TEKSTAS[" + JSON.stringify(kand[0].timeAlign) + "]")), "centralizavimo PDF eilutėje nėra datų artumo");
     else tiesa(false, "pavyzdžių plane centralizavimo kandidatų nėra - patikra neatlikta");
+    // pdf.js ištraukia tą patį lietuvišką tekstą (šrifto ženklų žemėlapis ToUnicode teisingas - tekstą galima kopijuoti ir ieškoti)
+    if (!window.GP_PDF_DARBININKAS) await new Promise((ok, ne) => { const sc = document.createElement("script"); sc.src = "../shared/pdf-darbininkas.js"; sc.onload = ok; sc.onerror = () => ne(new Error("pdf-darbininkas.js neįsikėlė")); document.head.appendChild(sc); });
+    const bin = gauti[0].pdf, baitai = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) baitai[i] = bin.charCodeAt(i) & 255;
+    const pdf = await window.GP_PDF_DARBININKAS.atidaryk(baitai), tc = await (await pdf.getPage(1)).getTextContent(), ist = tc.items.map(x => x.str).join(" ").replace(/\s+/g, " ");
+    tiesa(/Santrauka vadovybei/.test(ist) && /Bendra plano vertė/.test(ist) && /Pirkimų iš viso/.test(ist) && /Pirkimų planas/.test(ist), "pdf.js ištrauktas tekstas: " + ist.slice(0, 300));
+  });
+
+  await testas("PDF be šrifto (nėra ryšio): Helvetica, raidės be diakritinių ženklų, pastaba faile ir prie mygtuko; kitas eksportas bando iš naujo", async () => {
+    tiesa(W.jspdf && W.jspdf.jsPDF, "jsPDF neįsikėlė");
+    const tikras = W.jspdf, gauti = [], buvo = W.eval("JSON.stringify(PDF_SRIFTAS.failai)");
+    W.eval("PDF_SRIFTAS.failai = { normal: '../shared/sriftai/nera-tokio.ttf', bold: '../shared/sriftai/nera-tokio.ttf' }; PDF_SRIFTO_PAZADAS = null");
+    W.jspdf = pdfGaudykle(tikras, gauti);
+    try {
+      D.getElementById("exportPdfType").value = "summary"; await W.exportPdf();
+      tiesa(gauti.length === 1 && /Santrauka vadovybei/.test(gauti[0].tekstas) && /Bendra plano verte/.test(gauti[0].tekstas) && !/[ąčęėįšųūž]/i.test(gauti[0].tekstas), "transliteruota: " + gauti[0].tekstas.slice(0, 300));
+      tiesa(/sriftas su lietuviskomis raidemis|srifto su lietuviskomis raidemis/.test(gauti[0].tekstas) && !/NunitoSans/.test(gauti[0].pdf), "nėra pastabos ar įterptas šriftas");
+      tiesa(/be lietuviškų raidžių: šrifto įkelti nepavyko/.test(D.getElementById("pdfBusena").textContent), "būsena: " + D.getElementById("pdfBusena").textContent);
+      W.eval("PDF_SRIFTAS.failai = " + buvo);
+      await W.exportPdf();
+      tiesa(gauti.length === 2 && /Bendra plano vertė/.test(gauti[1].tekstas) && /NunitoSans/.test(gauti[1].pdf), "pakartotinai šriftas neįsikėlė");
+    } finally { W.jspdf = tikras; W.eval("PDF_SRIFTAS.failai = " + buvo); }
   });
 
   await testas("Tuščias planas neeksportuojamas kaip nulių failas; pasirinkta įmonė be pirkimų - pasakoma", async () => {
@@ -1616,10 +1650,10 @@ async function testaiUniversalus1129(){
     lygu([wb.SheetNames.filter(n => n !== "Pastabos"), lapas("Suvestinė").map(r => r["Įmonė"]), [...new Set(lapas("Grupės").map(r => r["Įmonė"]))]], [["LITGRID", "Suvestinė", "Grupės"], ["LITGRID AB"], ["LITGRID AB"]], "Excel");
     tiesa(!JSON.stringify(wb.SheetNames.map(lapas)).includes("Amber"), "Excel faile yra kitos organizacijos duomenų");
     const tj = W.jspdf; const gauti = [];
-    W.jspdf = { jsPDF: function (...a) { const d = new tj.jsPDF(...a); d.save = vardas => { gauti.push({ vardas, pdf: d.output() }); }; return d; } };
+    W.jspdf = pdfGaudykle(tj, gauti);
     try { for (const t of ["summary", "full", "groups"]) { D.getElementById("exportPdfType").value = t; await W.exportPdf(); } } finally { W.jspdf = tj; }
-    tiesa(gauti.length === 3 && gauti.every(g => !g.pdf.includes("Amber") && !g.pdf.includes("85 000") && /LITGRID/.test(g.vardas)), gauti.map(g => g.vardas).join(", "));
-    tiesa(gauti[0].pdf.includes("Pirkimu iš viso: 2".replace("š", "s")), "PDF santraukoje ne 2 pirkimai");
+    tiesa(gauti.length === 3 && gauti.every(g => !g.tekstas.includes("Amber") && !/85\s000/.test(g.tekstas) && /LITGRID/.test(g.vardas)), gauti.map(g => g.vardas).join(", "));
+    tiesa(gauti[0].tekstas.includes("Pirkimų iš viso: 2"), "PDF santraukoje ne 2 pirkimai");
     ec.value = "ALL"; W.uzdarykLanga("eksportLangas");
   });
 
@@ -1904,8 +1938,8 @@ async function testaiTestuotojai1129(){
       D.getElementById("exportCompany").value = "ALL"; await W.exportPdf();
     } finally { W.jspdf = tikras; }
     const vienos = JSON.stringify(lent[0].body), visu = JSON.stringify(lent[1].body);
-    tiesa(lent[0].body.length === 1 && !/archyv|160 000|310 000|ORG-/i.test(vienos) && /150 000/.test(vienos), "vienos organizacijos: " + vienos);
-    tiesa(!/ORG-\d/.test(visu) && /Zalgiriu|Valstybes archyvas/.test(visu) && /310 000/.test(visu), "visų: " + visu);
+    tiesa(lent[0].body.length === 1 && !/archyv|160\s000|310\s000|ORG-/i.test(vienos) && /150\s000/.test(vienos), "vienos organizacijos: " + vienos);
+    tiesa(!/ORG-\d/.test(visu) && /Žalgirių|Valstybės archyvas/.test(visu) && /310\s000/.test(visu), "visų: " + visu);
   });
 
   await testas("D4, L8, M4: organizacija pagal abu įstatymus - ribose žyma PĮ / VPĮ, atskiros lentelės pagal įstatymą, neįtraukti pirkimai su tikra priežastimi", async () => {

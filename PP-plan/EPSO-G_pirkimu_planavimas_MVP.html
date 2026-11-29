@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBh6fnqMa7mD3GlzLmD4Y91BkQG7dpZbcp29wl6/Y/M=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cja8XwfKlAzz4EAy2U4ZAqYLlJhiZ59NZZyYHd0W33Y=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -4203,70 +4203,104 @@ function kurkExcel(){
   return vardas;
 }
 
-// PDF lietuviškų raidžių transliteravimas - jsPDF Helvetica nepalaiko ą,č,ę,ė,į,š,ų,ū,ž.
-// v1.2: visi PDF tekstai eina per šią funkciją, kad transliteravimas būtų nuoseklus.
+/* PDF šriftas (2026-11-29, naudotojo leidimas atsisiųsti šriftą): Nunito Sans TTF (svetainėje, shared/sriftai/, SIL OFL 1.1) -
+   tas pats šriftas kaip ekrane, su lietuviškomis raidėmis. Įkeliamas tik kuriant PDF (2 x ~105 KB; jsPDF į failą įrašo tik
+   panaudotus ženklus). Nepavykus (nėra ryšio, failas sugadintas) - kaip iki tol: Helvetica, lietuviškos raidės be diakritinių
+   ženklų ir pastaba faile bei prie mygtuko. Iki 2026-11-29 PDF visada buvo be diakritinių ženklų („Pirkimu planas“). */
+const PDF_SRIFTAS = { seima: "NunitoSans", failai: { normal: "../shared/sriftai/nunito-sans-regular.ttf", bold: "../shared/sriftai/nunito-sans-bold.ttf" } };
+let PDF_SRIFTO_PAZADAS = null;
+function pdfSriftas(){
+  if(PDF_SRIFTO_PAZADAS) return PDF_SRIFTO_PAZADAS;
+  PDF_SRIFTO_PAZADAS = Promise.all(Object.entries(PDF_SRIFTAS.failai).map(async ([stilius, url]) => {
+    const r = await fetch(url);
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const b = new Uint8Array(await r.arrayBuffer());
+    // TrueType failas prasideda 00 01 00 00 (jsPDF pagal tai skiria dvejetainį failą nuo base64)
+    if(b.length < 10000 || b[0] !== 0 || b[1] !== 1 || b[2] !== 0 || b[3] !== 0) throw new Error("netinkamas šrifto failas");
+    let t = ""; for(let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return [stilius, t];
+  })).then(Object.fromEntries, () => { PDF_SRIFTO_PAZADAS = null; return null; });   // nepavykus kitas eksportas bando iš naujo
+  return PDF_SRIFTO_PAZADAS;
+}
+// Šriftas neturi siauro nelaužomo tarpo (U+202F) ir nelaužomo brūkšnelio (U+2011); brūkšniai - „-“ (G-Procure taisyklė)
+const pdfTekstasSriftui = s => s == null ? "" : String(s).replace(/\u202F/g, "\u00A0").replace(/[\u2011\u2013\u2014]/g, "-");
+
+// Atsarginis kelias: jsPDF Helvetica nepalaiko ą,č,ę,ė,į,š,ų,ū,ž - transliteruojama (v1.2: visi PDF tekstai eina per pdfText).
 const TRANSLIT_MAP = {
   "ą":"a","č":"c","ę":"e","ė":"e","į":"i","š":"s","ų":"u","ū":"u","ž":"z",
   "Ą":"A","Č":"C","Ę":"E","Ė":"E","Į":"I","Š":"S","Ų":"U","Ū":"U","Ž":"Z",
-  "„":"\"","”":"\"","“":"\"","–":"-","-":"-","…":"..."," ":" "
+  "„":"\"","”":"\"","“":"\"","–":"-","…":"...","\u00A0":" "
 };
-function pdfText(s){
+function pdfTranslit(s){
   if(s == null) return "";
-  return String(s).replace(/[ąčęėįšųūžĄČĘĖĮŠŲŪŽ„”“–-… ]/g, ch => TRANSLIT_MAP[ch] || ch);
+  return String(s).replace(/[ąčęėįšųūžĄČĘĖĮŠŲŪŽ„”“–…\u00A0]/g, ch => TRANSLIT_MAP[ch] || ch);
 }
+let pdfText = pdfTranslit;   // kurkPdf() nustato pagal tai, ar šriftas įsikėlė
 
-function kurkPdf(){
+async function kurkPdf(){
   const type=document.getElementById("exportPdfType").value;
   const {jsPDF}=window.jspdf;
+  const sr = await pdfSriftas();
   const doc=new jsPDF({orientation:"landscape"});
+  let F = "helvetica";
+  if(sr){
+    try {
+      doc.addFileToVFS("NunitoSans-Regular.ttf", sr.normal); doc.addFont("NunitoSans-Regular.ttf", PDF_SRIFTAS.seima, "normal");
+      doc.addFileToVFS("NunitoSans-Bold.ttf", sr.bold); doc.addFont("NunitoSans-Bold.ttf", PDF_SRIFTAS.seima, "bold");
+      doc.setFont(PDF_SRIFTAS.seima, "normal"); F = PDF_SRIFTAS.seima;
+    } catch(e){ F = "helvetica"; doc.setFont(F, "normal"); }
+  }
+  pdfText = F === "helvetica" ? pdfTranslit : pdfTekstasSriftui;
   const today=fmtDate(new Date());
   // Apimtis - ta pati kaip Excel: pasirinkta organizacija arba visos (iki 2026-11-29 PDF visada buvo visos grupės)
   const filter = document.getElementById("exportCompany").value, PS = eksportoPirkimai(), pavA = eksportoPavadinimas();
   const orgs = filter === "ALL" ? Object.keys(COMPANIES) : [filter];
   doc.setFillColor(0,160,114); doc.rect(0,0,297,18,"F");
-  doc.setTextColor(255,255,255); doc.setFontSize(14); doc.setFont("helvetica","bold");
+  doc.setTextColor(255,255,255); doc.setFontSize(14); doc.setFont(F,"bold");
   doc.text(pdfText("Pirkimų planas: " + pavA + (PS.some(p => p.demo) ? " - DEMONSTRACINIAI DUOMENYS" : "")),14,11);
-  doc.setFontSize(9); doc.setFont("helvetica","normal"); doc.text(today,270,11);
+  doc.setFontSize(9); doc.setFont(F,"normal"); doc.text(today,270,11);
   doc.setTextColor(46,54,65);
 
-  // Informacinė juosta apie transliteravimą
-  doc.setFontSize(7); doc.setTextColor(115,116,131);
-  doc.text(pdfText("Pastaba: PDF faile lietuviškos raidės (ą, č, ę, ė, į, š, ų, ū, ž) rašomos be diakritinių ženklų, nes PDF šriftas jų neturi."),14,22);
-  doc.setTextColor(46,54,65);
+  // Be lietuviško šrifto - pastaba faile (raidės be diakritinių ženklų)
+  if(F === "helvetica"){
+    doc.setFontSize(7); doc.setTextColor(115,116,131);
+    doc.text(pdfText("Pastaba: šrifto su lietuviškomis raidėmis įkelti nepavyko, todėl raidės ą, č, ę, ė, į, š, ų, ū, ž rašomos be diakritinių ženklų."),14,22);
+    doc.setTextColor(46,54,65);
+  }
 
   if(type==="summary"){
-    doc.setFontSize(16); doc.setFont("helvetica","bold");
+    doc.setFontSize(16); doc.setFont(F,"bold");
     doc.text(pdfText("Santrauka vadovybei"),14,32);
     const totals=orgs.map(co=>{ const ps=PS.filter(p=>p.imone===co); return [pdfText(COMPANIES[co].name), ps.length, pdfText(fmtMoney(GP_PLANO_GRUPES.suma(ps)))]; }).filter(r => filter !== "ALL" || r[1] > 0);
     const nenust=filter === "ALL" ? PS.filter(p=>!COMPANIES[p.imone]) : [];
     if(nenust.length) totals.push([pdfText(nenustPav()), nenust.length, pdfText(fmtMoney(GP_PLANO_GRUPES.suma(nenust)))]);
-    doc.autoTable({startY:38, head:[[pdfText(orgStulpelis()), pdfText("Pirkimų sk."), pdfText("Bendra vertė")]], body:totals, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:"helvetica",fontSize:10}});
+    doc.autoTable({startY:38, head:[[pdfText(orgStulpelis()), pdfText("Pirkimų sk."), pdfText("Bendra vertė")]], body:totals, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:F,fontSize:10}});
     const total=GP_PLANO_GRUPES.suma(PS);
-    doc.setFontSize(11); doc.setFont("helvetica","bold");
+    doc.setFontSize(11); doc.setFont(F,"bold");
     doc.text(pdfText(`Bendra plano vertė: ${fmtMoney(total)}`),14,doc.lastAutoTable.finalY+12);
     doc.text(pdfText(`Pirkimų iš viso: ${PS.length}`),14,doc.lastAutoTable.finalY+20);
   }
   if(type==="groups"){
-    doc.setFontSize(14); doc.setFont("helvetica","bold"); doc.text(pdfText("Ribos ir to paties tipo pirkimų grupės"),14,32);
+    doc.setFontSize(14); doc.setFont(F,"bold"); doc.text(pdfText("Ribos ir to paties tipo pirkimų grupės"),14,32);
     const A = analizuokPlana();
     const rows = A.grupes.filter(g => filter === "ALL" || g.imone === filter).sort((a,b)=>a.imone.localeCompare(b.imone) || (a.metai != null ? a.metai : 9999) - (b.metai != null ? b.metai : 9999) || (a.darbai - b.darbai) || b.verte - a.verte).map(g => [
       pdfText(imonesTrumpai(g.imone)), g.metai != null ? g.metai : pdfText(grupesMetai(g)), pdfText(grupesRusis(g)), pdfText(GRUPES_PAV(g).slice(0, 60)), g.items.length,
       pdfText(fmtMoney(g.verte)), pdfText(LYGIO_PAV[g.lygis]), pdfText(fmtMoney(g.mvSum)), pdfText(g.lygis === "t" ? fmtMoney(g.isimtys) + " / " + fmtMoney(g.isimtysRiba) : "-"),
       pdfText({ klaida: "Klaida", tikrinti: "Patikrinkite", gerai: "Gerai" }[g.busena])]);
-    doc.autoTable({startY:38, head:[[pdfText(orgStulpelis()),"Metai",pdfText("Rūšis"),pdfText("Grupė"),pdfText("Pirk."),pdfText("Grupės vertė"),"Lygis",pdfText("MV dalys"),pdfText("Išimtys / 20 %"),pdfText("Būsena")]], body:rows, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:"helvetica",fontSize:8}});
-    doc.setFontSize(8); doc.setFont("helvetica","normal");
+    doc.autoTable({startY:38, head:[[pdfText(orgStulpelis()),"Metai",pdfText("Rūšis"),pdfText("Grupė"),pdfText("Pirk."),pdfText("Grupės vertė"),"Lygis",pdfText("MV dalys"),pdfText("Išimtys / 20 %"),pdfText("Būsena")]], body:rows, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:F,fontSize:8}});
+    doc.setFontSize(8); doc.setFont(F,"normal");
     doc.text(doc.splitTextToSize(pdfText("Prekės ir paslaugos grupuojamos pagal pirmus 3 BVPŽ skaitmenis, darbai - pagal objektą (VPT vertės skaičiavimo metodika). Lygis - pagal visos grupės vertę. Ar pirkimai to paties tipo, sprendžia pirkimo vykdytojas."), 269), 14, doc.lastAutoTable.finalY + 8);
   }
   if(type==="full"){
-    doc.setFontSize(14); doc.setFont("helvetica","bold"); doc.text(pdfText("Visų pirkimų sąrašas"),14,32);
+    doc.setFontSize(14); doc.setFont(F,"bold"); doc.text(pdfText("Visų pirkimų sąrašas"),14,32);
     // M1 (2026-10-26): būdas - kodas su pavadinimu (iki tol nukirptas iki 30 ženklų - nebeaišku, raštu ar žodžiu), objektas - su daugtaškiu
     const trump = (s, n) => s.length > n ? s.slice(0, n - 3).trimEnd() + "..." : s;
     const budoTekstas = p => { const k = mapMethodNameToCode(p.budas); return k ? k + " " + METHODS[k].name : trump(p.budas || "", 40); };
     const rows=PS.map(p=>[pdfText(p.nr||""), pdfText(COMPANIES[p.imone] ? imonesTrumpai(p.imone) : "nenustatyta"), pdfText(trump(p.objektas||"", 50)), pdfText(fmtMoney(p.verte||0)), pdfText(p.rusis||""), pdfText(budoTekstas(p)), fmtIfDateRaw(p.sutarciesData)]);
-    doc.autoTable({startY:38, head:[[pdfText("Nr."),pdfText(orgStulpelis()),pdfText("Objektas"),pdfText("Vertė"),pdfText("Rūšis"),pdfText("Būdas"),pdfText("Sutartis")]], body:rows, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:"helvetica",fontSize:8}});
+    doc.autoTable({startY:38, head:[[pdfText("Nr."),pdfText(orgStulpelis()),pdfText("Objektas"),pdfText("Vertė"),pdfText("Rūšis"),pdfText("Būdas"),pdfText("Sutartis")]], body:rows, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:F,fontSize:8}});
   }
   if(type==="central"){
-    doc.setFontSize(14); doc.setFont("helvetica","bold"); doc.text(pdfText("Centralizavimo rekomendacijos"),14,32);
+    doc.setFontSize(14); doc.setFont(F,"bold"); doc.text(pdfText("Centralizavimo rekomendacijos"),14,32);
     // v1.2: naudojama TA PATI computeSynergy() formulė, kaip ekrane (CPV5 + Jaccard)
     const candidates = centralizavimoKandidatai(true).filter(c => filter === "ALL" || c.items.some(p => p.imone === filter));
     // Vienos organizacijos failas - tik jos pirkimai; kitų organizacijų pavadinimai, objektai ir sumos neįtraukiami, tik jų skaičius
@@ -4283,8 +4317,8 @@ function kurkPdf(){
         pdfText(DATU_TEKSTAS[c.timeAlign])
       ];
     });
-    doc.autoTable({startY:38, head:[[pdfText("BVPŽ 5 sk."),pdfText("Pavyzdys"),pdfText("Pirkimų"),pdfText(vienosGrupes() ? "Įmonės" : "Organizacijos"),pdfText(filter === "ALL" ? "Bendra vertė" : "Šios organizacijos vertė"),pdfText("Sutarčių datos")]], body:rows, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:"helvetica",fontSize:9}});
-    doc.setFontSize(8); doc.setFont("helvetica","normal");
+    doc.autoTable({startY:38, head:[[pdfText("BVPŽ 5 sk."),pdfText("Pavyzdys"),pdfText("Pirkimų"),pdfText(vienosGrupes() ? "Įmonės" : "Organizacijos"),pdfText(filter === "ALL" ? "Bendra vertė" : "Šios organizacijos vertė"),pdfText("Sutarčių datos")]], body:rows, headStyles:{fillColor:[0,160,114],textColor:255}, styles:{font:F,fontSize:9}});
+    doc.setFontSize(8); doc.setFont(F,"normal");
     doc.text(doc.splitTextToSize(pdfText((filter === "ALL" ? "" : "Failas parengtas vienai organizacijai: kitų organizacijų pavadinimai, pirkimai ir sumos neįtraukiami, nurodytas tik jų skaičius. ")
       + "Rikiuojama pagal bendrą vertę, tada organizacijų skaičių ir datų artumą. Santaupų eurais nerodoma - patikimų duomenų nėra. Ar pirkimus galima jungti ir koks įstatymas taikomas, sprendžia pirkimą organizuojanti organizacija."), 269), 14, doc.lastAutoTable.finalY + 8);
   }
@@ -4292,7 +4326,7 @@ function kurkPdf(){
   for(let i=1;i<=pc;i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(115,116,131); doc.text(pdfText(`${pavA} · MPP ataskaita · psl. ${i}/${pc}`),14,205); }
   const vardas = GP_EKSPORTAS.failoVardas({ dokumentas: { summary: "MPP-santrauka", groups: "MPP-grupes", full: "MPP-sarasas", central: "MPP-centralizavimas" }[type] || "MPP", pavadinimas: pavA, pletinys: "pdf" });
   doc.save(vardas);
-  return vardas;
+  return F === "helvetica" ? vardas + " (be lietuviškų raidžių: šrifto įkelti nepavyko - pabandykite dar kartą, kai bus interneto ryšys)" : vardas;
 }
 
 /* ==================== DEMO DATA ==================== */
