@@ -457,11 +457,13 @@
       daugiauLt: [
         "Vienas susitarimas gali jungti kelis pakeitimus; susitarimo projektas, skaičiavimas ir pagrindimas derinimui (Word)",
         "Sutarčių sąrašas: kaina nuo pradinės, nedidelės vertės pakeitimų dalis iš ribos, artimiausi darbai ir priminimai (paskelbimas CVP IS, užtikrinimo perskaičiavimas)",
+        "Parengto susitarimo patikra prieš pasirašant: sumos su PVM, koeficientai ir perskaičiuota kaina pagal žiniaraščio eilutes, pagrindas, ankstesni pakeitimai ir priedai - su citata ir vieta faile",
         "Sutartys saugomos tik naršyklėje, kopija - failu"
       ],
       daugiauEn: [
         "One agreement can combine several changes; a draft agreement, the calculation and a justification for internal approval (Word)",
         "A list of contracts: the price against the original, the share of the low-value modification limit used, upcoming tasks and reminders (publication in CVP IS, recalculation of the performance security)",
+        "A check of a prepared agreement before signing: amounts with VAT, coefficients and the recalculated price by the rows of the bill of quantities, the legal basis, previous amendments and annexes - with a quotation and the place in the file",
         "Contracts are stored only in the browser, with a copy as a file"
       ],
       rezLt: "susitarimo dėl sutarties pakeitimo projektas, skaičiavimas ir pagrindimas (Word)",

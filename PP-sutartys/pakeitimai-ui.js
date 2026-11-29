@@ -322,6 +322,7 @@
     }
     h += "</section>";
     h += pradetuHtml();
+    if (global.GP_SUSITARIMO_PATIKRA_UI) h += global.GP_SUSITARIMO_PATIKRA_UI.korteleHtml();
     h += '<section class="ps-kaip" id="psKaip" aria-labelledby="psKaipH"' + (P.sar[P.org] ? " hidden" : "") + '><h2 id="psKaipH" class="ps-sr">Kaip tai veikia</h2><ol class="ps-kaip-s">' +
       [[IKONOS.sutartis, "Raskite sutartį", "Pagal pavadinimo žodį, tiekėją ar numerį. Sutarties duomenys ir paskelbti pakeitimai užpildomi iš viešų CVP IS duomenų."],
         [IKONOS.keisti, "Pasirinkite, ką keisti", "Kainos perskaičiavimas pagal indeksą, papildomi ar atsisakomi darbai, terminas, subtiekėjai, atsakingi asmenys. Įrankis patikrina Pirkimų įstatymo ribas."],
@@ -705,7 +706,9 @@
     }).join("") + "</ol>";
   }
   function piesk(fokusas) {
-    var sar = $("psSarasas"), dar = $("psDarbas");
+    var sar = $("psSarasas"), dar = $("psDarbas"), tk = $("psTikr");
+    /* atverta parengto susitarimo patikra (patikra-ui.js) - jos vaizdas lieka, kol naudotojas grįžta */
+    if (tk && !tk.hidden) { sar.hidden = true; dar.hidden = true; return; }
     if (!S) { dar.hidden = true; sar.hidden = false; sar.innerHTML = sarasoHtml(); zyma(B.visos.length ? "Išsaugota šioje naršyklėje" : "Dar nieko neįrašyta"); return; }
     sar.hidden = true; dar.hidden = false;
     dar.setAttribute("data-zing", String(ZING));
@@ -1045,8 +1048,9 @@
     purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, atsakingi asmenys ir kitos sąlygos.",
     stepsTitle: "Kaip naudotis", steps: ["<b>Sutartis.</b> Įrašykite pirkimo objekto pavadinimo žodį, tiekėją ar sutarties numerį ir pasirinkite sutartį iš viešai paskelbtų - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys. Belieka pasirinkti sutarties formą ir patikrinti kainą be PVM. Nepaskelbtą sutartį galima įrašyti ranka.",
       "<b>Pakeitimai.</b> Pridėkite vieną ar kelis pakeitimus ir pasirinkite pagrindą. Įrankis patikrina įstatymo sąlygas ir ribas (pakeitimų vertę, pirkimo rūšies ribą, termino pratęsimo galimybę, esminio pakeitimo požymius); kainos perskaičiavimui indeksų reikšmes gauna iš Oficialiosios statistikos portalo.",
-      "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą."],
-    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu, VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Kol kas - tik Pirkimų įstatymą taikantys perkantieji subjektai." } };
+      "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą.",
+      "<b>Jau parengtas susitarimas.</b> Pradžios puslapyje „Tikrinti susitarimą“: įkelkite susitarimą (Word ar PDF) ir priedus (aktą, žiniaraštį Excel formatu, tiekėjo raštą) - prieš pasirašant bus patikrintos sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraščio eilutes, pakeitimo pagrindas, ankstesni pakeitimai, priedai ir neužpildytos vietos. Prie kiekvienos pastabos - citata ir vieta faile."],
+    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu, VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Kol kas - tik Pirkimų įstatymą taikantys perkantieji subjektai." } };
   INFO.en = INFO.lt;
 
   function pradek() {

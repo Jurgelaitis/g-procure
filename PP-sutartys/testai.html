@@ -51,6 +51,10 @@ Sąsajos testai dirba su saugykla tik atmintyje (?saugykla=testine); į Oficiali
 <script src="../PP-salygos/variklis.js"></script>
 <script src="pakeitimai.js"></script>
 <script src="dokumentas.js"></script>
+<script src="../shared/pdf-darbininkas.js"></script>
+<script src="../shared/dokumentai.js"></script>
+<script src="../shared/kalbu-sutikrinimas.js"></script>
+<script src="patikra.js"></script>
 <script>
 const R = { ok: 0, blogai: 0 };
 function ekranuok(s){ return String(s).replace(/[&<>]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m])); }
@@ -1674,6 +1678,237 @@ async function testaiPaieska1128(){
   });
 }
 
+/* ==========================================================================
+ * Parengto susitarimo patikra (2026-11-29): sintetinis kainos perskaičiavimo susitarimas pagal paskelbto LITGRID susitarimo sandarą
+ * (Šalys ir skaičiai išgalvoti), įrankio sugeneruoti susitarimai ir sąsaja.
+ * ========================================================================== */
+const PT = window.GP_SUSITARIMO_PATIKRA;
+/* Susitarimas, aktas ir žiniaraštis. o.kDu - žiniaraštyje faktiškai taikytas darbo užmokesčio koeficientas (paskelbtame - 1,1825 vietoje 1,183). */
+function sintDocs(o){
+  o = o || {};
+  const kDu = o.kDu || 1.1825, r2 = x => Math.round(x * 100) / 100;
+  const eil = [["Medžiagos ir gaminiai", 500000, 0.999], ["Mašinų ir mechanizmų darbas", 300000, 1.034], ["Darbo užmokestis ir pridėtinės išlaidos", 200000, kDu, "1.183"], ["Darbo užmokestis ir pridėtinės išlaidos", 94900, kDu, "1.183"]];
+  const us = x => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const zin = eil.map(e => e[0] + " | " + us(e[1] + 50000) + " | " + us(r2((e[1] + 50000) * e[2])) + " | 50,000.00 | " + us(e[1]) + " | " + (e[3] || String(e[2])) + " | " + us(r2(e[1] * e[2])));
+  const nauja = o.nauja != null ? o.nauja : r2(414100 + eil.reduce((s, e) => s + r2(e[1] * e[2]), 0)), pvm = r2(nauja * 0.21), su = o.su != null ? o.su : r2(nauja + pvm);
+  const fx = x => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, " ");
+  let t = ["SUSITARIMAS NR. " + (o.nr || 1),
+    "DĖL 2024 M. RUGPJŪČIO 2 D. 110 KV PAVYZDŽIO TP REKONSTRAVIMO PIRKIMO SUTARTIES NR. 24VP-SUT-999 PAKEITIMO",
+    "2026 m. liepos d. Nr.", "Vilnius",
+    "LITGRID AB (toliau – „Užsakovas“), pagal Lietuvos Respublikos įstatymus įsteigta ir veikianti įmonė, juridinio asmens kodas 302564383, atstovaujama >>>>>>>>>>, iš vienos pusės, ir",
+    "UAB „Pavyzdinė ranga“ (toliau – „Rangovas“), juridinio asmens kodas 300000001, atstovaujama >>>>>>>>>>, iš kitos pusės,",
+    "ATSIŽVELGDAMOS Į TAI, KAD:",
+    "a) Šalys 2024 m. rugpjūčio 2 d. sudarė 110 kV Pavyzdžio TP rekonstravimo projektavimo ir statybos darbų pirkimo sutartį Nr. 24VP-SUT-999 (toliau — Sutartis);",
+    "b) Sutarties bendrųjų sąlygų 8.3.1. punkte numatyta: „Jei ... Statybos sąnaudų elementų kainų indekso „Visos statybos sąnaudos“ reikšmė per 6 mėnesių arba ilgesnį laikotarpį ... pakinta 5 % arba daugiau, ... gali būti perskaičiuojama Sutarties kaina“;",
+    "c) Rangovas pateikė Aktą, kuriame nurodytas mėnesinio statybos sąnaudų kainų indekso „Visos statybos sąnaudos“ pokytis " + (o.pokytis || "5,5738") + " proc., o Konkrečių indeksų pokyčių koeficientai nurodyti Akte.",
+    "d) Iki tinkamai parengto Akto pateikimo Užsakovui dienos Rangovas yra atlikęs darbų už 414 100 Eur be PVM; neatliktų darbų vertė, kuri gali būti perskaičiuojama, — 1 094 900 Eur be PVM:",
+    o.pagrindas !== undefined ? o.pagrindas : "e) vadovaujantis Lietuvos Respublikos pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymo 97 straipsnio 1 dalies 1 punktu, Sutartis gali būti keičiama;",
+    "Šalys sudarė šį susitarimą dėl Sutarties pakeitimo (toliau — Susitarimas), kuriuo susitarė:",
+    "1. Rangovui mokėtinas sumas perskaičiuoti Sutarties bendrųjų sąlygų 8.3 dalyje numatyta tvarka taikant Konkrečių indeksų koeficientus: 1) „medžiagų ir gaminių“ — 0,999, 2) „mašinų ir mechanizmų darbo“ — 1,034, 3) „darbo", "2", "užmokesčio ir pridėtinių išlaidų“ — " + (o.kTekstas || "1,183") + ".",
+    "2. Pakeisti Sutarties specialiųjų sąlygų 11 punktą ir išdėstyti jį taip:", "„11. Sutarties kaina:",
+    "Sutarties kaina be PVM: " + fx(nauja) + "Eur", "Pridėtinės vertės mokestis (PVM): " + fx(o.pvm != null ? o.pvm : pvm) + " Eur", "Sutarties kaina: " + fx(su) + " Eur",
+    o.uztikrinimas === false ? "3. Kitos Sutarties sąlygos nekeičiamos." : "3. Rangovas per 10 darbo dienų perskaičiuos Sutarties įvykdymo užtikrinimo (banko garantijos) ir draudimo sumas.",
+    "4. Susitarimas įsigalioja nuo jo sudarymo momento." + (o.tekste || ""),
+    "8. Susitarimo priedas yra neatskiriama šio Susitarimo dalis. Prie Susitarimo pridedama:", "8.1. Priedas Nr. 1 indeksacijos aktas;", "8.2. Priedas Nr. 2 Žiniaraštis kainos perskaičiavimui;",
+    "Užsakovo vardu: | Rangovo vardu:"];
+  if (o.keisk) t = o.keisk(t);
+  const aktas = ["Visos statybos sąnaudos indekso reikšmė laikotarpio pradžioje (2024 05 mėn.) | 126.8971", "Visos statybos sąnaudos indekso reikšmė laikotarpio pabaigoje (2026 05 mėn.) | " + (o.bendrasPb || "133.9701"),
+    "Darbo užmokesčio indekso reikšmė laikotarpio pradžioje (2024 05 mėn.) | 140.7594", "Darbo užmokesčio indekso reikšmė laikotarpio pabaigoje (2026 05 mėn.) | " + (o.duPb || "166.448"), "Darbo užmokesčio indekso pokytis procentais | 18.25%",
+    "Darbo užmokesčio indekso pokyčio koeficientas | 1.183", "Pradinė Sutarties kaina, Eur | 1,509,000.00", "Atliktų darbų vertė, Eur | 1,094,900.00",
+    "Mašinų ir mechanizmų darbo indekso reikšmė laikotarpio pradžioje (2024 05 mėn.) | 124.7655", "Mašinų ir mechanizmų darbo indekso reikšmė laikotarpio pabaigoje (2026 05 mėn.) | 129.0025",
+    "Medžiagų ir gaminių indekso reikšmė laikotarpio pradžioje (2024 05 mėn.) | 121.1567", "Medžiagų ir gaminių indekso reikšmė laikotarpio pabaigoje (2026 05 mėn.) | 121.0297"];
+  const docs = [{ name: "Susitarimas.pdf", parseStatus: "parsed", blocks: t.map((x, i) => ({ text: x, loc: { page: i < 12 ? 1 : 2 } })) },
+    { name: "Aktas.xlsx", parseStatus: "parsed", blocks: aktas.map((x, i) => ({ text: x, loc: { sheet: "Aktas", row: i + 3 } })) }];
+  if (o.ziniarastis !== false) docs.push({ name: "Žiniaraštis.xlsx", parseStatus: "parsed", blocks: ["IMT turto grupės pavadinimas | Kaina, Eur be PVM | Kaina po indeksacijos | Užaktuota | Likutis | Koeficientas | Likutis po indeksacijos"].concat(zin).map((x, i) => ({ text: x, loc: { sheet: "Žiniaraštis", row: i + 13 } })) });
+  return { docs, nauja, su };
+}
+function ptKontekstas(forma, docs, kita){
+  const I = forma && G.IND[forma];
+  return Object.assign({ forma: forma || null, tarifas: G.pvmTarifas(), kTikslumas: I ? I.kTikslumas : null, riba: I && I.formule === "koef" ? I.slenkstis : null, garantija: I ? !!I.garantija : undefined, docs }, kita || {});
+}
+function ptRadiniai(docs, forma, kita){ const a = PT.analizuok(docs); return Object.assign(PT.tikrink(a, ptKontekstas(forma, docs, kita)), { a }); }
+function ptYra(r, lygis, re){ return r.radiniai.some(x => x.lygis === lygis && re.test(x.tekstas)); }
+function ptBus(r, id){ const p = r.patikros.find(x => x.id === id); return p ? p.busena : "nėra"; }
+async function ptSugeneruotas(S){
+  const blob = await DK.docx(G.susitarimas(S));
+  const res = await GP_DOK.apdorok([new File([blob], "Susitarimas.docx")], () => {}, "lt", {});
+  return res.docs;
+}
+
+async function testaiPatikra1129(){
+  grupe("Parengto susitarimo patikra (2026-11-29)");
+  await testas("Susitarimo faktai: numeriai, datos, Šalys, pagrindas, sumos, koeficientai, indeksai ir sumos perskaičiavimui", async () => {
+    const { docs } = sintDocs(), a = PT.analizuok(docs);
+    lygu([a.pagrindinis, a.susitarimoNr, a.sutartiesNr, a.sutartiesData, a.sudareData], [0, 1, "24VP-SUT-999", "2024-08-02", "2024-08-02"], "antraštė ir preambulė");
+    lygu([a.pirkejoTerminas, a.tiekejoTerminas, a.pirkejoKodas, a.tiekejoKodas], ["Užsakovas", "Rangovas", "302564383", "300000001"], "Šalys");
+    lygu(a.pagrindai.map(p => [p.str, p.d, p.p, p.ist]), [[97, 1, 1, "PI"]], "pagrindas - PĮ 97 str. 1 d. 1 p.");
+    lygu(a.kainos.map(k => [k.be, k.pvm, k.su]), [[1572519.25, 330229.04, 1902748.29]], "kaina be PVM, PVM ir su PVM (be tarpo prieš „Eur“)");
+    const K = {}; a.koeficientai.filter(k => k.doc === 0 && k.kat).forEach(k => { if (K[k.kat] == null) K[k.kat] = k.v; });
+    lygu(K, { mg: 0.999, mm: 1.034, du: 1.183 }, "koeficientai pagal sąnaudų rūšis (eilutės lūžis tarp „darbo“ ir „užmokesčio“ netrukdo)");
+    lygu([a.indeksai.bendras.pr, a.indeksai.bendras.pb, a.indeksai.du.pr, a.indeksai.du.pb, a.pokyciai.bendras.v], [126.8971, 133.9701, 140.7594, 166.448, 5.5738], "indeksų reikšmės iš akto ir bendras pokytis");
+    lygu([a.sumos.atlikta.v, a.sumos.neatlikta.v], [414100, 1094900], "atliktų ir perskaičiuojamų darbų vertė");
+    lygu([a.tipai.ind, a.riba, a.priedai.sarasas.length, a.uztikrinimas], [true, 5, 2, true], "rūšis, riba, priedai, užtikrinimas");
+    tiesa(a.formosPozymiai.projStat && a.formosPozymiai.bs83, "formos požymiai: projektavimo ir statybos, BS 8.3");
+    lygu(a.koeficientai.some(k => Math.abs(k.v - 1.509) < 1e-9 || Math.abs(k.v - 1.094) < 1e-9), false, "sumos („1,509,000.00“) - ne koeficientai");
+  });
+  await testas("Žiniaraštis: faktiškai taikytas koeficientas 1,1825 vietoje 1,183 - eilutė su vieta ir perskaičiuotos kainos skirtumas", async () => {
+    const { docs } = sintDocs(), r = ptRadiniai(docs, "PSR");
+    const z = r.radiniai.find(x => /Žiniaraštyje 2 eil\. \(darbo užmokestis ir pridėtinės išlaidos\) suma perskaičiuota su koeficientu 1,1825 \(lentelėje rodoma 1,183\), o susitarime nurodytas koeficientas - 1,183 \(pagal Sutarties formą - 3 skaitmenų tikslumu\)/.test(x.tekstas));
+    tiesa(z && z.lygis === "klaida", "eilučių radinys: " + JSON.stringify(r.radiniai.map(x => x.tekstas)));
+    lygu([z.kur.failas, z.kur.vieta], ["Žiniaraštis.xlsx", "lapas Žiniaraštis, eil. 16"], "vieta - pirmoji neteisinga eilutė");
+    tiesa(/1\.183 \| 236,500\.00/.test(z.citata), "citata - žiniaraščio eilutė: " + z.citata);
+    tiesa(ptYra(r, "klaida", /suma būtų didesnė 147,45 Eur: 1 572 666,70 Eur be PVM vietoje 1 572 519,25 Eur/), "kainos skirtumas: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    lygu([ptBus(r, "ziniarastis"), ptBus(r, "indeksas"), ptBus(r, "sumos"), ptBus(r, "pagrindas"), ptBus(r, "priedai")], ["radinys", "radinys", "gerai", "gerai", "gerai"], "patikros");
+    const g = ptRadiniai(sintDocs({ kDu: 1.183 }).docs, "PSR");
+    lygu(g.radiniai.filter(x => x.lygis !== "info").map(x => x.tekstas), [], "teisingai perskaičiuotas žiniaraštis - pastabų nėra");
+    lygu([ptBus(g, "ziniarastis"), ptBus(g, "indeksas"), ptBus(g, "vietos")], ["gerai", "gerai", "gerai"], "patikros - gerai");
+    tiesa(ptYra(g, "info", /Pasirašant įrašoma: susitarimo data, numeris ir Šalių atstovai \(vietų: 3\)\. Ženklai „>>>“/), "pasirašant įrašomos vietos - informacija");
+    const be = ptRadiniai(sintDocs({ ziniarastis: false }).docs, "PSR");
+    tiesa(ptBus(be, "ziniarastis") === "nepatikrinta" && /Įkelkite žiniaraštį/.test(be.patikros.find(p => p.id === "ziniarastis").tekstas), "be žiniaraščio - nepatikrinta su priežastimi");
+  });
+  await testas("Klaidos tekste: sumos, PVM, koeficientai pagal indeksus ir formą, pokytis, riba, pagrindas, priedai, neužpildytos vietos", async () => {
+    let r = ptRadiniai(sintDocs({ su: 1902748.30 }).docs, "PSR");
+    tiesa(ptYra(r, "klaida", /Suma su PVM \(1 902 748,30 Eur\) nelygi sumai be PVM ir PVM \(1 572 519,25 \+ 330 229,04 = 1 902 748,29 Eur\)/), "suma su PVM");
+    r = ptRadiniai(sintDocs({ pvm: 330000, su: 1902519.25 }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /PVM \(330 000,00 Eur\) nesutampa su standartiniu 21 % tarifu \(330 229,04 Eur\)/) && !ptYra(r, "klaida", /nelygi/), "PVM tarifas");
+    r = ptRadiniai(sintDocs({ kDu: 1.1825, kTekstas: "1,1825" }).docs, "PSR");
+    tiesa(ptYra(r, "klaida", /Koeficientas \(darbo užmokestis ir pridėtinės išlaidos\) nurodytas 4 skaitmenimis po kablelio \(1,1825\), o pagal Sutarties formą jis nurodomas ir taikomas 3 skaitmenų tikslumu/), "koeficiento tikslumas pagal formą: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(sintDocs({ kDu: 1.183, duPb: "170.0000" }).docs, "PSR");
+    tiesa(ptYra(r, "klaida", /Koeficientas \(darbo užmokestis ir pridėtinės išlaidos\) nurodytas 1,183, o pagal indeksų reikšmes \(140,7594 ir 170\) jis yra 1,208/), "koeficientas prieš indeksus");
+    tiesa(ptYra(r, "klaida", /Indekso pokytis \(darbo užmokestis ir pridėtinės išlaidos\) nurodytas 18,25 %, o pagal indeksų reikšmes/), "pokytis prieš indeksus");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pokytis: "5,6738" }).docs, "PSR");
+    tiesa(ptYra(r, "klaida", /Bendro indekso pokytis nurodytas 5,6738 %, o pagal indeksų reikšmes \(126,8971 ir 133,9701\) jis yra 5,5738 %/), "bendras pokytis");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, bendrasPb: "132.0000", pokytis: "4,0213" }).docs, "PSR");
+    tiesa(ptYra(r, "klaida", /Bendro indekso pokytis \(4,02 %\) mažesnis už Sutartyje nustatytą ribą \(5 %\) - kainos peržiūros sąlyga neįvykdyta/), "riba: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: "e) Šalys susitarė;" }).docs, "PSR");
+    tiesa(ptYra(r, "klaida", /nenurodytas Sutarties keitimo pagrindas pagal Pirkimų įstatymo 97 straipsnį \(PĮ 97 str\.\)/) && ptBus(r, "pagrindas") === "radinys", "be pagrindo");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: "e) vadovaujantis Lietuvos Respublikos viešųjų pirkimų įstatymo 89 straipsnio 1 dalies 1 punktu ir Pirkimų įstatymo 97 straipsnio 1 dalies 2 punktu;" }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /Pakeitimo rūšis - kainos perskaičiavimas pagal indeksą, bet susitarime nurodytas pagrindas \(PĮ 97 str\. 1 d\. 2 p\.\) šiai rūšiai įprastai netaikomas\. Tinkami: PĮ 97 str\. 1 d\. 1 p\./), "pagrindas ne pagal rūšį: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: "e) vadovaujantis Lietuvos Respublikos viešųjų pirkimų įstatymo 97 straipsnio 1 dalies 1 punktu;" }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /Nurodytas Viešųjų pirkimų įstatymo straipsnis/), "VPĮ straipsnis");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, tekste: " Perskaičiuoti įkainiai nurodyti Priedo Nr. 3 lentelėje, Sutarties 5 priedas nekeičiamas." }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /Tekste minimas priedas Nr\. 3, bet jo nėra priedų sąraše/) && !ptYra(r, "tikrinti", /priedas Nr\. 5/), "priedas ne sąraše; Sutarties priedas - ne");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, tekste: " Darbai baigiami iki ________ ." }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /Neužpildytų vietų tekste: 1 - užpildykite prieš derinimą/) && ptBus(r, "vietos") === "radinys", "neužpildyta vieta tekste");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, uztikrinimas: false }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /neaptarta, kaip perskaičiuojamas Sutarties įvykdymo užtikrinimas/), "užtikrinimas neaptartas - rangos forma");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, uztikrinimas: false }).docs, "EKS");
+    tiesa(!ptYra(r, "tikrinti", /užtikrinimas/), "eksploatavimo formoje užtikrinimas nuo kainos neperskaičiuojamas - pastabos nėra");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, nr: 3 }).docs, "PSR");
+    tiesa(ptYra(r, "tikrinti", /Tai Susitarimas Nr\. 3, bet ankstesni susitarimai tekste nepaminėti/), "ankstesni nepaminėti");
+    r = ptRadiniai(sintDocs({ kDu: 1.1825 }).docs, "");
+    tiesa(/Sutarties forma nepasirinkta - koeficientų tikslumas pagal formą nepatikrintas/.test(r.patikros.find(p => p.id === "indeksas").tekstas) && ptYra(r, "klaida", /suma būtų didesnė 147,45 Eur/), "be formos - tikslumas nepatikrintas, žiniaraštis - patikrintas");
+    const nera = PT.tikrink(PT.analizuok([{ name: "Raštas.pdf", parseStatus: "parsed", blocks: [{ text: "Dėl kainos perskaičiavimo", loc: { page: 1 } }] }]), {});
+    lygu([nera.radiniai.length, nera.patikros[0].busena], [0, "nepatikrinta"], "susitarimo nėra - nepatikrinta su priežastimi");
+  });
+  await testas("Vieši CVP IS duomenys: sutarties data ir paskelbtų pakeitimų skaičius", async () => {
+    const { docs } = sintDocs({ kDu: 1.183, nr: 2, keisk: t => t.map(x => x.replace("b) Sutarties bendrųjų", "b) Sutartis buvo pakeista 2025 m. kovo 10 d. susitarimu Nr. 1; Sutarties bendrųjų")) });
+    const v = G.viesaSutartis({ nr: "24VP-SUT-999", pav: "Rekonstravimas", sudaryta: "2024-08-02", pakeitimai: [{ nr: "25VP-SUTP-1", sudaryta: "2025-03-10" }, { nr: "26VP-SUTP-2", sudaryta: "2026-01-15" }] });
+    let r = ptRadiniai(docs, "PSR", { viesa: v });
+    tiesa(ptYra(r, "tikrinti", /Susitarimas pažymėtas Nr\. 2, o viešuose CVP IS duomenyse šiai Sutarčiai jau paskelbta pakeitimų: 2/), "numeris prieš paskelbtus pakeitimus");
+    lygu([ptBus(r, "sutartis"), ptBus(r, "ankstesni")], ["gerai", "radinys"], "patikros");
+    const v2 = G.viesaSutartis({ nr: "24VP-SUT-999", pav: "x", sudaryta: "2024-08-05", pakeitimai: [{ nr: "25VP-SUTP-1", sudaryta: "2025-03-10" }, { nr: "24VP-SUT-999", sudaryta: "2024-08-05" }] });
+    r = ptRadiniai(docs, "PSR", { viesa: v2 });
+    tiesa(ptYra(r, "tikrinti", /nurodyta Sutarties sudarymo data 2024-08-02, o viešuose CVP IS duomenyse - 2024-08-05/), "data");
+    lygu(ptBus(r, "ankstesni"), "gerai", "registracijos įrašas (Sutarties numeris ir data) - ne pakeitimas");
+    r = ptRadiniai(docs, "PSR");
+    lygu([ptBus(r, "sutartis"), ptBus(r, "ankstesni")], ["nepatikrinta", "nepatikrinta"], "be viešų duomenų - nepatikrinta");
+  });
+  await testas("Įrankio sugeneruoti susitarimai (Word failas per GP_DOK) - klaidų nerandama", async () => {
+    /* eksploatavimo: trys indeksai su 10 skaitmenų koeficientais, subrangovas */
+    let S = sutartis("EKS", x => { x.ankstesni.push({ nr: "1", data: "2025-03-10", regNr: "25VP-SUTP-7", esme: "darbų atlikimo termino pratęsimo", pokytis: 0, pagrindas: "", indMenuo: "", saltinis: "ranka" }); x.rengiamas.nr = "2"; });
+    let b = indBlokas(S, x => { x.rastoNr = "S-123"; x.aktas = "taip"; x.kainosDok = "specialiųjų sąlygų"; x.kainosPunktas = "7"; x.ikainiuPriedas = true; });
+    reiksmes(b, 0, 126.8680, 135.4079, 3370374.08); reiksmes(b, 1, 124.5, 133.1); reiksmes(b, 2, 119.2, 121.4);
+    const sub = G.naujasBlokas("sub", S); Object.assign(sub, { pav: "UAB „Ryšių darbai“", kodas: "300000002", darbai: "atlikti ryšio darbus", rastoData: "2026-11-10", rastoNr: "S-130", priedoNr: "5", priedoPav: "Subrangovų sąrašas", ivertinta: true, pajegumai: "ne" }); S.rengiamas.blokai.push(sub);
+    let docs = await ptSugeneruotas(S), r = ptRadiniai(docs, "EKS");
+    lygu(r.radiniai.filter(x => x.lygis !== "info").map(x => x.tekstas), [], "eksploatavimo susitarimas");
+    lygu([ptBus(r, "pagrindas"), ptBus(r, "sumos"), ptBus(r, "indeksas"), ptBus(r, "priedai"), r.a.ankstesni.join(), r.a.sutartiesNr], ["gerai", "gerai", "gerai", "gerai", "1", "24VP-SUT-001"], "patikros ir faktai (numeriai su nelaužomais brūkšneliais)");
+    /* projektavimo ir statybos ranga: trys koeficientai 3 skaitmenų tikslumu ir užtikrinimas */
+    S = sutartis("PSR", x => { x.sutartis.pavadinimasKilm = "Pavyzdžio TP rekonstravimo pirkimo sutarties"; });
+    b = indBlokas(S, x => { x.rastoNr = "8331"; x.aktas = "taip"; x.kainosDok = "specialiųjų sąlygų"; x.kainosPunktas = "11"; x.garantija = "taip"; });
+    reiksmes(b, 0, 126.8971, 133.9701); reiksmes(b, 1, 121.1567, 121.0297, 600000); reiksmes(b, 2, 124.7655, 129.0025, 200000); reiksmes(b, 3, 140.7594, 166.448, 294900);
+    docs = await ptSugeneruotas(S); r = ptRadiniai(docs, "PSR");
+    lygu(r.radiniai.filter(x => x.lygis !== "info").map(x => x.tekstas), [], "projektavimo ir statybos rangos susitarimas");
+    lygu(ptBus(r, "indeksas"), "gerai", "koeficientai ir pokyčiai sutampa su indeksais");
+    /* statybos ranga: papildomi darbai ir termino pratęsimas su užtikrinimu */
+    S = sutartis("SR");
+    const p = G.naujasBlokas("pap", S); Object.assign(p, { pagrindas: "keitimas_mazos_vertes", verte: 120000, aprasas: "papildomus kabelių klojimo darbus", priezastis: "dėl paaiškėjusių aplinkybių", pasiulymoData: "2026-11-10", pasiulymoNr: "KS-1" }); S.rengiamas.blokai.push(p);
+    const t = G.naujasBlokas("ter", S); Object.assign(t, { pagrindas: "perziuros_salygos", kas: "darbu", dok: "specialiųjų sąlygų", punktas: "3", dabartinis: "2026-12-31", naujas: "2027-03-31", priezastis: "dėl papildomų darbų", garantija: "taip" }); S.rengiamas.blokai.push(t);
+    docs = await ptSugeneruotas(S); r = ptRadiniai(docs, "SR");
+    lygu(r.radiniai.filter(x => x.lygis === "klaida").map(x => x.tekstas), [], "papildomi darbai ir terminas - klaidų nėra");
+    tiesa(r.a.tipai.pap && r.a.tipai.ter && ptBus(r, "pagrindas") === "gerai", "rūšys ir pagrindai atpažinti: " + JSON.stringify(r.a.tipai));
+    tiesa(!ptYra(r, "tikrinti", /pratęstu terminu/), "užtikrinimo pratęsimas aptartas");
+  });
+}
+
+async function testaiPatikraSasaja1129(){
+  grupe("Parengto susitarimo patikra: sąsaja (2026-11-29)");
+  async function failas(vardas){
+    const S = sutartis("PSR", x => { x.sutartis.pavadinimasKilm = "Pavyzdžio TP rekonstravimo pirkimo sutarties"; x.sutartis.nr = "24VP-SUT-999"; });
+    const b = indBlokas(S, x => { x.rastoNr = "8331"; x.aktas = "taip"; x.kainosDok = "specialiųjų sąlygų"; x.kainosPunktas = "11"; x.garantija = "taip"; });
+    reiksmes(b, 0, 126.8971, 133.9701); reiksmes(b, 1, 121.1567, 121.0297, 600000); reiksmes(b, 2, 124.7655, 129.0025, 200000); reiksmes(b, 3, 140.7594, 166.448, 294900);
+    /* failas - modulio lango (kitaip JSZip ten neatpažįsta kito lango duomenų) */
+    return new W.File([await (await DK.docx(G.susitarimas(S))).arrayBuffer()], vardas || "Susitarimas Nr. 1.docx");
+  }
+  await testas("Pradžia: kortelė „Jau turite parengtą susitarimą?“, patikros vaizdas, failai, rezultatas ir grįžimas", async () => {
+    await modulis();
+    const k = q('[data-veiksmas="psTkAtverk"]');
+    tiesa(k && /Jau turite parengtą susitarimą\?/.test(q(".ps-tk-k").textContent), "kortelė pradžios puslapyje");
+    spausk(k);
+    tiesa(!q("#psTikr").hidden && q("#psSarasas").hidden && D.activeElement === q("#psTkH"), "patikros vaizdas, fokusas - antraštė");
+    lygu(W.location.hash, "#patikra", "adresas");
+    const U = W.GP_SUSITARIMO_PATIKRA_UI;
+    U.pridek([await failas(), new W.File(["Rangovo raštas dėl kainos perskaičiavimo"], "Rastas.txt")]);
+    await kol(() => U.busena().r, 15000);
+    await kol(() => D.activeElement === q("#psTkRezH"));
+    lygu([...D.querySelectorAll(".ps-tk-fe .ps-zyme")].map(e => e.textContent), ["susitarimas", "priedas"], "failų vaidmenys");
+    tiesa(/Klaidų nerasta/.test(q(".ps-tk-sv").textContent), "sugeneruotas susitarimas - klaidų nėra: " + q(".ps-tk-sv").textContent);
+    tiesa(/Sutartis Nr\. 24VP-SUT-999/.test(q(".ps-tk-ctx-p").textContent), "sutartis atpažinta");
+    tiesa(/Tikėtina forma: Projektavimo ir statybos rangos sutartis/.test(q("#psTkCtx").textContent), "formos pasiūlymas, nepasirinkta tyliai: " + q("#psTkCtx").textContent);
+    spausk('[data-veiksmas="psTkSiuloma"]');
+    lygu([q("#psTkForma").value, U.busena().formaKilme, D.activeElement === q("#psTkForma")], ["PSR", "siuloma", true], "pasiūlymas pasirinktas žmogaus veiksmu");
+    tiesa(/Pasirinkta pagal pasiūlymą - patikrinkite/.test(q("#psTkFormaUz").textContent), "kilmė");
+    const sel = q("#psTkForma"); sel.value = "EKS"; sel.dispatchEvent(new W.Event("change", { bubbles: true }));
+    lygu([U.busena().forma, U.busena().formaKilme], ["EKS", "zmogus"], "forma pakeista ranka");
+    /* pašalinus failą - perskaitoma iš naujo */
+    spausk(D.querySelectorAll('[data-veiksmas="psTkSalink"]')[1]);
+    await kol(() => D.querySelectorAll(".ps-tk-fe").length === 1 && U.busena().docs.length === 1, 15000);
+    spausk('[data-veiksmas="psTkAtgal"]');
+    tiesa(q("#psTikr").hidden && !q("#psSarasas").hidden && D.activeElement === q('[data-veiksmas="psTkAtverk"]') && W.location.hash === "", "grįžus - pradžia, fokusas į kortelės mygtuką, failai išvalyti");
+    lygu(U.busena().failai.length, 0, "failai neišlieka");
+  });
+  await testas("Palyginimas su viešais CVP IS duomenimis: siunčiama tik sutarties numeris ir pirkimo vykdytojo kodas; kopijuojami radiniai", async () => {
+    await modulis();
+    const U = W.GP_SUSITARIMO_PATIKRA_UI, adresai = [];
+    U.naudokFetch(async u => { adresai.push(String(u)); return new W.Response(JSON.stringify({ ok: true, sutartis: { nr: "24VP-SUT-999", pav: "Pavyzdžio TP rekonstravimas", sudaryta: "2024-11-20" }, pakeitimai: [{ nr: "25VP-SUTP-1", sudaryta: "2025-03-10" }, { nr: "26VP-SUTP-2", sudaryta: "2026-01-15" }] }), { status: 200, headers: { "Content-Type": "application/json" } }); });
+    spausk('[data-veiksmas="psTkAtverk"]');
+    U.pridek([await failas()]);
+    await kol(() => U.busena().r, 15000);
+    tiesa(/tik sutarties numeris ir pirkimo vykdytojo kodas/.test(q(".ps-tk-v").textContent), "prie mygtuko pasakyta, kas siunčiama");
+    spausk('[data-veiksmas="psTkViesa"]');
+    await kol(() => U.busena().viesa, 10000);
+    lygu(adresai.filter(u => !/busena/.test(u)).map(u => new URL(u).search), ["?nr=24VP-SUT-999&pirkejas=302564383"], "užklausa: " + adresai.join(" "));
+    tiesa(/Susitarimas pažymėtas Nr\. 1, o viešuose CVP IS duomenyse šiai Sutarčiai jau paskelbta pakeitimų: 2/.test(q("#psTkRez").textContent), "radinys po palyginimo");
+    const t = U.radiniuTekstas();
+    tiesa(/^Parengto susitarimo patikra \(G-Procure\)\nSutartis Nr\. 24VP-SUT-999, Susitarimas Nr\. 1/.test(t) && /Patikrinkite - Ankstesni pakeitimai/.test(t) && /Kas patikrinta:\n- Sutartis ir jos duomenys: Patikrinta, pastabų nėra/.test(t), "kopijuojamas tekstas: " + t.slice(0, 400));
+  });
+  await testas("Nuoroda #patikra atveria patikrą; telefone 375 px puslapis neplatėja", async () => {
+    await new Promise(res => {
+      if (F) F.remove();
+      F = document.createElement("iframe"); F.style.width = "375px";
+      F.addEventListener("load", () => { W = F.contentWindow; D = F.contentDocument; res(); }, { once: true });
+      F.src = "index.html?saugykla=testine&cb=" + Date.now() + "#patikra"; document.body.appendChild(F);
+    });
+    await kol(() => W.GP_SUSITARIMO_PATIKRA_UI && D.getElementById("psTkH"), 8000);
+    tiesa(!q("#psTikr").hidden && q("#psSarasas").hidden, "atverta pagal adresą");
+    const U = W.GP_SUSITARIMO_PATIKRA_UI;
+    U.pridek([await failas("Susitarimas_del_sutarties_Nr_24VP-SUT-999_kainos_perskaiciavimo_pagal_statybos_sanaudu_elementu_kainu_indeksus.docx")]);
+    await kol(() => U.busena().r, 15000);
+    tiesa(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, "puslapis platesnis už ekraną: " + D.documentElement.scrollWidth + " > " + D.documentElement.clientWidth);
+    [...D.querySelectorAll(".ps-tk-fe, .ps-tk-r, .ps-tk-ikel, #psTkForma")].forEach(el => { const r = el.getBoundingClientRect(); tiesa(r.right <= D.documentElement.clientWidth + 1 && r.left >= -1, "už ekrano: " + el.className + el.id); });
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -1686,6 +1921,8 @@ async function testaiPaieska1128(){
     await testaiDokumentoPatikra1128();
     await testaiSavininkas1128();
     await testaiPilotas1128();
+    await testaiPatikra1129();
+    await testaiPatikraSasaja1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);
