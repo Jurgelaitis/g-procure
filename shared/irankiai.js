@@ -68,6 +68,7 @@
         "Centralizavimo galimybės tarp grupės įmonių - skaičiuojama naršyklėje taisyklėmis, be DI",
         "Ir kitų perkančiųjų organizacijų ar subjektų planams: organizacija aprašoma su taikomu įstatymu (PĮ, VPĮ ar abu), rodomas vienos organizacijos arba visų planas",
         "Pakartotinai įkėlus planą parodoma, kurie pirkimai nauji, pakeisti ar sutampa - įrašoma tik patvirtinus",
+        "CVP IS planuojamų pirkimų suvestinė: į iš CVP IS atsisiųstą šabloną įrašomi organizacijos metų pirkimai, o ką užpildyti patiems, išvardijama; užpildytą suvestinę galima importuoti atgal",
         "Iš plano eilutės sukuriama pirkimo kortelė",
         "BVPŽ kodų paieška lietuvių ir anglų kalba"
       ],
@@ -76,11 +77,12 @@
         "Centralisation opportunities between group companies - an algorithm in the browser, not AI",
         "Also for plans of other contracting authorities or entities: an organisation is described with the applicable law (PĮ, VPĮ or both), the plan is shown for one organisation or for all",
         "When a plan is imported again, it shows which procurements are new, changed or unchanged - saved only after confirmation",
+        "CVP IS planned procurement summary: the organisation's procurements for the year are written into the template downloaded from CVP IS, and what to fill in yourself is listed; a filled summary can be imported back",
         "A procurement card can be created from a plan line",
         "CPV code search in Lithuanian and English"
       ],
-      rezLt: "plano suvestinės Excel ir PDF formatu, pirkimo kortelė",
-      rezEn: "plan summaries in Excel and PDF, a procurement card"
+      rezLt: "plano suvestinės Excel ir PDF formatu, CVP IS planuojamų pirkimų suvestinė, pirkimo kortelė",
+      rezEn: "plan summaries in Excel and PDF, the CVP IS planned procurement summary, a procurement card"
     },
     {
       id: "pp-market-kpi", code: "PP-Market-KPI", stage: 1, cat: "analysis",

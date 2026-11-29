@@ -2004,6 +2004,202 @@ async function testaiTestuotojai1129(){
 
 /* Stulpelių susiejimas ranka importuojant (2026-11-29, naudotojo pasirinktas kitas žingsnis): neatpažinti stulpeliai su duomenimis -
    importas sustoja ir paklausia; siūlymai pagal pavadinimą; pasirinkimas įsimenamas; lapas be žinomų pavadinimų - antraštės eilutė. */
+/* CVP IS planuojamų pirkimų suvestinė (2026-11-29): naudotojo iš CVP IS atsisiųstas šablonas užpildomas plano pirkimais, užpildytas
+   (ar CVP IS suvestinė) failas importuojamas atgal. Šablonas sintetinis pagal VPT instrukciją: lapai INFORMACIJA, DUOMENYS, sąrašų lapas,
+   B1 - pirkimo vykdytojas, B2 - finansiniai metai, antraštės 7 eilutėje, sąrašai - tekstu, intervalu, pavadintu intervalu ir Excel 2010 plėtiniu. */
+async function testaiCvp1129(){
+  grupe("CVP IS planuojamų pirkimų suvestinė (2026-11-29)");
+  W.confirm = () => true; W.alert = () => {};
+  // antraštės - VPT instrukcijos stulpelių pavadinimai
+  const ANTR = ["Pirkimo pavadinimas", "Aprašymas", "Pirkimo tipas", "Direktyva", "Procedūros tipas", "BVPŽ kodas", "Numatoma pirkimo vertė", "Kiekis", "Kvietimo teikti pasiūlymus data",
+    "Pasiūlymų pateikimo termino / vokų plėšimo data", "Ketinamos sudaryti pirkimo sutarties trukmė (skaičiais)", "Ketinamos sudaryti pirkimo sutarties trukmė (matavimo vienetas)", "Preliminari pirkimo sukūrimo data"];
+  const DIR = ["2014/24/ES Klasikinė direktyva", "2014/25/ES komunalinė direktyva", "2009/81/EB Gynybos ir saugumo direktyva", "Nacionalinis pagrindas"];
+  const PROC = ["Atviras konkursas", "Ribotas konkursas", "Skelbiamos derybos pagal PĮ", "Skelbiamos derybos pagal VPĮ", "Neskelbiamos derybos pagal PĮ/KĮ",
+    "Neskelbiamos derybos pagal VPĮ/GSPĮ", "Skelbiama apklausa", "Skelbiama apklausa su derybomis", "Neskelbiama apklausa"];
+  const VNT = ["Dienos", "Mėnesiai", "Metai"];
+  async function sablonas(o){
+    o = Object.assign({ metai: 2027, esamos: [], sarasai: true, vykdytojas: "LITGRID AB", lapas: "DUOMENYS", antr: ANTR, proc: PROC, vardas: "Planuojamu_pirkimu_suvestine.xlsx" }, o || {});
+    tiesa(await W.ikelkJSZip(), "JSZip neįsikėlė");
+    const X = W.XLSX, wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Pildymo instrukcija"], ["Privalomi laukai pažymėti *"]]), "INFORMACIJA");
+    const aoa = [["Pirkimo vykdytojas", o.vykdytojas], ["Finansiniai metai", o.metai], [], [], [], [], o.antr];
+    o.esamos.forEach(t => aoa.push([t, "", "Prekės", DIR[3], "Neskelbiama apklausa", 30192000]));
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa), o.lapas);
+    const kl = []; for(let i = 0; i < 9; i++) kl.push([DIR[i] || "", o.proc[i] || "", VNT[i] || ""]);
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(kl), "Klasifikatoriai");
+    wb.Workbook = { Names: [{ Name: "Proceduros", Ref: "Klasifikatoriai!$B$1:$B$9" }] };
+    let buf = X.write(wb, { type: "array", bookType: "xlsx" });
+    if(o.sarasai){
+      const zip = await W.JSZip.loadAsync(buf), kelias = "xl/worksheets/sheet2.xml";
+      let t = await zip.file(kelias).async("string");
+      const dv = '<dataValidations count="3"><dataValidation type="list" allowBlank="1" sqref="C8:C1000"><formula1>"Prekės,Paslaugos,Darbai"</formula1></dataValidation>'
+        + '<dataValidation type="list" allowBlank="1" sqref="D8:D1000"><formula1>Klasifikatoriai!$A$1:$A$4</formula1></dataValidation>'
+        + '<dataValidation type="list" allowBlank="1" sqref="E8:E1000"><formula1>Proceduros</formula1></dataValidation></dataValidations>';
+      const x14 = '<extLst><ext uri="{CCE6A557-97BC-4b89-ADB8-1F4D7DFB8A01}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:dataValidations count="1" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">'
+        + '<x14:dataValidation type="list" allowBlank="1"><x14:formula1><xm:f>Klasifikatoriai!$C$1:$C$3</xm:f></x14:formula1><xm:sqref>L8:L1000</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>';
+      tiesa(t.includes("</sheetData>") && t.includes("</worksheet>"), "sintetinio šablono lapo XML");
+      t = t.replace("</sheetData>", "</sheetData>" + dv).replace("</worksheet>", x14 + "</worksheet>");
+      zip.file(kelias, t);
+      buf = await zip.generateAsync({ type: "arraybuffer" });
+    }
+    return new W.File([buf], o.vardas);
+  }
+  const P = (nr, objektas, budas, verte, rusis, bvpz, x) => Object.assign({ id: "cvp" + nr, nr, objektas, budas, verte, rusis, bvpz, imone: "LITGRID" }, x || {});
+  const PLANAS = [
+    P("L1", "Kanceliarinės prekės", "S-AK", 150000, "Prekės", "30192000-1", { pirkimoData: "2027-02-10", trukme: 12 }),
+    P("L2", "Valymo paslaugos", "T-SD", 500000, "Paslaugos", "90910000-9", { pirkimoData: "2027-01-20" }),
+    P("L3", "Smulkus remontas", "MV-NZ", 4000, "Darbai", "45453000-7", { pirkimoData: "2027-04-01" }),
+    P("L4", "Sėklos", "MV-SAD", 30000, "Prekės", "03111000-2", { ketvirtis: "2027 m. II ketv." }),
+    P("L5", "Kompiuteriai", "CPO", 50000, "Prekės", "30213000-5", { pirkimoData: "2027-05-05" }),
+    P("L6", "Konsultacijos", "S-AK", 90000, "Paslaugos", "", { pirkimoData: "2027-06-01" }),
+    P("L7", "Ankstesnių metų pirkimas", "S-AK", 100000, "Prekės", "30192000-1", { pirkimoData: "2026-11-01" }),
+    P("L8", "Demonstracinis pirkimas", "S-AK", 100000, "Prekės", "30192000-1", { pirkimoData: "2027-03-03", demo: true }),
+    P("A1", "Kitos organizacijos pirkimas", "S-AK", 100000, "Prekės", "30192000-1", { pirkimoData: "2027-03-03", imone: "AMBER" }),
+    P("L10", "Linijos rekonstrukcija", "T-ND", 6000000, "Darbai", "45231400-9", { pirkimoData: "2027-03-01", trukme: 24 }),
+    P("L11", "Spausdintuvų dažai", "MV-SAB", 20000, "Prekės", "30125000-1", { sutarciesData: "2027-08-01" })
+  ];
+  const planas = (sar) => W.eval("DATA = { procurements: " + JSON.stringify(sar || PLANAS) + " }; DATA.procurements.forEach(p => { p.budas = METHODS[p.budas].full; normalizuokIrasa(p); }); PLANO_SKAITYMAS = 'yra'; save(); perkraukImones(); renderRegister(); renderDashboard();");
+  const gauti = [];
+  const busena = () => D.getElementById("cvpBusena");
+  const txt = s => String(s).replace(/\s+/g, " ");
+  async function paruosk(failas, org){
+    W.cvpAtsisiusk = (blob, vardas) => gauti.push({ blob, vardas });
+    W.atverkEksporta();
+    const ec = D.getElementById("exportCompany"); ec.value = org || "LITGRID";
+    tiesa(ec.value === (org || "LITGRID"), "eksporto organizacijos sąraše nėra " + (org || "LITGRID"));
+    ec.dispatchEvent(new W.Event("change", { bubbles: true }));
+    busena().innerHTML = "";
+    const n = gauti.length, inp = D.getElementById("cvpFailas"), dt = new W.DataTransfer();
+    dt.items.add(failas); inp.files = dt.files; inp.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await laukTol(() => gauti.length > n || /nepavyko|nėra|Pasirinkite/i.test(busena().textContent), 8000);
+    return gauti.length > n ? gauti[gauti.length - 1] : null;
+  }
+  const skaityk = async g => { const b = await g.blob.arrayBuffer(); return { wb: W.XLSX.read(b, { type: "array", cellNF: true }), zip: await W.JSZip.loadAsync(b) }; };
+  const eilutes = ws => W.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" }).slice(7).filter(r => r.some(x => x !== ""));
+  const serija = (m, d) => (Date.UTC(2027, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5;
+  let pirmas = null;
+
+  await testas("Šablonas užpildomas organizacijos ir metų pirkimais: tvarka pagal datą, reikšmės iš šablono sąrašų (tekstu, intervalu, pavadintu intervalu, Excel 2010 plėtiniu), BVPŽ 8 skaitmenys, data su datos stiliumi; kiti metai, kita organizacija ir pavyzdžiai - ne; šablono sąrašai, kiti lapai ir B2 nepakitę; ataskaitoje - ką užpildyti ir patikrinti, kurios ankstesnės eilutės pakeistos", async () => {
+    svarus(); planas();
+    const g = pirmas = await paruosk(await sablonas({ esamos: ["Senas pirkimas A", "Kanceliarinės prekės"] }));
+    tiesa(g, "failas neparengtas: " + txt(busena().textContent).slice(0, 300));
+    tiesa(/^CVP-IS-suvestine_LITGRID_AB_2027_\d{4}-\d{2}-\d{2}\.xlsx$/.test(g.vardas), "failo vardas: " + g.vardas);
+    const { wb, zip } = await skaityk(g), ws = wb.Sheets.DUOMENYS;
+    lygu(wb.SheetNames, ["INFORMACIJA", "DUOMENYS", "Klasifikatoriai"], "lapai");
+    lygu([ws.B1.v, ws.B2.v, wb.Sheets.INFORMACIJA.A1.v], ["LITGRID AB", 2027, "Pildymo instrukcija"], "B1, B2 ir instrukcijų lapas");
+    const E = eilutes(ws);
+    lygu(E.map(r => r[0]), ["Valymo paslaugos", "Kanceliarinės prekės", "Linijos rekonstrukcija", "Smulkus remontas", "Sėklos", "Kompiuteriai", "Konsultacijos", "Spausdintuvų dažai"], "pirkimai ir tvarka");
+    lygu(E.map(r => [r[2], r[3], r[4]]), [
+      ["Paslaugos", DIR[1], "Skelbiamos derybos pagal PĮ"], ["Prekės", DIR[1], "Atviras konkursas"], ["Darbai", DIR[1], "Neskelbiamos derybos pagal PĮ/KĮ"],
+      ["Darbai", DIR[3], "Neskelbiama apklausa"], ["Prekės", DIR[3], "Skelbiama apklausa su derybomis"], ["Prekės", "", ""],
+      ["Paslaugos", DIR[1], "Atviras konkursas"], ["Prekės", DIR[3], "Skelbiama apklausa"]], "tipas, direktyva (šablono rašyba) ir procedūra");
+    lygu(E.map(r => [r[5], r[6]]), [[90910000, 500000], [30192000, 150000], [45231400, 6000000], [45453000, 4000], ["03111000", 30000], [30213000, 50000], ["", 90000], [30125000, 20000]], "BVPŽ ir vertė");
+    const dd = x => x && typeof x === "object" ? x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0") : x;
+    lygu(E.map(r => dd(r[8])), ["2027-01-20", "2027-02-10", "2027-03-01", "2027-04-01", "2027-04-01", "2027-05-05", "2027-06-01", ""], "kvietimo teikti pasiūlymus data");
+    lygu([ws.I8.z, ws.F12.t], ["yyyy-mm-dd", "s"], "datos formatas ir BVPŽ su nuliu - tekstu");
+    lygu(E.map(r => [r[10], r[11]]), [["", ""], [12, "Mėnesiai"], [24, "Mėnesiai"], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""]], "trukmė ir matavimo vienetas");
+    lygu(E[5][1], "Planuojama įsigyti iš centrinės perkančiosios organizacijos", "aprašymas CPO pirkimui");
+    tiesa(!ws.A16 && !ws.A17, "liko ankstesnės šablono eilutės");
+    const lx = await zip.file("xl/worksheets/sheet2.xml").async("string");
+    tiesa(new RegExp('<c r="I8" s="\\d+"><v>' + serija(1, 20) + "</v></c>").test(lx), "data ne Excel datos skaičius: " + (lx.match(/<c r="I8"[^>]*>.*?<\/c>/) || [""])[0]);
+    tiesa(/<dataValidations count="3">/.test(lx) && /<x14:dataValidations/.test(lx) && /Proceduros/.test(await zip.file("xl/workbook.xml").async("string")), "šablono sąrašai pašalinti");
+    tiesa(/Klasifikatoriai!\$C\$1:\$C\$3/.test(lx), "Excel 2010 plėtinio sąrašas");
+    const t = txt(busena().textContent);
+    tiesa(/Įrašyta: 8 pirkimai \(2027 m\., LITGRID AB\)/.test(t), "įrašytų skaičius: " + t.slice(0, 300));
+    tiesa(/Prieš įkeldami į CVP IS užpildykite \(3\)/.test(t) && /Patikrinkite \(1\)/.test(t), "užpildyti ir patikrinti: " + t);
+    const lent = [...busena().querySelectorAll("table.stulp-lent tbody tr")].map(tr => [tr.cells[0].textContent, tr.querySelector("th").textContent, txt(tr.cells[2].textContent)]);
+    tiesa(lent.some(x => x[0] === "13" && /CVP IS procedūros tipas nenurodytas|VPT instrukcijoje procedūros tipas nenurodytas/.test(x[2])) && lent.some(x => x[0] === "14" && /BVPŽ kodas nenurodytas/.test(x[2]))
+      && lent.some(x => x[0] === "15" && /kvietimo teikti pasiūlymus datą/.test(x[2])) && lent.some(x => x[0] === "12" && /ketvirčio pirmoji diena/.test(x[2])), "lentelė: " + JSON.stringify(lent));
+    tiesa(/Šablone jau buvusios eilutės \(2\) pakeistos plano pirkimais/.test(t) && /„Senas pirkimas A“/.test(t) && !/„Kanceliarinės prekės“/.test(t.split("Plane nerasta")[1] || ""), "ankstesnės eilutės: " + t);
+    tiesa(/Pateikti publikavimui/.test(t) && !/B2\)/.test(t), "kiti žingsniai ar B2");
+  });
+
+  await testas("Metai: šablono metų pirkimų plane nėra - siūlomi plano metai, pasirinkus B2 pakeičiamas (skaičius lieka skaičiumi); B2 tuščias - įrašomi plano metai; daugiau ankstesnių eilučių nei pirkimų - likusios išvalomos", async () => {
+    svarus(); planas(PLANAS.slice(0, 2));
+    const esamos = Array.from({ length: 12 }, (_, i) => "Senas " + (i + 1));
+    const g0 = await paruosk(await sablonas({ metai: 2026, esamos }));
+    lygu(g0, null, "parengta be metų pasirinkimo");
+    const t0 = txt(busena().textContent);
+    tiesa(/2026 m\. pirkimų plane nėra/.test(t0) && /Šablono finansiniai metai \(B2\) - 2026/.test(t0), "pranešimas: " + t0);
+    const btn = busena().querySelector('[data-veiksmas="cvpMetai"][data-metai="2027"]');
+    tiesa(btn && /šablono metai bus pakeisti į 2027/.test(btn.textContent), "mygtukas „Įrašyti 2027 m. pirkimus“");
+    const n = gauti.length; btn.click();
+    tiesa(await laukTol(() => gauti.length > n, 8000), "nepaparengta paspaudus");
+    const { wb } = await skaityk(gauti[gauti.length - 1]), ws = wb.Sheets.DUOMENYS;
+    lygu([ws.B2.v, ws.B2.t, eilutes(ws).map(r => r[0])], [2027, "n", ["Valymo paslaugos", "Kanceliarinės prekės"]], "B2 ir pirkimai");
+    tiesa(!ws.A10 && !ws.A19, "neišvalytos ankstesnės eilutės");
+    tiesa(/Šablono finansiniai metai \(B2\) pakeisti: 2026 → 2027/.test(txt(busena().textContent)), "B2 pakeitimas ataskaitoje");
+    const g2 = await paruosk(await sablonas({ metai: "" }));
+    const ws2 = (await skaityk(g2)).wb.Sheets.DUOMENYS;
+    lygu([ws2.B2.v, ws2.B2.t], [2027, "n"], "B2 tuščias - įrašyti plano metai (skaičiumi)");
+    tiesa(/finansiniai metai \(B2\) neįrašyti - įrašyta: 2027/.test(txt(busena().textContent)), "pastaba apie B2: " + txt(busena().textContent).slice(0, 400));
+  });
+
+  await testas("Klaidos ir ribos: visos organizacijos - prašoma pasirinkti ir fokusas; ne Excel, be lapo DUOMENYS, be antraščių, be privalomo stulpelio - priežastis; be sąrašų - instrukcijos tekstai su pastaba, trukmė neįrašoma; reikšmės šablono sąraše nėra - laukas tuščias ir „užpildykite“", async () => {
+    svarus(); planas(PLANAS.slice(0, 3));
+    W.atverkEksporta(); D.getElementById("exportCompany").value = "ALL";
+    D.querySelector('[data-veiksmas="cvpPasirinkti"]').click();
+    tiesa(/Pasirinkite organizaciją/.test(busena().textContent) && D.activeElement === D.getElementById("exportCompany"), "visos organizacijos");
+    lygu(await paruosk(new W.File(["ne excel"], "sablonas.xlsx")), null, "ne Excel");
+    tiesa(/Tai ne Excel \(\.xlsx\) failas/.test(busena().textContent), "ne Excel priežastis: " + txt(busena().textContent));
+    await paruosk(await sablonas({ lapas: "Lapas1" }));
+    tiesa(/Faile nėra lapo „DUOMENYS“ \(lapai: INFORMACIJA, Lapas1, Klasifikatoriai\)/.test(busena().textContent), "be DUOMENYS: " + txt(busena().textContent));
+    await paruosk(await sablonas({ antr: ["Pavadinimas", "Kaina"] }));
+    tiesa(/nerasta antraščių eilutė/.test(busena().textContent), "be antraščių");
+    await paruosk(await sablonas({ antr: ANTR.map(a => /^Direktyva/.test(a) ? "Pastabos" : a) }));
+    tiesa(/Šablone nerasti privalomi stulpeliai: Direktyva\./.test(busena().textContent), "be privalomo stulpelio: " + txt(busena().textContent));
+    const g = await paruosk(await sablonas({ sarasai: false }));
+    const E = eilutes((await skaityk(g)).wb.Sheets.DUOMENYS);
+    lygu(E.map(r => [r[0], r[3], r[4], r[10], r[11]]), [["Valymo paslaugos", "2014/25/ES Komunalinė direktyva", "Skelbiamos derybos pagal PĮ", "", ""],
+      ["Kanceliarinės prekės", "2014/25/ES Komunalinė direktyva", "Atviras konkursas", "", ""], ["Smulkus remontas", "Nacionalinis pagrindas", "Neskelbiama apklausa", "", ""]], "be sąrašų");
+    const t = txt(busena().textContent);
+    tiesa(/nerasti išskleidžiami sąrašai stulpeliams „Pirkimo tipas“, „Direktyva“, „Procedūros tipas“/.test(t) && /Sutarties trukmė neįrašyta/.test(t), "pastabos be sąrašų: " + t);
+    const g3 = await paruosk(await sablonas({ proc: PROC.filter(x => x !== "Neskelbiama apklausa") }));
+    const E3 = eilutes((await skaityk(g3)).wb.Sheets.DUOMENYS);
+    lygu([E3[2][0], E3[2][4]], ["Smulkus remontas", ""], "procedūra be sąrašo reikšmės");
+    tiesa(/procedūros tipas „Neskelbiama apklausa“ šablono sąraše nerastas/.test(txt(busena().textContent)) && /užpildykite \(1\)/.test(txt(busena().textContent)), "pastaba: " + txt(busena().textContent).slice(0, 500));
+  });
+
+  await testas("Importas atgal: užpildyta suvestinė (CVP IS formatas) - organizacija iš B1, būdas iš direktyvos, procedūros ir vertės, trukmė, data; neskelbiama apklausa - raštu su pastaba; plane esanti apklausa žodžiu nekeičiama", async () => {
+    tiesa(pirmas, "nėra pirmo testo failo");
+    svarus(); W.atverkImporta();
+    W.handleFile(new W.File([pirmas.blob], "suvestine.xlsx"));
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 8, 8000), "importuota: " + W.eval("DATA.procurements.length") + " " + txt(D.getElementById("importStatus").textContent).slice(0, 400));
+    tiesa(!D.querySelector("#importStatus select[data-stulp]"), "atsivėrė stulpelių susiejimas");
+    const po = {}; W.eval("DATA.procurements").forEach(p => { po[p.objektas] = p; });
+    lygu(["Valymo paslaugos", "Kanceliarinės prekės", "Linijos rekonstrukcija", "Smulkus remontas", "Sėklos", "Spausdintuvų dažai"].map(k => [k, po[k].imone, W.mapMethodNameToCode(po[k].budas)]),
+      [["Valymo paslaugos", "LITGRID", "T-SD"], ["Kanceliarinės prekės", "LITGRID", "S-AK"], ["Linijos rekonstrukcija", "LITGRID", "T-ND"], ["Smulkus remontas", "LITGRID", "MV-NR"],
+       ["Sėklos", "LITGRID", "MV-SAD"], ["Spausdintuvų dažai", "LITGRID", "MV-SAB"]], "organizacija ir būdas");
+    lygu([po["Kanceliarinės prekės"].trukme, po["Linijos rekonstrukcija"].trukme, po["Valymo paslaugos"].verte, po["Valymo paslaugos"].rusis, po["Valymo paslaugos"].pirkimoData, po["Sėklos"].bvpz.slice(0, 8)],
+      [12, 24, 500000, "Paslaugos", "2027-01-20", "03111000"], "kiti laukai");
+    tiesa(!W.mapMethodNameToCode(po.Kompiuteriai.budas), "CPO pirkimui (procedūra tuščia) spėtas būdas: " + po.Kompiuteriai.budas);
+    const t = txt(D.getElementById("importStatus").textContent);
+    tiesa(/pirkimo vykdytojas \(1 eilutė\): LITGRID AB/.test(t) && /CVP IS procedūra - „Neskelbiama apklausa“/.test(t) && /Smulkus remontas/.test(t), "žurnalas ir pastaba: " + t.slice(0, 600));
+    // plane yra apklausa žodžiu - pakartotinis importas jos nepakeičia
+    W.eval("DATA.procurements.find(p => p.objektas === 'Smulkus remontas').budas = METHODS['MV-NZ'].full; save();");
+    W.handleFile(new W.File([pirmas.blob], "suvestine.xlsx"));
+    tiesa(await laukTol(() => /Planas nepakeistas|Palyginta su planu/.test(D.getElementById("importStatus").textContent), 8000), "palyginimas neparodytas");
+    const t2 = txt(D.getElementById("importStatus").textContent);
+    tiesa(/Planas nepakeistas/.test(t2), "pakartotinis importas pakeitė planą: " + t2.slice(0, 500));
+    lygu(W.mapMethodNameToCode(W.eval("DATA.procurements.find(p => p.objektas === 'Smulkus remontas').budas")), "MV-NZ", "apklausa žodžiu išliko");
+  });
+
+  await testas("Organizacija pagal abu įstatymus: direktyva ir procedūra kiekvienam pirkimui pagal jo įstatymą; importuojant - įstatymas iš direktyvos", async () => {
+    W.eval("ORG = " + JSON.stringify({ schema: 1, grupesImones: true, organizacijos: [{ kodas: "ORG-3", pavadinimas: "UAB Miesto vandenys", istatymas: "ABU", jarKodas: "", sinonimai: [] }] }) + "; ORG_SKAITYMAS = 'nera'; orgIrasyk(); perkraukImones();");
+    svarus();
+    planas([P("M1", "Vandens skaitikliai", "S-AK", 100000, "Prekės", "38421100-3", { imone: "ORG-3", istatymas: "VPI", pirkimoData: "2027-02-01" }),
+      P("M2", "Tinklų priežiūra", "S-SD", 200000, "Paslaugos", "50000000-5", { imone: "ORG-3", istatymas: "PI", pirkimoData: "2027-03-01" })]);
+    const g = await paruosk(await sablonas({ vykdytojas: "UAB Miesto vandenys" }), "ORG-3");
+    tiesa(g, "neparengta: " + txt(busena().textContent).slice(0, 300));
+    tiesa(/VPĮ/.test(D.getElementById("cvpTeise").textContent) && /PĮ/.test(D.getElementById("cvpTeise").textContent.replace(/VPĮ/g, "")), "teisės nuoroda abiem įstatymams: " + D.getElementById("cvpTeise").textContent);
+    lygu(eilutes((await skaityk(g)).wb.Sheets.DUOMENYS).map(r => [r[0], r[3], r[4]]), [["Vandens skaitikliai", DIR[0], "Atviras konkursas"], ["Tinklų priežiūra", DIR[1], "Skelbiamos derybos pagal PĮ"]], "direktyva pagal pirkimo įstatymą");
+    svarus(); W.atverkImporta();
+    W.handleFile(new W.File([g.blob], "suvestine.xlsx"));
+    tiesa(await laukTol(() => W.eval("DATA.procurements.length") === 2, 8000), "importuota: " + txt(D.getElementById("importStatus").textContent).slice(0, 300));
+    lygu(W.eval("DATA.procurements").map(p => [p.objektas, p.imone, p.istatymas, W.mapMethodNameToCode(p.budas)]), [["Vandens skaitikliai", "ORG-3", "VPI", "S-AK"], ["Tinklų priežiūra", "ORG-3", "PI", "S-SD"]], "organizacija, įstatymas ir būdas");
+  });
+}
+
 async function testaiStulpeliai1129(){
   grupe("Stulpelių susiejimas ranka importuojant (2026-11-29)");
   W.confirm = () => true; W.alert = () => {};
@@ -2157,6 +2353,8 @@ async function testaiStulpeliai1129(){
     await testaiTestuotojai1129();
     await modulis();
     await testaiStulpeliai1129();
+    await modulis();
+    await testaiCvp1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

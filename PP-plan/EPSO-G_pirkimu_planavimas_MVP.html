@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-k6Zz3GSig/Zj6maEtTxqfrMOcakCksyRZWJirBTl5w0=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rnuKcL6y9S076JvikjIilNnhiZcWEQZeoP27QQwdHxU=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -56,6 +56,7 @@ button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
 .ij-org{border-style:solid;color:var(--color-emerald-strong);margin-left:auto}
 .pradzia-btn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .imp-pal{margin:6px 0 0 18px;padding:0}
+.cvp-blokas{border-top:1px solid var(--color-graphite-15);padding-top:12px}.cvp-zingsniai{margin:6px 0 10px 18px;padding:0;font-size:13px}.cvp-zingsniai li{margin:3px 0}
 /* Stulpelių susiejimas (2026-11-29) */
 .stulp-wrap{overflow-x:auto;margin:8px 0;max-width:100%}
 .stulp-lent{min-width:0;width:100%;border-collapse:collapse;font-size:13px}
@@ -726,6 +727,18 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
       <button class="btn" data-veiksmas="pdf">📄 Eksportuoti PDF</button>
       <div id="pdfBusena" hidden></div>
     </div>
+    <div class="cvp-blokas" style="grid-column:1/-1">
+      <h4>CVP IS planuojamų pirkimų suvestinė</h4>
+      <p class="muted" id="cvpTeise">Planuojamų pirkimų suvestinė skelbiama CVP IS.</p>
+      <ol class="cvp-zingsniai">
+        <li>CVP IS skiltyje „Pirkimų suvestinės viešinimas“ atsisiųskite planuojamų pirkimų suvestinės šabloną (arba jau paviešintą suvestinę).</li>
+        <li>Įkelkite jį čia: G-Procure įrašys pasirinktos organizacijos plano pirkimus į lapą „DUOMENYS“ - šablono formatas ir išskleidžiami sąrašai lieka nepakeisti - ir atsisiųs užpildytą failą.</li>
+        <li>Įkelkite užpildytą failą į CVP IS, peržiūrėkite ir paspauskite „Pateikti publikavimui“.</li>
+      </ol>
+      <input type="file" id="cvpFailas" accept=".xlsx" hidden aria-label="CVP IS planuojamų pirkimų suvestinės šablonas">
+      <button class="btn" data-veiksmas="cvpPasirinkti">Įkelti CVP IS šabloną ir užpildyti</button>
+      <div id="cvpBusena" hidden role="status"></div>
+    </div>
   </div>
 </div></div>
 
@@ -1379,6 +1392,7 @@ function eksportoPavadinimas(){
   return f === "ALL" ? (vienosGrupes() ? "EPSO-G grupė" : "Visos organizacijos") : (COMPANIES[f] ? COMPANIES[f].name : f);
 }
 function eksportoApimtis(){
+  cvpTeise();
   const el = document.getElementById("eksportoApimtis"); if(!el) return;
   const ps = eksportoPirkimai(), f = document.getElementById("exportCompany").value;
   const metai = [...new Set(ps.map(pirkimoMetai).filter(Boolean))].sort();
@@ -1512,7 +1526,17 @@ const FIELD_MAP = {
   "Planuojamas ketvirtis": "ketvirtis",
   "Pirkimo pradžios ketvirtis": "ketvirtis",
   "Ketvirtis nuo": "ketvirtis",
-  "Taikomas įstatymas": "istatymas"
+  "Taikomas įstatymas": "istatymas",
+  // CVP IS planuojamų pirkimų suvestinė (VPT instrukcija, galioja nuo 2025-07-16): lapas „DUOMENYS“ - ir paviešinta suvestinė, ir G-Procure užpildytas šablonas
+  "Pirkimo tipas": "rusis",
+  "Procedūros tipas": "budas",
+  "Direktyva": "direktyva",
+  "Numatoma pirkimo vertė": "verte",
+  "Numatoma pirkimo sutarties vertė": "verte",
+  "Kvietimo teikti pasiūlymus data": "pirkimoData",
+  "Ketinamos sudaryti pirkimo sutarties trukmė (skaičiais)": "trukme",
+  "Ketinamos sudaryti pirkimo sutarties trukmė (matavimo vienetas)": "trukmesVnt",
+  "Aprašymas": "pastabos"
 };
 
 // Normalize Lithuanian text: lowercase, remove diacritics, normalize spaces
@@ -1569,7 +1593,10 @@ function vartotojoLaukas(h){
 const NEIMPORTUOJAMI = [
   [/^(eil|eiles) ?(nr|numeris)( ?p ?k)?$|^nr ?p ?k$|^eil$/, "eilės numeris faile"],
   [/su pvm/, "vertė su PVM - plane sumos be PVM"],
-  [/^pvm( suma)?( eur)?$/, "PVM suma - plane sumos be PVM"]
+  [/^pvm( suma)?( eur)?$/, "PVM suma - plane sumos be PVM"],
+  [/^kiekis$/, "kiekis plane nesaugomas"],
+  [/^pasiulymu pateikimo termino/, "pasiūlymų pateikimo terminas plane nesaugomas"],
+  [/^preliminari pirkimo sukurimo data$/, "šį lauką pildo CVP IS"]
 ];
 function neimportuojamaPriezastis(h){
   const n = stulpRaktas(h).replace(/[.()]/g, " ").replace(/\s+/g, " ").trim();
@@ -1611,6 +1638,7 @@ dz.addEventListener("drop", e=>{
   if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
 });
 fi.addEventListener("change", ()=>{ const f = fi.files[0]; fi.value = ""; if(f) handleFile(f); });
+document.getElementById("cvpFailas").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if(f) cvpParenk(f); });
 
 /* CSV tekstas: UTF-8 griežtai (BOM nuimamas), kitaip windows-1257 - kaip PP-negotiation csvTekstas. */
 function csvTekstas(buf){
@@ -1650,6 +1678,35 @@ function handleFile(f){
   reader.readAsArrayBuffer(f);
 }
 function stulpMygtukas(){ return IMPORTO_FAILAS ? `<button class="btn ghost sm" data-veiksmas="stulpeliaiPerziureti">Stulpelių susiejimas</button>` : ""; }
+/* CVP IS suvestinės eilutė -> plano įrašas: trukmė su matavimo vienetu (metai -> „N metai“, perskaičiuojama mėnesiais), direktyva -> taikomas
+   įstatymas (mišrios veiklos organizacijai), CVP IS procedūros tipas -> pirkimo būdas: skelbiama apklausa (su derybomis) - mažos vertės,
+   atviras konkursas, skelbiamos ir neskelbiamos derybos - tarptautinis ar supaprastintas pagal vertę ir rūšį (be vertės ar rūšies - lieka
+   CVP IS tekstas, pirkimų sąrašas paprašys pasirinkti). Neskelbiama apklausa - CVP IS nenurodo, raštu ar žodžiu: įrašoma kaip raštu ir
+   importo rezultate išvardijama (grąžina "rastu"). */
+function cvpIrasas(rec){
+  if(rec.trukmesVnt !== undefined){
+    if(/^met/.test(normField(rec.trukmesVnt)) && String(rec.trukme == null ? "" : rec.trukme).trim()) rec.trukme = String(rec.trukme).trim() + " metai";
+    delete rec.trukmesVnt;
+  }
+  if(rec.direktyva === undefined) return;
+  const d = cvpNorm(rec.direktyva); delete rec.direktyva;
+  const law = /202425|komunalin/.test(d) ? "PI" : /202424|klasikin/.test(d) ? "VPI" : null;
+  const c = COMPANIES[rec.imone];
+  if(law && c && c.misrus && !rec.istatymas) rec.istatymas = law;
+  const pv = cvpNorm(rec.budas), mv = { skelbiamaapklausa: "MV-SAB", skelbiamaapklausasuderybomis: "MV-SAD", neskelbiamaapklausa: "MV-NR" }[pv];
+  if(mv){
+    rec.budas = METHODS[mv].full;
+    if(mv !== "MV-NR") return "";
+    Object.defineProperty(rec, "cvpNeskelbiama", { value: true, enumerable: false });   // palyginimas plane esančio MV-NZ nekeičia; neišsaugoma
+    return "rastu";
+  }
+  const pr = /^atviraskonkursas$/.test(pv) ? "AK" : /^skelbiamosderybospagal(pi|vpi)$/.test(pv) ? "SD" : /^neskelbiamosderybospagal(piki|vpigspi)$/.test(pv) ? "ND" : null;
+  if(!pr || !law || !(rec.verte > 0) || !rusisK(rec.rusis)) return;
+  const co = c ? imonesTeise(Object.assign({}, rec, { istatymas: law })) : null;
+  const r = recommendMethod(rec.verte, rec.rusis, law, false, co ? co.org : null, co ? !!co.cva : false);
+  const lyg = r.category === "Tarptautinis" ? "T" : r.category === "Supaprastintas" ? "S" : null;
+  if(lyg) rec.budas = METHODS[lyg + "-" + pr].full;
+}
 function toliauImportuok(R){
   const status = document.getElementById("importStatus");
   // BVPŽ kodai be kontrolinio skaitmens papildomi iš žodyno (įkeliamas tik dabar); be žodyno - lieka kaip faile
@@ -1677,7 +1734,7 @@ function skaitykPlanoFaila(wb, f, kod, opts){
   log.push(`📂 Failas: ${f.name}`);
   if(kod) log.push(`🔤 CSV koduotė: ${kod.koduote}`);
   log.push(`📑 Lapai (${wb.SheetNames.length}): ${wb.SheetNames.join(", ")}`);
-  const INSTRUKCIJA = /^(taisykl|instrukc|paaiskin|pavyzd|pagalb|nurodym|rules|instruction|readme|help)/;
+  const INSTRUKCIJA = /^(taisykl|instrukc|informac|paaiskin|pavyzd|pagalb|nurodym|rules|instruction|readme|help)/;
   wb.SheetNames.forEach(sn => {
     if(wb.SheetNames.length > 1 && INSTRUKCIJA.test(vardoRaktas(sn))){ log.push(`  ⏭ "${sn}": instrukcijų ar pavyzdžių lapas - praleistas`); return; }
     const ws = wb.Sheets[sn];
@@ -1703,6 +1760,9 @@ function skaitykPlanoFaila(wb, f, kod, opts){
       log.push(`  ⏭ "${sn}": G-Procure eksporto suvestinė ar validacija - ne pirkimų sąrašas`); return;
     }
     lapai.push({ sn, aoa, headerRowIdx });
+    // CVP IS suvestinė: virš antraščių - „Pirkimo vykdytojas“ (B1) visoms lapo eilutėms be organizacijos stulpelio
+    const a1 = aoa[0] || [], lapoVykd = headerRowIdx > 0 && stulpRaktas(a1[0]) === "pirkimo vykdytojas" ? String(a1[1] == null ? "" : a1[1]).trim() : "";
+    if(lapoVykd) log.push(`     pirkimo vykdytojas (1 eilutė): ${lapoVykd}${imonesKodas(lapoVykd, true) ? "" : " - neatpažintas"}`);
     const mappedHeaders = headers.map(h => ({raw:h, key:lookupField(h)}));
     const matchedCount = mappedHeaders.filter(m=>m.key).length;
     log.push(`  ✓ "${sn}": antraštės eilutėje ${headerRowIdx+1} - atpažinta ${matchedCount}/${headers.filter(Boolean).length} laukų: ${mappedHeaders.filter(m => m.key).map(m => m.raw + " → " + m.key).join("; ")}`);
@@ -1743,8 +1803,13 @@ function skaitykPlanoFaila(wb, f, kod, opts){
         const kodas = imonesKodas(rec.imone, true);
         if(!kodas){ rec.imoneTekstas = String(rec.imone).trim().slice(0, 120); pastabos.push(["imoneNeatpazinta", `${eil}: „${rec.imoneTekstas}“`, rec.imoneTekstas]); }
         rec.imone = kodas;
+      } else if(lapoVykd && (imonesKodas(lapoVykd, true) || !defaultCompany)){
+        const kodas = imonesKodas(lapoVykd, true);
+        rec.imone = kodas;
+        if(!kodas){ rec.imoneTekstas = lapoVykd.slice(0, 120); pastabos.push(["imoneNeatpazinta", `${eil}: „${rec.imoneTekstas}“`, rec.imoneTekstas]); }
       } else if(defaultCompany){ rec.imone = defaultCompany; pastabos.push(["imonePasirinkta"]); }
       else { rec.imone = ""; pastabos.push(["imoneNera", eil]); }
+      if((rec.direktyva !== undefined || rec.trukmesVnt !== undefined) && cvpIrasas(rec) === "rastu") pastabos.push(["budasRastu", `${eil}: „${String(rec.objektas).slice(0, 40)}“`]);
       rec.id = naujasId("imp");
       normalizuokIrasa(rec);
       if(rec.trukmeTekstas) pastabos.push(["trukme", `${eil}: „${rec.trukmeTekstas}“${rec.trukme ? " - " + rec.trukme + " mėn." : " - neatpažinta"}`]);
@@ -1758,11 +1823,13 @@ function skaitykPlanoFaila(wb, f, kod, opts){
 /* ---- Stulpelių susiejimo langas (importo lange, #importStatus) ---- */
 let IMPORTO_FAILAS = null;      // paskutinis perskaitytas failas - susiejimui pakeisti be pakartotinio įkėlimo
 let SUSIEJIMAS = null;          // atverto susiejimo būsena
-const STULP_PAGRINDINIAI = ["objektas", "verte", "nr", "imone", "istatymas", "rusis", "budas", "bvpz", "bvpzExtra", "ketvirtis", "sutarciesData", "pirkimoData", "inicData", "trukme", "iniciatorius", "padalinys", "pastabos"];
+const STULP_PAGRINDINIAI = ["objektas", "verte", "nr", "imone", "istatymas", "direktyva", "rusis", "budas", "bvpz", "bvpzExtra", "ketvirtis", "sutarciesData", "pirkimoData", "inicData", "trukme", "trukmesVnt", "iniciatorius", "padalinys", "pastabos"];
 function stulpLaukoPav(k){
   if(k === "imone") return orgStulpelis();
   if(k === "verte") return "Vertė be PVM";
   if(k === "objektas") return "Pirkimo objektas (pavadinimas)";
+  if(k === "direktyva") return "Direktyva (CVP IS) - įstatymui ir būdui nustatyti";
+  if(k === "trukmesVnt") return "Sutarties trukmės matavimo vienetas (mėnesiai ar metai)";
   const e = EKSPORTO_LAUKAI.find(x => x[1] === k);
   return e ? e[0] : k;
 }
@@ -1959,6 +2026,7 @@ function palyginkSuPlanu(irasai){
   const priskirk = (r, kand) => {
     panaudoti.add(kand.id);
     if(!r.imone && !r.imoneTekstas && kand.imone) r.imone = kand.imone;   // failas be organizacijos esamos neištrina
+    if(r.cvpNeskelbiama && mapMethodNameToCode(kand.budas) === "MV-NZ") r.budas = kand.budas;   // CVP IS „Neskelbiama apklausa“ nesako, raštu ar žodžiu
     const skiriasi = Object.keys(r).filter(k => !IMPORTO_NELYGINTI.has(k) && lyginamaReiksme(k, r[k]) !== lyginamaReiksme(k, kand[k]));
     if(skiriasi.length) pakeisti.push({ r, p: kand, laukai: skiriasi }); else sutampa.push({ r, p: kand });
   };
@@ -2027,7 +2095,7 @@ function baikImporta(R, nauji, atnaujinti, sutampa){
   nauji.forEach(r => DATA.procurements.push(r));
   const imported = nauji.length, skipped = R.praleista.length;
   if(imported || atnaujinti.length) { save(); perpieskViska(); }
-  const P = { imoneNeatpazinta: [], imoneNera: [], imonePasirinkta: 0, verte: [], trukme: [] }, vardai = new Set();
+  const P = { imoneNeatpazinta: [], imoneNera: [], imonePasirinkta: 0, verte: [], trukme: [], budasRastu: [] }, vardai = new Set();
   nauji.concat(atnaujinti.map(x => x.r)).forEach(r => (R.pst.get(r.id) || []).forEach(([k, x, pav]) => {
     if(k === "imoneNera" && COMPANIES[r.imone]) return;   // organizacija perimta iš to paties pirkimo plane
     if(k === "imonePasirinkta") P.imonePasirinkta++; else P[k].push(x);
@@ -2041,6 +2109,7 @@ function baikImporta(R, nauji, atnaujinti, sutampa){
   if(P.imonePasirinkta) isp.push(`<strong>${P.imonePasirinkta}</strong> pirkimų be organizacijos priskirta pasirinktai organizacijai: ${escapeHtml(COMPANIES[R.defaultCompany].name)}`);
   if(P.verte.length) isp.push(`<strong>${P.verte.length}</strong> pirkimų vertė neatpažinta (${sar(P.verte)}) - įkelta be vertės, įrašykite sumą eurais be PVM`);
   if(P.trukme.length) isp.push(`Sutarties trukmė perskaičiuota mėnesiais: ${sar(P.trukme)}`);
+  if(P.budasRastu.length) isp.push(`<strong>${P.budasRastu.length}</strong> pirkimų CVP IS procedūra - „Neskelbiama apklausa“ (${sar(P.budasRastu)}): CVP IS suvestinė nenurodo, raštu ar žodžiu, todėl nauji pirkimai įrašomi kaip apklausa raštu, o plane jau esančių apklausa žodžiu nekeičiama - jei apklausa žodžiu, pakeiskite pirkimų sąraše („✎“)`);
   const orgMygt = [...vardai].slice(0, 5).map(v => `<button class="btn secondary sm" data-pav="${escapeHtml(v)}" data-veiksmas="orgIsImporto">+ Pridėti organizaciją „${escapeHtml(v.length > 50 ? v.slice(0, 48) + "…" : v)}“</button>`).join(" ");
   const viso = imported + atnaujinti.length;
   const cls = viso > 0 ? (isp.length ? "warn" : "") : (skipped > 0 ? "warn" : "error");
@@ -2191,6 +2260,8 @@ GP_IVYKIAI.veiksmai({
   importas: () => atverkImporta(),
   importuotiPatvirtinti: () => patvirtinkImporta(true),
   importuotiNaujus: () => patvirtinkImporta(false),
+  cvpPasirinkti: () => cvpPasirinkti(),
+  cvpMetai: el => { if(CVP_FAILAS) cvpParenk(CVP_FAILAS, +el.dataset.metai); },
   stulpTesti: () => stulpTesti(),
   stulpKeistas: el => { if(!SUSIEJIMAS) return; SUSIEJIMAS.pasirinkta[el.dataset.stulp] = el.value; stulpIspejimai(); const k = document.getElementById("stulpKlaida"); if(k) k.innerHTML = ""; },
   stulpAntraste: el => { if(!SUSIEJIMAS) return; const l = SUSIEJIMAS.lapai.find(x => x.sn === el.dataset.lapas); if(l){ l.headerRowIdx = +el.value; pieskSusiejima(); const s = document.getElementById(el.id); if(s) s.focus(); } },
@@ -4599,6 +4670,298 @@ async function kurkPdf(){
   const vardas = GP_EKSPORTAS.failoVardas({ dokumentas: { summary: "MPP-santrauka", groups: "MPP-grupes", full: "MPP-sarasas", central: "MPP-centralizavimas" }[type] || "MPP", pavadinimas: pavA, pletinys: "pdf" });
   doc.save(vardas);
   return F === "helvetica" ? vardas + " (be lietuviškų raidžių: šrifto įkelti nepavyko - pabandykite dar kartą, kai bus interneto ryšys)" : vardas;
+}
+
+/* ==================== CVP IS PLANUOJAMŲ PIRKIMŲ SUVESTINĖ (2026-11-29) ====================
+   Naudotojo pasirinktas kitas žingsnis: planuojamų pirkimų suvestinė skelbiama CVP IS (registras `planu_suvestine`) įkeliant CVP IS
+   Excel šabloną. Šablono sandara - pagal VPT instrukciją „Pirkimų suvestinės viešinimas CVP IS“ (galioja nuo 2025-07-16): lapas
+   „DUOMENYS“, 1-4 eilutės - pirkimo vykdytojas, finansiniai metai, atnaujinimo data, komentarai; antraščių eilutė (7) - stulpeliai A-M,
+   duomenys - po ja; privalomi: pirkimo pavadinimas, pirkimo tipas, direktyva, procedūros tipas, BVPŽ kodas (8 skaitmenys, be kontrolinio)
+   ir kvietimo teikti pasiūlymus data. Naudotojas įkelia savo iš CVP IS atsisiųstą šabloną (ar jau paviešintą suvestinę) - G-Procure
+   įrašo reikšmes tiesiai į lapo XML (šablono formatas, išskleidžiami sąrašai, stiliai ir kiti lapai nekeičiami), sąrašų tekstai imami iš
+   paties šablono. Kas nevienareikšmiška (CVP IS procedūra pirkimui per CPO ar pagal DPS, nežinomas būdas, BVPŽ, data), - langelis
+   paliekamas tuščias ir išvardijama. Failą į CVP IS įkelia ir paskelbia žmogus; G-Procure niekur nesiunčia. */
+const CVP_DIREKTYVOS = { PI: "2014/25/ES Komunalinė direktyva", VPI: "2014/24/ES Klasikinė direktyva", NAC: "Nacionalinis pagrindas" };
+const CVP_VPT_INSTRUKCIJA = "VPT instrukcija „Pirkimų suvestinės viešinimas CVP IS“ (galioja nuo 2025-07-16)";
+// Pirkimo būdas (GP_METHODS kodas) -> CVP IS direktyva ir procedūros tipas (VPT instrukcijos procedūrų ir direktyvų lentelė)
+function cvpProcedura(p){
+  const kodas = mapMethodNameToCode(p.budas), c = imonesTeise(p), law = c ? c.law : null;
+  const cpo = kodas === "CPO" || /^taip/i.test(String(p.cpo || "").trim());
+  const r = { kodas, aprasymas: cpo ? "Planuojama įsigyti iš centrinės perkančiosios organizacijos" : kodas === "DPS-K" ? "Pirkimas pagal dinaminę pirkimo sistemą" : "" };
+  const sk = { "MV-NR": "Neskelbiama apklausa", "MV-NZ": "Neskelbiama apklausa", "MV-SAB": "Skelbiama apklausa", "MV-SAD": "Skelbiama apklausa su derybomis" };
+  if(sk[kodas]) return Object.assign(r, { dir: CVP_DIREKTYVOS.NAC, proc: sk[kodas] });
+  const proc = { AK: "Atviras konkursas", SD: law === "PI" ? "Skelbiamos derybos pagal PĮ" : "Skelbiamos derybos pagal VPĮ", ND: law === "PI" ? "Neskelbiamos derybos pagal PĮ/KĮ" : "Neskelbiamos derybos pagal VPĮ/GSPĮ" }[(/^[TS]-(AK|SD|ND)$/.exec(kodas || "") || [])[1]];
+  if(proc){
+    if(!law) return Object.assign(r, { dir: "", proc: "", truksta: "taikomas įstatymas nežinomas - direktyvą ir procedūros tipą pasirinkite patys" });
+    return Object.assign(r, { dir: CVP_DIREKTYVOS[law], proc });
+  }
+  if(kodas === "CPO" || kodas === "DPS" || kodas === "DPS-K") return Object.assign(r, { dir: "", proc: "", truksta: `pirkimui ${kodas === "CPO" ? "per CPO katalogą" : kodas === "DPS" ? "sukurti dinaminę pirkimo sistemą" : "pagal dinaminę pirkimo sistemą"} VPT instrukcijoje procedūros tipas nenurodytas - direktyvą ir procedūros tipą pasirinkite patys` });
+  return Object.assign(r, { dir: "", proc: "", truksta: p.budas ? `pirkimo būdas „${p.budas}“ neatpažintas - direktyvą ir procedūros tipą pasirinkite patys` : "pirkimo būdas nenurodytas - direktyvą ir procedūros tipą pasirinkite patys" });
+}
+// Kvietimo teikti pasiūlymus data: planuojama pirkimo data, o kai plane tik ketvirtis - ketvirčio pirmoji diena (pasakoma)
+function cvpData(p, metai){
+  const d = parseDate(p.pirkimoData);
+  if(d) return { d, is: "" };
+  const k = ketvirtisIsTeksto(p.ketvirtis);
+  if(k && k.ketvirtis) return { d: new Date((k.metai || metai), (k.ketvirtis - 1) * 3, 1), is: "ketvirtis" };
+  return null;
+}
+const cvpNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const XLSX_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+function stulpRaide(n){ let s = ""; n++; while(n){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+function raidesNr(r){ let n = 0; for(const ch of r) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; }
+// Šablono antraštės -> stulpeliai (pagal pavadinimą, ne raidę - šablonas gali pasikeisti)
+const CVP_ANTRASTES = [["pav", /^pirkimopavadinimas$/], ["apr", /^aprasymas$/], ["tipas", /^pirkimotipas$/], ["dir", /^(direktyva|teisinispagrindas)$/], ["proc", /^proceduros?tipas$/],
+  ["bvpz", /^bvpzkod/], ["verte", /^numatomapirkimo/], ["kiekis", /^kiekis$/], ["data", /^kvietimoteikti/], ["terminas", /^pasiulymupateikimo/],
+  ["trukme", /trukme.*skaiciais/], ["vnt", /trukme.*matavimo/], ["sukurimo", /^preliminaripirkimosukurimo/]];
+const CVP_PRIVALOMI = ["pav", "tipas", "dir", "proc", "bvpz", "data"];
+function ikelkJSZip(){
+  if(window.JSZip) return Promise.resolve(true);
+  return new Promise(res => { const sc = document.createElement("script"); sc.src = "../shared/vendor/jszip-3.10.1/jszip.min.js"; sc.onload = () => res(!!window.JSZip); sc.onerror = () => res(false); document.head.appendChild(sc); });
+}
+/* Šablono skaitymas: lapas „DUOMENYS“, antraščių eilutė, metai (B2), esamos eilutės, išskleidžiami sąrašai (dataValidation - ir Excel 2010
+   x14 plėtinyje), datos stilius. Grąžina { klaida } arba šablono aprašą. */
+async function cvpSablonas(buf){
+  const NE_XLSX = "Tai ne Excel (.xlsx) failas. Atsisiųskite planuojamų pirkimų suvestinės šabloną iš CVP IS; jei jis .xls formato - atidarykite Excel programoje ir išsaugokite .xlsx formatu.";
+  let zip;
+  try { zip = await JSZip.loadAsync(buf); } catch(e){ return { klaida: NE_XLSX }; }
+  const xml = async kelias => { const f = zip.file(kelias); return f ? f.async("string") : null; };
+  const P = t => new DOMParser().parseFromString(t, "application/xml");
+  const wbT = await xml("xl/workbook.xml");
+  if(!wbT) return { klaida: NE_XLSX };
+  const wbX = P(wbT), relsX = P(await xml("xl/_rels/workbook.xml.rels") || "<Relationships/>");
+  const lapai = [...wbX.getElementsByTagNameNS(XLSX_NS, "sheet")].map(s => ({ vardas: s.getAttribute("name"), rid: s.getAttribute("r:id") }));
+  const lapas = lapai.find(l => cvpNorm(l.vardas) === "duomenys");
+  if(!lapas) return { klaida: `Faile nėra lapo „DUOMENYS“ (lapai: ${lapai.map(l => l.vardas).join(", ")}). Įkelkite CVP IS planuojamų pirkimų suvestinės šabloną.` };
+  const rel = [...relsX.getElementsByTagName("Relationship")].find(r => r.getAttribute("Id") === lapas.rid);
+  const tg = rel ? rel.getAttribute("Target") : "";
+  const kelias = tg.charAt(0) === "/" ? tg.slice(1) : "xl/" + tg.replace(/^\.\//, "");
+  const lapT = await xml(kelias);
+  if(!lapT) return { klaida: "Lapo „DUOMENYS“ perskaityti nepavyko." };
+  const wb = XLSX.read(buf, { type: "array", cellDates: false });
+  const ws = wb.Sheets[lapas.vardas];
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+  // antraščių eilutė - pirmoje 20 eilučių, kur yra pirkimo pavadinimas ir BVPŽ kodas
+  let hi = -1, st = {};
+  for(let i = 0; i < Math.min(aoa.length, 20) && hi < 0; i++){
+    const m = {};
+    (aoa[i] || []).forEach((c, j) => { const n = cvpNorm(c); const a = CVP_ANTRASTES.find(([, re]) => re.test(n)); if(a && m[a[0]] == null) m[a[0]] = j; });
+    if(m.pav != null && m.bvpz != null){ hi = i; st = m; }
+  }
+  if(hi < 0) return { klaida: "Lape „DUOMENYS“ nerasta antraščių eilutė su stulpeliais „Pirkimo pavadinimas“ ir „BVPŽ kodas“ - tai ne CVP IS planuojamų pirkimų suvestinės šablonas." };
+  const truksta = CVP_PRIVALOMI.filter(k => st[k] == null);
+  if(truksta.length) return { klaida: "Šablone nerasti privalomi stulpeliai: " + truksta.map(k => ({ tipas: "Pirkimo tipas", dir: "Direktyva", proc: "Procedūros tipas", data: "Kvietimo teikti pasiūlymus data" })[k] || k).join(", ") + "." };
+  // metai (B2) ir esamos eilutės
+  const b2 = ws.B2 ? String(ws.B2.v).trim() : "", metai = /^(20\d{2})$/.test(b2) ? +b2 : null;
+  const esamos = [];
+  for(let i = hi + 1; i < aoa.length; i++){ const t = String((aoa[i] || [])[st.pav] == null ? "" : aoa[i][st.pav]).trim(); if(t) esamos.push(t); }
+  // išskleidžiami sąrašai: stulpelio raidė -> reikšmės
+  const lapX = P(lapT), sarasai = {};
+  const vardai = {}; [...wbX.getElementsByTagNameNS(XLSX_NS, "definedName")].forEach(d => { vardai[d.getAttribute("name")] = d.textContent; });
+  const reiksmes = f => {
+    f = String(f || "").trim();
+    if(!f) return null;
+    if(f.charAt(0) === '"') return f.replace(/^"|"$/g, "").split(",").map(x => x.trim()).filter(Boolean);
+    if(vardai[f]) f = vardai[f];
+    const m = f.match(/^'?(.+?)'?!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/);
+    if(!m) return null;
+    const ls = wb.Sheets[m[1].replace(/''/g, "'")]; if(!ls) return null;
+    const c1 = raidesNr(m[2]), r1 = +m[3], c2 = m[4] ? raidesNr(m[4]) : c1, r2 = m[5] ? +m[5] : r1, out = [];
+    for(let r = r1; r <= r2; r++) for(let c = c1; c <= c2; c++){ const x = ls[stulpRaide(c) + r]; if(x && String(x.v).trim()) out.push(String(x.v).trim()); }
+    return out;
+  };
+  [...lapX.getElementsByTagNameNS("*", "dataValidation")].forEach(dv => {
+    if((dv.getAttribute("type") || "") !== "list") return;
+    const sq = dv.getAttribute("sqref") || ([...dv.childNodes].find(n => n.localName === "sqref") || {}).textContent || "";
+    const f1 = [...dv.childNodes].find(n => n.localName === "formula1");
+    const r = reiksmes(f1 ? f1.textContent : "");
+    if(!r || !r.length) return;
+    sq.split(/\s+/).forEach(x => { const m = x.match(/^([A-Z]+)\d+/); if(m && !sarasai[m[1]]) sarasai[m[1]] = r; });
+  });
+  return { zip, kelias, lapT, stylesT: await xml("xl/styles.xml"), hi, st, metai, b2, esamos, sarasai };
+}
+// Reikšmė iš šablono sąrašo (pagal palyginimą be diakritikų, tarpų ir skyrybos); sąrašo nėra - instrukcijos tekstas
+function cvpIsSaraso(S, raktas, tekstas){
+  if(!tekstas) return { v: "" };
+  const s = S.sarasai[stulpRaide(S.st[raktas])];
+  if(!s) return { v: tekstas, beSaraso: true };
+  const r = s.find(x => cvpNorm(x) === cvpNorm(tekstas));
+  return r ? { v: r } : { v: "", nera: tekstas };
+}
+// Datos stilius: šablono stulpelio stilius, jei jis datos; kitaip - naujas stilius „yyyy-mm-dd“ (styles.xml papildomas)
+function cvpDatosStilius(S, sTpl, styles){
+  const P = t => new DOMParser().parseFromString(t, "application/xml");
+  if(!S.stylesT) return { s: sTpl, styles: null };
+  const X = styles || P(S.stylesT);
+  const xfs = X.getElementsByTagNameNS(XLSX_NS, "cellXfs")[0]; if(!xfs) return { s: sTpl, styles: null };
+  const xfL = [...xfs.getElementsByTagNameNS(XLSX_NS, "xf")];
+  const fmts = {}; [...X.getElementsByTagNameNS(XLSX_NS, "numFmt")].forEach(n => { fmts[n.getAttribute("numFmtId")] = n.getAttribute("formatCode"); });
+  const yraData = i => { const xf = xfL[+i || 0]; if(!xf) return false; const id = +xf.getAttribute("numFmtId") || 0;
+    if((id >= 14 && id <= 22) || (id >= 45 && id <= 47)) return true;
+    const c = fmts[id]; return !!(c && /[ymd]/i.test(c.replace(/"[^"]*"|\[[^\]]*\]/g, ""))); };
+  if(sTpl != null && yraData(sTpl)) return { s: sTpl, styles: null };
+  let nf = X.getElementsByTagNameNS(XLSX_NS, "numFmts")[0];
+  if(!nf){ nf = X.createElementNS(XLSX_NS, "numFmts"); X.documentElement.insertBefore(nf, X.documentElement.firstElementChild); }
+  let id = Object.keys(fmts).map(Number).reduce((a, b) => Math.max(a, b), 163) + 1;
+  const esamas = Object.keys(fmts).find(k => fmts[k] === "yyyy-mm-dd");
+  if(esamas) id = +esamas; else { const n = X.createElementNS(XLSX_NS, "numFmt"); n.setAttribute("numFmtId", id); n.setAttribute("formatCode", "yyyy-mm-dd"); nf.appendChild(n); nf.setAttribute("count", nf.getElementsByTagNameNS(XLSX_NS, "numFmt").length); }
+  const naujas = (xfL[+sTpl || 0] || xfL[0]).cloneNode(true);
+  naujas.setAttribute("numFmtId", id); naujas.setAttribute("applyNumberFormat", "1");
+  xfs.appendChild(naujas); xfs.setAttribute("count", xfL.length + 1);
+  return { s: xfL.length, styles: X };
+}
+const excelData = d => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 864e5);
+/* Užpildymas: visų eilučių po antraštėmis reikšmės išvalomos (stiliai lieka), plano pirkimai įrašomi iš eilės. */
+function cvpUzpildyk(S, ps, metai, keistiMetus){
+  const P = t => new DOMParser().parseFromString(t, "application/xml");
+  const X = P(S.lapT), sd = X.getElementsByTagNameNS(XLSX_NS, "sheetData")[0];
+  const pirmaEil = S.hi + 2;                     // Excel eilutės numeris (1, 2, ...)
+  const eilutes = () => [...sd.getElementsByTagNameNS(XLSX_NS, "row")];
+  const tpl = {};                                // pirmos duomenų eilutės stiliai pagal stulpelį
+  const r0 = eilutes().find(r => +r.getAttribute("r") === pirmaEil);
+  if(r0) [...r0.getElementsByTagNameNS(XLSX_NS, "c")].forEach(c => { const m = (c.getAttribute("r") || "").match(/^([A-Z]+)/); if(m && c.getAttribute("s") != null) tpl[m[1]] = c.getAttribute("s"); });
+  const isvalyk = c => { [...c.childNodes].forEach(n => c.removeChild(n)); c.removeAttribute("t"); };
+  eilutes().filter(r => +r.getAttribute("r") >= pirmaEil).forEach(r => { r.removeAttribute("spans"); [...r.getElementsByTagNameNS(XLSX_NS, "c")].forEach(isvalyk); });
+  const eilute = n => {
+    let r = eilutes().find(x => +x.getAttribute("r") === n);
+    if(r) return r;
+    r = X.createElementNS(XLSX_NS, "row"); r.setAttribute("r", n);
+    const po = eilutes().find(x => +x.getAttribute("r") > n);
+    sd.insertBefore(r, po || null);
+    return r;
+  };
+  const langelis = (r, raide) => {
+    const ref = raide + r.getAttribute("r");
+    let c = [...r.getElementsByTagNameNS(XLSX_NS, "c")].find(x => x.getAttribute("r") === ref);
+    if(c) return c;
+    c = X.createElementNS(XLSX_NS, "c"); c.setAttribute("r", ref);
+    if(tpl[raide] != null) c.setAttribute("s", tpl[raide]);
+    const po = [...r.getElementsByTagNameNS(XLSX_NS, "c")].find(x => raidesNr((x.getAttribute("r") || "").replace(/\d+/g, "")) > raidesNr(raide));
+    r.insertBefore(c, po || null);
+    return c;
+  };
+  const tekstas = (c, t) => { isvalyk(c); c.setAttribute("t", "inlineStr"); const is = X.createElementNS(XLSX_NS, "is"), tt = X.createElementNS(XLSX_NS, "t"); tt.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve"); tt.textContent = t; is.appendChild(tt); c.appendChild(is); };
+  const skaicius = (c, n, s) => { isvalyk(c); if(s != null) c.setAttribute("s", s); const v = X.createElementNS(XLSX_NS, "v"); v.textContent = String(n); c.appendChild(v); };
+  const R = S.st, raide = k => R[k] != null ? stulpRaide(R[k]) : null;
+  const ds = cvpDatosStilius(S, tpl[raide("data")], null);
+  const vntSar = R.vnt != null ? S.sarasai[raide("vnt")] : null, menesiai = vntSar ? vntSar.find(x => /^men/.test(cvpNorm(x))) : null;
+  const pastabos = [], beSaraso = new Set();
+  let maxEil = S.hi + 1;
+  ps.forEach((p, i) => {
+    const n = pirmaEil + i, r = eilute(n), tr = [];
+    maxEil = n;
+    const rasyk = (k, v, tipas) => { const ra = raide(k); if(!ra || v === "" || v == null) return; tipas === "n" ? skaicius(langelis(r, ra), v) : tekstas(langelis(r, ra), String(v)); };
+    rasyk("pav", String(p.objektas || "").trim());
+    const pr = cvpProcedura(p);
+    if(pr.aprasymas && R.apr != null) rasyk("apr", pr.aprasymas);
+    const tipas = cvpIsSaraso(S, "tipas", rusisK(p.rusis) || "");
+    if(tipas.beSaraso) beSaraso.add("Pirkimo tipas");
+    if(tipas.v) rasyk("tipas", tipas.v); else tr.push(tipas.nera ? `pirkimo tipas „${tipas.nera}“ šablono sąraše nerastas` : "pirkimo tipas (rūšis) nenurodytas ar mišrus");
+    if(pr.truksta) tr.push(pr.truksta);
+    else {
+      const d = cvpIsSaraso(S, "dir", pr.dir), pc = cvpIsSaraso(S, "proc", pr.proc);
+      if(d.v) rasyk("dir", d.v); else tr.push(`direktyva „${d.nera}“ šablono sąraše nerasta`);
+      if(pc.v) rasyk("proc", pc.v); else tr.push(`procedūros tipas „${pc.nera}“ šablono sąraše nerastas`);
+      if(d.beSaraso) beSaraso.add("Direktyva"); if(pc.beSaraso) beSaraso.add("Procedūros tipas");
+    }
+    const bm = String(p.bvpz || "").match(/^(\d{8})/);
+    if(bm){ const c = langelis(r, raide("bvpz")); bm[1].charAt(0) === "0" ? tekstas(c, bm[1]) : skaicius(c, +bm[1]); }
+    else tr.push(p.bvpz ? `BVPŽ kodas „${p.bvpz}“ netinkamas` : "BVPŽ kodas nenurodytas");
+    if(p.verte > 0 && R.verte != null) rasyk("verte", Math.round(p.verte * 100) / 100, "n");
+    const dt = cvpData(p, metai);
+    if(dt){ skaicius(langelis(r, raide("data")), excelData(dt.d), ds.s); if(dt.is) tr.push(`data - ${dt.d.getFullYear()}-${String(dt.d.getMonth() + 1).padStart(2, "0")}-01, ketvirčio pirmoji diena (plane nurodytas tik ketvirtis) - patikrinkite`); }
+    else tr.push("planuojama pirkimo data ir ketvirtis nenurodyti - įrašykite kvietimo teikti pasiūlymus datą");
+    if(p.trukme > 0 && R.trukme != null && R.vnt != null && menesiai){ rasyk("trukme", +p.trukme, "n"); rasyk("vnt", menesiai); }
+    if(tr.length) pastabos.push({ eil: n, pirkimas: p.nr ? `${p.nr} ${p.objektas || ""}`.trim() : (p.objektas || ""), ka: tr, privaloma: tr.some(t => !/^data - /.test(t)) });
+  });
+  // finansiniai metai (B2) - tik kai žmogus pasirinko kitus metus nei šablone; tas pats langelio tipas (tekstas ar skaičius)
+  if(keistiMetus){
+    const r2 = eilute(2), c = langelis(r2, "B"), buvoTekstas = /^(s|str|inlineStr)$/.test(c.getAttribute("t") || "") && /^\d{4}$/.test(S.b2);   // metai tekstu - tik kai šablone jie tekstu
+    buvoTekstas ? tekstas(c, String(metai)) : skaicius(c, metai);
+  }
+  // dimensija
+  const dim = X.getElementsByTagNameNS(XLSX_NS, "dimension")[0];
+  if(dim){ const m = (dim.getAttribute("ref") || "").match(/^([A-Z]+\d+):([A-Z]+)(\d+)$/); if(m && +m[3] < maxEil) dim.setAttribute("ref", m[1] + ":" + m[2] + maxEil); }
+  const ser = new XMLSerializer();
+  S.zip.file(S.kelias, ser.serializeToString(X));
+  if(ds.styles) S.zip.file("xl/styles.xml", ser.serializeToString(ds.styles));
+  return { pastabos, beSaraso: [...beSaraso], trukmeBeVnt: R.trukme != null && !menesiai && ps.some(p => p.trukme > 0) };
+}
+
+/* ---- CVP IS suvestinė: eksporto lango blokas ---- */
+let CVP_FAILAS = null;   // paskutinis įkeltas šablonas (kitiems metams pasirinkti be pakartotinio įkėlimo)
+function cvpTeise(){
+  const el = document.getElementById("cvpTeise"); if(!el) return;
+  const f = document.getElementById("exportCompany").value, c = COMPANIES[f];
+  const cit = c && c.law ? GP_TEISE.cit("planu_suvestine", c.law) : GP_TEISE.cit("planu_suvestine", "PI") + "; " + GP_TEISE.cit("planu_suvestine", "VPI");
+  el.textContent = `Planuojamų pirkimų suvestinė skelbiama CVP IS: ${GP_TEISE.apie("planu_suvestine", c && c.law ? c.law : "PI")} (${cit}).`;
+}
+function cvpRodyk(html){ const b = document.getElementById("cvpBusena"); b.hidden = false; b.innerHTML = html; }
+function cvpPasirinkti(){
+  const f = document.getElementById("exportCompany").value;
+  if(f === "ALL" || !COMPANIES[f]){
+    cvpRodyk(`<div class="alert warn"><span class="alert-icon">⚠</span><div class="alert-body">Pasirinkite organizaciją lauke „Organizacija (Excel ir PDF)“ - CVP IS suvestinė skelbiama kiekvienai organizacijai atskirai.</div></div>`);
+    document.getElementById("exportCompany").focus();
+    return;
+  }
+  document.getElementById("cvpFailas").click();
+}
+function cvpAtsisiusk(blob, vardas){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = vardas;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function cvpParenk(file, pasirinktiMetai){
+  const org = document.getElementById("exportCompany").value, co = COMPANIES[org];
+  if(!co) return cvpPasirinkti();
+  CVP_FAILAS = file;
+  cvpRodyk(`<div class="alert info"><span class="alert-icon">⏳</span><div class="alert-body">Skaitomas šablonas: <strong>${escapeHtml(file.name)}</strong>...</div></div>`);
+  try {
+    if(!GP_BIBLIOTEKOS.yra("XLSX", "SheetJS (Excel)")) throw new Error("nepavyko įkelti Excel bibliotekos (SheetJS) - pabandykite dar kartą, kai bus interneto ryšys");
+    if(!(await ikelkJSZip())) throw new Error("nepavyko įkelti ZIP bibliotekos (JSZip) - pabandykite dar kartą, kai bus interneto ryšys");
+    const S = await cvpSablonas(await file.arrayBuffer());
+    if(S.klaida) return cvpRodyk(`<div class="alert error"><span class="alert-icon">✕</span><div class="alert-body"><div class="alert-title">Šablono užpildyti nepavyko</div>${escapeHtml(S.klaida)}</div></div>`);
+    const visi = DATA.procurements.filter(p => p.imone === org && !p.demo);
+    const metai = pasirinktiMetai || S.metai || planoMetai();
+    const metuSar = [...new Set(visi.map(pirkimoMetai).filter(Boolean))].sort();
+    const ps = visi.filter(p => pirkimoMetai(p) === metai);
+    if(!ps.length){
+      const kiti = metuSar.filter(m => m !== metai);
+      return cvpRodyk(`<div class="alert warn"><span class="alert-icon">⚠</span><div class="alert-body">
+        <div class="alert-title">${escapeHtml(co.name)}: ${metai} m. pirkimų plane nėra</div>
+        ${S.metai ? `Šablono finansiniai metai (B2) - ${S.metai}. ` : ""}${kiti.length ? "Plane yra " + kiti.map(m => m + " m.").join(", ") + " pirkimų." : "Šios organizacijos plane pirkimų su datomis ar ketvirčiais nėra."}
+        ${kiti.length ? `<div class="pradzia-btn">${kiti.map(m => `<button class="btn secondary sm" data-veiksmas="cvpMetai" data-metai="${m}">Įrašyti ${m} m. pirkimus${S.metai ? ` (šablono metai bus pakeisti į ${m})` : ""}</button>`).join(" ")}</div>` : ""}
+      </div></div>`);
+    }
+    const dat = p => { const d = cvpData(p, metai); return d ? d.d.getTime() : Infinity; };
+    ps.sort((a, b) => dat(a) - dat(b) || String(a.nr || "").localeCompare(String(b.nr || ""), "lt", { numeric: true }));
+    const R = cvpUzpildyk(S, ps, metai, S.metai !== metai);   // B2 - ir kai šablone metai neįrašyti ar įrašyti ne metais
+    const blob = await S.zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", compression: "DEFLATE" });
+    const vardas = GP_EKSPORTAS.failoVardas({ dokumentas: "CVP-IS-suvestine", pavadinimas: co.name + " " + metai, pletinys: "xlsx" });
+    cvpAtsisiusk(blob, vardas);
+    const beMetu = visi.filter(p => !pirkimoMetai(p)).length;
+    const planoPav = new Set(ps.map(p => cvpNorm(p.objektas)));
+    const dings = S.esamos.filter(t => !planoPav.has(cvpNorm(t)));
+    const priv = R.pastabos.filter(x => x.privaloma), tikr = R.pastabos.filter(x => !x.privaloma);
+    const lent = sar => `<div class="stulp-wrap"><table class="stulp-lent"><thead><tr><th scope="col">Eilutė</th><th scope="col">Pirkimas</th><th scope="col">Ką užpildyti ar patikrinti</th></tr></thead><tbody>${sar.map(x => `<tr><td>${x.eil}</td><th scope="row">${escapeHtml(x.pirkimas)}</th><td>${x.ka.map(t => `<div>${escapeHtml(t)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>`;
+    const pst = [];
+    if(beMetu) pst.push(`Plane ${pirkSk(beMetu)} be pirkimo datos ir ketvirčio - į suvestinę neįrašyta.`);
+    if(R.beSaraso.length) pst.push(`Šablone nerasti išskleidžiami sąrašai stulpeliams ${R.beSaraso.map(x => "„" + x + "“").join(", ")} - reikšmės įrašytos pagal ${CVP_VPT_INSTRUKCIJA}; jei CVP IS parodys klaidą, pasirinkite reikšmę sąraše.`);
+    if(R.trukmeBeVnt) pst.push("Sutarties trukmė neįrašyta: šablone nerastas matavimo vienetų sąrašas (laukas neprivalomas).");
+    if(S.esamos.length) pst.push(`Šablone jau buvusios eilutės (${S.esamos.length}) pakeistos plano pirkimais.${dings.length ? ` Plane nerasta (paviešintoje suvestinėje jų neliks, jei jie nesusieti su pirkimais): ${dings.slice(0, 8).map(t => "„" + t + "“").join(", ")}${dings.length > 8 ? ` ir dar ${dings.length - 8}` : ""}.` : ""}`);
+    if(S.metai && metai !== S.metai) pst.push(`Šablono finansiniai metai (B2) pakeisti: ${S.metai} → ${metai}.`);
+    else if(!S.metai) pst.push(`Šablone finansiniai metai (B2) ${S.b2 ? `įrašyti ne metais („${S.b2}“)` : "neįrašyti"} - įrašyta: ${metai}.`);
+    cvpRodyk(`<div class="alert ${priv.length ? "warn" : ""}"><span class="alert-icon">${priv.length ? "⚠" : "✅"}</span><div class="alert-body">
+      <div class="alert-title">Suvestinė parengta: ${escapeHtml(vardas)}</div>
+      Įrašyta: <strong>${pirkSk(ps.length)}</strong> (${metai} m., ${escapeHtml(co.name)}).
+      ${priv.length ? `<p style="margin:8px 0 4px"><strong>Prieš įkeldami į CVP IS užpildykite (${priv.length}):</strong></p>${lent(priv)}` : ""}
+      ${tikr.length ? `<p style="margin:8px 0 4px"><strong>Patikrinkite (${tikr.length}):</strong></p>${lent(tikr)}` : ""}
+      ${pst.length ? `<ul class="imp-pal">${pst.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
+      <p class="muted" style="margin:8px 0 0">Toliau CVP IS: „Pirkimų suvestinės viešinimas“ - įkelkite failą, paspauskite „Peržiūrėti“ ir „Pateikti publikavimui“. Įkėlus naują suvestinę, anksčiau įkelti ir su pirkimais nesusieti planuojami pirkimai pašalinami, susieti - lieka. Jei CVP IS parodys klaidų ataskaitą, joje nurodyta eilutė ir stulpelis.</p>
+    </div></div>`);
+  } catch(e){
+    cvpRodyk(`<div class="alert error"><span class="alert-icon">✕</span><div class="alert-body"><div class="alert-title">Šablono užpildyti nepavyko</div>${escapeHtml(e && e.message || String(e))}<div class="pradzia-btn"><button class="btn secondary sm" data-veiksmas="cvpPasirinkti">Bandyti dar kartą</button></div></div></div>`);
+    console.error(e);
+  }
 }
 
 /* ==================== DEMO DATA ==================== */
