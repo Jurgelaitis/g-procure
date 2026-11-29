@@ -1083,7 +1083,7 @@
 
   /* ---------- informacinė skiltis ---------- */
   var INFO = { lt: { title: "Kas tai ir kaip naudotis",
-    purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, tiekėjo pakeitimas (perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto, pagal Sutarties sąlygą arba perkančiajam subjektui prisiimant įsipareigojimus subtiekėjams), atsakingi asmenys ir kitos sąlygos.",
+    purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys ir kitos sąlygos.",
     stepsTitle: "Kaip naudotis", steps: ["<b>Sutartis.</b> Įrašykite pirkimo objekto pavadinimo žodį, tiekėją ar sutarties numerį ir pasirinkite sutartį iš viešai paskelbtų - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys. Belieka pasirinkti sutarties formą ir patikrinti kainą be PVM. Nepaskelbtą sutartį galima įrašyti ranka.",
       "<b>Pakeitimai.</b> Pridėkite vieną ar kelis pakeitimus ir pasirinkite pagrindą. Įrankis patikrina įstatymo sąlygas ir ribas (pakeitimų vertę, pirkimo rūšies ribą, termino pratęsimo galimybę, esminio pakeitimo požymius); kainos perskaičiavimui indeksų reikšmes gauna iš Oficialiosios statistikos portalo.",
       "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą.",
