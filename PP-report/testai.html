@@ -250,6 +250,327 @@ const laiskas = (data, gavejas, dalis) => {
    Elektroninė apklausa (2026-11-26): apklausa.js, apklausa-ui.js, pasiulymas.html
    Saugykla - netikra (GP_APKLAUSA_UI.naudokSaugykla), tikri naršyklės duomenys neliečiami.
    ========================================================================== */
+/* ---------------- skaitmeninis apklausos srautas - 2 etapo prototipas (2026-11-29) ---------------- */
+async function testaiSrautas1129() {
+  grupe('Skaitmeninis apklausos srautas - prototipas (2026-11-29)');
+  const G = W.GP_SRAUTAS;
+  if (!G) { await testas('srautas.js įkeltas', () => { tiesa(false, 'GP_SRAUTAS nėra'); }); return; }
+  const q = (s) => D.querySelector(s), qa = (s) => Array.from(D.querySelectorAll(s));
+  const kol = async (f, ms) => { const iki = Date.now() + (ms || 4000); while (Date.now() < iki) { if (f()) return true; await laukti(20); } return !!f(); };
+  const spausk = (s) => { const el = q(s); if (!el) throw new Error('nėra: ' + s); el.click(); };
+  const rinkis = (id, v) => { const el = D.getElementById(id); if (!el) throw new Error('nėra #' + id); el.value = v; el.dispatchEvent(new W.Event('change', { bubbles: true })); };
+  const t0 = Date.parse('2026-11-30T09:00:00');
+  let laikas = t0;
+  const atsisiusta = [];
+  G.nustatyk({ velinimas: 15, dabar: () => laikas, atsisiusk: (b, v) => atsisiusta.push([b, v]) });
+  const bc = W.confirm; W.confirm = () => true;
+  async function pateik(i, o) {
+    o = o || {};
+    const S = G.busena(); S.tiekejas = i; S.zingsnis = 2; S.rezultatas = null; await G.piesk();
+    await G.pavyzdinisPasiulymas();
+    if (o.kaina) q('#sr-pf-kaina').value = o.kaina;
+    if (o.garantija) q('#sr-pf-garantija').value = o.garantija;
+    laikas += 1000;
+    return G.pateikPasiulyma();
+  }
+  async function iki3(o) {
+    o = o || {};
+    await G.isvalyk(); await G.pavyzdys();
+    if (o.kv) { Object.assign(G.busena().kv, o.kv); await G.piesk(); }
+    const r = await G.siuskKvietimus(); if (!r.ok) throw new Error('kvietimai neišsiųsti: ' + JSON.stringify(G.busena().klaidos));
+    const kainos = o.kainos || ['1180,00', '1095,50', '990,00'];
+    for (let i = 0; i < 3; i++) { const p = await pateik(i, { kaina: kainos[i], garantija: o.garantijos && o.garantijos[i] }); if (!p.ok) throw new Error('pasiūlymas ' + i + ': ' + JSON.stringify(p)); }
+    const S = G.busena(); S.zingsnis = 3; laikas = Date.parse(S.kv.terminas) + 60000; await G.piesk();
+    D.getElementById('sr-ns-vardas').value = 'Ona Vertintoja'; D.getElementById('sr-ns-ok').checked = true;
+    spausk('[data-veiksmas="srAtverkPasiulymus"]'); await laukti(20);
+    return S;
+  }
+  async function ivertink(neat) {
+    for (const r of G.reikalavimai()) for (const i of [0, 1, 2]) {
+      const el = D.getElementById('sr-sp-' + r.k + '-' + i); if (!el) continue;
+      rinkis(el.id, neat && neat[i] === r.k ? 'neatitinka' : 'atitinka'); await laukti(5);
+    }
+    spausk('[data-veiksmas="srAtnaujinkEile"]'); await laukti(20);
+  }
+  async function vartai(o) {
+    o = o || {};
+    rinkis('sr-v-lesos', o.lesos || '6000'); await laukti(5);
+    const rb = q('[data-sp="v-lesuPvm"][value="' + (o.pvm || 'be') + '"]'); rb.checked = true; rb.dispatchEvent(new W.Event('change', { bubbles: true })); await laukti(5);
+    rinkis('sr-v-lesuDok', 'Paraiška Nr. P-1'); await laukti(5);
+    rinkis('sr-v-tvirtina', o.tvirtina || 'Petras Tvirtintojas'); await laukti(5);
+    rinkis('sr-v-pareigos', 'Pirkimų grupės vadovas'); await laukti(5);
+    rinkis('sr-v-riba', o.riba || '10000'); await laukti(5);
+    rinkis('sr-v-igaliojimas', 'Įsakymas Nr. 1'); await laukti(5);
+    const g = D.getElementById('sr-v-galioja'); g.checked = o.galioja !== false; g.dispatchEvent(new W.Event('change', { bubbles: true })); await laukti(5);
+  }
+  try {
+
+  await testas('Kortelė formos pasirinkime atveria prototipą, žingsnių juosta, „Grįžti“ - atgal; nežinomų veiksmų nėra', async () => {
+    W.goBackToSelector && W.goBackToSelector();
+    const k = q('#sr-kortele .sr-kortele'); tiesa(k, 'kortelė');
+    turi(k.textContent, 'Prototipas', 'žyma'); turi(k.getAttribute('aria-label'), 'Skaitmeninis apklausos srautas', 'pavadinimas prasideda matomu tekstu');
+    k.click(); await kol(() => !q('#sr-vieta').hidden);
+    lygu(q('#form-selector').style.display, 'none', 'pasirinkimas paslėptas');
+    lygu(D.activeElement && D.activeElement.id, 'sr-h', 'fokusas');
+    turi(q('#sr-vieta .sr-demo').textContent, 'niekur nesaugomi', 'demonstracijos pastaba');
+    lygu(qa('#sr-vieta .sr-z').length, 3, 'trys etapai'); lygu(q('#sr-vieta [aria-current="step"]').getAttribute('data-n'), '1', 'dabartinis');
+    spausk('[data-veiksmas="srZingsnis"][data-n="3"]'); await laukti(10);
+    lygu(q('#sr-vieta [aria-current="step"]').getAttribute('data-n'), '3', 'perjungta'); turi(q('#sr-vieta').textContent, 'Pirmiausia išsiųskite kvietimus');
+    spausk('[data-veiksmas="srUzdaryk"]'); await laukti(10);
+    tiesa(q('#sr-vieta').hidden, 'uždaryta'); lygu(q('#form-selector').style.display, 'block', 'pasirinkimas grąžintas');
+    lygu(W.GP_IVYKIAI.nezinomi.length, 0, 'nežinomi veiksmai');
+    const src = await (await fetch('srautas.js')).text();
+    const vardai = Array.from(new Set((src.match(/data-veiksmas(?:-[a-z]+)?="(sr[A-Za-z]+)"/g) || []).map(x => x.split('"')[1])));
+    tiesa(vardai.length >= 25, 'veiksmų: ' + vardai.length);
+    lygu(vardai.filter(v => !W.GP_IVYKIAI.yra(v)), [], 'neužregistruoti veiksmai');
+  });
+
+  await testas('Kvietimas: tuščias - klaidų sąrašas su nuorodomis ir fokusu; vertės ribos, mažiau kaip 3 tiekėjai, pasikartojantis el. paštas, praėjęs terminas', async () => {
+    await G.atverk(); await G.isvalyk();
+    let r = await G.siuskKvietimus();
+    lygu(r.ok, false, 'neišsiųsta'); lygu(D.activeElement.id, 'sr-klaidos', 'fokusas į sąrašą');
+    tiesa(qa('#sr-klaidos .sr-nuor').length >= 10, 'klaidos: ' + qa('#sr-klaidos .sr-nuor').length);
+    tiesa(q('#sr-kv-pav').getAttribute('aria-invalid') === 'true', 'laukas pažymėtas');
+    q('#sr-klaidos .sr-nuor').click(); lygu(D.activeElement.id, 'sr-kv-pav', 'nuoroda veda į lauką');
+    await G.pavyzdys();
+    const kv = G.busena().kv;
+    kv.verte = '15000,01'; await G.piesk(); r = await G.siuskKvietimus(); lygu(r.ok, false, '> 15 000');
+    turi(q('#sr-klaidos').textContent, 'neskelbiama apklausa netaikoma');
+    G.busena().kv.verte = '15000'; G.busena().kv.tiekejai.splice(2, 1); await G.piesk(); r = await G.siuskKvietimus();
+    lygu(r.ok, false, '2 tiekėjai be priežasties'); turi(q('#sr-klaidos').textContent, 'mažiau kaip 3 tiekėjai');
+    G.busena().kv.verte = '5000'; await G.piesk(); r = await G.siuskKvietimus(); lygu(r.ok, true, 'iki 5 000 imtinai - priežasties nereikia');
+    await G.pavyzdys(); G.busena().kv.tiekejai[1].el = 'PASIULYMAI@pavyzdys-a.example'; await G.piesk(); r = await G.siuskKvietimus();
+    turi(q('#sr-klaidos').textContent, 'jau įrašytas', 'pasikartojantis adresas');
+    await G.pavyzdys(); G.busena().kv.terminas = '2026-11-29T10:00'; await G.piesk(); r = await G.siuskKvietimus();
+    turi(q('#sr-klaidos').textContent, 'Terminas turi būti ateityje');
+    await G.pavyzdys(); G.busena().kv.tiekejai[0].kodas = '12ab'; await G.piesk(); r = await G.siuskKvietimus();
+    turi(q('#sr-klaidos').textContent, 'įmonės kodą (5-12 skaitmenų)');
+  });
+
+  await testas('Kvietimai: asmeninė nuoroda kiekvienam (atsitiktinis 128 bitų žetonas), laiške - be numatomos vertės, kvietimas užrakintas, žurnale įrašas', async () => {
+    await G.isvalyk(); await G.pavyzdys();
+    const r = await G.siuskKvietimus(); lygu(r.ok, true, 'išsiųsta');
+    const S = G.busena();
+    lygu(S.siunta.length, 3, 'trys');
+    const z = S.siunta.map(x => x.zetonas);
+    tiesa(z.every(x => /^[A-Za-z0-9_-]{22}$/.test(x)), 'žetonai: ' + z.join());
+    lygu(new Set(z).size, 3, 'skirtingi');
+    tiesa(/^[0-9a-f]{64}$/.test(S.kvSha), 'kvietimo SHA-256');
+    lygu(qa('#sr-vieta [data-kv]').length, 0, 'laukų nebėra - užrakinta');
+    const laiskai = qa('#sr-vieta .sr-laiskas pre').map(x => x.textContent);
+    lygu(laiskai.length, 3, 'laiškai');
+    laiskai.forEach((t, i) => { turi(t, S.siunta[i].zetonas, 'nuoroda laiške'); neturi(t, '6500', 'vertė'); neturi(t, '6 500', 'vertė'); neturi(t, S.siunta[(i + 1) % 3].pav, 'kitas tiekėjas'); });
+    turi(q('#sr-vieta').textContent, '(pavyzdys - neveikia)', 'nuoroda pažymėta kaip pavyzdys');
+    lygu(S.zurnalas[0].veiksmas, 'Kvietimai išsiųsti', 'žurnalas');
+    lygu(D.activeElement.id, 'sr-siunta-h', 'fokusas');
+  });
+
+  await testas('Tiekėjo forma: nesutampantis įmonės kodas, be PVM pasirinkimo - neteikiama; sumos ir kitas PVM tarifas; numatoma vertė ir kiti tiekėjai nerodomi', async () => {
+    const S = G.busena(); S.tiekejas = 0; S.zingsnis = 2; S.rezultatas = null; await G.piesk();
+    const tekstas = q('#sr-vieta .sr-tiek').textContent;
+    neturi(tekstas, '6500'); neturi(tekstas, '6 500'); neturi(tekstas, 'Pavyzdys B', 'kitas tiekėjas'); neturi(tekstas, 'Pavyzdys C', 'kitas tiekėjas');
+    await G.pavyzdinisPasiulymas();
+    q('#sr-pf-kodas').value = '300000009';
+    let r = await G.pateikPasiulyma(); lygu(r.ok, false, 'kitas kodas');
+    turi(q('#sr-klaidos').textContent, 'tik pakviestas tiekėjas');
+    q('#sr-pf-kodas').value = '300000001';
+    S.formos[0].pvm = ''; S.formos[0].kodas = '300000001'; await G.piesk();
+    r = await G.pateikPasiulyma(); lygu(r.ok, false, 'be PVM'); turi(q('#sr-klaidos').textContent, 'kaip skaičiuojamas PVM');
+    lygu((S.pas[0] || { versijos: [] }).versijos.length, 0, 'nieko neišsaugota');
+    const s = G.sumos({ kaina: '1180,00', pvm: 'standartinis' });
+    lygu([s.be, s.pvm, s.su], [5900, 1239, 7139], 'standartinis tarifas');
+    const s2 = G.sumos({ kaina: '1 180,00', pvm: 'kitas', pvmKitas: '9' });
+    lygu([s2.be, s2.pvm, s2.su], [5900, 531, 6431], '9 %');
+    const s3 = G.sumos({ kaina: '1180', pvm: 'nera' }); lygu([s3.pvm, s3.su], [0, 5900], 'nepridedamas');
+    lygu(G.sumos({ kaina: '1,5 mln.', pvm: 'nera' }), null, 'žodžiai sumoje - neperskaityta');
+  });
+
+  await testas('Pateikimas: „Pasiūlymas gautas“ tik serveriui išsaugojus; serverio klaida - duomenys lieka, versija neįrašoma; v2 ir atsiėmimas iki termino', async () => {
+    const S = G.busena(); S.tiekejas = 0; S.zingsnis = 2; S.rezultatas = null; await G.piesk(); await G.pavyzdinisPasiulymas();
+    G.nustatyk({ velinimas: 120 });
+    const p = G.pateikPasiulyma();
+    await laukti(30);
+    lygu(q('[data-veiksmas="srPateik"]').textContent, 'Siunčiama...', 'kol siunčiama');
+    lygu(q('#sr-vieta .sr-gauta'), null, 'patvirtinimo dar nėra');
+    let r = await p; G.nustatyk({ velinimas: 15 });
+    lygu(r.ok, true, 'gauta'); lygu(r.r.versija, 1, 'v1');
+    tiesa(/^PS-[0-9A-F]{4}-A$/.test(r.r.numeris), 'numeris ' + r.r.numeris);
+    const g = q('#sr-vieta .sr-gauta').textContent; turi(g, 'Pasiūlymas gautas'); turi(g, r.r.numeris); turi(g, 'v1'); turi(g, 'demonstracija - laiškas nesiųstas');
+    lygu(D.activeElement.id, 'sr-gauta-h', 'fokusas');
+    S.serverioKlaida = true; D.getElementById('sr-pf-patvirtinu').checked = true; q('#sr-pf-kaina').value = '1150,00';
+    r = await G.pateikPasiulyma(); lygu(r.ok, false, 'klaida'); lygu(r.kodas, 'rysys');
+    turi(q('#sr-nepavyko').parentElement.textContent, 'Kol nematote „Pasiūlymas gautas“'); lygu(S.pas[0].versijos.length, 1, 'v2 neįrašyta');
+    lygu(q('#sr-pf-kaina').value, '1150,00', 'duomenys formoje liko');
+    S.serverioKlaida = false; D.getElementById('sr-pf-patvirtinu').checked = true;
+    r = await G.pateikPasiulyma(); lygu(r.r.versija, 2, 'v2'); lygu(S.pas[0].versijos[1].duomenys.vieneto, 1150, 'v2 kaina'); lygu(S.pas[0].versijos[0].duomenys.vieneto, 1180, 'v1 nepakito');
+    tiesa(S.pas[0].versijos[0].sha !== S.pas[0].versijos[1].sha, 'skirtingos santraukos');
+    tiesa(await G.atsiimk(), 'atsiimta'); tiesa(S.pas[0].atsiimta, 'pažymėta');
+    turi(q('#sr-vieta').textContent, 'Pasiūlymas atsiimtas');
+    lygu(q('[data-veiksmas="srPateik"]').textContent, 'Pateikti pasiūlymą', 'galima pateikti naują');
+    D.getElementById('sr-pf-patvirtinu').checked = true; r = await G.pateikPasiulyma(); lygu(r.r.versija, 3, 'naujas po atsiėmimo - v3'); lygu(S.pas[0].atsiimta, null, 'atsiėmimas nebegalioja');
+    turi(S.zurnalas.map(e => e.veiksmas).join('|'), 'atsiimtas', 'žurnale');
+  });
+
+  await testas('Po termino: serveris pasiūlymo nepriima, keisti ir atsiimti nebegalima; iki termino pasiūlymai užantspauduoti', async () => {
+    const S = G.busena();
+    S.zingsnis = 3; await G.piesk();
+    turi(q('#sr-vieta').textContent, 'užantspauduoti'); neturi(q('#sr-vieta').textContent, '5 750'); neturi(q('#sr-vieta').textContent, 'Gamintojas A');
+    lygu(q('[data-veiksmas="srAtverkPasiulymus"]'), null, 'atverti negalima');
+    S.zingsnis = 2; S.tiekejas = 1; await G.piesk(); await G.pavyzdinisPasiulymas();
+    laikas = Date.parse(S.kv.terminas); // lygiai terminas - jau po termino
+    const r = await G.pateikPasiulyma(); lygu(r.kodas, 'terminas', 'serveris atmetė'); lygu(S.pas[1], undefined, 'neįrašyta');
+    await G.piesk(); lygu(q('#sr-pf-kaina'), null, 'formos nebėra'); turi(q('#sr-vieta').textContent, 'Pasiūlymų nebepriimama');
+    lygu(await G.atsiimk(), false, 'atsiimti nebegalima'); laikas = t0;
+  });
+
+  await testas('Sprendimai: atverti - tik patvirtinus nešališkumą; palyginimas pagal reikalavimus su įrodymais ir sistemos patikra; atsiimtas ir nepateikęs nevertinami', async () => {
+    const S = await iki3({ garantijos: ['36', '24', '12'] });
+    // C atsiima (prieš terminą)
+    laikas = t0; S.tiekejas = 2; S.zingsnis = 2; await G.piesk(); await G.atsiimk();
+    S.zingsnis = 3; S.atverta = false; laikas = Date.parse(S.kv.terminas) + 60000; S.nesaliskumas = { vardas: '', ok: false }; await G.piesk();
+    spausk('[data-veiksmas="srAtverkPasiulymus"]'); await laukti(10);
+    lygu(S.atverta, false, 'be nešališkumo neatverta'); lygu(D.activeElement.id, 'sr-ns-vardas', 'fokusas į lauką');
+    D.getElementById('sr-ns-vardas').value = 'Ona'; D.getElementById('sr-ns-ok').checked = true;
+    spausk('[data-veiksmas="srAtverkPasiulymus"]'); await laukti(10);
+    lygu(S.atverta, true, 'atverta');
+    const eil = qa('#sr-vieta .sr-palyg tbody tr');
+    lygu(eil.length, G.reikalavimai().length * 2, 'eilutės: reikalavimai × 2 galiojantys');
+    neturi(q('#sr-vieta .sr-palyg').textContent, 'Pavyzdys C', 'atsiimtas nevertinamas');
+    turi(q('#sr-vieta').textContent, 'atsiimtas');
+    tiesa(qa('#sr-vieta .sr-palyg [data-veiksmas="srAtsisiuskPrieda"]').length >= 2, 'įrodymai - failai');
+    turi(q('#sr-vieta .sr-palyg').textContent, 'Sistemos patikra: 36 mėn. - ne mažiau kaip 24');
+    lygu(q('#sr-vieta .sr-palyg th[scope="rowgroup"]').getAttribute('rowspan'), '2', 'grupė');
+    spausk('[data-veiksmas="srAtsisiuskPrieda"]'); lygu(atsisiusta.pop()[1], 'Specifikacija_A.txt', 'priedas atsisiunčiamas');
+  });
+
+  await testas('Eilė: mažiausia kaina iš visus reikalavimus atitinkančių, vienodos kainos - anksčiau gautas; pakeitus sprendimą laimėtojo patvirtinimas nebegalioja', async () => {
+    let S = await iki3({ kainos: ['1100,00', '1100,00', '900,00'], garantijos: ['36', '24', '12'] });
+    await ivertink({ 2: 'garantija' });
+    const E = G.eile();
+    lygu(E.tinkami.map(x => x.i), [0, 1], 'C neatitinka, A ir B vienodos - A anksčiau');
+    lygu(E.siulomas.i, 0, 'siūlomas A');
+    turi(q('#sr-vieta').textContent, 'Siūloma (nepatvirtinta)');
+    spausk('[data-veiksmas="srPatvirtinkLaimetoja"]'); await laukti(10);
+    lygu(S.laimetojas, 0, 'patvirtinta'); turi(q('#sr-vieta').textContent, 'Laimėtojas patvirtintas');
+    rinkis('sr-sp-modelis-0', 'neatitinka'); await laukti(10);
+    lygu(S.laimetojas, null, 'nebegalioja'); turi(S.zurnalas.map(e => e.veiksmas).join('|'), 'Laimėtojo patvirtinimas nebegalioja');
+    lygu(G.eile().siulomas.i, 1, 'dabar B');
+    // neįvertinus - nesiūloma
+    S = await iki3({});
+    lygu(G.eile().siulomas, null, 'neįvertinta - nesiūloma'); lygu(q('[data-veiksmas="srPatvirtinkLaimetoja"]'), null, 'mygtuko nėra');
+  });
+
+  await testas('Saugikliai: lėšos (su / be PVM, lygu - gerai), kainos ribos, įgaliojimas (keturių akių principas, riba, galiojimas); „Parengti pažymą“ - tik visiems išsipildžius', async () => {
+    const S = await iki3({});
+    await ivertink(); spausk('[data-veiksmas="srPatvirtinkLaimetoja"]'); await laukti(10);
+    lygu(S.laimetojas, 2, 'C pigiausias (990)');
+    lygu(q('#sr-pazyma').getAttribute('aria-disabled'), 'true', 'neaktyvus');
+    spausk('#sr-pazyma'); await laukti(20);
+    lygu(atsisiusta.length, 0, 'neparengta'); lygu(D.activeElement.id, 'sr-vartai-h', 'fokusas į saugiklius');
+    turi(q('#sr-vieta').textContent, 'išsipildyti turi visi trys');
+    await vartai({ lesos: '4950' });   // C: 990 × 5 = 4950 be PVM
+    let v = G.vartai(); lygu(v.vartai.map(g => g.ok), [true, true, true], 'lygiai lėšų suma - gerai');
+    await vartai({ lesos: '4950', pvm: 'su' });
+    v = G.vartai(); lygu(v.vartai[0].ok, false, 'su PVM 5989,50 > 4950'); turi(v.vartai[0].eil[0].t.replace(/[\u00a0\u202f]/g, ' '), '5 989,50');
+    await vartai({ tvirtina: 'vardenis  PAVARDENIS' });
+    v = G.vartai(); lygu(v.vartai[2].ok, false, 'tas pats asmuo'); turi(v.vartai[2].eil[0].t, 'keturių akių');
+    await vartai({ riba: '4949,99' });
+    v = G.vartai(); lygu(v.vartai[2].ok, false, 'riba mažesnė'); turi(v.vartai[2].eil.map(x => x.t).join(), 'viršija įgaliojimo ribą');
+    await vartai({ galioja: false });
+    lygu(G.vartai().vartai[2].ok, false, 'nepažymėta, kad galioja');
+    await vartai({});
+    lygu(G.vartai().ok, true, 'visi'); lygu(q('#sr-pazyma').getAttribute('aria-disabled'), null, 'aktyvus');
+    // kainos riba: virš 15 000 Eur be PVM
+    const S2 = await iki3({ kainos: ['3200,00', '3300,00', '3400,00'] });
+    await ivertink(); spausk('[data-veiksmas="srPatvirtinkLaimetoja"]'); await laukti(10);
+    await vartai({ lesos: '20000', riba: '20000' });
+    const g2 = G.vartai().vartai[1]; lygu(g2.ok, false, '16 000 > 15 000'); turi(g2.eil[0].t, 'viršija neskelbiamos apklausos ribą');
+    tiesa(S2.laimetojas === 0, 'laimėtojas');
+  });
+
+  await testas('„Parengti pažymą“: Word pažyma (oficialus stilius, A4, DXA ir FIXED) ir DVS paketas - laimėtojo užfiksuota versija, manifestas su tikromis SHA-256, žurnalo grandinė', async () => {
+    const S = await iki3({});
+    await ivertink(); spausk('[data-veiksmas="srPatvirtinkLaimetoja"]'); await laukti(10); await vartai({});
+    atsisiusta.length = 0;
+    const r = await G.parenkPazyma(); lygu(r.ok, true, 'parengta: ' + JSON.stringify(S.paketas && S.paketas.klaida));
+    lygu(atsisiusta.length, 1, 'vienas failas'); turi(atsisiusta[0][1], 'DVS-paketas_'); turi(atsisiusta[0][1], '.zip');
+    lygu(D.activeElement.id, 'sr-paketas-h', 'fokusas');
+    const zip = await W.JSZip.loadAsync(atsisiusta[0][0]);
+    const failai = Object.keys(zip.files).filter(f => !f.endsWith('/'));
+    const dx = failai.find(f => /^Pažyma_.*\.docx$/.test(f)); tiesa(dx, 'pažyma: ' + failai.join());
+    tiesa(failai.includes('manifestas.json') && failai.includes('audito_zurnalas.json'), 'manifestas ir žurnalas');
+    const L = S.pas[2], ver = L.versijos[L.versijos.length - 1];
+    const aplankas = 'Laimetojo_pasiulymas_' + L.numeris + '_v' + ver.v + '/';
+    tiesa(failai.includes(aplankas + 'Specifikacija_C.txt'), 'laimėtojo priedas'); tiesa(!failai.some(f => /Specifikacija_[AB]/.test(f)), 'kitų tiekėjų priedų nėra');
+    const man = JSON.parse(await zip.file('manifestas.json').async('string'));
+    lygu(man.laimetojas.sha256, ver.sha, 'užfiksuota versija'); lygu(man.kvietimoSha256, S.kvSha, 'kvietimas');
+    for (const f of man.failai) {
+      const b = await zip.file(f.kelias).async('uint8array');
+      const h = Array.from(new Uint8Array(await W.crypto.subtle.digest('SHA-256', b))).map(x => x.toString(16).padStart(2, '0')).join('');
+      lygu(h, f.sha256, 'SHA-256 ' + f.kelias);
+    }
+    const duom = JSON.parse(await zip.file(aplankas + 'pasiulymo_duomenys.json').async('string'));
+    lygu([duom.numeris, duom.versija, duom.duomenys.be], [L.numeris, ver.v, 4950], 'pasiūlymo duomenys');
+    const zur = JSON.parse(await zip.file('audito_zurnalas.json').async('string'));
+    tiesa(zur.length >= 6, 'įrašai: ' + zur.length);
+    let pr = '';
+    for (const e of zur) {
+      lygu(e.ankstesnis, pr, 'grandinė ' + e.seq);
+      const k = Object.assign({}, e); delete k.ankstesnis; delete k.sha256;
+      const kan = (o) => Array.isArray(o) ? '[' + o.map(kan).join(',') + ']' : (o && typeof o === 'object') ? '{' + Object.keys(o).sort().map(x => JSON.stringify(x) + ':' + kan(o[x])).join(',') + '}' : JSON.stringify(o);
+      const h = Array.from(new Uint8Array(await W.crypto.subtle.digest('SHA-256', new TextEncoder().encode(pr + kan(k))))).map(x => x.toString(16).padStart(2, '0')).join('');
+      lygu(h, e.sha256, 'įrašo ' + e.seq + ' maiša'); pr = h;
+    }
+    const d = await W.JSZip.loadAsync(await zip.file(dx).async('arraybuffer'));
+    const xml = await d.file('word/document.xml').async('string');
+    const txt = xml.replace(/<[^>]+>/g, ' ');
+    turi(txt, 'UAB „Pavyzdys C“'); turi(txt, L.numeris); turi(txt, 'Petras Tvirtintojas'); turi(txt, 'Ona Vertintoja'); turi(txt, ver.sha);
+    neturi(txt, '5 vnt..', 'dvigubas taškas');
+    tiesa(!/[–—]/.test(xml), 'be U+2013 ir U+2014');
+    tiesa(/<w:pgSz w:w="11906" w:h="16838"/.test(xml), 'A4');
+    tiesa((xml.match(/<w:tblLayout w:type="fixed"\/>/g) || []).length >= 4, 'FIXED');
+    tiesa(!/<w:gridCol w:w="100"\/>/.test(xml), 'stulpelių pločiai DXA');
+    tiesa(!/w:fill="(?!F2F2F2|auto)[0-9A-F]{6}"/.test(xml), 'fonai - tik F2F2F2');
+    tiesa(!/w:val="SOLID"|w:val="solid"/.test(xml), 'be SOLID');
+    tiesa(!/w:color w:val="(?!000000|2E3641|auto)/.test(xml), 'be spalvoto teksto');
+    const st = await d.file('word/styles.xml').async('string'); tiesa(/w:default="1"[^>]*w:styleId="Normal"|w:styleId="Normal"[^>]*w:default="1"/.test(st), 'Normal numatytasis (Pages)');
+  });
+
+  await testas('Telefonas 375 px ir planšetė 720 px: kiekvienas etapas neslenka į šoną', async () => {
+    const f = document.createElement('iframe'); f.style.cssText = 'width:375px;height:700px;border:0;position:absolute;left:-9999px';
+    f.src = 'PP-report.html?saugykla=testine'; document.body.appendChild(f);
+    try {
+      await new Promise(r => f.addEventListener('load', r));
+      const FW = f.contentWindow, FD = FW.document;
+      await kol(() => FW.GP_SRAUTAS && FW.GP_IVYKIAI, 6000);
+      const F = FW.GP_SRAUTAS; F.nustatyk({ velinimas: 5, atsisiusk: () => {} });
+      const ov = () => FD.documentElement.scrollWidth - FD.documentElement.clientWidth;
+      const rez = {};
+      await F.atverk(); rez.tuscias = ov();
+      await F.siuskKvietimus(); rez.klaidos = ov();
+      await F.pavyzdys(); await F.siuskKvietimus(); rez.issiusta = ov();
+      const S = F.busena();
+      for (const i of [0, 1, 2]) { S.tiekejas = i; S.zingsnis = 2; await F.piesk(); await F.pavyzdinisPasiulymas(); await F.pateikPasiulyma(); }
+      rez.tiekejas = ov();
+      S.zingsnis = 3; S.poslinkis = Date.parse(S.kv.terminas) + 60000 - Date.now(); await F.piesk(); rez.terminas = ov();
+      FD.getElementById('sr-ns-vardas').value = 'Ona'; FD.getElementById('sr-ns-ok').checked = true; FD.querySelector('[data-veiksmas="srAtverkPasiulymus"]').click(); await laukti(20);
+      rez.sprendimai = ov();
+      lygu(rez, { tuscias: 0, klaidos: 0, issiusta: 0, tiekejas: 0, terminas: 0, sprendimai: 0 }, 'horizontalus slinkimas');
+      lygu(FW.getComputedStyle(FD.querySelector('#sr-vieta .sr-palyg thead')).position, 'absolute', 'lentelė - kortelėmis');
+      // planšetė: lentelės slenka savo rėmelyje, o paslėptos ekrano skaitytuvo etiketės puslapio neplečia
+      f.style.width = '720px'; await laukti(80);
+      lygu(FW.getComputedStyle(FD.querySelector('#sr-vieta .sr-palyg thead')).position, 'static', '720 px - lentelė');
+      lygu(ov(), 0, '720 px - horizontalus slinkimas');
+    } finally { f.remove(); }
+  });
+
+  } finally {
+    W.confirm = bc;
+    G.nustatyk({ velinimas: 350, dabar: () => Date.now(), atsisiusk: (b, v) => { if (W.saveAs) W.saveAs(b, v); } });
+    await G.isvalyk(); G.uzdaryk();
+  }
+}
+
 async function testaiApklausa() {
   grupe('Elektroninė apklausa (2026-11-26)');
   const A = W.GP_APKLAUSA, U = W.GP_APKLAUSA_UI;
@@ -3322,6 +3643,9 @@ async function paleisk() {
 
   /* ---------------- elektroninė apklausa (2026-11-26) ---------------- */
   await testaiApklausa();
+
+  /* ---------------- skaitmeninis apklausos srautas - prototipas (2026-11-29) ---------------- */
+  await testaiSrautas1129();
 
   /* ---------------- pabaiga ---------------- */
   document.getElementById('busena').textContent =

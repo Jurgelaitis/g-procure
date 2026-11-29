@@ -6461,6 +6461,22 @@ const EA_BUSENOS = [
     d.querySelector('.ea-pas[data-b="pirmas"] input[value="ne"]').click(); await lauk(500); d.querySelector('[data-veiksmas="eaPatvirtink"]').click(); await lauk(300);
     d.querySelector('[data-veiksmas="eaPatikra"]').click(); await lauk(400); d.querySelectorAll("#ea-vieta details").forEach(x => { x.open = true; }); }]
 ];
+/* Skaitmeninis apklausos srautas (PP-report/srautas.js, 2 etapo prototipas, 2026-11-29): kvietimas su klaidomis, gautas tiekėjo pasiūlymas, sprendimų ekranas su saugikliais. */
+async function srSek(w) { const G = w.GP_SRAUTAS; G.nustatyk({ velinimas: 5, atsisiusk: () => {} }); await G.atverk(); await G.isvalyk(); return G; }
+async function srPasiulymai(G) {
+  await G.pavyzdys(); await G.siuskKvietimus(); const S = G.busena();
+  for (const i of [0, 1, 2]) { S.tiekejas = i; S.zingsnis = 2; await G.piesk(); await G.pavyzdinisPasiulymas(); await G.pateikPasiulyma(); }
+  return S;
+}
+const SR_BUSENOS = [
+  ["skaitmeninis srautas: kvietimas su klaidomis (2026-11-29)", async w => { const G = await srSek(w); await G.siuskKvietimus(); }],
+  ["skaitmeninis srautas: tiekėjo pasiūlymas gautas", async w => { const G = await srSek(w); const S = await srPasiulymai(G); S.tiekejas = 0; S.zingsnis = 2; await G.piesk(); await G.pavyzdinisPasiulymas(); await G.pateikPasiulyma(); }],
+  ["skaitmeninis srautas: sprendimai ir saugikliai", async (w, d) => { const G = await srSek(w); const S = await srPasiulymai(G);
+    S.poslinkis = Date.parse(S.kv.terminas) + 60000 - Date.now(); S.nesaliskumas = { vardas: "Ona Vertintoja", ok: true }; S.atverta = true;
+    G.reikalavimai().forEach(r => [0, 1, 2].forEach(i => { S.sprendimai[r.k + "|" + i] = { s: i === 2 && r.k === "garantija" ? "neatitinka" : "atitinka", pastaba: "" }; }));
+    S.laimetojas = G.eile().siulomas.i; S.vartai = { lesos: "6000", lesuPvm: "be", lesuDok: "Paraiška Nr. P-1", tvirtina: "Petras Tvirtintojas", pareigos: "Vadovas", riba: "5000", igaliojimas: "Įsakymas Nr. 1", galioja: true };
+    S.zingsnis = 3; await G.piesk(); d.querySelectorAll("#sr-vieta details").forEach(x => { x.open = true; }); }]
+];
 /* Tiekėjo puslapis (pasiulymas.html): kvietimas iš nuorodos, kainų forma su klaidomis ir parengtas pasiūlymas. */
 async function eaTiekejoKvietimas(w, kalba) {
   const A = w.GP_APKLAUSA, kv = { v: 1, id: A.id(), pirkejas: { pav: "LITGRID AB", kodas: "302564383" }, pavadinimas: "Tarnybinės stoties atminties modulių ir jų diegimo paslaugų pirkimas",
@@ -6620,7 +6636,7 @@ const TELEFONO_BUSENOS = {
     ["2 žingsnis: pirkimo objekto dalys - išspręsta pagal dokumentus (D1, 2026-10-19)", dalysIssprestaBusena],
     ["tikrinimo skirtukas (2026-10-06)", (w, d) => d.getElementById("tabTikrinti").click()],
     ["slapukų sutikimo juosta angliškai (LT puslapyje - perjungiklis, 2026-10-16)", (w, d) => { w.GP_SUTIKIMAS.rodyk(); d.querySelector("[data-gpsk=kalba]").click(); }]],
-  "../PP-report/PP-report.html": [["1 priedas", w => w.selectForm(1)]].concat(EA_BUSENOS),
+  "../PP-report/PP-report.html": [["1 priedas", w => w.selectForm(1)]].concat(EA_BUSENOS, SR_BUSENOS),
   "../PP-protocol/LITGRID_Generatorius_v3.html": [["naujo pirkimo vedlys", w => w.showPage("page-new-pk")]],
   "../pirkimu-korteles.html?saugykla=testine": [["kortelės forma", (w, d) => d.getElementById("naujaHeader").click()],
     ["kortelės forma: rinkos duomenys pagal BVPŽ (2026-10-18b)", rinkosKortelesBusena],
@@ -10133,7 +10149,7 @@ async function testaiSutikimas(){
     "../PP-graphs/Litgrid_Pirkimu_grafiku_generatorius.html": [["pradinis ir skirtukai", () => {}, true]],
     "../PP-protocol/LITGRID_Generatorius_v3.html": [["pradinis", () => {}]],
     "../PP-negotiation/EPSO-G_Derybu_Pasirengimo_Irankis.html": [["pradinis ir meniu", () => {}, true]].concat(NEG_BUSENOS),
-    "../PP-report/PP-report.html": [["pradinis", () => {}]].concat(EA_BUSENOS),
+    "../PP-report/PP-report.html": [["pradinis", () => {}]].concat(EA_BUSENOS, SR_BUSENOS),
     "../PP-report/pasiulymas.html": [["pradinis", () => {}]].concat(EA_TIEKEJO_BUSENOS),
     "../PP-sutartys/index.html": [["pradinis", () => {}]].concat(SUT_BUSENOS),
     "../PP-esg/index.html": [["pradinis ir skirtukai", () => {}, true]].concat(ESG_BUSENOS),
