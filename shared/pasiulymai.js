@@ -135,7 +135,12 @@
 
   /* Naršyklės veiksmai - pakeičiami testuose */
   var NUST = {
-    atverk: function (url) { global.location.href = url; },
+    // laiškas - paspaudžiant nuorodą, ne keičiant location (2026-11-29): taip naršyklė neklausia „Palikti svetainę?“, o testų paleidiklis
+    // tokį paspaudimą sulaiko ir neatveria kompiuterio el. pašto programos
+    atverk: function (url) {
+      var d = global.document, a = d.createElement("a");
+      a.href = url; a.hidden = true; d.body.appendChild(a); a.click(); a.remove();
+    },
     kopijuok: function (tekstas) {
       return global.GP_KOPIJA ? global.GP_KOPIJA.kopijuok(tekstas, { tylus: true }) : Promise.resolve(false);
     },

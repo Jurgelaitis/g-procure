@@ -151,6 +151,25 @@ def chrome_kelias():
     sys.exit("Chrome nerastas - nurodykite CHROME=<kelias>")
 
 
+ISORINES_NUORODOS = r"""(() => {
+  const RE = /^(mailto|tel|sms|callto|facetime|facetime-audio|webcal|msteams|ms-[a-z-]+|zoommtg|skype|itms[a-z-]*|x-apple[a-z.-]*|message|maps):/i;
+  const isorine = u => { try { return RE.test(new URL(String(u), location.href).href); } catch (e) { return false; } };
+  const irasyk = u => { try { const t = window.top; (t.__gpIsoriniai = t.__gpIsoriniai || []).push(String(u)); } catch (e) {} };
+  // paspaudimas nuorodoje (ir a.click()) - numatytasis veiksmas sustabdomas, puslapio klausytojai įvykį gauna kaip įprastai
+  window.addEventListener("click", e => {
+    const a = e.target && e.target.closest ? e.target.closest("a[href], area[href]") : null;
+    if (a && isorine(a.href)) { irasyk(a.href); e.preventDefault(); }
+  }, true);
+  // nuoroda, neįdėta į dokumentą (a.click() be appendChild): įvykis iki window nenueina
+  const spausk = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (!this.isConnected && isorine(this.href)) { irasyk(this.href); return; } return spausk.apply(this, arguments); };
+  // location.href = "mailto:..." ir panašiai - Navigation API
+  if (window.navigation) navigation.addEventListener("navigate", e => { if (isorine(e.destination.url) && e.cancelable) { irasyk(e.destination.url); e.preventDefault(); } });
+  const atverk = window.open;
+  window.open = function (u) { if (u != null && isorine(u)) { irasyk(u); return null; } return atverk.apply(this, arguments); };
+})();"""
+
+
 class Chrome:
     def __init__(self):
         self.portas = laisvas_portas(); self.profilis = tempfile.mkdtemp(prefix="gp-testai-")
@@ -169,6 +188,10 @@ class Chrome:
                 raise RuntimeError("Chrome nepasileido")
             self.ws = WS(puslapiai[0]["webSocketDebuggerUrl"]); self.n = 0; self.csp = []
             self.komanda("Page.enable"); self.komanda("Runtime.enable"); self.komanda("Log.enable")
+            # Išorinės programos (2026-11-29): testas, paspaudęs „Siųsti pasiūlymą“, „Atverti el. laišką“ ar kitą mailto: nuorodą, per Chrome
+            # atverdavo naudotojo kompiuterio Mail programą (be paskyros - langas „Add Account“) kas kelias minutes vykstant testams.
+            # Kiekviename rėmelyje (prieš puslapio skriptus) tokios nuorodos neperduodamos sistemai; adresas įrašomas į top.__gpIsoriniai.
+            self.komanda("Page.addScriptToEvaluateOnNewDocument", {"source": ISORINES_NUORODOS})
             self.komanda("Emulation.setDeviceMetricsOverride", {"width": 1280, "height": 1000, "deviceScaleFactor": 1, "mobile": False})
         except Exception:
             # Nepasileidusi naršyklė nepaliekama veikti, o klaida tenka tik šiam rinkiniui (iki 2026-09-28 nutraukdavo visą paleidimą)
