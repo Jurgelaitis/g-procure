@@ -66,14 +66,16 @@
       daugiauLt: [
         "Sutarčių žemėlapis: įmonės sutartys, kurios baigiasi per 12 ar 24 mėn., ir ar jų pirkimas jau yra plane - iš viešų sutarčių duomenų, tik paspaudus",
         "Centralizavimo galimybės tarp grupės įmonių - skaičiuojama naršyklėje taisyklėmis, be DI",
-        "Vienos įmonės arba visos grupės planas",
+        "Ir kitų perkančiųjų organizacijų ar subjektų planams: organizacija aprašoma su taikomu įstatymu (PĮ, VPĮ ar abu), rodomas vienos organizacijos arba visų planas",
+        "Pakartotinai įkėlus planą parodoma, kurie pirkimai nauji, pakeisti ar sutampa - įrašoma tik patvirtinus",
         "Iš plano eilutės sukuriama pirkimo kortelė",
         "BVPŽ kodų paieška lietuvių ir anglų kalba"
       ],
       daugiauEn: [
         "A contract map: the company's contracts ending within 12 or 24 months and whether their procurement is already in the plan - from public contract data, only on click",
         "Centralisation opportunities between group companies - an algorithm in the browser, not AI",
-        "A single company's plan or the group-wide view",
+        "Also for plans of other contracting authorities or entities: an organisation is described with the applicable law (PĮ, VPĮ or both), the plan is shown for one organisation or for all",
+        "When a plan is imported again, it shows which procurements are new, changed or unchanged - saved only after confirmation",
         "A procurement card can be created from a plan line",
         "CPV code search in Lithuanian and English"
       ],

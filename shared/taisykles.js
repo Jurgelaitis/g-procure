@@ -208,7 +208,10 @@
   /* ---------------------------------------------------------------- vertė */
   /* Ar vykdytojas įrašytas į centrinės valdžios institucijų sąrašą: true / false - iš shared/organizacijos.js
      (sąrašas perskaitytas e-tar), null - nežinoma (vykdytojas nenurodytas arba registre statuso nėra). */
+  /* Vykdytojas gali būti ir objektas { pavadinimas, centrinesValdzios } - organizacija, kurios G-Procure organizacijų sąraše nėra, o statusą
+     nurodė naudotojas (2026-11-29, pirkimų plano organizacijų profiliai). */
   function sarase(vykdytojas) {
+    if (vykdytojas && typeof vykdytojas === "object") return typeof vykdytojas.centrinesValdzios === "boolean" ? vykdytojas.centrinesValdzios : null;
     var o = global.GP_ORG && vykdytojas ? global.GP_ORG.pagalId(vykdytojas) : null;
     return o && typeof o.centrinesValdzios === "boolean" ? o.centrinesValdzios : null;
   }
@@ -252,6 +255,7 @@
     return out;
   }
   function orgPav(k, l) {
+    if (k.vykdytojas && typeof k.vykdytojas === "object") return k.vykdytojas.pavadinimas || tx(l).organizacija;
     var o = global.GP_ORG && k.vykdytojas ? global.GP_ORG.pagalId(k.vykdytojas) : null;
     return o ? o.pavadinimas : tx(l).organizacija;
   }
