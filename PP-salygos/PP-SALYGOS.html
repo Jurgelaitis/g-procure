@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-okFq4kbRkuczdCZvcY8IX35OGGOxgXlW96QbdunT9W8=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VNrsUWlDyl3BKen/Zpbc78+7rXAN8eGvJpjnVlQ4zsE=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimo sąlygos ir sutarties projektas · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -12008,6 +12008,9 @@ const PZ_RANKA = new Set();    // laukai, kuriuos naudotojas paliete RANKA (sele
                                // visada turi numatytaja reiksme, tad "uzpildyta" = paliesta)
 const PZ_ZYMES = new Map();    // laukas -> nuimti(): zymes "is paraiskos" registras
 const PZ_ZYMES_T = new Map();  // laukas -> zymes tekstas (juodrasciui atkurti, 2026-10-15)
+/* DI akto 50 str. 2 d. (2026-11-29): laukas -> reikšmė, kurią įrašė DI iš paraiškos. Lieka ir patvirtinus ✓ (žymė „nepatvirtinta“ nuimama),
+   kol lauko reikšmė ta pati - pirkimo pavadinimas patenka į dokumentų tekstą, todėl Word faile žymimas DI požymiu (kaip DI EN pavadinimas). */
+const PZ_DI = new Map();
 
 /* Zymes PRINCIPAS: nutyla TIK po zmogaus veiksmo - lauka pakeitus (input/change)
    arba paspaudus ✓ (patvirtinu nekeisdamas). Niekada savaime, niekada amzinai.
@@ -12113,6 +12116,7 @@ function pzIrasyk(s){
     }
   } finally { PZ_TAIKOMA = false; }
   pzUzdekZyme(s.id);     // PO reiksmes/ivykiu - kad zymes klausytojai negautu musu pacu ivykio
+  PZ_DI.set(s.id, pzDabartine(s.id));
   if (s.id === 'bvpz') bvpzAtnaujink();       // nacionalinio saugumo sąrašo patikra (2026-10-21)
   return true;
 }
@@ -12120,6 +12124,7 @@ function pzIrasyk(s){
 function pzBusena(id){ return { id, buvo: pzDabartine(id) }; }
 function pzGrazink(b){
   const fire = el => { el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
+  PZ_DI.delete(b.id);
   const zyme = PZ_ZYMES.get(b.id);
   if (zyme) zyme();
   PZ_TAIKOMA = true;
@@ -12552,20 +12557,23 @@ function diPozymiuSavybes(){
   const zv = zlM ? GP_KVAL_LENTELE.diVertimuSk(zlM, zlM.vertimas) : 0;
   // EN pavadinimas: DI pasiūlymas lieka DI tekstu ir patvirtinus (✓ nuima tik žymę „nepatvirtinta“) - kol lauke DI pasiūlyta reikšmė
   const enDi = PZ_ZYMES.has('pavadinimasEN') || (PAV_EN_DI && (($('#pavadinimasEN') || {}).value || '').trim() === PAV_EN_DI);
+  // pirkimo pavadinimas iš paraiškos, perskaitytos naudojant DI (ir patvirtintas), kol nepakeistas (2026-11-29)
+  const pzPav = PZ_DI.has('pavadinimas') && PZ_DI.get('pavadinimas') && PZ_DI.get('pavadinimas') === pzDabartine('pavadinimas') ? 1 : 0;
   const v = [...SIUL.values()].filter(x => x && /^(DI|AI) vertimas - patikrinkite$/.test(x.saltinis)).length + (enDi ? 1 : 0) + lv + zv;   // „AI ...“ - iki 2026-10-17 išsaugoti juodraščiai
   // perkeltos kvalifikacijos ir žaliųjų reikalavimų lentelės, kurių tekstą DI atpažino iš skenuoto dokumento (2 etapas D5)
   const at = [kvlModelis(), zalModelis()].filter(M => M && M.di).length;
   // perkeltos lentelės iš dokumento, pažymėto kaip parengtas naudojant DI (pvz., PP-qual reikalavimai; kelio patikra 2026-11-09)
   const dd = [kvlModelis(), zalModelis()].filter(M => M && M.diDokumentas).length;
-  if (!n && !v && !at && !dd) return null;
+  if (!n && !v && !at && !dd && !pzPav) return null;
   const sud = ['sąlygų tekstas - iš šablonų'];
+  if (pzPav) sud.push('pirkimo pavadinimas - iš paraiškos, perskaitytos naudojant DI');
   if (lv) sud.push('kvalifikacijos reikalavimų lentelės angliškas tekstas - DI vertimas');
   if (zv) sud.push('žaliųjų reikalavimų lentelės angliškas tekstas - DI vertimas');
   if (at) sud.push('perkeltų reikalavimų lentelių tekstą DI atpažino iš skenuoto dokumento');
   if (dd) sud.push('perkeltų reikalavimų lentelių tekstas - iš dokumento, parengto naudojant DI');
-  return GP_DI.savybes({ modulis: 'Pirkimo sąlygos', turinys: (lv || zv ? 'Priimti DI pasiūlymai ir vertimai' : n || v ? 'Priimti DI pasiūlymai' : at ? 'DI atpažintas tekstas' : 'Perkeltas DI parengtas tekstas') + ' (' + sud.join(', ') + ')',
+  return GP_DI.savybes({ modulis: 'Pirkimo sąlygos', turinys: (lv || zv ? 'Priimti DI pasiūlymai ir vertimai' : n || v ? 'Priimti DI pasiūlymai' : at ? 'DI atpažintas tekstas' : dd ? 'Perkeltas DI parengtas tekstas' : 'Duomenys iš paraiškos, perskaitytos naudojant DI') + ' (' + sud.join(', ') + ')',
     papildomai: [{ name: 'DI_pasiulymu_priimta', value: n }, { name: 'DI_vertimu', value: v }].concat(at ? [{ name: 'DI_atpazintu_lenteliu', value: at }] : [])
-      .concat(dd ? [{ name: 'DI_perkeltu_lenteliu', value: dd }] : []) });
+      .concat(dd ? [{ name: 'DI_perkeltu_lenteliu', value: dd }] : []).concat(pzPav ? [{ name: 'DI_is_paraiskos', value: 'pirkimo pavadinimas' }] : []) });
 }
 function aiPriimtuSantrauka(){
   const p = [...AI.siulymai.values()].filter(s => s.busena === 'priimta' && aiSutampa(s, s.priimtaReiksme));
@@ -13910,7 +13918,7 @@ function surinkJuodrasti(){
   const k = KORTELE && KORTELE.pasirinkta && KORTELE.pasirinkta();
   return {
     z1: z1Laukai(), kortele: k ? k.id : null,
-    pz: { zymes: [...PZ_ZYMES_T.entries()], ranka: [...PZ_RANKA], enDi: PAV_EN_DI, dalys: PZ_DALYS, es: PZ_ES },
+    pz: { zymes: [...PZ_ZYMES_T.entries()], ranka: [...PZ_RANKA], enDi: PAV_EN_DI, dalys: PZ_DALYS, es: PZ_ES, di: [...PZ_DI.entries()] },
     sb: window.SUTARTIES_BLOKAS && window.SUTARTIES_BLOKAS.juodrastis ? window.SUTARTIES_BLOKAS.juodrastis() : null,
     s2: window.__K ? JSON.parse(JSON.stringify({
       ATS, TOUCHED: [...TOUCHED], PATV: [...PATV], SIUL: [...SIUL.entries()], ZURNALAS, PRIEDU_PASIRINKIMAS, PRIEDU_TOUCHED: [...PRIEDU_TOUCHED],
@@ -13990,6 +13998,7 @@ async function atkurkJuodrasti(r){
   ((D.pz || {}).zymes || []).forEach(([id, t]) => pzUzdekZyme(id, t || undefined));
   NSB_SUSTABDYTA = false; bvpzAtnaujink();
   PAV_EN_DI = (D.pz || {}).enDi || null;
+  PZ_DI.clear(); ((D.pz || {}).di || []).forEach(x => { if (Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && x[1].length <= 1000) PZ_DI.set(x[0], x[1]); });
   PZ_DALYS = window.GP_PARAISKA && GP_PARAISKA.dalysIsAtsakymo && (D.pz || {}).dalys ? Object.assign(GP_PARAISKA.dalysIsAtsakymo(D.pz.dalys),
     { failas: String(D.pz.dalys.failas || '').slice(0, 300) }) : null;
   if (PZ_DALYS && PZ_DALYS.reiksme === 'nenustatyta') PZ_DALYS = null;

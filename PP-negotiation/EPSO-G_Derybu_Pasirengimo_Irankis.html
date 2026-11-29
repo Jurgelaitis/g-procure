@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EsfltQkCKWjVAtvR/aRv63OpQ/ue6tkX1fjUldkvS1c=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-4K3ylMhp8gz09wWnmvoSt0slPaJTnguZLFXXSzBrUMk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dWo1phx01B4JxNlhl7yKuiom6TtTSznh4ZFsSYatYBQ=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-4K3ylMhp8gz09wWnmvoSt0slPaJTnguZLFXXSzBrUMk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -4584,6 +4584,18 @@ function exportXlsx() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rData), L('Sesijos protokolas', 'Session log'));
   }
 
+  /* DI akto 50 str. 2 d. (2026-11-29): įkainiai ir bendros kainos, kuriuos „Skaityti su DI“ perskaitė iš PDF (žmogaus priimti, nepataisyti), -
+     atskirame lape ir failo DI požymiuose (GP_DI.xlsx: docProps/custom.xml), kaip lentelėse ekrane */
+  const diEil = [];
+  s.suppliers.forEach(sup => {
+    s.positions.forEach(p => { const o = (s.offers[sup.id] || {})[p.id]; if (o && o.di && o.unitPrice != null) diEil.push([sup.name, p.name, L('Įkainis', 'Unit price'), Number(o.unitPrice)]); });
+    const fo = s.fixedOffers[sup.id]; if (fo && fo.di && fo.totalPrice) diEil.push([sup.name, '', L('Bendra kaina', 'Total price'), Number(fo.totalPrice)]);
+  });
+  if (diEil.length && window.GP_DI) {
+    const pastaba = L('Reikšmės perskaitytos iš tiekėjų pasiūlymų PDF naudojant DI (Claude) ir priimtos žmogaus; ranka pataisytos čia neįtraukiamos.', 'Values read from supplier offer PDFs using AI (Claude) and accepted by a person; values corrected by hand are not listed.');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[pastaba], [], [L('Tiekėjas', 'Supplier'), L('Pozicija', 'Item'), L('Reikšmė', 'Value'), s.project.currency || 'EUR'], ...diEil]), L('DI perskaitytos reikšmės', 'Values read by AI'));
+    GP_DI.xlsx(wb, { modulis: 'Derybų pasirengimas', turinys: 'Dalis įkainių perskaityta iš pasiūlymų PDF naudojant DI ir priimta žmogaus', papildomai: [{ name: 'DI_reiksmiu', value: diEil.length }] });
+  }
   XLSX.writeFile(wb, GP_EKSPORTAS.failoVardas({ dokumentas: L('Derybu_analize', 'Negotiation_analysis'), pavadinimas: s.project.name || L('projektas', 'project'), pletinys: 'xlsx' }));
   toast(L('XLSX failas atsisiųstas', 'XLSX file downloaded'), 'success');
 }

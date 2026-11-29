@@ -9508,6 +9508,47 @@ async function testaiDokumentai(){
     tiesa(/Teisės aktai \(1\).*Kvalifikaciniai reikalavimai\.pdf: Minimas teisės aktas \(aplinkos ministro 2015-05-08 įsakymas Nr\. D1-393\)/.test(sa()), "santrauka: " + sa());
     tiesa(/1 žingsnio reikšmės, laukiančios patvirtinimo \(3\)/.test(sa()), "1 žingsnio reikšmės santraukoje: " + sa());
   });
+  await testas("DI akto 50 str. 2 d. (2026-11-29): pirkimo pavadinimas iš paraiškos, perskaitytos naudojant DI, - Word DI požymis lieka patvirtinus ✓ ir atkūrus juodraštį, dingsta pakeitus ranka ar grąžinus ankstesnę reikšmę; suklastotas juodraščio įrašas neįkeliamas", async () => {
+    const PAV = "Transformatorių priežiūros paslaugų";
+    const L = { pavadinimas_kilmininkas: { reiksme: PAV + " pirkimas" }, pavadinimas: { reiksme: "Transformatorių priežiūros paslaugos", citata: "Transformatorių priežiūros paslaugos" } };
+    const paraiska = async () => {
+      await modulis();
+      W.diAtsakyk("taip");          // leidimas DI skaityti šio pirkimo dokumentus - duotas
+      const X = W.GP_PARAISKA;
+      X.analizuoti = () => Promise.resolve({ map: X.mapFields(L), pastabos: "" });
+      lygu(D.getElementById("pavadinimas").value, "", "pradžioje pavadinimas tuščias");
+      await W.dkPridek([new W.File([new Uint8Array([137, 80, 78, 71])], "Kortele.jpg", { type: "image/jpeg" })]);
+    };
+    const di = () => JSON.stringify(W.diPozymiuSavybes());
+    await paraiska();
+    lygu([D.getElementById("pavadinimas").value, W.eval("PZ_ZYMES.has('pavadinimas')")], [PAV, true], "pavadinimas iš paraiškos");
+    tiesa(/DI_is_paraiskos[^}]*pirkimo pavadinimas/.test(di()) && /Duomenys iš paraiškos, perskaitytos naudojant DI/.test(di()) && /pirkimo pavadinimas - iš paraiškos, perskaitytos naudojant DI/.test(di()), "Word DI požymio nėra: " + di());
+    // ✓ - žymė „nepatvirtinta“ nuimama, bet pavadinimą vis tiek perskaitė DI
+    D.getElementById("pavadinimas").closest(".q").querySelector(".pz-zyme button").click();
+    tiesa(!W.eval("PZ_ZYMES.has('pavadinimas')") && /DI_is_paraiskos/.test(di()), "patvirtinus DI požymis dingo: " + di());
+    // juodraštis
+    const A = W.surinkJuodrasti();
+    tiesa(A.pz && Array.isArray(A.pz.di) && A.pz.di.some(x => x[0] === "pavadinimas" && x[1] === PAV), "juodraštyje: " + JSON.stringify(A.pz && A.pz.di));
+    await modulis();
+    tiesa(!/DI_is_paraiskos/.test(di()), "naujame puslapyje - DI požymis: " + di());
+    await W.atkurkJuodrasti({ duomenys: JSON.parse(JSON.stringify(A)) });
+    await kol(() => D.getElementById("pavadinimas").value === PAV, "atkurtas pavadinimas", 30000);
+    tiesa(/DI_is_paraiskos/.test(di()), "atkūrus DI požymis dingo: " + di());
+    // pakeitus ranka - jau ne DI tekstas
+    const e = D.getElementById("pavadinimas"); e.value = "Transformatorių remonto paslaugų"; e.dispatchEvent(new W.Event("input", { bubbles: true }));
+    tiesa(!/DI_is_paraiskos/.test(di()), "pakeitus ranka DI požymis liko: " + di());
+    // suklastotas juodraščio įrašas
+    const B = JSON.parse(JSON.stringify(A)); B.pz.di = [["pavadinimas", { x: 1 }], [1, PAV], "pavadinimas", ["pavadinimas", "x".repeat(1001)]];
+    await modulis();
+    await W.atkurkJuodrasti({ duomenys: B });
+    await kol(() => D.getElementById("pavadinimas").value === PAV, "atkurtas pavadinimas (suklastotas)", 30000);
+    lygu([W.eval("PZ_DI.size"), /DI_is_paraiskos/.test(di())], [0, false], "suklastotas įrašas įkeltas");
+    // „Grąžinti ankstesnes reikšmes“
+    await paraiska();
+    tiesa(/DI_is_paraiskos/.test(di()), "antrą kartą DI požymio nėra: " + di());
+    D.querySelector("#pzRez [data-pz-grazinti]").click();
+    lygu([D.getElementById("pavadinimas").value, /DI_is_paraiskos/.test(di())], ["", false], "grąžinus ankstesnę reikšmę");
+  });
   await testas("Neaiški paraiška nesiunčiama: PDF su tekstu be DocLogix požymių - priežastis ir mygtukas; su požymiais - iš karto; nepavykusi analizė - priežastis ir „Analizuoti iš naujo“", async () => {
     await modulis();
     W.diAtsakyk("taip");          // leidimas DI skaityti šio pirkimo dokumentus (2026-10-19) - duotas

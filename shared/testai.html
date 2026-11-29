@@ -9116,6 +9116,25 @@ async function testaiDi(){
     } finally { f.remove(); }
   });
 
+  await testas("GP_DI.xlsx (2026-11-29): Excel failo DI požymiai - savos savybės (docProps/custom.xml) ir aprašas; tikras SheetJS failas juos išsaugo; be darbaknygės - nieko", async () => {
+    const { f, w } = await ramas('<script src="ai-proxy.js"><\/script><script src="di-zymejimas.js"><\/script><script src="vendor/xlsx-0.20.3/xlsx.full.min.js"><\/script><script src="vendor/jszip-3.10.1/jszip.min.js"><\/script>');
+    try {
+      const G = w.GP_DI, X = w.XLSX;
+      tiesa(typeof G.xlsx === "function", "GP_DI.xlsx nėra");
+      lygu(G.xlsx(null), null, "be darbaknygės");
+      const wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["a", 1]]), "Lapas");
+      wb.Custprops = { Kita: "lieka" };
+      lygu(G.xlsx(wb, { modulis: "Derybų pasirengimas", turinys: "Dalis įkainių perskaityta naudojant DI", papildomai: [{ name: "DI_reiksmiu", value: 2 }] }), wb, "grąžina tą pačią darbaknygę");
+      lygu([wb.Custprops.DI_turinys, wb.Custprops.DI_sistema, wb.Custprops.DI_reiksmiu, wb.Custprops.Kita], ["Dalis įkainių perskaityta naudojant DI", "G-Procure - Derybų pasirengimas", "2", "lieka"], "savos savybės");
+      tiesa(/AI-generated/.test(wb.Props.Keywords) && /^Parengta naudojant DI \(G-Procure - Derybų pasirengimas, /.test(wb.Props.Comments), "aprašas: " + JSON.stringify(wb.Props));
+      const z = await w.JSZip.loadAsync(X.write(wb, { type: "array", bookType: "xlsx" }));
+      const c = await z.file("docProps/custom.xml").async("string"), core = await z.file("docProps/core.xml").async("string");
+      tiesa(/name="DI_turinys"[\s\S]*Dalis įkainių perskaityta naudojant DI/.test(c) && /name="DI_reiksmiu"/.test(c) && /name="Kita"/.test(c), "custom.xml: " + c.slice(0, 400));
+      tiesa(/AI-generated/.test(core), "core.xml be raktažodžių: " + core.slice(0, 400));
+    } finally { f.remove(); }
+  });
+
   await testas("Kontaktas - darbo el. paštas (nuo 2026-11-26, naudotojo sprendimas; 2026-10-25 - 2026-11-25 - asmeninis), „Apie“ puslapyje nėra biuro adreso, portalo poraštėse - pastaba, kad G-Procure yra asmeninis projektas, ne oficiali LITGRID AB ar EPSO-G paslauga", async () => {
     for (const pg of ["../index.html", "../G-Procure_About.html", "../G-Procure_Project.html", "../kryptis.html", "../ai-valdymas.html", "../privatumas.html", "../saugumas.html", "../prieinamumas.html", "../slapukai.html", "../.well-known/security.txt"]) {
       const s = await saltinis(pg);

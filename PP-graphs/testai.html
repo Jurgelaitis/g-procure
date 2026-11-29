@@ -1058,6 +1058,20 @@ async function testaiEnPavadinimas1106(){
     r.D.getElementById("enPavDi").click();
     lygu([r.uzkl.length, /Pirma įrašykite pirkimo pavadinimą lietuviškai/.test(r.D.getElementById("enPavBusena").textContent), r.sub("A").textContent], [0, true, "(Procurement title)"], "be lietuviško pavadinimo");
   });
+  await testas("DI akto 50 str. 2 d. (2026-11-29): grafike EN kalba DI išverstas pavadinimas - pastaba ir spausdinamame grafike (abiejuose), patvirtinus - „checked by the preparer“; ranka įrašytas ar LT grafikas - be pastabos", async () => {
+    const r = await enRinkinys({ ok: true, text: "Procurement of a transformer 400/110 kV" });
+    await r.kalba("en");
+    const past = k => r.D.querySelector("#preview-" + k + " .di-pastaba");
+    for (const k of ["A", "B"]) tiesa(past(k) && past(k).getAttribute("data-di") === "sugeneruota" && /translated using AI \(Claude\)\.$/.test(past(k).textContent), "grafikas " + k + ": " + (past(k) && past(k).textContent));
+    tiesa(r.W.getComputedStyle(past("A")).display !== "none", "pastaba matoma (ir spausdinant - ne no-print)");
+    tiesa(!past("A").closest(".no-print"), "ne no-print dalyje");
+    r.D.getElementById("enPavPatv").click();
+    tiesa(/checked by the preparer\.$/.test(past("A").textContent), "patvirtinus: " + past("A").textContent);
+    r.set("f-pavadinimas-en", "My own title 400/110 kV", "input");
+    tiesa(!past("A") && !past("B"), "pataisius ranka - pastabos nėra");
+    await r.kalba("lt");
+    tiesa(!past("A") && !past("B"), "LT grafike - pastabos nėra");
+  });
 }
 /* Grafikas į pirkimo kortelę (2026-11-09, naudotojo „Pradėkime nuo grafiko datų į kortelę ir SPS“): įrašoma tik paspaudus ir patvirtinus -
    visi etapai su datomis, planuojama paskelbimo data (skelbiamam būdui - skelbimo etapo pabaiga) ir sutarties sudarymo data (paskutinio

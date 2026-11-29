@@ -1226,6 +1226,21 @@ async function testaiDiSkaitymas(){
     tiesa(D.getElementById("negDiPaaiskinimas") && /perskaitytos su DI/.test(D.getElementById("negDiPaaiskinimas").textContent) && td[0].querySelector("input").getAttribute("aria-describedby") === "negDiPaaiskinimas", "paaiškinimas po lentele");
     const inp = D.querySelector(`[data-offer="a1|${p1}"]`); inp.value = "25"; inp.dispatchEvent(new W.Event("input"));
     lygu([S().offers.a1[p1], S().offers.a1[p2].di, inp.closest("td").hasAttribute("data-di"), inp.hasAttribute("aria-describedby")], [{ unitPrice: 25 }, true, false, false], "pataisius ranka - nebe DI");
+    /* DI akto 50 str. 2 d. (2026-11-29): Excel faile - lapas su DI perskaitytomis reikšmėmis ir DI požymiai (docProps/custom.xml) */
+    const tikras = W.XLSX.writeFile; let wbG = null;
+    W.XLSX.writeFile = wb => { wbG = wb; };
+    try { W.exportXlsx(); } finally { W.XLSX.writeFile = tikras; }
+    const lap = wbG && wbG.Sheets["DI perskaitytos reikšmės"], eil = lap ? W.XLSX.utils.sheet_to_json(lap, { header: 1 }) : [];
+    tiesa(lap && /naudojant DI \(Claude\)/.test(eil[0][0]), "Excel - DI lapas su pastaba");
+    lygu(eil.slice(3).map(r => [r[1], r[3]]), [["Mova", 280]], "DI lape - tik nepataisyta DI reikšmė");
+    tiesa(wbG.Custprops && /Parengta naudojant DI|perskaityta/.test(wbG.Custprops.DI_turinys) && wbG.Custprops.DI_reiksmiu === "1" && /AI-generated/.test(wbG.Props.Keywords), "Excel DI požymiai: " + JSON.stringify(wbG.Custprops));
+    /* tikras failas: SheetJS įrašo požymius į docProps/custom.xml */
+    const bin = W.XLSX.write(wbG, { type: "array", bookType: "xlsx" }), zip = await W.JSZip.loadAsync(bin), cx = zip.file("docProps/custom.xml") ? await zip.file("docProps/custom.xml").async("string") : "";
+    tiesa(/name="DI_turinys"/.test(cx) && /name="DI_reiksmiu"/.test(cx), "docProps/custom.xml: " + cx.slice(0, 300));
+    S().offers.a1[p2] = { unitPrice: 280 };
+    W.XLSX.writeFile = wb => { wbG = wb; };
+    try { W.exportXlsx(); } finally { W.XLSX.writeFile = tikras; }
+    tiesa(!wbG.Sheets["DI perskaitytos reikšmės"] && !(wbG.Custprops && wbG.Custprops.DI_turinys), "be DI reikšmių - nei lapo, nei požymių");
   });
 
   await testas("Tiekėjo kortelėje įkeltas skenuotas PDF - peržiūra su tuo tiekėju (ne klaida pranešimu); DI radus kitą tiekėją - pasakoma; PDF su lentele - kaip iki šiol iškart; vien bendros sumos PDF - peržiūra, priimta suma be DI žymės", async () => {

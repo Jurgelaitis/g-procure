@@ -87,6 +87,15 @@
       }).join("") + "</Properties>";
   }
 
+  /* SheetJS darbaknygė (2026-11-29): tie patys požymiai docProps/custom.xml (wb.Custprops) ir dokumento aprašas (wb.Props) - kaip Word failuose.
+     Kviečiama prieš XLSX.writeFile, tik kai faile yra DI parengto turinio. */
+  function xlsx(wb, o) {
+    if (!wb) return wb;
+    var c = wb.Custprops || (wb.Custprops = {}), d = docx(o), P = wb.Props || (wb.Props = {});
+    savybes(o).forEach(function (p) { c[p.name] = p.value; });
+    P.Comments = d.description; P.Keywords = d.keywords;
+    return wb;
+  }
   /* Word HTML (.doc) failams: Word dokumento ir savi požymiai <xml> bloke (o: - Office vardų erdvė, dt: - tipai);
      <html> žymėje turi būti xmlns:o="urn:schemas-microsoft-com:office:office". Ir HTML meta - naršyklei ir paieškai. */
   function metaHtml(o) {
@@ -146,6 +155,6 @@
 
   window.GP_DI = {
     POZYMIS: POZYMIS, ZYME: ZYME, PORASTE: PORASTE,
-    savybes: savybes, docx: docx, customXml: customXml, wordHtml: wordHtml, metaHtml: metaHtml, poraste: poraste, zyme: zyme, pazymek: pazymek
+    savybes: savybes, docx: docx, xlsx: xlsx, customXml: customXml, wordHtml: wordHtml, metaHtml: metaHtml, poraste: poraste, zyme: zyme, pazymek: pazymek
   };
 })();
