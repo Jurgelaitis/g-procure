@@ -38,13 +38,19 @@
     if (tk === "tiekejas") return /(^| )paslaug/.test(t) ? "PASLAUGOS" : /(^| )(prek|iranga|irangos|transformator|kabel)/.test(t) ? "PREKES" : "";
     return "";
   }
+  /* Taikomas įstatymas: šioje naršyklėje įrašytos Sutarties arba pagal susitarime nurodytą pirkimo vykdytojo kodą (UAB „EPSO-G“ - VPĮ); nežinant - nustato patikra */
+  function rezimas() {
+    if (T.irasyta && T.irasyta.sutartis) return G.rezimas(T.irasyta);
+    var O = global.GP_ORG, k = T.a && T.a.pirkejoKodas, o = O && k ? O.ORGANIZACIJOS.filter(function (x) { return x.jarKodas === k; })[0] : null;
+    return o ? (o.rezimasTiketinas === "VPI" ? "VPI" : "PI") : null;
+  }
   function kontekstas() {
     var I = T.forma && G.IND[T.forma];
     /* Kaina iki pakeitimo - tik kai Sutartis įrašyta šioje naršyklėje ir šis susitarimas dar neįrašytas į jos pakeitimų sąrašą */
     var S0 = T.irasyta, nr = T.a && T.a.susitarimoNr, kainaIki = null;
     if (S0 && S0.sutartis && !(S0.ankstesni || []).some(function (x) { return nr != null && String(x.nr) === String(nr); })) { var dab = G.dabartine(S0); kainaIki = dab != null ? dab : null; }
     return { forma: T.forma || null, tarifas: G.pvmTarifas ? G.pvmTarifas() : null, kTikslumas: I ? I.kTikslumas : null, riba: I ? I.slenkstis : null, formule: I ? I.formule : null,
-      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs };
+      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs, rezimas: rezimas() };
   }
   function vertink() {
     T.a = P.analizuok(T.docs);
@@ -120,7 +126,7 @@
   function vaizdoHtml() {
     return '<div class="ps-atgal"><button type="button" class="ps-btn ps-btn--tylus" data-veiksmas="psTkAtgal">&larr; Visos sutartys</button></div>' +
       '<section class="ps-tk" aria-labelledby="psTkH"><p class="ps-hero-z">Prieš pasirašant</p><h2 id="psTkH" tabindex="-1">Parengto susitarimo patikra</h2>' +
-      '<p class="ps-hero-p">Įkelkite susitarimą dėl Sutarties pakeitimo (Word arba PDF) ir jo priedus. Patikrinama: sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraštį, pakeitimo pagrindas pagal Pirkimų įstatymą, ankstesni pakeitimai, priedų sąrašas ir neužpildytos vietos.</p>' +
+      '<p class="ps-hero-p">Įkelkite susitarimą dėl Sutarties pakeitimo (Word arba PDF) ir jo priedus. Patikrinama: sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraštį, pakeitimo pagrindas pagal Pirkimų įstatymą (UAB „EPSO-G“ - pagal Viešųjų pirkimų įstatymą), ankstesni pakeitimai, priedų sąrašas ir neužpildytos vietos.</p>' +
       '<div class="ps-tk-ikel" id="psTkIkel" data-veiksmas-dragover="psTkTempia" data-veiksmas-dragleave="psTkPalieka" data-veiksmas-drop="psTkMeta">' +
       '<button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psTkPasirink">Pasirinkti failus</button><span class="ps-tk-ikel-t">arba nutempkite juos čia</span>' +
       '<input type="file" id="psTkFailai" multiple hidden accept="' + PRIIMAMI + '" data-veiksmas-change="psTkFailai">' +

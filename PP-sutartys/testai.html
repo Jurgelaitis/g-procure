@@ -908,7 +908,8 @@ async function testaiSavininkas1128(){
     tiesa(/priskirti kelioms to paties pirkimo sutartims/.test(q("#psTurinys").textContent) && q('[data-veiksmas="psPridekViesa"][data-nr="PK-1"]'), "kelių sutarčių pakeitimas - pasiūlymas pridėti");
     spausk('[data-veiksmas="psPridekViesa"][data-nr="PK-1"]');
     lygu([ui().S.ankstesni.map(a => a.regNr), ui().S.sutartis.galiojaIki, !!q('[data-veiksmas="psPridekViesa"]')], [["PK-1", "PK-2"], "2027-01-10", false]);
-    spausk('[data-veiksmas="psVerte"][data-kaip="kaip"]');
+    lygu([ui().S.sutartis.pradineVerte, ui().S.sutartis.verS], [100, "be-negali"], "100 Eur negali būti suma su PVM - įrašyta kaip be PVM");
+    spausk('[data-veiksmas="psPatvirtink"][data-k="kaina"]');
     const m = q('[data-veiksmas="psPokytis"][data-i="0"]');
     tiesa(m && /Įrašyti kainos pokytį: \+20,00 Eur be PVM/.test(m.textContent), "siūlomas pokytis: " + (m && m.textContent));
     spausk(m);
@@ -1546,17 +1547,19 @@ async function testaiPaieska1128(){
       G.pavadinimasKilmininku("Projektavimo paslaugos"), G.pavadinimasKilmininku("Remonto darbai"), G.pavadinimasKilmininku("Transformatorių alyva"), G.pavadinimasKilmininku("")],
       ["330/110/10 kV Neries TP rekonstravimo pirkimo sutarties", "Statybos rangos sutarties", "110 kV linijos paslaugų sutarties", "Projektavimo paslaugų pirkimo sutarties", "Remonto darbų pirkimo sutarties", "", ""]);
   });
-  await testas("Pasirinkta sutartis užpildo įrašą: numeris, datos, kita Šalis, objektas, pakeitimai su paskelbta verte; kaina ir forma neįrašomos", () => {
+  await testas("Pasirinkta sutartis užpildo įrašą: numeris, datos, kita Šalis, objektas, pakeitimai su paskelbta verte; kaina - iš viešos vertės su žyma, forma neįrašoma (ne LITGRID AB ir sena sutartis)", () => {
     const a = G.viesasSarasas(VS_SAR), S = G.naujaSutartis("testas-2", new Date("2026-11-28T10:00:00Z"));
     const r = G.isSaraso(S, a[0], { dabar: DABAR }), s = S.sutartis;
     lygu([r.ok, r.pakeitimu, r.keliosSutartys], [true, 2, false]);
     lygu([s.nr, s.data, s.galiojaIki, s.pirkimoNr, s.tiekejoPav, s.tiekejoKodas, s.objektas, s.bvpz, s.pavadinimasKilm, s.pavS, s.viesaVerte, s.pradineVerte, s.dabartineVerte, s.forma, s.gauta],
-      ["21VP-SUT-156", "2021-09-10", "2027-06-30", "526678", "„Žilinskis ir Co“, UAB", "304317232", "darbai", "45222000", "330/110/10 kV Neries TP rekonstravimo pirkimo sutarties", "cvpis", 22042570, null, null, "", DABAR]);
+      ["21VP-SUT-156", "2021-09-10", "2027-06-30", "526678", "„Žilinskis ir Co“, UAB", "304317232", "darbai", "45222000", "330/110/10 kV Neries TP rekonstravimo pirkimo sutarties", "cvpis", 22042570, 18217000, null, "", DABAR]);
+    lygu(s.verS, "su-tiketina", "kaina įrašyta iš viešos vertės atėmus PVM (apvali suma), pažymėta patikrinti");
+    lygu(G.pasiulytos(S).map(x => x.k), ["s.pavadinimasKilm", "s.pradineVerte"], "pasiūlytos reikšmės patikrinti");
     lygu(S.ankstesni.map(x => [x.nr, x.data, x.regNr, x.saltinis, x.viesaVerte, x.pokytis]), [["1", "2022-10-05", "22VP-SUTP-112", "cvpis", 22042570, null], ["2", "2022-12-02", "22VP-SUTP-131", "cvpis", 26549201.69, null]]);
     lygu(S.rengiamas.nr, "3");
-    lygu(G.trukstaSutarciai(S).map(x => x.k), ["s.forma", "s.pradineVerte"], "lieka tik tai, ko vieši duomenys nepasako");
+    lygu(G.trukstaSutarciai(S).map(x => x.k), ["s.forma"], "lieka tik tai, ko vieši duomenys nepasako");
     const P2 = G.sutartiesForma(JSON.parse(JSON.stringify(S)));
-    lygu([P2.sutartis.bvpz, P2.sutartis.pavS, P2.ankstesni[1].viesaVerte], ["45222000", "cvpis", 26549201.69], "nauji laukai išlieka išsaugojus");
+    lygu([P2.sutartis.bvpz, P2.sutartis.pavS, P2.ankstesni[1].viesaVerte, P2.sutartis.verS], ["45222000", "cvpis", 26549201.69, "su-tiketina"], "nauji laukai išlieka išsaugojus");
     lygu(["viesaVerte" in G.sutartiesForma({ id: "abcd", ankstesni: [{ nr: "1" }] }).ankstesni[0], G.sutartiesForma({ id: "abcd", sutartis: { bvpz: "<b>", pavS: "x" } }).sutartis.bvpz], [false, ""], "ranka įrašytas pakeitimas be viešos vertės; netinkamas BVPŽ atmetamas");
     const S3 = G.naujaSutartis("testas-3"); S3.sutartis.pavadinimasKilm = "Mano įrašytas pavadinimas"; S3.sutartis.objektas = "paslaugos";
     G.isSaraso(S3, a[0], { dabar: DABAR });
@@ -1634,7 +1637,9 @@ async function testaiPaieska1128(){
     const s = ui().S.sutartis;
     lygu([ui().zingsnis, s.nr, s.tiekejoPav, s.vykdytojas, s.pirkejoPav, s.objektas, ui().S.ankstesni.length, ui().visos.length], [1, "21VP-SUT-156", "„Žilinskis ir Co“, UAB", "litgrid", "LITGRID AB", "darbai", 2, 1]);
     tiesa(/užpildyti iš viešų CVP IS duomenų/.test(q("#psTurinys .ps-pastaba--ok").textContent) && /paskelbtų pakeitimų: 2/.test(q("#psTurinys .ps-pastaba--ok").textContent), "santrauka, kas užpildyta");
-    lygu([...D.querySelectorAll(".ps-truksta-m")].map(b => b.textContent), ["sutarties forma", "pradinė kaina be PVM"], "liko įrašyti tik tai, ko nėra viešuose duomenyse");
+    const liko = () => [...D.querySelectorAll(".ps-truksta:not(.ps-truksta--siul) .ps-truksta-m")].map(b => b.textContent), siul = () => [...D.querySelectorAll(".ps-truksta--siul .ps-truksta-m")].map(b => b.textContent);
+    lygu(liko(), ["sutarties forma"], "liko įrašyti tik tai, ko nėra viešuose duomenyse (sena sutartis - forma nesiūloma automatiškai)");
+    lygu(siul(), ["pavadinimas kilmininku", "pradinė kaina be PVM"], "pasiūlytos reikšmės - patikrinti");
     tiesa(/Papildyta iš CVP IS duomenų/.test(q("#psKortele").textContent) && /Nr\. 3/.test(q(".ps-eiga").textContent), "kortelė ir rengiamo susitarimo numeris");
     lygu([q('[data-dalis="kiti"]').open, q('[data-dalis="salys"]').open], [false, false], "užpildytos dalys suskleistos");
     tiesa(/galioja iki 2027-06-30 · darbai/.test(q('[data-dalis="kiti"] summary').textContent) && /LITGRID AB ir „Žilinskis ir Co“, UAB/.test(q('[data-dalis="salys"] summary').textContent), "suskleistos dalies santrauka");
@@ -1644,13 +1649,17 @@ async function testaiPaieska1128(){
     lygu(ui().S.sutartis.forma, "", "pasiūlymas pats neįrašomas");
     spausk('[data-veiksmas="psForma"]');
     lygu([ui().S.sutartis.forma, D.activeElement && D.activeElement.getAttribute("data-kelias"), !!q('[data-veiksmas="psForma"]')], ["SR", "s.forma", false]);
-    lygu(D.querySelectorAll('[data-veiksmas="psVerte"]').length, 2, "du kainos pasiūlymai");
-    tiesa(/be PVM - 18 217 000,00 Eur/.test(q('[data-veiksmas="psVerte"][data-kaip="bepvm"]').textContent), "kaina be PVM pagal tarifą iš bendro failo: " + q('[data-veiksmas="psVerte"][data-kaip="bepvm"]').textContent);
-    tiesa(/Tikėtina, kad ji su PVM/.test(q('[data-veiksmas="psVerte"]').parentNode.textContent), "užuomina, kai atėmus PVM gaunama apvali suma");
+    lygu([ui().S.sutartis.pradineVerte, ui().S.sutartis.verS], [18217000, "su-tiketina"], "kaina įrašyta iš viešos vertės (pagal tarifą iš bendro failo) su žyma");
+    const kp = q('[data-veiksmas="psPatvirtink"][data-k="kaina"]');
+    tiesa(kp && /Įrašyta iš CVP IS sutarties vertės 22 042 570,00 Eur: laikoma, kad ji su PVM \(atėmus 21 % PVM gaunama apvali suma\)/.test(kp.parentNode.textContent) && /Siūloma \(nepatvirtinta\)/.test(kp.parentNode.textContent), "pasakyta, iš ko ir kaip įrašyta: " + (kp && kp.parentNode.textContent));
+    lygu(D.querySelectorAll('[data-veiksmas="psVerte"]').length, 1, "vienas perjungimas į kitą prielaidą");
+    tiesa(/Ne - 22 042 570,00 Eur yra kaina be PVM/.test(q('[data-veiksmas="psVerte"]').textContent), q('[data-veiksmas="psVerte"]').textContent);
     lygu([22042570, 18217000, 603604.87, 121, 1000, 0, null].map(G.tiketinaSuPvm), [true, false, true, true, false, false, false], "tikėtina su PVM - tik kai atėmus PVM gaunama sveika ir apvalesnė suma");
-    lygu(ui().S.sutartis.pradineVerte, null, "kaina pati neįrašoma");
-    spausk('[data-veiksmas="psVerte"][data-kaip="bepvm"]');
-    lygu([ui().S.sutartis.pradineVerte, D.activeElement && D.activeElement.getAttribute("data-kelias"), !!q('[data-veiksmas="psVerte"]'), /Pagrindiniai sutarties duomenys įrašyti/.test(q(".ps-truksta--ok").textContent)], [18217000, "s.pradineVerte", false, true]);
+    spausk(kp);
+    lygu([ui().S.sutartis.pradineVerte, ui().S.sutartis.verS, D.activeElement && D.activeElement.getAttribute("data-kelias"), !!q('[data-veiksmas="psVerte"]')], [18217000, "", "s.pradineVerte", false], "patvirtinus - žyma nuimama, fokusas lauke");
+    lygu(siul(), ["pavadinimas kilmininku"]);
+    spausk('[data-veiksmas="psPatvirtinkVisas"]');
+    lygu([siul(), ui().S.sutartis.pavS, D.activeElement && D.activeElement.id, /Pagrindiniai sutarties duomenys įrašyti/.test(q(".ps-truksta--ok").textContent)], [[], "", "psZ1a", true], "„Viskas teisinga“ - visos patvirtintos");
     tiesa(/CVP IS paskelbta vertė po šio pakeitimo - 26 549 201,69 Eur \(pokytis \+4 506 631,69 Eur\)/.test(q("#psTurinys").textContent) && /22 042 570,00 Eur \(nepasikeitė\)/.test(q("#psTurinys").textContent), "pakeitimų paskelbtos vertės - užuomina prie kainos pokyčio");
     const d = q('[data-dalis="kiti"]'); d.open = true; d.dispatchEvent(new W.Event("toggle"));
     rasyk("s.objektas", "paslaugos");
@@ -2080,6 +2089,133 @@ function vkiSutartis(forma, keisk){
 function vkiDocs(tekstas, kiti){
   return [{ name: "Susitarimas.docx", parseStatus: "parsed", blocks: tekstas.split("\n").map((x, i) => ({ text: x, loc: { paragraph: i + 1 } })) }].concat(kiti || []);
 }
+/* 2026-11-29 (naudotojo užduotis): UAB „EPSO-G“ - ketvirta organizacija (perkančioji organizacija - Viešųjų pirkimų įstatymas, VPĮ 89 str.,
+   perskaityta e-tar 2026-11-29), pasirinkus sutartį - pavadinimas kilmininku visada užpildytas, pradinė kaina - iš viešos vertės su žyma. */
+async function testaiEpso1129(){
+  grupe("UAB „EPSO-G“ (VPĮ) ir automatinis pildymas (2026-11-29)");
+  const DABAR = "2026-11-29";
+  const epso = keisk => sutartis("PASLAUGOS", S => { Object.assign(S.sutartis, { vykdytojas: "epso-g", pirkejoPav: "UAB „EPSO-G“", objektas: "paslaugos" }); if (keisk) keisk(S); });
+  await testas("EPSO-G - Viešųjų pirkimų įstatymas: nuorodos, sąvokos, ribos ir susitarimo tekstas; LITGRID AB - Pirkimų įstatymas", () => {
+    const S = epso();
+    lygu([G.rezimas(S), G.rezimasPagalVykdytoja(S.sutartis)], ["VPI", "VPI"]);
+    const b = G.naujasBlokas("asm", S); b.esm = { pobudis: "ne", salyga: "ne", pusiausvyra: "ne", apimtis: "ne", tiekejas: "ne" }; S.rengiamas.blokai.push(b);
+    G.patikros(S);
+    lygu([G.cit("keitimas_neesminis"), G.cit("keitimas_mazos_vertes"), G.cit("skelbimas_apie_keitima"), G.cit("sutarties_viesinimas"), G.cit("subtiekejo_pasalinimo_patikra"), G.cit("keitimas_salies_subtiekejai"), G.santrumpa()],
+      ["VPĮ 89 str. 1 d. 5 p.", "VPĮ 89 str. 2 d.", "VPĮ 33 str. 4 d.", "VPĮ 86 str. 9 d.", "VPĮ 88 str. 5 d.", "VPĮ 89 str. 1 d. 4 p. c papunktis", "VPĮ"]);
+    lygu(G.ilgas("keitimas_mazos_vertes"), "Lietuvos Respublikos viešųjų pirkimų įstatymo 89 straipsnio 2 dalimi");
+    const tx = tekstas(G.susitarimas(S));
+    tiesa(/viešųjų pirkimų įstatymo 89 straipsnio 1 dalies 5 punktu/i.test(tx) && !/97 straipsn|vandentvarkos|perkantysis subjektas|perkančiojo subjekto/i.test(tx), "susitarimas pagal VPĮ: " + tx.slice(0, 900));
+    tiesa(/perkančiosios organizacijos prisiimti tiekėjo įsipareigojimai dėl subtiekėjų/.test(G.ESM[4][1]), G.ESM[4][1]);
+    tiesa(/perkančioji organizacija pati prisiima/.test(G.ESM_PAAISK.tiekejas) && /kvalifikacijos reikalavimus/.test(G.ESM_PAAISK.tiekejas), G.ESM_PAAISK.tiekejas);
+    tiesa(G.pagrindas("keitimas_nenumatytos").sakinys.includes("protinga ir apdairi perkančioji organizacija") && G.pagrindas("perziuros_salygos").sakinys.includes("atlyginimų darbuotojams peržiūrą"), "VPĮ 89 str. sakiniai");
+    lygu([G.ribos(S).intl, G.ribos(S).rezimas, G.ribos(S).proc], [216000, "VPI", 10], "VPĮ tarptautinio pirkimo riba (EPSO-G - ne centrinės valdžios institucija)");
+    const tp = G.naujasBlokas("pap", S); tp.pagrindas = "keitimas_nenumatytos";
+    tiesa(G.blokoPatikros(tp, S, 1).some(x => /protinga ir apdairi perkančioji organizacija negalėjo numatyti rengdama pirkimą/.test(x.tekstas)), "patikros tekstas - VPĮ sąvoka");
+    const L = sutartis("PASLAUGOS", X => { X.sutartis.vykdytojas = "litgrid"; });
+    G.patikros(L);
+    lygu([G.rezimas(L), G.cit("keitimas_neesminis"), G.ribos(L).intl, G.santrumpa()], ["PI", "PĮ 97 str. 1 d. 5 p.", 432000, "PĮ"]);
+    tiesa(/perkančiojo subjekto prisiimti tiekėjo įsipareigojimai subtiekėjams/.test(G.ESM[4][1]) && G.pagrindas("keitimas_nenumatytos").sakinys.includes("perkantysis subjektas"), "LITGRID AB - PĮ sąvokos");
+    L.sutartis.istatymas = "VPI";
+    lygu([G.rezimas(L), G.sutartiesForma(JSON.parse(JSON.stringify(L))).sutartis.istatymas], ["VPI", "VPI"], "žmogaus pasirinktas įstatymas (pvz. centralizuotas pirkimas pagal VPĮ) - pirmesnis ir išsaugomas");
+    lygu(G.rezimas(sutartis("PASLAUGOS", X => { X.sutartis.vykdytojas = ""; })), "PI", "kita įmonė be pasirinkimo - PĮ");
+    const f = G.sutartiesForma({ id: "abcd", sutartis: { istatymas: "X", verS: "y", formaS: "z", pavS: "w" } }).sutartis;
+    lygu([f.istatymas, f.verS, f.formaS, f.pavS], ["", "", "", ""], "netinkamos reikšmės atmetamos");
+    G.patikros(L); G.patikros(sutartis("PASLAUGOS"));
+  });
+  await testas("Registras: kiekvienai įrankio naudojamai teisės nuorodai yra VPĮ atitikmuo, o jo aprašas be PĮ sąvokų", async () => {
+    const src = (await Promise.all(["pakeitimai.js", "patikra.js", "pakeitimai-ui.js"].map(f => fetch(f, { cache: "no-store" }).then(r => r.text())))).join("\n");
+    const raktai = new Set([...src.matchAll(/cit\("([a-z_0-9]+)"/g)].map(m => m[1]).concat(Object.keys(G.PAGRINDAI)));
+    tiesa(raktai.size >= 18, "nuorodų: " + raktai.size);
+    for (const k of raktai) {
+      let c = ""; try { c = T.cit(k, "VPI"); } catch (e) { c = String(e.message); }
+      tiesa(/^VPĮ \d+ str\./.test(c), k + ": nėra VPĮ atitikmens - " + c);
+      tiesa(!/perkant\w* subjekt|perkanči\w* subjekt/.test(T.apie(k, "VPI")), k + ": VPĮ aprašas su PĮ sąvoka - " + T.apie(k, "VPI"));
+    }
+    lygu(Object.keys(G.PAGRINDAI_VPI).every(k => G.PAGRINDAI[k]), true, "VPĮ sakiniai - tiems patiems pagrindams");
+  });
+  await testas("Pradinė kaina iš viešos vertės: su PVM ar be jo pagal sumą, žyma ir patikrinimas", () => {
+    lygu(G.kainaIsViesos(18150), { verte: 15000, kaip: "su-tiketina" }, "atėmus PVM - apvali suma");
+    lygu(G.kainaIsViesos(14899.94), { verte: 12314, kaip: "su-tiketina" });
+    lygu(G.kainaIsViesos(15000), { verte: 15000, kaip: "be-negali" }, "15 000 Eur negali būti su 21 % PVM (atėmus nesigauna centai)");
+    lygu(G.kainaIsViesos(100000), { verte: 100000, kaip: "be-apvali" }, "apvali suma, o atėmus PVM - ne");
+    lygu(G.kainaIsViesos(1234.56), { verte: 1020.3, kaip: "su" }, "su centais - laikoma su PVM");
+    lygu([G.kainaIsViesos(null), G.kainaIsViesos(0), G.kainaIsViesos(-5)], [null, null, null]);
+    const S = G.naujaSutartis("t-kaina-1"); S.sutartis.vykdytojas = "epso-g";
+    G.isSaraso(S, { nr: "2026-SUT-062", sudaryta: "2026-08-17", pav: "(2026-PS-029) Konferencinių salių nuomos pirkimo sutartis", verte: 18150, bvpz: "70220000", pakeitimai: [] }, { dabar: DABAR });
+    lygu([S.sutartis.pradineVerte, S.sutartis.verS, S.sutartis.pavadinimasKilm, S.sutartis.pavS, S.sutartis.forma], [15000, "su-tiketina", "Konferencinių salių nuomos pirkimo sutarties", "cvpis", ""], "EPSO-G: kaina ir pavadinimas, forma automatiškai neparenkama (formos - LITGRID AB)");
+    lygu(G.pasiulytos(S).map(x => x.k), ["s.pavadinimasKilm", "s.pradineVerte"]);
+    G.patvirtinkPasiulytas(S);
+    lygu([G.pasiulytos(S).length, S.sutartis.pradineVerte], [0, 15000], "patvirtinus - žymos nuimamos, reikšmės lieka");
+    const R = G.naujaSutartis("t-kaina-2"); R.sutartis.pradineVerte = 900;
+    G.isSaraso(R, { nr: "X-2", sudaryta: "2025-01-01", pav: "Kito darbo pirkimas", verte: 1210, pakeitimai: [] }, { dabar: DABAR });
+    lygu([R.sutartis.pradineVerte, R.sutartis.verS], [900, ""], "įrašyta kaina neperrašoma");
+    const L = G.naujaSutartis("t-kaina-3"); L.sutartis.vykdytojas = "litgrid";
+    G.isSaraso(L, { nr: "26VP-SUT-1", sudaryta: "2026-03-01", pav: "110 kV Kaunas-Jonava I kapitalinio remonto rangos darbų pirkimas", verte: 301290, bvpz: "45231400", pakeitimai: [] }, { dabar: DABAR });
+    lygu([L.sutartis.forma, L.sutartis.formaS, L.sutartis.pradineVerte], ["SR", "siuloma", 249000], "LITGRID AB: forma pasiūloma pagal pavadinimą ir objektą");
+    const O = G.naujaSutartis("t-kaina-4"); O.sutartis.vykdytojas = "litgrid";
+    G.isSaraso(O, { nr: "21VP-SUT-1", sudaryta: "2021-03-01", pav: "Pastotės rekonstravimo darbų pirkimas", verte: 301290, bvpz: "45231400", pakeitimai: [] }, { dabar: DABAR });
+    lygu(O.sutartis.forma, "", "sena (iki 2024 m.) sutartis - forma automatiškai neparenkama");
+  });
+  await testas("Pavadinimas kilmininku visada užpildomas: kodai pradžioje, dvikalbis, daiktavardžiai, kabutės", () => {
+    const a = pav => { const S = G.naujaSutartis("t-k-" + Math.random().toString(36).slice(2, 8)); G.isSaraso(S, { nr: "X-1", sudaryta: "2025-01-01", pav, verte: 1210, pakeitimai: [] }, { dabar: DABAR }); return [S.sutartis.pavadinimasKilm, S.sutartis.pavS]; };
+    lygu(a("(2026-PS-029) Konferencinių salių nuomos pirkimo sutartis"), ["Konferencinių salių nuomos pirkimo sutarties", "cvpis"]);
+    lygu(a("(VPP-428) (2025-PS-050) Kompiuterinių darbo vietų nuomos paslaugos"), ["Kompiuterinių darbo vietų nuomos paslaugų pirkimo sutarties", "cvpis"], "„nuomos“ - daiktavardis, ne dalyvis");
+    lygu(a("Reklamos paslaugos"), ["Reklamos paslaugų pirkimo sutarties", "cvpis"]);
+    lygu(a("Sutartis (2023-PS-019) Teisinės paslaugos"), ["Teisinių paslaugų pirkimo sutarties", "cvpis"]);
+    lygu(a("(VPP-838)Mokymų administravimo paslaugos"), ["Mokymų administravimo paslaugų pirkimo sutarties", "cvpis"]);
+    lygu(a("Viešosios debesijos platformos resursų nuomos pirkimas / Procurement of Public cloud platform resources"), ["Viešosios debesijos platformos resursų nuomos pirkimo sutarties", "cvpis"], "dvikalbis - lietuviška dalis");
+    lygu(a("Litgrid AB Šiaurės regionui skirtas geriamasis vanduo"), ["„Litgrid AB Šiaurės regionui skirtas geriamasis vanduo“ pirkimo sutarties", "kabutes"], "linksnio nenustačius - kabutėse");
+    lygu(a("Sutartis dėl \"Pastatų\" stiprinimas"), ["„„Pastatų“ stiprinimas“ pirkimo sutarties", "kabutes"], "tiesios kabutės - lietuviškos");
+    lygu(a("Teisinės, susijusios su pirkimais, paslaugos"), ["„Teisinės, susijusios su pirkimais, paslaugos“ pirkimo sutarties", "kabutes"]);
+    tiesa(/^„.+“ pirkimo sutarties$/.test(a("Relinės apsaugos komplektai (3 Pirkimo objekto dalis)")[0]), "kiti - kabutėse");
+    lygu(a(""), ["", ""], "be pavadinimo - neužpildoma");
+  });
+  await testas("Sąsaja: EPSO-G sąraše, sąrašas pagal jos kodą, VPĮ kortelėje ir pakeitimų rūšyse, „Taikomas įstatymas“, pasiūlytų reikšmių patvirtinimas", async () => {
+    await modulis();
+    const U = W.GP_PAKEITIMAI_UI, z = [];
+    const sar = [{ nr: "2026-SUT-062", sudaryta: "2026-08-17", galioja: "2027-08-17", pav: "(2026-PS-029) Konferencinių salių nuomos pirkimo sutartis", verte: 18150, bvpz: "70220000", tiekejas: { pav: "UAB Salės", kodas: "300000011" }, pakeitimai: [] }];
+    U.naudokFetch(sarFetch(z, { sar }));
+    const org = q("#psOrg");
+    tiesa([...org.options].some(o => o.value === "epso-g" && /EPSO-G/.test(o.textContent)), "pirkimo vykdytojų sąraše - UAB EPSO-G");
+    org.value = "epso-g"; org.dispatchEvent(new W.Event("change", { bubbles: true }));
+    q("#psQ").value = "salių"; await U.ieskokDabar();
+    lygu(z.filter(x => /\/sarasas\//.test(x.u)).map(x => x.u), ["https://api.g-procure.com/api/sutartys/sarasas/" + W.GP_ORG.pagalId("epso-g").jarKodas], "sąrašas - pagal EPSO-G kodą");
+    spausk(".ps-rz");
+    const s = ui().S.sutartis;
+    lygu([s.vykdytojas, s.pirkejoPav, s.pradineVerte, s.verS, s.forma], ["epso-g", "UAB „EPSO-G“", 15000, "su-tiketina", ""]);
+    tiesa(/VPĮ/.test(q("#psKortele .ps-k-z").textContent) && /viešųjų pirkimų įstatymas/i.test(q("#psKortele .ps-k-z .ps-zyme").getAttribute("title")), "kortelėje - VPĮ");
+    tiesa(/parengtos pagal LITGRID AB sutarčių formas/.test(q("#psTurinys").textContent), "EPSO-G - pastaba apie formas");
+    const ist = q('[data-kelias="s.istatymas"]');
+    tiesa(ist && /pagal pirkimo vykdytoją - Viešųjų pirkimų įstatymas \(VPĮ\)/.test(ist.options[ist.selectedIndex].textContent), "„Taikomas įstatymas“ - pagal vykdytoją");
+    lygu([...D.querySelectorAll(".ps-truksta--siul .ps-truksta-m")].map(b => b.textContent), ["pavadinimas kilmininku", "pradinė kaina be PVM"]);
+    spausk('[data-veiksmas="psPatvirtink"][data-k="pavadinimas"]');
+    lygu([ui().S.sutartis.pavS, D.activeElement && D.activeElement.getAttribute("data-kelias")], ["", "s.pavadinimasKilm"], "pavadinimas patvirtintas, fokusas lauke");
+    rasyk("s.pradineVerte", "15 500");
+    lygu([ui().S.sutartis.pradineVerte, ui().S.sutartis.verS], [15500, ""], "pakeitus ranka - žyma nuimama");
+    rasyk("s.forma", "PASLAUGOS");
+    spausk("#psToliau");
+    tiesa(/VPĮ 89 str\./.test(q("#psTurinys .ps-tipai").textContent) && !/PĮ 97/.test(q("#psTurinys .ps-tipai").textContent), "pakeitimų rūšys - VPĮ 89 str.: " + q("#psTurinys .ps-tipai").textContent.slice(0, 200));
+    spausk("#psAtgal");
+    rasyk("s.istatymas", "PI");
+    spausk("#psToliau");
+    tiesa(/PĮ 97 str\./.test(q("#psTurinys .ps-tipai").textContent), "pasirinkus PĮ - PĮ 97 str.");
+  });
+  await testas("Parengto susitarimo patikra: VPĮ pirkimo vykdytojui - VPĮ 89 str., PĮ straipsnis - klaida; be vykdytojo - pagal nurodytą straipsnį", () => {
+    const vpi = "e) vadovaujantis Lietuvos Respublikos viešųjų pirkimų įstatymo 89 straipsnio 1 dalies 1 punktu, Sutartis gali būti keičiama;";
+    let r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: vpi }).docs, "PSR", { rezimas: "VPI" });
+    lygu(ptBus(r, "pagrindas"), "gerai", "VPĮ 89 str. 1 d. 1 p. - gerai: " + r.radiniai.filter(x => x.tema === "Pagrindas").map(x => x.tekstas).join(" / "));
+    tiesa(/Nurodyta: VPĮ 89 str\. 1 d\. 1 p\./.test(r.patikros.find(p => p.id === "pagrindas").tekstas), r.patikros.find(p => p.id === "pagrindas").tekstas);
+    r = ptRadiniai(sintDocs({ kDu: 1.183 }).docs, "PSR", { rezimas: "VPI" });
+    tiesa(ptYra(r, "klaida", /Nurodytas Pirkimų įstatymo straipsnis - perkančiajai organizacijai Sutarties keitimą reglamentuoja Viešųjų pirkimų įstatymas \(VPĮ 89 str\.\)/), "PĮ 97 str. VPĮ pirkimo vykdytojui: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: vpi }).docs, "PSR");
+    lygu(ptBus(r, "pagrindas"), "gerai", "be vykdytojo - VPĮ pagal nurodytą straipsnį");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: vpi }).docs, "PSR", { rezimas: "PI" });
+    tiesa(ptYra(r, "klaida", /Nurodytas Viešųjų pirkimų įstatymo straipsnis - perkančiajam subjektui/), "VPĮ straipsnis PĮ pirkimo vykdytojui - klaida");
+    r = ptRadiniai(sintDocs({ kDu: 1.183, pagrindas: "" }).docs, "PSR", { rezimas: "VPI" });
+    tiesa(ptYra(r, "klaida", /nenurodytas Sutarties keitimo pagrindas pagal Viešųjų pirkimų įstatymo 89 straipsnį/), "be pagrindo - VPĮ tekstas");
+    PT.tikrink(PT.analizuok(sintDocs({ kDu: 1.183 }).docs), ptKontekstas("PSR", null, { rezimas: "PI" }));
+  });
+}
 async function testaiVki1129(){
   grupe("Parengto susitarimo patikra: vartotojų kainų indeksas (2026-11-29)");
   await testas("Įrankio sugeneruotas prekių ir paslaugų susitarimas (Word per GP_DOK): k, indeksai, riba ir kaina - klaidų nėra", async () => {
@@ -2163,6 +2299,7 @@ async function testaiVki1129(){
     await testaiPatikraSasaja1129();
     await testaiSalis1129();
     await testaiVki1129();
+    await testaiEpso1129();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

@@ -111,7 +111,7 @@
   }
   function nustatyk(kelias, v) {
     var p = kelias.split(".");
-    if (p[0] === "s") { S.sutartis[p[1]] = v; if (p[1] === "pavadinimasKilm") S.sutartis.pavS = ""; }
+    if (p[0] === "s") { S.sutartis[p[1]] = v; if (p[1] === "pavadinimasKilm") S.sutartis.pavS = ""; if (p[1] === "pradineVerte") S.sutartis.verS = ""; if (p[1] === "forma") S.sutartis.formaS = ""; }
     else if (p[0] === "r") S.rengiamas[p[1]] = v;
     else if (p[0] === "a" && S.ankstesni[+p[1]]) S.ankstesni[+p[1]][p[2]] = v;
     else if (p[0] === "n" && S.sutartis.nariai && S.sutartis.nariai[+p[1]]) S.sutartis.nariai[+p[1]][p[2]] = v;
@@ -151,7 +151,7 @@
   /* ---------- pradžia: sutarties paieška, pradėtos sutartys ---------- */
   function pjOrganizacijos() {
     var O = global.GP_ORG;
-    return O ? O.ORGANIZACIJOS.filter(function (o) { return o.rezimasTiketinas === "PI" && /^\d{7,9}$/.test(o.jarKodas || ""); }) : [];
+    return O ? O.ORGANIZACIJOS.filter(function (o) { return (o.rezimasTiketinas === "PI" || o.rezimasTiketinas === "VPI") && /^\d{7,9}$/.test(o.jarKodas || ""); }) : [];
   }
   function orgIrasas(id) { var O = global.GP_ORG; return O ? O.pagalId(id) : null; }
   function paieskaYra() { var V = global.GP_VIESOS_SUTARTYS; return !!(V && V.sarasas && global.GP_BUSENA && pjOrganizacijos().length); }
@@ -325,7 +325,7 @@
     if (global.GP_SUSITARIMO_PATIKRA_UI) h += global.GP_SUSITARIMO_PATIKRA_UI.korteleHtml();
     h += '<section class="ps-kaip" id="psKaip" aria-labelledby="psKaipH"' + (P.sar[P.org] ? " hidden" : "") + '><h2 id="psKaipH" class="ps-sr">Kaip tai veikia</h2><ol class="ps-kaip-s">' +
       [[IKONOS.sutartis, "Raskite sutartį", "Pagal pavadinimo žodį, tiekėją ar numerį. Sutarties duomenys ir paskelbti pakeitimai užpildomi iš viešų CVP IS duomenų."],
-        [IKONOS.keisti, "Pasirinkite, ką keisti", "Kainos perskaičiavimas pagal indeksą, papildomi ar atsisakomi darbai, terminas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys. Įrankis patikrina Pirkimų įstatymo ribas."],
+        [IKONOS.keisti, "Pasirinkite, ką keisti", "Kainos perskaičiavimas pagal indeksą, papildomi ar atsisakomi darbai, terminas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys. Įrankis patikrina Pirkimų įstatymo (UAB „EPSO-G“ - Viešųjų pirkimų įstatymo) ribas."],
         [IKONOS.dokumentas, "Gaukite dokumentus", "Susitarimo projektas, skaičiavimas ir pagrindimas Word formatu - belieka suderinti ir pasirašyti."]].map(function (z, i) {
         return '<li class="ps-kaip-z"><span class="ps-kaip-i">' + z[0] + '</span><span class="ps-kaip-n">' + (i + 1) + ' žingsnis</span><h3 class="ps-kaip-p">' + z[1] + '</h3><p class="ps-kaip-t">' + z[2] + "</p></li>"; }).join("") + "</ol></section>";
     h += '<div class="ps-kita"><span class="ps-kita-t">' + (yra ? "Sutartis nepaskelbta arba norite pildyti patys?" : "Pradėkite nuo sutarties duomenų.") + '</span><div class="ps-mygt">' +
@@ -349,7 +349,8 @@
     var po = R.keiciasi ? (R.nevykdyta && !R.delta ? "neperskaičiuojama" : R.galutine != null ? esc(G.eur(R.galutine)) + " Eur" : "neapskaičiuota") : "nesikeičia";
     return '<div class="ps-k-virsus"><div><p class="ps-k-pav">' + esc(s.pavadinimasKilm ? s.pavadinimasKilm.replace(/sutarties$/i, "sutartis") : (s.viesaPav || "Nauja sutartis")) + "</p>" +
       '<p class="ps-k-sub">' + esc([s.nr ? "Nr. " + s.nr : "", s.tiekejoPav, s.galiojaIki ? "galioja iki " + s.galiojaIki : ""].filter(Boolean).join(" · ") || "Įrašykite sutarties duomenis 1 žingsnyje") + "</p></div>" +
-      (s.gauta ? '<span class="ps-zyme ps-zyme--ok">Papildyta iš CVP IS duomenų ' + esc(s.gauta) + "</span>" : "") + "</div>" +
+      '<div class="ps-k-z"><span class="ps-zyme" title="' + esc(G.istatymoPav()) + '">' + esc(G.santrumpa()) + "</span>" +
+      (s.gauta ? '<span class="ps-zyme ps-zyme--ok">Papildyta iš CVP IS duomenų ' + esc(s.gauta) + "</span>" : "") + "</div></div>" +
       '<div class="ps-pls">' + pl("Pradinė kaina be PVM", R.pradine != null ? esc(G.eur(R.pradine)) + " Eur" : "neįrašyta") + pl("Kaina iki šio pakeitimo", R.sena != null ? esc(G.eur(R.sena)) + " Eur" : "neįrašyta") +
       pl("Kaina po šio pakeitimo", po, R.keiciasi ? (R.nevykdyta && !R.delta ? "ps-pl--ne" : "ps-pl--nauja") : "") + pl("Pokytis nuo pradinės kainos", R.nuoPradines != null ? esc(G.proc(R.nuoPradines)) + " %" : "-") + "</div>" +
       '<div class="ps-eiga"><span class="ps-eiga-p">Pakeitimų eiga</span>' + (n ? S.ankstesni.map(function (a) { return '<span class="ps-zyme">' + esc("Nr. " + (a.nr || "?") + (a.data ? " · " + a.data : "") + (a.esme ? " · " + a.esme : "")) + "</span>"; }).join("") : '<span class="ps-eiga-n">ankstesnių pakeitimų sąraše nėra</span>') +
@@ -366,29 +367,44 @@
   function z1Html() {
     var s = S.sutartis, F = G.forma(s), O = global.GP_ORG, V = global.GP_VIESOS_SUTARTYS;
     var orgs = [["", "- kita įmonė -"]];
-    if (O) O.ORGANIZACIJOS.forEach(function (o) { if (o.rezimasTiketinas === "PI") orgs.push([o.id, o.pavadinimas]); });
+    if (O) O.ORGANIZACIJOS.forEach(function (o) { if (o.rezimasTiketinas === "PI" || o.rezimasTiketinas === "VPI") orgs.push([o.id, o.pavadinimas]); });
     var formos = [["", "- pasirinkite -"]].concat(Object.keys(G.FORMOS).map(function (k) { return [k, G.FORMOS[k].pav]; }));
-    var d = G.dabartine(S), h = "", tr = G.trukstaSutarciai(S), isViesu = !!s.gauta;
-    var OBJ_T = { darbai: "darbai", prekes: "prekės", paslaugos: "paslaugos" };
+    var d = G.dabartine(S), h = "", tr = G.trukstaSutarciai(S), pas = G.pasiulytos(S), isViesu = !!s.gauta;
+    var OBJ_T = { darbai: "darbai", prekes: "prekės", paslaugos: "paslaugos" }, rv = G.rezimasPagalVykdytoja(s);
     /* pasiūlymai prie laukų - reikšmę įrašo tik žmogaus paspaudimas */
     var sf = !s.forma ? G.siulomaForma(s.viesaPav || s.pavadinimasKilm, G.objektas(s) || G.objektasIsBvpz(s.bvpz), { verte: s.pradineVerte, viesaVerte: s.viesaVerte }) : "";
     var senaF = s.data && s.data < G.FORMU_NUO ? " Sutartis sudaryta " + esc(s.data) + " - anksčiau nei dabartinės LITGRID formos (G-Procure formos parengtos pagal 2024-2026 m. redakcijas): Sutarties punktai ir kainos peržiūros taisyklė gali skirtis - patikrinkite pagal savo Sutartį arba pasirinkite „" + esc(G.FORMOS.KITA.pav) + "“." : "";
-    var formosPo = sf ? '<p class="ps-greita">Pagal pavadinimą ir objektą siūloma: <b>' + esc(G.FORMOS[sf].pav) + '</b>. <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psForma" data-f="' + sf + '">Pasirinkti</button>' +
+    var neLitgrid = s.vykdytojas && s.vykdytojas !== "litgrid" ? " G-Procure sutarčių formos parengtos pagal LITGRID AB sutarčių formas - jei Sutartis kitos formos, pasirinkite „" + esc(G.FORMOS.KITA.pav) + "“." : "";
+    var formosPo = s.formaS === "siuloma" && s.forma ? '<p class="ps-greita ps-siul">Parinkta pagal pavadinimą ir objektą - <b>siūloma (nepatvirtinta)</b>. Patikrinkite pagal Sutarties antraštę. <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psPatvirtink" data-k="forma">Patvirtinti</button>' +
+        (s.forma === "SR" ? " Jei pagal Sutartį Rangovas ir projektuoja - pasirinkite „" + esc(G.FORMOS.PSR.pav) + "“: joje kainos perskaičiavimo ir kiti punktai kiti." : "") + "</p>"
+      : sf ? '<p class="ps-greita">Pagal pavadinimą ir objektą siūloma: <b>' + esc(G.FORMOS[sf].pav) + '</b>. <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psForma" data-f="' + sf + '">Pasirinkti</button>' +
       (sf === "SR" ? " Jei pagal Sutartį Rangovas ir projektuoja - pasirinkite „" + esc(G.FORMOS.PSR.pav) + "“: joje kainos perskaičiavimo ir kiti punktai kiti." : "") + senaF + "</p>"
       : s.objektas === "darbai" && !s.forma ? '<p class="ps-greita">Pagal pavadinimą formos atpažinti nepavyko - pasirinkite ją iš sąrašo (pagal Sutarties antraštę).' + senaF + "</p>"
       : s.forma && G.senaForma(s) ? '<p class="ps-greita">' + senaF.slice(1) + "</p>" : "";
+    if (neLitgrid && !s.forma) formosPo += '<p class="ps-uz">' + neLitgrid.slice(1) + "</p>";
     var tarifas = G.pvmTarifas(), bePvm = s.viesaVerte != null && tarifas != null ? G.r2(s.viesaVerte / (1 + tarifas)) : null;
     var suPvm = G.tiketinaSuPvm(s.viesaVerte);
-    var vertesPo = s.pradineVerte == null && s.viesaVerte != null ? '<p class="ps-greita">CVP IS paskelbta vertė - <b>' + esc(G.eur(s.viesaVerte)) + ' Eur</b>. ' +
+    var tProc = tarifas != null ? G.fiks(tarifas * 100, 0) : "",
+      KAIP = { "su-tiketina": "laikoma, kad ji su PVM (atėmus " + tProc + " % PVM gaunama apvali suma)", su: "laikoma, kad ji su PVM (viešuose duomenyse sutarčių vertės dažniausiai skelbiamos su PVM)",
+        "be-negali": "laikoma, kad ji be PVM (atėmus PVM nesigauna suma centais, todėl su PVM ji būti negali)", "be-apvali": "laikoma, kad ji be PVM (apvali suma, o atėmus PVM - ne)" };
+    var verSu = s.verS && s.verS.indexOf("su") === 0;
+    var vertesPo = s.verS && s.pradineVerte != null && s.viesaVerte != null ? '<p class="ps-greita ps-siul">Įrašyta iš CVP IS sutarties vertės <b>' + esc(G.eur(s.viesaVerte)) + " Eur</b>: " + esc(KAIP[s.verS] || "") + ". <b>Siūloma (nepatvirtinta)</b> - patikrinkite pagal Sutartį." +
+        ' <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psPatvirtink" data-k="kaina">Patvirtinti</button>' +
+        (verSu ? ' <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psVerte" data-kaip="kaip">Ne - ' + esc(G.eur(s.viesaVerte)) + " Eur yra kaina be PVM</button>"
+          : bePvm != null ? ' <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psVerte" data-kaip="bepvm">Ne - tai kaina su PVM (be PVM - ' + esc(G.eur(bePvm)) + " Eur)</button>" : "") + "</p>"
+      : s.pradineVerte == null && s.viesaVerte != null ? '<p class="ps-greita">CVP IS paskelbta vertė - <b>' + esc(G.eur(s.viesaVerte)) + ' Eur</b>. ' +
       (suPvm ? "Tikėtina, kad ji su PVM (atėmus PVM gaunama apvali suma) - pasirinkite:" : "Ji gali būti su PVM arba be jo - pasirinkite:") +
       ' <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psVerte" data-kaip="kaip">Tai kaina be PVM</button>' +
       (bePvm != null ? ' <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psVerte" data-kaip="bepvm">Tai kaina su PVM (be PVM - ' + esc(G.eur(bePvm)) + " Eur)</button>" : "") + "</p>" : "";
 
-    h += '<section class="ps-card" aria-labelledby="psZ1a"><h2 id="psZ1a">Sutartis</h2>';
+    h += '<section class="ps-card" aria-labelledby="psZ1a"><h2 id="psZ1a" tabindex="-1">Sutartis</h2>';
     /* pirmiausia - ką liko įrašyti (telefone kitaip iki pirmo lauko - du ekranai) */
     h += tr.length ? '<div class="ps-truksta" role="group" aria-labelledby="psTrP"><span class="ps-truksta-p" id="psTrP">Liko įrašyti (' + tr.length + "):</span>" + tr.map(function (x) {
         return '<button type="button" class="ps-truksta-m" data-veiksmas="psEik" data-laukas="' + esc(x.k) + '">' + esc(x.pav) + "</button>"; }).join("") + "</div>"
-      : '<p class="ps-truksta ps-truksta--ok" role="status">Pagrindiniai sutarties duomenys įrašyti - galite pereiti prie pakeitimų.</p>';
+      : pas.length ? "" : '<p class="ps-truksta ps-truksta--ok" role="status">Pagrindiniai sutarties duomenys įrašyti - galite pereiti prie pakeitimų.</p>';
+    if (pas.length) h += '<div class="ps-truksta ps-truksta--siul" role="group" aria-labelledby="psSiulP"><span class="ps-truksta-p" id="psSiulP">Patikrinkite pasiūlytas reikšmes (' + pas.length + "):</span>" + pas.map(function (x) {
+        return '<button type="button" class="ps-truksta-m" data-veiksmas="psEik" data-laukas="' + esc(x.k) + '">' + esc(x.pav) + "</button>"; }).join("") +
+      '<button type="button" class="ps-btn ps-btn--maz ps-btn--pagr" data-veiksmas="psPatvirtinkVisas">Viskas teisinga</button></div>';
     if (PASIRINKTA) h += '<p class="ps-pastaba ps-pastaba--ok" role="status"><b>Sutarties duomenys užpildyti iš viešų CVP IS duomenų.</b> ' +
       (PASIRINKTA.pildyta.length ? "Užpildyta: " + esc(PASIRINKTA.pildyta.join(", ")) + ". " : "") +
       (PASIRINKTA.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + PASIRINKTA.pakeitimu + ". " : "Paskelbtų pakeitimų nerasta (naujausi pakeitimai viešuose duomenyse atsiranda po kelių savaičių, o dalis jų prie sutarties nepriskiriami) - jei Sutartis jau keista, pridėkite pakeitimus 1 žingsnio sąraše. ") +
@@ -410,9 +426,11 @@
       lauk({ k: "s.data", pav: "Sutarties sudarymo data", tipas: "data", v: s.data, privalomas: true }) +
       lauk({ k: "s.forma", pav: "Sutarties forma", v: s.forma, parinktys: formos, perpiesk: true, privalomas: true, uz: "Pagal formą įrankis pasiūlo Sutarties punktus ir kainos peržiūros taisyklę. Juos galima pakeisti.", po: formosPo }) +
       lauk({ k: "s.pavadinimasKilm", pav: "Sutarties pavadinimas kilmininku", v: s.pavadinimasKilm, eil: 2, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., 110 kV skirstyklos rekonstravimo darbų pirkimo sutarties",
-        uz: (s.pavS === "cvpis" ? "Pasiūlyta pagal CVP IS pavadinimą - patikrinkite linksnį. " : "Kaip sutarties antraštėje, kilmininku, pabaigoje - „sutarties“. ") + (s.viesaPav ? "CVP IS duomenyse: „" + s.viesaPav + "“." : "") }) +
-      lauk({ k: "s.pradineVerte", pav: "Pradinė Sutarties kaina, Eur be PVM", tipas: "suma", v: s.pradineVerte, privalomas: true, pvz: "pvz., 3 600 000,00",
-        uz: s.pradineVerte != null && s.viesaVerte != null ? "CVP IS duomenyse nurodyta vertė - " + G.eur(s.viesaVerte) + " Eur (gali būti su PVM - patikrinkite)." : "", po: vertesPo }) +
+        uz: (s.pavS === "cvpis" ? "Sudaryta pagal CVP IS pavadinimą - siūloma (nepatvirtinta), patikrinkite linksnį. " : s.pavS === "kabutes" ? "Linksnio pagal CVP IS pavadinimą nustatyti nepavyko, todėl pavadinimas įrašytas kabutėse - siūloma (nepatvirtinta); jei Sutarties antraštėje kitaip, pataisykite. "
+          : "Kaip sutarties antraštėje, kilmininku, pabaigoje - „sutarties“. ") + (s.viesaPav ? "CVP IS duomenyse: „" + s.viesaPav + "“." : ""),
+        po: s.pavS && s.pavadinimasKilm ? '<p class="ps-siul-m"><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psPatvirtink" data-k="pavadinimas">Patvirtinti pavadinimą</button></p>' : "" }) +
+      lauk({ k: "s.pradineVerte", pav: "Pradinė Sutarties kaina, Eur be PVM", tipas: "suma", v: s.pradineVerte, privalomas: true, pvz: "pvz., 3 600 000,00", klase: vertesPo ? "ps-lauk--plati" : "",
+        uz: !s.verS && s.pradineVerte != null && s.viesaVerte != null ? "CVP IS duomenyse nurodyta vertė - " + G.eur(s.viesaVerte) + " Eur (gali būti su PVM - patikrinkite)." : "", po: vertesPo }) +
       lauk({ k: "s.dabartineVerte", pav: "Kaina iki šio pakeitimo, Eur be PVM", tipas: "suma", v: s.dabartineVerte, pvz: d != null ? "pagal sąrašą: " + G.eur(d) : " ", uz: "Su visais ankstesniais pakeitimais. Neįrašius skaičiuojama iš pradinės kainos ir pakeitimų sąrašo." }) + "</div>";
     h += dalis("kiti", "Datos, objektas ir pirkimo rūšis", [s.galiojaIki ? "galioja iki " + s.galiojaIki : "", G.objektas(s) ? OBJ_T[G.objektas(s)] : "", { tarptautinis: "tarptautinis pirkimas", supaprastintas: "supaprastintas pirkimas", mazos: "mažos vertės pirkimas" }[s.pirkimoRusis] || ""].filter(Boolean).join(" · ") || "neįrašyta",
       '<div class="ps-tink">' +
@@ -426,6 +444,9 @@
     h += '<section class="ps-card" aria-labelledby="psZ1b"><h2 id="psZ1b">Šalys</h2>' +
       dalis("salys", "Šalių duomenys", saliuSantrauka(s), '<div class="ps-tink">' +
       lauk({ k: "s.vykdytojas", pav: "Pirkimo vykdytojas", v: s.vykdytojas, parinktys: orgs, perpiesk: true }) +
+      lauk({ k: "s.istatymas", pav: "Taikomas įstatymas", v: s.istatymas, perpiesk: true, parinktys: [["", rv ? "pagal pirkimo vykdytoją - " + (rv === "VPI" ? "Viešųjų pirkimų įstatymas (VPĮ)" : "Pirkimų įstatymas (PĮ)") : "- nepasirinkta (laikomas PĮ) -"],
+        ["PI", "Pirkimų įstatymas (PĮ)"], ["VPI", "Viešųjų pirkimų įstatymas (VPĮ)"]],
+        uz: "Perkantiesiems subjektams (LITGRID AB, AB „Amber Grid“, UAB „Energy cells“) taikomas PĮ, perkančiajai organizacijai (UAB „EPSO-G“) - VPĮ. Pakeiskite, jei Sutartis sudaryta pagal kitą įstatymą (pvz., centralizuotas pirkimas pagal VPĮ). Nuo jo priklauso pakeitimo pagrindai, ribos ir susitarimo tekstas." }) +
       lauk({ k: "s.pirkejoPav", pav: "Pirkimo vykdytojo pavadinimas", v: s.pirkejoPav, privalomas: true }) +
       lauk({ k: "s.pirkejoKodas", pav: "Juridinio asmens kodas", v: s.pirkejoKodas }) +
       lauk({ k: "s.pirkejoAdresas", pav: "Buveinė", v: s.pirkejoAdresas, klase: "ps-lauk--plati" }) +
@@ -570,7 +591,7 @@
   function pagrindoLaukas(b, i) {
     var tp = G.TIPAI[b.tipas];
     return lauk({ k: "b." + i + ".pagrindas", pav: "Pakeitimo pagrindas", v: b.pagrindas, perpiesk: true, privalomas: true, klase: "ps-lauk--plati",
-      parinktys: [["", "- pasirinkite -"]].concat(tp.pagrindai.map(function (k) { return [k, G.cit(k) + " - " + G.PAGRINDAI[k].trumpai]; })),
+      parinktys: [["", "- pasirinkite -"]].concat(tp.pagrindai.map(function (k) { return [k, G.cit(k) + " - " + G.pagrindas(k).trumpai]; })),
       uz: G.blokoPagrindas(b) ? G.PAGRINDAI[G.blokoPagrindas(b)].sakinys + "." : "Pagrindą pasirinkite pagal faktines aplinkybes - įrankis patikrins įstatymo sąlygas." });
   }
   function kreipimasisHtml(b, i, kas) {
@@ -697,7 +718,7 @@
         '<div class="ps-pat" data-patikros="' + i + '" aria-live="polite"></div>' + praktikaHtml(b) + "</section>";
     }).join("");
     h += '<section class="ps-card" aria-labelledby="psZ2p"><h2 id="psZ2p">Pridėti pakeitimą</h2><div class="ps-tipai">' + Object.keys(G.TIPAI).map(function (k) {
-      return '<button type="button" class="ps-tipas" data-veiksmas="psPridekBloka" data-tipas="' + k + '"><span class="ps-tipas-p">' + esc(G.TIPAI[k].pav) + '</span><span class="ps-tipas-s">' + esc(G.TIPAI[k].pagrindas ? G.cit(G.TIPAI[k].pagrindas) : G.TIPAI[k].zyme ? G.cit(G.TIPAI[k].zyme) : G.TIPAI[k].pagrindai.map(function (x) { return G.cit(x).replace(/^PĮ /, ""); }).join(", ").replace(/^/, "PĮ ")) + "</span></button>";
+      return '<button type="button" class="ps-tipas" data-veiksmas="psPridekBloka" data-tipas="' + k + '"><span class="ps-tipas-p">' + esc(G.TIPAI[k].pav) + '</span><span class="ps-tipas-s">' + esc(G.TIPAI[k].pagrindas ? G.cit(G.TIPAI[k].pagrindas) : G.TIPAI[k].zyme ? G.cit(G.TIPAI[k].zyme) : G.TIPAI[k].pagrindai.map(function (x) { return G.cit(x).replace(/^V?PĮ /, ""); }).join(", ").replace(/^/, G.santrumpa() + " ")) + "</span></button>";
     }).join("") + '</div><p class="ps-uz">Kai rūšiai galimi keli pagrindai, juos pasirenkate pakeitime - nuo pagrindo priklauso patikros ir susitarimo tekstas. Jei pakeitimas netelpa į čia esančias rūšis, susitarimą renkite įprastu būdu.</p></section>';
     return h;
   }
@@ -748,6 +769,7 @@
     if (tk && !tk.hidden) { sar.hidden = true; dar.hidden = true; return; }
     if (!S) { dar.hidden = true; sar.hidden = false; sar.innerHTML = sarasoHtml(); zyma(B.visos.length ? "Išsaugota šioje naršyklėje" : "Dar nieko neįrašyta"); return; }
     sar.hidden = true; dar.hidden = false;
+    G.nustatykRezima(S);
     dar.setAttribute("data-zing", String(ZING));
     $("psKortele").innerHTML = korteleHtml();
     $("psZingsniai").innerHTML = zingsniuHtml();
@@ -979,7 +1001,17 @@
       var s = S && S.sutartis, t = G.pvmTarifas();
       if (!s || s.viesaVerte == null) return;
       s.pradineVerte = el.getAttribute("data-kaip") === "bepvm" && t != null ? G.r2(s.viesaVerte / (1 + t)) : s.viesaVerte;
-      issaugok(); piesk("#" + lid("s.pradineVerte"));
+      s.verS = ""; issaugok(); piesk("#" + lid("s.pradineVerte"));
+    },
+    /* Pasiūlyta reikšmė patvirtinta žmogaus (žyma nuimama) */
+    psPatvirtink: function (el) {
+      var s = S && S.sutartis, k = el.getAttribute("data-k"), L = { pavadinimas: ["pavS", "s.pavadinimasKilm"], kaina: ["verS", "s.pradineVerte"], forma: ["formaS", "s.forma"] }[k];
+      if (!s || !L) return;
+      s[L[0]] = ""; issaugok(); piesk("#" + lid(L[1])); pranesk("Patvirtinta.");
+    },
+    psPatvirtinkVisas: function () {
+      if (!S) return;
+      G.patvirtinkPasiulytas(S); issaugok(); piesk("#psZ1a"); pranesk("Pasiūlytos reikšmės patvirtintos.");
     },
     psTrink: function (el) { TVIRTINA = "trinti:" + el.getAttribute("data-id"); piesk(); var m = doc.querySelector('[data-veiksmas="psTrinkTikrai"]'); if (m) m.focus(); },
     psTrinkTikrai: function (el) { var id = el.getAttribute("data-id"); B.visos = B.visos.filter(function (x) { return x.id !== id; }); TVIRTINA = ""; rasyk(); piesk(); pranesk("Sutartis ištrinta iš šios naršyklės."); var m = doc.querySelector('[data-veiksmas="psNauja"]'); if (m) m.focus(); },
@@ -1084,11 +1116,11 @@
   /* ---------- informacinė skiltis ---------- */
   var INFO = { lt: { title: "Kas tai ir kaip naudotis",
     purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys ir kitos sąlygos.",
-    stepsTitle: "Kaip naudotis", steps: ["<b>Sutartis.</b> Įrašykite pirkimo objekto pavadinimo žodį, tiekėją ar sutarties numerį ir pasirinkite sutartį iš viešai paskelbtų - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys. Belieka pasirinkti sutarties formą ir patikrinti kainą be PVM. Nepaskelbtą sutartį galima įrašyti ranka.",
+    stepsTitle: "Kaip naudotis", steps: ["<b>Sutartis.</b> Įrašykite pirkimo objekto pavadinimo žodį, tiekėją ar sutarties numerį ir pasirinkite sutartį iš viešai paskelbtų - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys. Pavadinimas kilmininku, pradinė kaina be PVM (iš paskelbtos vertės) ir, LITGRID AB sutartims, sutarties forma pasiūlomi patys - juos patikrinkite ir patvirtinkite. Nepaskelbtą sutartį galima įrašyti ranka.",
       "<b>Pakeitimai.</b> Pridėkite vieną ar kelis pakeitimus ir pasirinkite pagrindą. Įrankis patikrina įstatymo sąlygas ir ribas (pakeitimų vertę, pirkimo rūšies ribą, termino pratęsimo galimybę, esminio pakeitimo požymius); kainos perskaičiavimui indeksų reikšmes gauna iš Oficialiosios statistikos portalo.",
       "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą.",
       "<b>Jau parengtas susitarimas.</b> Pradžios puslapyje „Tikrinti susitarimą“: įkelkite susitarimą (Word ar PDF) ir priedus (aktą, žiniaraštį Excel formatu, tiekėjo raštą) - prieš pasirašant bus patikrintos sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraščio eilutes, prekių ir paslaugų sutartyse - vartotojų kainų indekso pokytis k, riba, perskaičiuota kaina ir įkainiai, pakeitimo pagrindas, ankstesni pakeitimai, priedai ir neužpildytos vietos. Prie kiekvienos pastabos - citata ir vieta faile."],
-    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu, VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Kol kas - tik Pirkimų įstatymą taikantys perkantieji subjektai." } };
+    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu (perkantiesiems subjektams - LITGRID AB, AB „Amber Grid“, UAB „Energy cells“) arba Viešųjų pirkimų įstatymu (perkančiajai organizacijai - UAB „EPSO-G“), VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Įstatymas parenkamas pagal pirkimo vykdytoją; jį galima pakeisti 1 žingsnyje." } };
   INFO.en = INFO.lt;
 
   function pradek() {

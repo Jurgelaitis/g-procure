@@ -332,7 +332,14 @@
   }
 
   /* ---------- patikra ---------- */
-  function cit(raktas) { var G = global.GP_TEISE; try { return G ? G.cit(raktas, "PI") : ""; } catch (e) { return ""; } }
+  /* Taikomas įstatymas (2026-11-29): PĮ - perkantiesiems subjektams, VPĮ - perkančiajai organizacijai (UAB „EPSO-G“). Nustatomas tikrink() pradžioje. */
+  var REZ = "PI";
+  function cit(raktas) { var G = global.GP_TEISE; try { return G ? G.cit(raktas, REZ) : ""; } catch (e) { return ""; } }
+  /* Kai pirkimo vykdytojas nežinomas: VPĮ - kai susitarime nurodytas tik VPĮ 89 straipsnis (ir nė vieno PĮ 97 straipsnio) */
+  function spekRezima(a) {
+    var p = (a && a.pagrindai) || [], v = p.some(function (x) { return x.str === 89 && x.ist === "VPI"; }), pi = p.some(function (x) { return x.str === 97 && x.ist !== "VPI"; });
+    return v && !pi ? "VPI" : "PI";
+  }
   var TIPO_PAGRINDAI = {
     ind: { pav: "kainos perskaičiavimas pagal indeksą", leidziami: ["1.1"], raktai: ["perziuros_salygos"] },
     pap: { pav: "papildomi darbai (paslaugos, prekės)", leidziami: ["1.1", "1.2", "1.3", "2."], raktai: ["keitimas_papildomi", "keitimas_nenumatytos", "keitimas_mazos_vertes"] },
@@ -344,6 +351,8 @@
   function pagrRaktas(p) { return p.p != null ? p.d + "." + p.p : p.d + "."; }
   function tikrink(a, ctx) {
     ctx = ctx || {};
+    REZ = ctx.rezimas === "VPI" || ctx.rezimas === "PI" ? ctx.rezimas : spekRezima(a);
+    var STR = REZ === "VPI" ? 89 : 97, SA = REZ === "VPI" ? "VPĮ" : "PĮ", IST_K = REZ === "VPI" ? "Viešųjų pirkimų įstatymo" : "Pirkimų įstatymo";
     var R = [], PT = [], T = a && a._T || [], P = a && a.pagrindinis >= 0 ? T[a.pagrindinis] : null;
     function rad(tema, lygis, tekstas, T0, poz, ilgis) {
       var r = { tema: tema, lygis: lygis, tekstas: tekstas };
@@ -367,22 +376,29 @@
     } else pt("sutartis", "Sutartis ir jos duomenys", "nepatikrinta", "Sutartis Nr. " + a.sutartiesNr + " viešuose CVP IS duomenyse nerasta arba jie negauti - datos su paskelbta sutartimi nepalygintos.");
 
     /* 2. Pakeitimo pagrindas pagal rūšį */
-    var tip = Object.keys(a.tipai || {}), pg = (a.pagrindai || []).filter(function (p) { return p.str === 97; });
+    var tip = Object.keys(a.tipai || {}), pg = (a.pagrindai || []).filter(function (p) { return p.str === STR; });
+    /* kito įstatymo sutarties keitimo straipsnis (PĮ 97 / VPĮ 89): pagal prieš jį paminėtą įstatymą */
+    var kitas = (a.pagrindai || []).filter(function (p) { return (p.str === 97 || p.str === 89) && p.ist === (REZ === "VPI" ? "PI" : "VPI"); });
+    var kitoTekstas = REZ === "VPI" ? "Nurodytas Pirkimų įstatymo straipsnis - perkančiajai organizacijai Sutarties keitimą reglamentuoja Viešųjų pirkimų įstatymas (" + cit("sutarties_keitimas") + ")."
+      : "Nurodytas Viešųjų pirkimų įstatymo straipsnis - perkančiajam subjektui Sutarties keitimą reglamentuoja Pirkimų įstatymas (" + cit("sutarties_keitimas") + ").";
     if (!pg.length) {
-      rad("Pagrindas", "klaida", "Susitarime nenurodytas Sutarties keitimo pagrindas pagal Pirkimų įstatymo 97 straipsnį (" + cit("sutarties_keitimas") + "). Be jo neaišku, kokiu įstatymo atveju Sutartis keičiama be naujos pirkimo procedūros.", P, 0, 0);
-      pt("pagrindas", "Pakeitimo pagrindas", "radinys");
+      if (kitas.length) { rad("Pagrindas", "klaida", kitoTekstas, P, kitas[0].poz, kitas[0].ilgis); pt("pagrindas", "Pakeitimo pagrindas", "radinys"); }
+      else {
+        rad("Pagrindas", "klaida", "Susitarime nenurodytas Sutarties keitimo pagrindas pagal " + IST_K + " " + STR + " straipsnį (" + cit("sutarties_keitimas") + "). Be jo neaišku, kokiu įstatymo atveju Sutartis keičiama be naujos pirkimo procedūros.", P, 0, 0);
+        pt("pagrindas", "Pakeitimo pagrindas", "radinys");
+      }
     } else {
       var bus2 = "gerai";
-      pg.forEach(function (p) { if (p.ist === "VPI") { bus2 = "radinys"; rad("Pagrindas", "tikrinti", "Nurodytas Viešųjų pirkimų įstatymo straipsnis - perkančiajam subjektui Sutarties keitimą reglamentuoja Pirkimų įstatymas (" + cit("sutarties_keitimas") + ").", P, p.poz, p.ilgis); } });
+      kitas.forEach(function (p) { bus2 = "radinys"; rad("Pagrindas", "tikrinti", kitoTekstas, P, p.poz, p.ilgis); });
       var turimi = pg.map(pagrRaktas);
       tip.forEach(function (t) {
         var TP = TIPO_PAGRINDAI[t];
         if (!TP) return;
         var tinka = turimi.some(function (k) { return TP.leidziami.some(function (l) { return l.slice(-1) === "." ? k.indexOf(l) === 0 : k === l; }); });
-        if (!tinka) { bus2 = "radinys"; rad("Pagrindas", "tikrinti", "Pakeitimo rūšis - " + TP.pav + ", bet susitarime nurodytas pagrindas (PĮ 97 str. " + turimi.map(function (k) { var q = k.split("."); return q[0] + " d." + (q[1] ? " " + q[1] + " p." : ""); }).join(", ") + ") šiai rūšiai įprastai netaikomas. Tinkami: " + TP.raktai.map(cit).filter(Boolean).join("; ") + ".", P, pg[0].poz, pg[0].ilgis); }
+        if (!tinka) { bus2 = "radinys"; rad("Pagrindas", "tikrinti", "Pakeitimo rūšis - " + TP.pav + ", bet susitarime nurodytas pagrindas (" + SA + " " + STR + " str. " + turimi.map(function (k) { var q = k.split("."); return q[0] + " d." + (q[1] ? " " + q[1] + " p." : ""); }).join(", ") + ") šiai rūšiai įprastai netaikomas. Tinkami: " + TP.raktai.map(cit).filter(Boolean).join("; ") + ".", P, pg[0].poz, pg[0].ilgis); }
       });
       if (a.tipai.ind && !a.sutartiesPunktas) { bus2 = "radinys"; rad("Pagrindas", "tikrinti", "Kainos perskaičiavimas grindžiamas Sutarties peržiūros sąlyga (" + cit("perziuros_salygos") + "), bet susitarime nenurodytas Sutarties punktas, kuriame ji nustatyta.", P, pg[0].poz, pg[0].ilgis); }
-      pt("pagrindas", "Pakeitimo pagrindas", bus2, "Nurodyta: PĮ 97 str. " + turimi.map(function (k) { var q = k.split("."); return q[0] + " d." + (q[1] ? " " + q[1] + " p." : ""); }).join(", ") + (tip.length ? "; pakeitimo rūšis pagal tekstą - " + tip.map(function (t) { return TIPO_PAGRINDAI[t] ? TIPO_PAGRINDAI[t].pav : t; }).join(", ") : "") + ".");
+      pt("pagrindas", "Pakeitimo pagrindas", bus2, "Nurodyta: " + SA + " " + STR + " str. " + turimi.map(function (k) { var q = k.split("."); return q[0] + " d." + (q[1] ? " " + q[1] + " p." : ""); }).join(", ") + (tip.length ? "; pakeitimo rūšis pagal tekstą - " + tip.map(function (t) { return TIPO_PAGRINDAI[t] ? TIPO_PAGRINDAI[t].pav : t; }).join(", ") : "") + ".");
     }
 
     /* 3. Sumos: be PVM + PVM = su PVM, PVM - pagal tarifą */
