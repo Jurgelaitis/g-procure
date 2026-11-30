@@ -178,6 +178,7 @@
     if (b.tipas === "pap") { o.push("eA-227-415/2025"); if (pg === "keitimas_mazos_vertes") o.push("e3K-3-325-916/2023"); if (pg === "perziuros_salygos") o.push("e3K-3-349-469/2023"); }
     if (b.tipas === "ats") o.push("e3K-3-245-916/2023", "e3K-3-26-969/2021");
     if (b.tipas === "ter") o.push("e3K-3-220-969/2020", "eA-227-415/2025");
+    if (b.tipas === "kit" && pg === "keitimas_nenumatytos") o.push("eA-227-415/2025");
     if (b.tipas === "sub") o.push("e2A-455-790/2024", "e2A-193-934/2026");
     if (pg === "keitimas_salies_salyga") o.push("e3K-3-349-469/2023");
     if (pg === "keitimas_neesminis" && b.tipas !== "sub" && b.tipas !== "asm") o.push("e3K-3-39-378/2020");
@@ -270,7 +271,8 @@
     ter: { pav: "Termino pratęsimas", pagrindai: ["perziuros_salygos", "keitimas_neesminis"], esme: "termino pratęsimo" },
     sub: { pav: "Subtiekėjo pasitelkimas ar pakeitimas", pagrindas: "keitimas_neesminis", esme: "subtiekėjų pasitelkimo" },
     asm: { pav: "Atsakingų asmenų pakeitimas", pagrindas: "keitimas_neesminis", esme: "atsakingų asmenų pakeitimo" },
-    kit: { pav: "Kitos Sutarties sąlygos pakeitimas", pagrindai: ["keitimas_neesminis", "perziuros_salygos"], esme: "Sutarties sąlygų patikslinimo" },
+    /* 2026-11-30 (pilotas su UAB „EPSO-G“ susitarimais): ir dėl aplinkybių, kurių nebuvo galima numatyti (pvz. naujas mokestis - kainos peržiūros sąlygos keitimas) */
+    kit: { pav: "Kitos Sutarties sąlygos pakeitimas", pagrindai: ["keitimas_neesminis", "keitimas_nenumatytos", "perziuros_salygos"], esme: "Sutarties sąlygų patikslinimo" },
     /* 2026-11-29: PĮ 97 str. 1 d. 4 p. - Sutarties šalis pakeičiama nauja (a - Sutarties sąlyga, b - perėmimas, c - įsipareigojimai subtiekėjams) */
     salis: { pav: "Tiekėjo pakeitimas", pagrindai: ["keitimas_salies_perimimas", "keitimas_salies_salyga", "keitimas_salies_subtiekejai"], zyme: "keitimas_salies", esme: "tiekėjo pakeitimo" }
   };
@@ -351,10 +353,10 @@
     if (tipas === "ats") return { tipas: "ats", pagrindas: "", aprasymas: "", verte: null, priezastis: "", iniciatorius: "pirkejas", rastoData: "", rastoNr: "",
       vertesBudas: "", poreikis: "", dok: "", punktas: "", galimybe: "", esm: tusciasEsm(), nebaigta: false, samata: false, kainosDok: kd, kainosPunktas: kpn };
     if (tipas === "ter") return { tipas: "ter", pagrindas: "", kas: "", dok: "specialiųjų sąlygų", punktas: "", dabartinis: "", naujas: "", priezastis: "", aplinkybe: "",
-      maxPrat: null, maxVnt: "men", ankstesniPrat: null, iniciatorius: "tiekejas", rastoData: "", rastoNr: "", kainaNesikeicia: false, grafikas: false, vertinimoKriterijus: "",
+      maxPrat: null, maxVnt: "men", ankstesniPrat: null, ribosTaikymas: "viso", bendraRiba: "", dabPildyta: false, iniciatorius: "tiekejas", rastoData: "", rastoNr: "", kainaNesikeicia: false, grafikas: false, vertinimoKriterijus: "",
       garantija: t.garantija ? "" : "netaikoma", esm: tusciasEsm() };
     if (tipas === "kit") return { tipas: "kit", pagrindas: "", kas: "punktas", dok: "specialiųjų sąlygų", punktas: "", priedoNr: "", priedoPav: "", redakcija: "", priezastis: "",
-      salygosDok: "", salygosPunktas: "", galimybe: "", kainaNesikeicia: false, esm: tusciasEsm() };
+      salygosDok: "", salygosPunktas: "", galimybe: "", kainaNesikeicia: false, aplinkybes: "", suzinota: "", pobudisNesikeicia: false, verte: null, esm: tusciasEsm() };
     return null;
   }
   function tusciasEsm() { var o = {}; ESM.forEach(function (q) { o[q[0]] = ""; }); return o; }
@@ -411,7 +413,8 @@
     if (b.tipas === "ter") {
       return { tipas: "ter", pagrindas: pagr, kas: vien("kas", ["darbu", "pristatymo", "paslaugu", "etapo", "galiojimo"]), dok: dok("dok"), punktas: laukas(b, "punktas", 40),
         dabartinis: dataISO(b.dabartinis), naujas: dataISO(b.naujas), priezastis: txt(b.priezastis, 1000).replace(/\n+/g, " "), aplinkybe: laukas(b, "aplinkybe", 600),
-        maxPrat: teig(b.maxPrat), maxVnt: b.maxVnt === "d" ? "d" : "men", ankstesniPrat: teig(b.ankstesniPrat), iniciatorius: b.iniciatorius === "pirkejas" ? "pirkejas" : "tiekejas",
+        maxPrat: teig(b.maxPrat), maxVnt: b.maxVnt === "d" ? "d" : "men", ankstesniPrat: teig(b.ankstesniPrat), ribosTaikymas: b.ribosTaikymas === "kiekvienam" ? "kiekvienam" : "viso",
+        bendraRiba: dataISO(b.bendraRiba), dabPildyta: b.dabPildyta === true, iniciatorius: b.iniciatorius === "pirkejas" ? "pirkejas" : "tiekejas",
         rastoData: dataISO(b.rastoData), rastoNr: laukas(b, "rastoNr", 60), kainaNesikeicia: b.kainaNesikeicia === true, grafikas: b.grafikas === true,
         vertinimoKriterijus: vien("vertinimoKriterijus", ["taip", "ne"]), garantija: vien("garantija", ["taip", "galioja", "netaikoma"]), esm: esm };
     }
@@ -426,7 +429,8 @@
     if (b.tipas === "kit") {
       return { tipas: "kit", pagrindas: pagr, kas: b.kas === "priedas" ? "priedas" : "punktas", dok: dok("dok"), punktas: laukas(b, "punktas", 40), priedoNr: laukas(b, "priedoNr", 20),
         priedoPav: laukas(b, "priedoPav", 200), redakcija: txt(b.redakcija, RIBOS.ilgas), priezastis: txt(b.priezastis, 1000).replace(/\n+/g, " "), salygosDok: dok("salygosDok"),
-        salygosPunktas: laukas(b, "salygosPunktas", 40), galimybe: laukas(b, "galimybe", 600), kainaNesikeicia: b.kainaNesikeicia === true, esm: esm };
+        salygosPunktas: laukas(b, "salygosPunktas", 40), galimybe: laukas(b, "galimybe", 600), kainaNesikeicia: b.kainaNesikeicia === true,
+        aplinkybes: laukas(b, "aplinkybes", 600), suzinota: dataISO(b.suzinota), pobudisNesikeicia: b.pobudisNesikeicia === true, verte: teig(b.verte), esm: esm };
     }
     return { tipas: "asm", kieno: ["pirkejo", "tiekejo", "abieju"].indexOf(b.kieno) >= 0 ? b.kieno : "", dok: DOKAI.indexOf(b.dok) >= 0 ? b.dok : "", punktas: laukas(b, "punktas", 40),
       redakcija: txt(b.redakcija, RIBOS.ilgas), priezastis: laukas(b, "priezastis", 300) };
@@ -572,14 +576,18 @@
   }
   var TERMINAI = { darbu: ["Darbų atlikimo terminą", "Darbų atlikimo termino"], pristatymo: ["Prekių pristatymo terminą", "Prekių pristatymo termino"],
     paslaugu: ["Paslaugų suteikimo terminą", "Paslaugų suteikimo termino"], etapo: ["etapo įvykdymo terminą", "etapo įvykdymo termino"], galiojimo: ["Sutarties galiojimo terminą", "Sutarties galiojimo termino"] };
+  /* Sutarties pratęsimo riba: visiems pratęsimams kartu (atėmus ankstesnius) arba kiekvienam pratęsimui atskirai (pvz. „ne ilgesniems kaip
+     6 mėnesių laikotarpiams“), ir neprivaloma bendra riba - data, vėliau kurios terminas negali baigtis (pvz. 3 metai nuo įsigaliojimo).
+     Pilotas su UAB „EPSO-G“ susitarimais 2026-11-30: valymo sutartis pratęsta tris kartus po 6 mėnesius, iki 3 metų. */
   function skaiciuokTer(b) {
-    var d = dienuTarp(b.dabartinis, b.naujas), out = { dienu: d, riba: "", virsija: false };
+    var d = dienuTarp(b.dabartinis, b.naujas), out = { dienu: d, riba: "", virsija: false, bendra: false };
     if (b.maxPrat != null && b.dabartinis) {
-      var liko = b.maxPrat - (b.ankstesniPrat || 0);
+      var liko = b.ribosTaikymas === "kiekvienam" ? b.maxPrat : b.maxPrat - (b.ankstesniPrat || 0);
       out.liko = liko;
       out.riba = b.maxVnt === "d" ? pridekDienas(b.dabartinis, liko) : pridekMen(b.dabartinis, liko);
-      out.virsija = !!(b.naujas && out.riba && b.naujas > out.riba);
     }
+    if (b.bendraRiba && (!out.riba || b.bendraRiba < out.riba)) { out.riba = b.bendraRiba; out.bendra = true; }
+    out.virsija = !!(b.naujas && out.riba && b.naujas > out.riba);
     return out;
   }
   function dienuKilm(n) { return (n % 10 === 1 && n % 100 !== 11) ? "kalendorinės dienos" : "kalendorinių dienų"; }
@@ -872,7 +880,9 @@
       if (pagr === "perziuros_salygos") {
         if (!b.punktas) out.push(P("klaida", "Nurodykite Sutarties punktą, kuriame numatytas termino pratęsimas.", L("punktas")));
         if (!b.aplinkybe) out.push(P("tikrinti", "Įrašykite, kuri Sutartyje numatyta aplinkybė yra pratęsimo pagrindas.", L("aplinkybe")));
-        if (b.maxPrat == null) out.push(P("tikrinti", "Įrašykite, kiek ilgiausiai Sutartis leidžia pratęsti terminą - VPT gairėse rekomenduojama nustatyti konkretų laikotarpį.", L("maxPrat")));
+        if (b.maxPrat == null && !b.bendraRiba) out.push(P("tikrinti", "Įrašykite, kiek ilgiausiai Sutartis leidžia pratęsti terminą - VPT gairėse rekomenduojama nustatyti konkretų laikotarpį.", L("maxPrat")));
+        else if (T.virsija && T.bendra) out.push(P("klaida", "Nauja data (" + b.naujas + ") vėlesnė už Sutartyje nustatytą galutinę ribą (" + b.bendraRiba + ").", L("naujas")));
+        else if (T.virsija && b.ribosTaikymas === "kiekvienam") out.push(P("klaida", "Pratęsiama ilgiau, nei Sutartis leidžia vienam pratęsimui (" + b.maxPrat + (b.maxVnt === "d" ? " d." : " mėn.") + " - iki " + T.riba + ").", L("naujas")));
         else if (T.virsija && T.liko != null && T.liko <= 0) out.push(P("klaida", "Sutartyje leidžiamas pratęsimas (" + b.maxPrat + (b.maxVnt === "d" ? " d." : " mėn.") + ") jau išnaudotas ankstesniais pratęsimais (" + b.ankstesniPrat + (b.maxVnt === "d" ? " d." : " mėn.") + ") - šiuo pagrindu pratęsti nebegalima.", L("ankstesniPrat")));
         else if (T.virsija) out.push(P("klaida", "Nauja data (" + b.naujas + ") vėlesnė už Sutartyje leidžiamą (" + T.riba + ") - įvertinus ankstesnius pratęsimus pagal šį punktą.", L("naujas")));
         else if (T.riba) out.push(P("ok", "Pratęsimas telpa į Sutartyje leidžiamą laikotarpį (iki " + T.riba + ")."));
@@ -892,7 +902,20 @@
       if (!b.priezastis) out.push(P("klaida", "Įrašykite, kodėl Sutarties sąlyga keičiama.", L("priezastis")));
       if (pagr === "perziuros_salygos" && !b.salygosPunktas) out.push(P("klaida", "Nurodykite Sutarties punktą, kuriame toks pakeitimas iš anksto numatytas.", L("salygosPunktas")));
       if (pagr === "keitimas_neesminis") esmPatikros(b, out, L);
-      if (!b.kainaNesikeicia) out.push(P("tikrinti", "Patvirtinkite, kad pakeitimas nekeičia Sutarties kainos ir terminų. Jei keičia - pasirinkite atitinkamą pakeitimo rūšį.", L("kainaNesikeicia")));
+      if (pagr === "keitimas_nenumatytos") {
+        if (!b.aplinkybes) out.push(P("klaida", "Aprašykite aplinkybes, kurių " + (vpi() ? "protinga ir apdairi perkančioji organizacija" : "protingas ir apdairus perkantysis subjektas") + " negalėjo numatyti rengdama" + (vpi() ? "" : "s") + " pirkimą (pvz. įsigaliojęs naujas mokestis).", L("aplinkybes")));
+        else out.push(P("info", "Reikalavimai, kurie turėjo būti įvertinti rengiant pirkimą, ir planavimo trūkumai nenumatytomis aplinkybėmis nelaikomi (" + bylos("eA-227-415/2025") + ")."));
+        if (!b.suzinota) out.push(P("tikrinti", "Įrašykite, kada aplinkybės paaiškėjo (pvz. kada priimtas ar įsigaliojo teisės aktas) - tai padeda pagrįsti, kad jų nebuvo galima numatyti.", L("suzinota")));
+        if (!b.pobudisNesikeicia) out.push(P("klaida", "Pažymėkite, kad pakeitimu iš esmės nepakeičiamas Sutarties pobūdis.", L("pobudisNesikeicia")));
+        if (!b.kainaNesikeicia) {
+          var Rk = skaiciuokPap(b, S, bi);
+          if (b.verte == null) out.push(P("klaida", "Įrašykite numatomą šio pakeitimo vertę (kiek dėl jo padidės Sutarties kaina, Eur be PVM): atskiro pakeitimo vertė negali viršyti 50 procentų pradinės Sutarties vertės (" + cit(pagr) + ").", L("verte")));
+          else if (Rk.proc != null && virsProc(b.verte, Rk.bazes, 50)) out.push(P("klaida", "Šio pakeitimo vertė - " + proc(Rk.proc) + " % Sutarties vertės, o riba - 50 procentų (" + eur(r2(Rk.bazes / 2)) + " Eur; " + cit(pagr) + ").", L("verte")));
+          else if (Rk.proc != null) out.push(P("ok", "Numatoma šio pakeitimo vertė - " + proc(Rk.proc) + " % Sutarties vertės (riba - 50 procentų atskiram pakeitimui)."));
+          if (s.pirkimoRusis === "tarptautinis") out.push(P("info", "Po pakeitimo per 3 darbo dienas reikia paskelbti skelbimą apie Sutarties pakeitimą (" + cit("skelbimas_apie_keitima") + ") - įrašyta „Kas toliau“."));
+        }
+      }
+      if (!b.kainaNesikeicia && pagr !== "keitimas_nenumatytos") out.push(P("tikrinti", "Patvirtinkite, kad pakeitimas nekeičia Sutarties kainos ir terminų. Jei keičia - pasirinkite atitinkamą pakeitimo rūšį.", L("kainaNesikeicia")));
     }
   }
   function patikros(S) {
@@ -900,7 +923,7 @@
     [["nr", "Sutarties numeris"], ["data", "Sutarties sudarymo data"], ["pavadinimasKilm", "Sutarties pavadinimas"], ["pirkejoPav", "pirkimo vykdytojo pavadinimas"], ["tiekejoPav", "kitos Šalies pavadinimas"]].forEach(function (x) {
       if (!s[x[0]]) out.push(P("klaida", "Neįrašyta: " + x[1] + " (1 žingsnis).", "s." + x[0]));
     });
-    if (s.pavadinimasKilm && !/sutarties$/i.test(s.pavadinimasKilm)) out.push(P("tikrinti", "Sutarties pavadinimas turėtų būti kilmininku ir baigtis žodžiu „sutarties“ (pvz. „... eksploatavimo darbų pirkimo sutarties“) - kitaip antraštė ir pirmas punktas skambės netaisyklingai.", "s.pavadinimasKilm"));
+    if (s.pavadinimasKilm && sutartiesZodis(s.pavadinimasKilm, "sutartis") == null) out.push(P("tikrinti", "Sutarties pavadinimas turėtų būti kilmininku ir turėti žodį „sutarties“ (pvz. „... eksploatavimo darbų pirkimo sutarties“) - kitaip antraštė ir pirmas punktas skambės netaisyklingai.", "s.pavadinimasKilm"));
     if (!s.tiekejoKodas) out.push(P("tikrinti", "Neįrašytas kitos Šalies juridinio asmens kodas - susitarime jis liks tuščias.", "s.tiekejoKodas"));
     if (!s.forma) out.push(P("klaida", "Pasirinkite Sutarties formą (1 žingsnis) - nuo jos priklauso Šalių pavadinimai (pvz. „Užsakovas“ ir „Rangovas“), Sutarties punktai ir kainos peržiūros taisyklė. Jei Sutarties formos sąraše nėra - „Kita arba ankstesnė sutarties forma“.", "s.forma"));
     var gr = grupe(s);
@@ -1038,6 +1061,10 @@
       var sp = punktoTekstas(b.salygosDok, b.salygosPunktas);
       if (pg === "perziuros_salygos") pre.push((sp || "Sutartyje") + " numatyta tokio pakeitimo galimybė" + (b.galimybe ? " (" + be(b.galimybe) + ")" : ""));
       if (pg === "keitimas_neesminis" && esmVisiNe(b)) pre.push(esmSakinys(Tk));
+      if (pg === "keitimas_nenumatytos") {
+        pre.push((b.aplinkybes ? be(b.aplinkybes) + " - šių aplinkybių" : "Pakeitimo būtinybė atsirado dėl aplinkybių, kurių") + " protingas ir apdairus " + Pk + " negalėjo numatyti rengdamas pirkimą, o pakeitimu iš esmės nepakeičiamas Sutarties pobūdis");
+        if (!b.kainaNesikeicia && b.verte != null) { var Rn = skaiciuokPap(b, S, c.bi); if (Rn.proc != null) pre.push("numatoma šio pakeitimo vertė - " + eur(b.verte) + " Eur be PVM, t. y. " + proc(Rn.proc) + " % " + (Rn.patikslinta ? "patikslintos" : "pradinės") + " Sutarties vertės"); }
+      }
       if (b.kas === "priedas") {
         var pr = "Sutarties " + (b.priedoNr || "___") + " priedą" + (b.priedoPav ? " „" + b.priedoPav + "“" : "");
         punktai.push({ tekstas: "Pakeisti " + pr + " ir išdėstyti jį nauja redakcija (Susitarimo " + c.priedas("Sutarties " + (b.priedoNr || "___") + " priedas" + (b.priedoPav ? " „" + b.priedoPav + "“" : "") + " (nauja redakcija)") + " priedas)." });
@@ -1048,7 +1075,7 @@
   }
   function susitarimas(S) {
     var s = S.sutartis, r = S.rengiamas, Pk = salisP(s), Tk = salisT(s), B = [], pre = [], punktai = [], priedai = [];
-    var sutG = /sutarties$/i.test(s.pavadinimasKilm) ? s.pavadinimasKilm.replace(/sutarties$/i, "sutartį") : "sutartį" + (s.pavadinimasKilm ? " „" + s.pavadinimasKilm + "“" : "");
+    var sutG = sutartiesZodis(s.pavadinimasKilm, "sutartį") || "sutartį" + (s.pavadinimasKilm ? " „" + s.pavadinimasKilm + "“" : "");
     function priedas(pav) { priedai.push(pav); return priedai.length; }
 
     B.push({ t: "antraste", tekstas: "SUSITARIMAS NR. " + (r.nr || "___") });
@@ -1212,7 +1239,7 @@
   }
   function sutartiesEilutes(S) {
     var s = S.sutartis;
-    return [["Sutartis", (s.pavadinimasKilm ? s.pavadinimasKilm.replace(/sutarties$/i, "sutartis") : "") + (s.nr ? " Nr. " + s.nr : "")], ["Sudaryta", dataZ(s.data)],
+    return [["Sutartis", (s.pavadinimasKilm ? sutartiesZodis(s.pavadinimasKilm, "sutartis") || s.pavadinimasKilm : "") + (s.nr ? " Nr. " + s.nr : "")], ["Sudaryta", dataZ(s.data)],
       [salisP(s), s.pirkejoPav], [salisT(s), s.tiekejoPav + (s.tiekejoKodas ? " (" + s.tiekejoKodas + ")" : "")]].filter(function (x) { return x[1]; });
   }
   function skaiciavimoDok(S) {
@@ -1280,7 +1307,7 @@
     var bl = S.rengiamas.blokai, gS = false, gT = false;
     bl.forEach(function (b) { if (b.garantija === "taip") { if (b.tipas === "ter") gT = true; else gS = true; } });
     if (gS || gT) out.push({ kas: "garantija", tekstas: salisT(s) + " per 10 darbo dienų nuo pasirašymo pateikia " + (gS && gT ? "perskaičiuotą ir pratęstą" : gS ? "perskaičiuotą" : "pratęstą") + " Sutarties įvykdymo užtikrinimą ir draudimą.", iki: darbo(10) });
-    var skelbti = s.pirkimoRusis === "tarptautinis" && bl.some(function (b) { var pg = blokoPagrindas(b); return b.tipas === "pap" && (pg === "keitimas_papildomi" || pg === "keitimas_nenumatytos"); });
+    var skelbti = s.pirkimoRusis === "tarptautinis" && bl.some(function (b) { var pg = blokoPagrindas(b); return (b.tipas === "pap" && (pg === "keitimas_papildomi" || pg === "keitimas_nenumatytos")) || (b.tipas === "kit" && pg === "keitimas_nenumatytos" && !b.kainaNesikeicia); });
     if (skelbti) out.push({ kas: "skelbimas", tekstas: "Paskelbti skelbimą apie Sutarties pakeitimą ne vėliau kaip per 3 darbo dienas po pakeitimo (" + cit("skelbimas_apie_keitima") + ").", iki: darbo(3) });
     bl.forEach(function (b) {
       if (b.tipas === "ind") out.push({ kas: "kitas", tekstas: "Kitas kainos perskaičiavimas negali apimti laikotarpio iki " + (menZ(b.pabaiga) || "šio laikotarpio pabaigos") + " - įrankis tai įsimins pakeitimų sąraše." });
@@ -1304,7 +1331,11 @@
     return r.join(" ir ");
   }
   /* Viešuose duomenyse pavadinimai rašomi su tiesiomis kabutėmis (UAB "Pavadinimas") - susitarime jos lietuviškos. */
-  function kabutes(t) { return String(t || "").replace(/"([^"]+)"/g, function (m, a) { return "\u201E" + a + "\u201C"; }); }
+  /* Tiesios kabutės viešame pavadinime -> lietuviškos: „UAB "X"“ ir „UAB 'X'“ (pilotas 2026-11-30: „UAB 'Švarus pasaulis'“); apostrofas žodžio viduje (O'Brien) - ne kabutės */
+  function kabutes(t) {
+    return String(t || "").replace(/"([^"]+)"/g, function (m, a) { return "\u201E" + a + "\u201C"; })
+      .replace(/(^|[\s(])'([^'\s][^']*[^'\s]|[^'\s])'(?=$|[\s,.;:)])/g, function (m, pr, a) { return pr + "\u201E" + a + "\u201C"; });
+  }
   /* Viešuose duomenyse - visas teisinės formos pavadinimas („Uždaroji akcinė bendrovė „X““); susitarimuose rašoma santrumpa („UAB „X““) */
   var FORMU_SANTRUMPOS = [[/^uždaroji akcinė bendrovė\s+/i, "UAB "], [/^akcinė bendrovė\s+/i, "AB "], [/^viešoji įstaiga\s+/i, "VšĮ "], [/^mažoji bendrija\s+/i, "MB "], [/^individuali įmonė\s+/i, "IĮ "]];
   function imonesPav(t) {
@@ -1575,8 +1606,11 @@
     var v = o && o.verte != null ? o.verte : o && o.viesaVerte != null ? (t != null ? o.viesaVerte / (1 + t) : o.viesaVerte) : null;
     return v == null ? null : v < r;
   }
+  /* Užsakymas per CPO LT katalogą (pavadinime „per CPO“, „CPO LT“, numeryje „CPO123“) - sutartis pagal CPO LT formą, ne pagal G-Procure formas (pilotas 2026-11-30) */
+  function cpoSutartis(pav, nr) { return /(^| )(per cpo|cpo lt)( |$)/.test(norm(pav)) || /(^|[^a-z])cpo\s*\d{3,}/i.test(String(nr || "")); }
   function siulomaForma(pav, obj, o) {
     var n = norm(pav), rz = o && (o.rezimas === "VPI" || o.rezimas === "PI") ? o.rezimas : REZ;
+    if (cpoSutartis(pav, o && o.nr)) return "KITA";
     /* Perkančiosios organizacijos (VPĮ) sutartys - VPT tipinės prekių ir paslaugų sąlygos; darbams VPT tipinių sąlygų nėra - nesiūloma */
     if (rz === "VPI") return obj === "prekes" ? "VPT_PREKES" : obj === "paslaugos" ? "VPT_PASLAUGOS" : "";
     if (obj !== "prekes" && /(^| )(eksploatavim|trasu valym)/.test(n)) return "EKS";
@@ -1624,12 +1658,25 @@
     if (keista && i >= 0 && (/^(ir|bei)$/i.test(w[i]) || /,$/.test(w[i]))) return null;
     return w.join(" ");
   }
+  /* Paskutinis žodis „sutarties“ pavadinime kilmininku -> kitu linksniu (i: „sutartis“ / „sutartį“); be jo - null. Pavadinime po jo gali būti
+     patikslinimas („... sutarties (POL, LAT, EST)“, „... sutarties per CPO“) - pilotas su UAB „EPSO-G“ susitarimais 2026-11-30 */
+  function sutartiesZodis(pav, i) {
+    var re = /(^|\s)(sutarties)(?=$|[\s,.;)])/gi, m, last = null;
+    pav = String(pav || "");
+    while ((m = re.exec(pav))) last = m;
+    if (!last) return null;
+    var at = last.index + last[1].length;
+    return pav.slice(0, at) + (last[2].charAt(0) === "S" ? i.charAt(0).toUpperCase() + i.slice(1) : i) + pav.slice(at + 9);
+  }
   /* Sutarties pavadinimas kilmininku iš paskelbto pavadinimo - tik aiškiais atvejais, kitaip "" (žmogus įrašo pats) */
   function pavadinimasKilmininku(pav) {
     var p = eilute1(pav, 380).replace(/[.\s]+$/, ""), m;
     if (!p) return "";
     if ((m = /^(.*\S)\s+pirkimas$/i.exec(p))) return m[1] + " pirkimo sutarties";
     if ((m = /^(.*\S)\s+sutartis$/i.exec(p))) return m[1] + " sutarties";
+    /* „X sutartis (POL, LAT, EST)“, „X sutartis per CPO“, „X sutartis. I dalis - Y“ -> „X sutarties (POL, LAT, EST)“, „... sutarties (I dalis - Y)“ */
+    if ((m = /^(.*\S)\s+sutartis(?:\s*\.\s*|\s+)(\(.+\)|per\s+\S.*|(?:[IVX]+|\d+)\s+dalis\b.*)$/i.exec(p)) && !/\bsutartis\b/i.test(m[1]))
+      return m[1] + " sutarties " + (/^(?:[IVX]+|\d+)\s+dalis/i.test(m[2]) ? "(" + m[2] + ")" : m[2]);
     /* „Sutartis dėl X“ - tik kai X jau kilmininku („... paslaugų“, „... remonto“), ne vardininku („... stiprinimas“) */
     if ((m = /^sutartis\s+dėl\s+(.+)$/i.exec(p))) return /(ų|o|io|os|ės|aus)$/i.test(m[1]) ? m[1] + " sutarties" : "";
     if ((m = /^(.*\S)\s+paslaugos$/i.exec(p))) { var pk = budvardziai(m[1], "mot"); return pk == null ? "" : pk + " paslaugų pirkimo sutarties"; }
@@ -1703,7 +1750,7 @@
     /* sutarties forma - LITGRID AB sutartims (G-Procure formos - LITGRID AB formų pagrindu) ir perkančiųjų organizacijų (VPĮ) prekių ir paslaugų
        sutartims (VPT tipinės sąlygos); kitiems - tik pasiūlymas prie lauko */
     if (!s.forma) {
-      var f = siulomaForma(s.viesaPav || s.pavadinimasKilm, objektas(s) || objektasIsBvpz(s.bvpz), { verte: s.pradineVerte, viesaVerte: s.viesaVerte, rezimas: rezimas(S) });
+      var f = siulomaForma(s.viesaPav || s.pavadinimasKilm, objektas(s) || objektasIsBvpz(s.bvpz), { verte: s.pradineVerte, viesaVerte: s.viesaVerte, rezimas: rezimas(S), nr: s.nr });
       if (formaAutomatiskai(s, f)) { s.forma = f; s.formaS = "siuloma"; r.pildyta.push("sutarties forma (pasiūlyta)"); }
     }
     s.gauta = dataISO(o.dabar) || s.gauta;
@@ -1755,7 +1802,7 @@
     objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, VPT_TIPINES: VPT_TIPINES, vptTipines: vptTipines, vptRedakcija: vptRedakcija, formaAutomatiskai: formaAutomatiskai, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
     BUDAI: BUDAI, naujas: naujas, subVardas: subVardas,
     rezimas: rezimas, rezimasPagalVykdytoja: rezimasPagalVykdytoja, nustatykRezima: nustatykRezima, santrumpa: santrumpa, istatymoPav: istatymoPav, vykdytojoSav: vykdytojoSav,
-    pagrindas: pagrindas, PAGRINDAI_VPI: PAGRINDAI_VPI, kainaIsViesos: kainaIsViesos, pavadinimasKabutese: pavadinimasKabutese, lietuviskaDalis: lietuviskaDalis,
+    pagrindas: pagrindas, PAGRINDAI_VPI: PAGRINDAI_VPI, sutartiesZodis: sutartiesZodis, cpoSutartis: cpoSutartis, kainaIsViesos: kainaIsViesos, pavadinimasKabutese: pavadinimasKabutese, lietuviskaDalis: lietuviskaDalis,
     pasiulytos: pasiulytos, patvirtinkPasiulytas: patvirtinkPasiulytas
   };
 })(typeof window !== "undefined" ? window : this);

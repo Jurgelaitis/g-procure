@@ -442,7 +442,7 @@ async function testaiForma(){
     const S2 = sutartis("EKS", x => { x.sutartis.pavadinimasKilm = "Eksploatavimo darbai"; x.rengiamas.nr = "3"; });
     indBlokas(S2); indBlokas(S2);
     p = G.patikros(S2);
-    tiesa(p.some(x => x.lygis === "tikrinti" && /baigtis žodžiu „sutarties“/.test(x.tekstas)), "pavadinimo linksnis");
+    tiesa(p.some(x => x.lygis === "tikrinti" && /turėti žodį „sutarties“/.test(x.tekstas)), "pavadinimo linksnis");
     tiesa(p.some(x => x.lygis === "tikrinti" && /susitarimas Nr\. 3, bet ankstesnių pakeitimų sąraše - 0/.test(x.tekstas)), "eilės numeris ir sąrašas");
     tiesa(p.some(x => x.lygis === "klaida" && /tik vienas kainos perskaičiavimas/.test(x.tekstas)), "du perskaičiavimai");
     tiesa(p.filter(x => x.blokas === 1).length > 0 && p.every(x => x.lygis !== "ok"), "blokų pastabos su bloko numeriu, be „Patikrinta“ eilučių");
@@ -2381,6 +2381,119 @@ async function testaiVki1129(){
   });
 }
 
+async function testaiEpsoPilotas1130(){
+  grupe("Pilotas su UAB „EPSO-G“ paskelbtais susitarimais (2026-11-30)");
+  const epso = (f, keisk) => sutartis(f || "PASLAUGOS", S => { Object.assign(S.sutartis, { vykdytojas: "epso-g", pirkejoPav: "UAB „EPSO-G“", objektas: "paslaugos" }); if (keisk) keisk(S); });
+  await testas("Pavadinimas kilmininku: „... sutartis (POL, LAT, EST)“, „... per CPO“, „... I dalis - ...“; susitarime - galininkas", () => {
+    lygu([G.pavadinimasKilmininku("Patalpų valymo paslaugų sutartis (POL, LAT, EST)"), G.pavadinimasKilmininku("Kompiuterinės įrangos pirkimo sutartis per CPO"),
+      G.pavadinimasKilmininku("Konsultavimo paslaugų sutartis. I dalis - Teisinės paslaugos"), G.pavadinimasKilmininku("Konsultavimo paslaugų sutartis 2 dalis - Mokesčių konsultacijos")],
+      ["Patalpų valymo paslaugų sutarties (POL, LAT, EST)", "Kompiuterinės įrangos pirkimo sutarties per CPO", "Konsultavimo paslaugų sutarties (I dalis - Teisinės paslaugos)", "Konsultavimo paslaugų sutarties (2 dalis - Mokesčių konsultacijos)"]);
+    lygu([G.pavadinimasKilmininku("Preliminarioji sutartis ir pagrindinė sutartis per CPO"), G.pavadinimasKilmininku("Valymo paslaugų sutartis")], ["", "Valymo paslaugų sutarties"], "kelios „sutartis“ - nesiūloma; paprastas atvejis nepakito");
+    lygu([G.sutartiesZodis("Patalpų valymo paslaugų sutarties (POL, LAT, EST)", "sutartį"), G.sutartiesZodis("Sutarties dėl konsultacijų", "sutartis"), G.sutartiesZodis("Valymo paslaugų pirkimo sutarties", "sutartis"), G.sutartiesZodis("Valymo paslaugų", "sutartį")],
+      ["Patalpų valymo paslaugų sutartį (POL, LAT, EST)", "Sutartis dėl konsultacijų", "Valymo paslaugų pirkimo sutartis", null], "keičiamas paskutinis žodis „sutarties“, didžioji raidė išlieka");
+    const S = epso("PASLAUGOS", X => { X.sutartis.pavadinimasKilm = "Patalpų valymo paslaugų sutarties (POL, LAT, EST)"; });
+    const b = G.naujasBlokas("asm", S); b.esm = { pobudis: "ne", salyga: "ne", pusiausvyra: "ne", apimtis: "ne", tiekejas: "ne" }; S.rengiamas.blokai.push(b);
+    const tx = tekstas(G.susitarimas(S));
+    tiesa(/Patalpų valymo paslaugų sutartį \(POL, LAT, EST\)/.test(tx) && !/sutartį „Patalpų/.test(tx), "galininkas viduje pavadinimo: " + tx.slice(0, 700));
+    tiesa(!G.patikros(S).some(x => /turėtų būti kilmininku/.test(x.tekstas)), "pavadinimas su „sutarties“ viduryje - be pastabos");
+    S.sutartis.pavadinimasKilm = "Patalpų valymo paslaugų";
+    tiesa(G.patikros(S).some(x => /turėtų būti kilmininku ir turėti žodį „sutarties“/.test(x.tekstas)), "be žodžio „sutarties“ - pastaba lieka");
+  });
+  await testas("Vieno tiekėjo pavadinimas su tiesiomis ir viengubomis kabutėmis - lietuviškos kabutės; kitos viengubos kabutės nekeičiamos", () => {
+    const v = n => G.viesaSutartis({ nr: "2025/11", pav: "Valymo paslaugos", tiekejas: { pav: n, kodas: "300000002" } }).tiekejas.pav;
+    lygu([v("UAB 'Švaros sprendimai'"), v("Uždaroji akcinė bendrovė \"Švara\""), v("UAB 'A'"), v("O'Brien ir partneriai, UAB")],
+      ["UAB „Švaros sprendimai“", "UAB „Švara“", "UAB „A“", "O'Brien ir partneriai, UAB"]);
+  });
+  await testas("Termino pratęsimas: riba kiekvienam pratęsimui atskirai ir galutinė riba (pvz. kas 6 mėn., iki 3 metų)", () => {
+    const S = epso("PASLAUGOS", X => { X.sutartis.galiojaIki = "2026-06-30"; });
+    const ter = keisk => { const b = G.naujasBlokas("ter", S); Object.assign(b, { kas: "galiojimo", dabartinis: "2026-06-30", naujas: "2026-12-31", priezastis: "Vyksta naujas pirkimas", pagrindas: "perziuros_salygos", punktas: "6.2", aplinkybe: "naujas pirkimas neįvykęs", maxPrat: 6, maxVnt: "men", ankstesniPrat: 12, kainaNesikeicia: true, garantija: "netaikoma", vertinimoKriterijus: "ne" }); if (keisk) keisk(b); return b; };
+    let b = ter();
+    let T = G.skaiciuokTer(b);
+    lygu([T.liko, T.riba, T.virsija], [-6, "2025-12-30", true], "visiems kartu: 6 - 12 = išnaudota");
+    tiesa(G.blokoPatikros(b, S, 0).some(x => x.lygis === "klaida" && /jau išnaudotas ankstesniais pratęsimais/.test(x.tekstas)), "išnaudota - klaida");
+    b = ter(x => { x.ribosTaikymas = "kiekvienam"; });
+    T = G.skaiciuokTer(b);
+    lygu([T.liko, T.riba, T.virsija, T.bendra], [6, "2026-12-30", true, false], "kiekvienam atskirai - 6 mėn. nuo dabartinės pabaigos");
+    tiesa(G.blokoPatikros(b, S, 0).some(x => x.lygis === "klaida" && /Pratęsiama ilgiau, nei Sutartis leidžia vienam pratęsimui \(6 mėn\. - iki 2026-12-30\)/.test(x.tekstas)), "vienam pratęsimui per ilgai - klaida");
+    b = ter(x => { x.ribosTaikymas = "kiekvienam"; x.naujas = "2026-12-30"; });
+    tiesa(G.blokoPatikros(b, S, 0).some(x => x.lygis === "ok" && /telpa į Sutartyje leidžiamą laikotarpį \(iki 2026-12-30\)/.test(x.tekstas)), "telpa");
+    b = ter(x => { x.ribosTaikymas = "kiekvienam"; x.naujas = "2026-12-30"; x.bendraRiba = "2026-09-30"; });
+    T = G.skaiciuokTer(b);
+    lygu([T.riba, T.bendra, T.virsija], ["2026-09-30", true, true], "galutinė riba ankstesnė - galioja ji");
+    tiesa(G.blokoPatikros(b, S, 0).some(x => x.lygis === "klaida" && /vėlesnė už Sutartyje nustatytą galutinę ribą \(2026-09-30\)/.test(x.tekstas)), "galutinė riba - klaida");
+    b = ter(x => { x.maxPrat = null; x.ankstesniPrat = null; x.bendraRiba = "2027-06-30"; });
+    const p = G.blokoPatikros(b, S, 0);
+    tiesa(!p.some(x => /kiek ilgiausiai Sutartis leidžia pratęsti/.test(x.tekstas)) && p.some(x => x.lygis === "ok"), "tik galutinė riba - be priminimo įrašyti trukmę");
+    const f = G.blokoForma({ tipas: "ter", ribosTaikymas: "kitaip", bendraRiba: "2026-02-30", dabPildyta: "taip" });
+    lygu([f.ribosTaikymas, f.bendraRiba, f.dabPildyta], ["viso", "", false], "netinkamos reikšmės atmetamos");
+  });
+  await testas("Kita sąlyga dėl aplinkybių, kurių nebuvo galima numatyti (pvz. naujas mokestis): aplinkybės, 50 % riba, preambulė, skelbimas", () => {
+    const S = epso("PASLAUGOS", X => { X.sutartis.pirkimoRusis = "tarptautinis"; X.sutartis.pradineVerte = 400000; });
+    lygu(G.TIPAI.kit.pagrindai, ["keitimas_neesminis", "keitimas_nenumatytos", "perziuros_salygos"]);
+    const b = G.naujasBlokas("kit", S);
+    Object.assign(b, { pagrindas: "keitimas_nenumatytos", kas: "punktas", punktas: "4.3", redakcija: "Į Sutarties kainą įskaičiuojamas saugumo įnašas.", priezastis: "Įsigaliojo naujas mokestis" });
+    S.rengiamas.blokai.push(b);
+    let p = G.blokoPatikros(b, S, 0);
+    tiesa(p.some(x => x.lygis === "klaida" && x.laukas === "b0.aplinkybes" && /protinga ir apdairi perkančioji organizacija/.test(x.tekstas)), "aplinkybės - privaloma, VPĮ sąvoka");
+    tiesa(p.some(x => x.lygis === "klaida" && x.laukas === "b0.pobudisNesikeicia"), "pobūdis - privaloma");
+    tiesa(p.some(x => x.lygis === "klaida" && x.laukas === "b0.verte" && /50 procentų pradinės Sutarties vertės/.test(x.tekstas)), "kaina keičiasi, vertė neįrašyta - klaida");
+    tiesa(!p.some(x => /Patvirtinkite, kad pakeitimas nekeičia Sutarties kainos/.test(x.tekstas)), "nenumatytoms aplinkybėms - be priminimo apie kainą");
+    Object.assign(b, { aplinkybes: "Nuo 2026-01-01 įsigaliojo naujas mokestis", suzinota: "2025-10-15", pobudisNesikeicia: true, verte: 210000 });
+    p = G.blokoPatikros(b, S, 0);
+    tiesa(p.some(x => x.lygis === "klaida" && /riba - 50 procentų \(200 000,00 Eur/.test(x.tekstas)), "virš 50 % - klaida: " + p.map(x => x.tekstas).join(" | "));
+    b.verte = 20000;
+    p = G.blokoPatikros(b, S, 0);
+    tiesa(p.some(x => x.lygis === "ok" && /Numatoma šio pakeitimo vertė - 5,00 % Sutarties vertės/.test(x.tekstas)) && p.some(x => x.lygis === "info" && /eA-227-415\/2025/.test(x.tekstas)), "5 % - gerai, ir teismų praktika");
+    const tx = tekstas(G.susitarimas(S));
+    tiesa(/Nuo 2026-01-01 įsigaliojo naujas mokestis - šių aplinkybių protingas ir apdairus/.test(tx) && /numatoma šio pakeitimo vertė - 20 000,00 Eur be PVM, t\. y\. 5,00 % pradinės Sutarties vertės/.test(tx), "preambulė: " + tx.slice(0, 1500));
+    tiesa(/89 straipsnio 1 dalies 3 punktu/.test(tx), "pagrindas - VPĮ 89 str. 1 d. 3 p.");
+    tiesa(G.terminai(S).some(x => x.kas === "skelbimas"), "tarptautinis pirkimas, kaina keičiasi - skelbimas per 3 d. d.");
+    b.kainaNesikeicia = true;
+    tiesa(!G.terminai(S).some(x => x.kas === "skelbimas") && !G.blokoPatikros(b, S, 0).some(x => x.laukas === "b0.verte"), "kaina nesikeičia - be skelbimo ir be vertės");
+    tiesa(G.blokoPraktika(b).indexOf("eA-227-415/2025") >= 0, "praktika - eA-227-415/2025");
+    const f = G.blokoForma({ tipas: "kit", aplinkybes: "x".repeat(900), suzinota: "2025-13-01", pobudisNesikeicia: "taip", verte: -5 });
+    lygu([f.aplinkybes.length, f.suzinota, f.pobudisNesikeicia, f.verte], [600, "", false, null], "netinkamos reikšmės atmetamos");
+  });
+  await testas("Sutartis per CPO - forma „Kita“; UAB „EPSO-G“ rekvizitai iš jos paskelbtų dokumentų", () => {
+    lygu([G.cpoSutartis("Kanceliarinių prekių pirkimas per CPO LT", ""), G.cpoSutartis("Biuro prekės", "CPO123456"), G.cpoSutartis("Kopijavimo popieriaus pirkimas", "2025-SUT-3"), G.cpoSutartis("Spausdintuvų kasetės per cpo", "")],
+      [true, true, false, true]);
+    lygu([G.siulomaForma("Kanceliarinių prekių pirkimas per CPO LT", "prekes", { rezimas: "VPI" }), G.siulomaForma("Biuro prekės", "prekes", { rezimas: "VPI", nr: "CPO123456" }), G.siulomaForma("Biuro prekės", "prekes", { rezimas: "VPI", nr: "2025-SUT-3" })],
+      ["KITA", "KITA", "VPT_PREKES"], "CPO sutartis - ne VPT tipinės sąlygos");
+    const S = G.naujaSutartis("t-epso-cpo"); S.sutartis.vykdytojas = "epso-g";
+    G.isSaraso(S, { nr: "CPO998877", sudaryta: "2025-10-01", pav: "Biuro prekių pirkimas per CPO LT", verte: 12100, bvpz: "30190000", pakeitimai: [] }, { dabar: "2026-11-30" });
+    lygu([S.sutartis.forma, G.siulomaForma(S.sutartis.viesaPav || S.sutartis.pavadinimasKilm, "prekes", { rezimas: "VPI", nr: S.sutartis.nr })], ["", "KITA"], "pasirinkus iš sąrašo - VPT forma neįrašoma, siūloma „Kita“");
+    const rk = window.GP_ORG.rekvizitai("epso-g");
+    lygu([rk.kodas, rk.adresas, rk.pvmKodas, rk.elPastas, rk.telefonas], ["302826889", "Laisvės pr. 10, LT-04215 Vilnius", "LT100007031415", "info@epsog.lt", null]);
+    const E = epso("PASLAUGOS", X => { X.sutartis.pirkejoKodas = rk.kodas; X.sutartis.pirkejoAdresas = rk.adresas; });
+    const b = G.naujasBlokas("asm", E); b.esm = { pobudis: "ne", salyga: "ne", pusiausvyra: "ne", apimtis: "ne", tiekejas: "ne" }; E.rengiamas.blokai.push(b);
+    tiesa(/UAB „EPSO-G“ \(toliau - „Pirkėjas“\).*juridinio asmens kodas 302826889, kurios registruota buveinė yra Laisvės pr\. 10, LT-04215 Vilnius/.test(tekstas(G.susitarimas(E))), "rekvizitai susitarime: " + tekstas(G.susitarimas(E)).slice(0, 500));
+  });
+  await testas("Sąsaja: EPSO-G rekvizitai pasirinkus vykdytoją, galiojimo pabaiga įrašoma pratęsimui, laukų pavadinimai pagal objektą, pagrindo sakinys pagal VPĮ", async () => {
+    await modulis();
+    spausk('[data-veiksmas="psNauja"]');
+    rasyk("s.vykdytojas", "epso-g");
+    lygu([ui().S.sutartis.pirkejoPav, ui().S.sutartis.pirkejoKodas, ui().S.sutartis.pirkejoAdresas], ["UAB „EPSO-G“", "302826889", "Laisvės pr. 10, LT-04215 Vilnius"]);
+    rasyk("s.galiojaIki", "2026-06-30"); rasyk("s.objektas", "paslaugos");
+    spausk("#psToliau");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="ter"]');
+    rasyk("b.0.kas", "galiojimo");
+    lygu([ui().S.rengiamas.blokai[0].dabartinis, ui().S.rengiamas.blokai[0].dabPildyta], ["2026-06-30", true], "galiojimo pabaiga - iš 1 žingsnio");
+    tiesa(/Įrašyta Sutarties galiojimo pabaiga iš 1 žingsnio/.test(q('[data-kelias="b.0.dabartinis"]').closest(".ps-lauk").textContent), "pastaba prie lauko");
+    rasyk("b.0.pagrindas", "perziuros_salygos");
+    tiesa(/protinga ir apdairi perkančioji organizacija|atlyginimų darbuotojams peržiūrą|iš anksto buvo aiškiai/.test(q('[data-kelias="b.0.pagrindas"]').closest(".ps-lauk").textContent) && !/perkantysis subjektas/.test(q('[data-kelias="b.0.pagrindas"]').closest(".ps-lauk").textContent), "pagrindo sakinys pagal VPĮ");
+    rasyk("b.0.ribosTaikymas", "kiekvienam");
+    tiesa(!q('[data-kelias="b.0.ankstesniPrat"]'), "kiekvienam pratęsimui - ankstesnių pratęsimų lauko nėra");
+    tiesa(q('[data-kelias="b.0.bendraRiba"]'), "galutinės ribos laukas yra");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="pap"]');
+    tiesa(/Kokios papildomos paslaugos reikalingos/.test(q('[data-kelias="b.1.aprasymas"]').closest(".ps-lauk").textContent), "paslaugoms - „Kokios papildomos paslaugos reikalingos“");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="kit"]');
+    rasyk("b.2.pagrindas", "keitimas_nenumatytos");
+    tiesa(q('[data-kelias="b.2.aplinkybes"]') && q('[data-kelias="b.2.suzinota"]') && q('[data-kelias="b.2.pobudisNesikeicia"]') && q('[data-kelias="b.2.verte"]'), "nenumatytų aplinkybių laukai");
+    rasyk("b.2.kainaNesikeicia", true);
+    tiesa(!q('[data-kelias="b.2.verte"]'), "kaina nesikeičia - vertės lauko nėra");
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -2399,6 +2512,7 @@ async function testaiVki1129(){
     await testaiVki1129();
     await testaiEpso1129();
     await testaiVptFormos1129();
+    await testaiEpsoPilotas1130();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

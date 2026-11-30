@@ -293,7 +293,7 @@
     }).join("") + '</ul><p class="ps-uz">Priminimai sudaromi iš pasirašytų susitarimų terminų („Kas toliau“) ir Sutarties galiojimo pabaigos. Jie saugomi tik šioje naršyklėje.</p></div>';
     h += '<ul class="ps-sar">' + B.visos.map(function (x) {
       var s = x.sutartis, n = x.ankstesni.length, bl = x.rengiamas.blokai.length;
-      return '<li class="ps-sar-el"><button type="button" class="ps-sut" data-veiksmas="psAtverk" data-id="' + esc(x.id) + '"><span class="ps-sut-p">' + esc(s.pavadinimasKilm ? s.pavadinimasKilm.replace(/sutarties$/i, "sutartis") : (s.viesaPav || "Sutartis be pavadinimo")) + "</span>" +
+      return '<li class="ps-sar-el"><button type="button" class="ps-sut" data-veiksmas="psAtverk" data-id="' + esc(x.id) + '"><span class="ps-sut-p">' + esc(s.pavadinimasKilm ? G.sutartiesZodis(s.pavadinimasKilm, "sutartis") || s.pavadinimasKilm : (s.viesaPav || "Sutartis be pavadinimo")) + "</span>" +
         '<span class="ps-sut-d">' + esc([s.nr ? "Nr. " + s.nr : "", s.tiekejoPav].filter(Boolean).join(" · ") || "duomenys dar neįrašyti") + "</span>" +
         '<span class="ps-zymos"><span class="ps-zyme">' + n + " " + forma(n, "pakeitimas", "pakeitimai", "pakeitimų") + "</span>" + apzZymos(x, dsn) + (bl ? '<span class="ps-zyme ps-zyme--reng">Rengiamas susitarimas Nr. ' + esc(x.rengiamas.nr || "?") + "</span>" : "") + "</span></button>" +
         '<div class="ps-sar-v"><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psEksportas" data-id="' + esc(x.id) + '">Atsisiųsti kopiją</button>' +
@@ -347,7 +347,7 @@
     var s = S.sutartis, R = G.rezultatas(S), n = S.ankstesni.length;
     function pl(pav, v, klase) { return '<div class="ps-pl' + (klase ? " " + klase : "") + '"><span class="ps-pl-p">' + esc(pav) + '</span><span class="ps-pl-v">' + v + "</span></div>"; }
     var po = R.keiciasi ? (R.nevykdyta && !R.delta ? "neperskaičiuojama" : R.galutine != null ? esc(G.eur(R.galutine)) + " Eur" : "neapskaičiuota") : "nesikeičia";
-    return '<div class="ps-k-virsus"><div><p class="ps-k-pav">' + esc(s.pavadinimasKilm ? s.pavadinimasKilm.replace(/sutarties$/i, "sutartis") : (s.viesaPav || "Nauja sutartis")) + "</p>" +
+    return '<div class="ps-k-virsus"><div><p class="ps-k-pav">' + esc(s.pavadinimasKilm ? G.sutartiesZodis(s.pavadinimasKilm, "sutartis") || s.pavadinimasKilm : (s.viesaPav || "Nauja sutartis")) + "</p>" +
       '<p class="ps-k-sub">' + esc([s.nr ? "Nr. " + s.nr : "", s.tiekejoPav, s.galiojaIki ? "galioja iki " + s.galiojaIki : ""].filter(Boolean).join(" · ") || "Įrašykite sutarties duomenis 1 žingsnyje") + "</p></div>" +
       '<div class="ps-k-z"><span class="ps-zyme" title="' + esc(G.istatymoPav()) + '">' + esc(G.santrumpa()) + "</span>" +
       (s.gauta ? '<span class="ps-zyme ps-zyme--ok">Papildyta iš CVP IS duomenų ' + esc(s.gauta) + "</span>" : "") + "</div></div>" +
@@ -376,11 +376,11 @@
     var OBJ_T = { darbai: "darbai", prekes: "prekės", paslaugos: "paslaugos" }, rv = G.rezimasPagalVykdytoja(s);
     /* pasiūlymai prie laukų - reikšmę įrašo tik žmogaus paspaudimas */
     var objS = G.objektas(s) || G.objektasIsBvpz(s.bvpz);
-    var sf = !s.forma ? G.siulomaForma(s.viesaPav || s.pavadinimasKilm, objS, { verte: s.pradineVerte, viesaVerte: s.viesaVerte, rezimas: G.rezimas(S) }) : "";
+    var sf = !s.forma ? G.siulomaForma(s.viesaPav || s.pavadinimasKilm, objS, { verte: s.pradineVerte, viesaVerte: s.viesaVerte, rezimas: G.rezimas(S), nr: s.nr }) : "";
     var vptF = s.forma && G.FORMOS[s.forma] && G.FORMOS[s.forma].vpt ? s.forma : sf && G.FORMOS[sf].vpt ? sf : "", vptT = vptF ? G.VPT_TIPINES[G.FORMOS[vptF].vpt] : null, vptR = vptF ? G.vptRedakcija({ forma: vptF, data: s.data }) : "";
     var senaF = vptT ? (vptR === "pries" ? " Sutartis sudaryta " + esc(s.data) + " - anksčiau, nei pradėtos taikyti VPT tipinės " + (vptT === G.VPT_TIPINES.prekes ? "prekių" : "paslaugų") + " sutarties sąlygos (pirkimams, pradėtiems nuo " + esc(vptT.nuo) + "): Sutartis tikriausiai kitos formos - patikrinkite arba pasirinkite „" + esc(G.FORMOS.KITA.pav) + "“."
         : vptR === "ankstesne" ? " Sutartis sudaryta " + esc(s.data) + " - galėjo būti taikoma pradinė VPT tipinių prekių sutarties sąlygų redakcija (iki " + esc(vptT.redakcijaNuo) + "): joje kainų pokyčio ribos nebuvo, o laikotarpis skaičiuojamas nuo Sutarties įsigaliojimo dienos. Jei taip, pakeiskite kainos peržiūros taisyklę pagal savo Sutartį." : "")
-      : s.data && s.data < G.FORMU_NUO ? " Sutartis sudaryta " + esc(s.data) + " - anksčiau nei dabartinės LITGRID formos (G-Procure formos parengtos pagal 2024-2026 m. redakcijas): Sutarties punktai ir kainos peržiūros taisyklė gali skirtis - patikrinkite pagal savo Sutartį arba pasirinkite „" + esc(G.FORMOS.KITA.pav) + "“." : "";
+      : s.data && s.data < G.FORMU_NUO && (s.forma || sf) !== "KITA" ? " Sutartis sudaryta " + esc(s.data) + " - anksčiau nei dabartinės LITGRID formos (G-Procure formos parengtos pagal 2024-2026 m. redakcijas): Sutarties punktai ir kainos peržiūros taisyklė gali skirtis - patikrinkite pagal savo Sutartį arba pasirinkite „" + esc(G.FORMOS.KITA.pav) + "“." : "";
     /* Perkančiajai organizacijai: VPT tipinės sąlygos privalomos, išskyrus neskelbiamas derybas, mažos vertės ir įstatymo 87 str. 5 d. pirkimus (rekomendacinės);
        darbų tipinių sąlygų nėra. Perkančiajam subjektui ne LITGRID AB - formos LITGRID AB pagrindu. */
     var neLitgrid = vpiS ? " Perkančiosios organizacijos sutartims taikomos VPT patvirtintos tipinės sutarčių sąlygos (" + esc(G.cit("sut_tipines", "VPI")) + "); neskelbiamų derybų, mažos vertės ir " + esc(G.cit("sut_isimtis", "VPI")) + " nurodytiems pirkimams jos rekomendacinės, todėl Sutartis gali būti ir kitos formos." +
@@ -388,7 +388,7 @@
       : s.vykdytojas && s.vykdytojas !== "litgrid" ? " G-Procure sutarčių formos parengtos pagal LITGRID AB sutarčių formas - jei Sutartis kitos formos, pasirinkite „" + esc(G.FORMOS.KITA.pav) + "“." : "";
     var formosPo = s.formaS === "siuloma" && s.forma ? '<p class="ps-greita ps-siul">Parinkta pagal ' + (vptF ? "taikomą įstatymą ir objektą" : "pavadinimą ir objektą") + ' - <b>siūloma (nepatvirtinta)</b>. Patikrinkite pagal Sutarties antraštę. <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psPatvirtink" data-k="forma">Patvirtinti</button>' +
         (s.forma === "SR" ? " Jei pagal Sutartį Rangovas ir projektuoja - pasirinkite „" + esc(G.FORMOS.PSR.pav) + "“: joje kainos perskaičiavimo ir kiti punktai kiti." : "") + (vptF ? senaF : "") + "</p>"
-      : sf ? '<p class="ps-greita">Pagal ' + (vptF ? "taikomą įstatymą ir objektą" : "pavadinimą ir objektą") + ' siūloma: <b>' + esc(G.FORMOS[sf].pav) + '</b>. <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psForma" data-f="' + sf + '">Pasirinkti</button>' +
+      : sf ? '<p class="ps-greita">' + (sf === "KITA" && G.cpoSutartis(s.viesaPav || s.pavadinimasKilm, s.nr) ? "Sutartis sudaryta per CPO LT katalogą - pagal CPO LT formą, ne pagal G-Procure sutarčių formas, todėl" : "Pagal " + (vptF ? "taikomą įstatymą ir objektą" : "pavadinimą ir objektą")) + ' siūloma: <b>' + esc(G.FORMOS[sf].pav) + '</b>. <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psForma" data-f="' + sf + '">Pasirinkti</button>' +
       (sf === "SR" ? " Jei pagal Sutartį Rangovas ir projektuoja - pasirinkite „" + esc(G.FORMOS.PSR.pav) + "“: joje kainos perskaičiavimo ir kiti punktai kiti." : "") + senaF + "</p>"
       : s.objektas === "darbai" && !s.forma ? '<p class="ps-greita">Pagal pavadinimą formos atpažinti nepavyko - pasirinkite ją iš sąrašo (pagal Sutarties antraštę).' + senaF + "</p>"
       : s.forma && G.senaForma(s) ? '<p class="ps-greita">' + senaF.slice(1) + "</p>" : "";
@@ -606,7 +606,7 @@
     var tp = G.TIPAI[b.tipas];
     return lauk({ k: "b." + i + ".pagrindas", pav: "Pakeitimo pagrindas", v: b.pagrindas, perpiesk: true, privalomas: true, klase: "ps-lauk--plati",
       parinktys: [["", "- pasirinkite -"]].concat(tp.pagrindai.map(function (k) { return [k, G.cit(k) + " - " + G.pagrindas(k).trumpai]; })),
-      uz: G.blokoPagrindas(b) ? G.PAGRINDAI[G.blokoPagrindas(b)].sakinys + "." : "Pagrindą pasirinkite pagal faktines aplinkybes - įrankis patikrins įstatymo sąlygas." });
+      uz: G.blokoPagrindas(b) ? G.pagrindas(G.blokoPagrindas(b)).sakinys + "." : "Pagrindą pasirinkite pagal faktines aplinkybes - įrankis patikrins įstatymo sąlygas." });
   }
   function kreipimasisHtml(b, i, kas) {
     var K = "b." + i + ".", s = S.sutartis;
@@ -630,9 +630,11 @@
       lauk({ k: K + "kainosPunktas", pav: "punkte (numeris)", v: b.kainosPunktas, pvz: "pvz., 11", uz: "Neįrašius susitarime bus tik nauja kaina, be nuorodos į keičiamą punktą." });
   }
   var VARD = { darbai: "darbai", paslaugos: "paslaugos", prekes: "prekės", "": "darbai (paslaugos, prekės)" };
+  /* klausimas pagal objekto giminę (pilotas su UAB „EPSO-G“ susitarimais 2026-11-30: buvo „Kokie papildomi paslaugos reikalingi“) */
+  var PAP_KL = { darbai: "Kokie papildomi darbai reikalingi", paslaugos: "Kokios papildomos paslaugos reikalingos", prekes: "Kokios papildomos prekės reikalingos", "": "Kokie papildomi darbai (paslaugos, prekės) reikalingi" };
   function papHtml(b, i) {
     var K = "b." + i + ".", o = G.objektas(S.sutartis), O = G.OBJ[o], pg = G.blokoPagrindas(b), h = '<div class="ps-tink">' + pagrindoLaukas(b, i);
-    h += lauk({ k: K + "aprasymas", pav: "Kokie papildomi " + VARD[o] + " reikalingi", v: b.aprasymas, eil: 3, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., papildomai iškelti dvi atramas ir nutiesti 120 m kabelio" }) +
+    h += lauk({ k: K + "aprasymas", pav: PAP_KL[o] || PAP_KL[""], v: b.aprasymas, eil: 3, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., papildomai iškelti dvi atramas ir nutiesti 120 m kabelio" }) +
       lauk({ k: K + "verte", pav: "Vertė, Eur be PVM", tipas: "suma", v: b.verte, privalomas: true }) +
       lauk({ k: K + "atlikimoTerminas", pav: "Atlikimo terminas (neprivaloma)", v: b.atlikimoTerminas, pvz: "pvz., per 60 dienų nuo Susitarimo įsigaliojimo" }) +
       lauk({ k: K + "priezastis", pav: "Kodėl jų reikia", v: b.priezastis, eil: 3, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., atliekant darbus nustatyta, kad esamos atramos neatitinka projekto" }) +
@@ -678,16 +680,21 @@
   }
   function terHtml(b, i) {
     var K = "b." + i + ".", pg = G.blokoPagrindas(b), h = '<div class="ps-tink">' + pagrindoLaukas(b, i);
-    h += lauk({ k: K + "kas", pav: "Kuris terminas pratęsiamas", v: b.kas, privalomas: true, parinktys: [["", "- pasirinkite -"], ["darbu", "Darbų atlikimo"], ["pristatymo", "Prekių pristatymo"], ["paslaugu", "Paslaugų suteikimo"], ["etapo", "Etapo įvykdymo"], ["galiojimo", "Sutarties galiojimo"]] }) +
+    /* pratęsiant Sutarties galiojimą - dabartinė pabaiga iš 1 žingsnio (vieną kartą; ištrynus nebeįrašoma) */
+    if (b.kas === "galiojimo" && !b.dabartinis && !b.dabPildyta && S.sutartis.galiojaIki) { b.dabartinis = S.sutartis.galiojaIki; b.dabPildyta = true; }
+    h += lauk({ k: K + "kas", pav: "Kuris terminas pratęsiamas", v: b.kas, privalomas: true, perpiesk: true, parinktys: [["", "- pasirinkite -"], ["darbu", "Darbų atlikimo"], ["pristatymo", "Prekių pristatymo"], ["paslaugu", "Paslaugų suteikimo"], ["etapo", "Etapo įvykdymo"], ["galiojimo", "Sutarties galiojimo"]] }) +
       sutPunktas(b, i, "Terminas nustatytas Sutarties", "pvz., 4.1") +
-      lauk({ k: K + "dabartinis", pav: "Dabartinė termino pabaiga", tipas: "data", v: b.dabartinis, privalomas: true }) +
+      lauk({ k: K + "dabartinis", pav: "Dabartinė termino pabaiga", tipas: "data", v: b.dabartinis, privalomas: true,
+        uz: b.dabPildyta && b.dabartinis && b.dabartinis === S.sutartis.galiojaIki ? "Įrašyta Sutarties galiojimo pabaiga iš 1 žingsnio (viešuose duomenyse ji gali būti nepatikslinta po ankstesnių pratęsimų) - patikrinkite." : "" }) +
       lauk({ k: K + "naujas", pav: "Nauja termino pabaiga", tipas: "data", v: b.naujas, privalomas: true }) +
       lauk({ k: K + "priezastis", pav: "Pratęsimo priežastys ir jų eiga", v: b.priezastis, eil: 3, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., dėl ilgiau trukusio projekto derinimo su ... (nuo ... iki ...)" }) + "</div>";
     if (pg === "perziuros_salygos") h += '<h4 class="ps-h4">Sutartyje numatytas pratęsimas</h4><div class="ps-tink">' +
       lauk({ k: K + "aplinkybe", pav: "Sutartyje numatyta aplinkybė (tęsiant sakinį „... kai ...“)", v: b.aplinkybe, klase: "ps-lauk--plati", pvz: "pvz., darbai vėluoja dėl Užsakovo ar trečiųjų asmenų veiksmų" }) +
       lauk({ k: K + "maxPrat", pav: "Ilgiausias leidžiamas pratęsimas", tipas: "sveikas", v: b.maxPrat, pvz: "pvz., 6" }) +
       lauk({ k: K + "maxVnt", pav: "Matas", v: b.maxVnt, parinktys: [["men", "mėnesiai"], ["d", "dienos"]] }) +
-      lauk({ k: K + "ankstesniPrat", pav: "Jau pratęsta pagal šį punktą (tais pačiais vienetais)", tipas: "sveikas", v: b.ankstesniPrat, pvz: "0" }) + "</div>";
+      lauk({ k: K + "ribosTaikymas", pav: "Riba taikoma", v: b.ribosTaikymas, perpiesk: true, parinktys: [["viso", "visiems pratęsimams kartu"], ["kiekvienam", "kiekvienam pratęsimui atskirai"]] }) +
+      (b.ribosTaikymas === "kiekvienam" ? "" : lauk({ k: K + "ankstesniPrat", pav: "Jau pratęsta pagal šį punktą (tais pačiais vienetais)", tipas: "sveikas", v: b.ankstesniPrat, pvz: "0" })) +
+      lauk({ k: K + "bendraRiba", pav: "Galutinė riba - terminas negali baigtis vėliau kaip (neprivaloma)", tipas: "data", v: b.bendraRiba, uz: "Pvz., kai Sutartis leidžia pratęsti kelis kartus, bet ne ilgiau kaip 3 metus nuo įsigaliojimo." }) + "</div>";
     if (pg === "keitimas_neesminis") h += esmHtml(b, i);
     h += '<div class="ps-viso" data-ter-viso="' + i + '" role="status"></div>';
     h += kreipimasisHtml(b, i, "Dėl pratęsimo kreipėsi");
@@ -708,7 +715,12 @@
       lauk({ k: K + "salygosDok", pav: "Galimybė numatyta Sutarties", v: b.salygosDok, parinktys: dokParinktys() }) + lauk({ k: K + "salygosPunktas", pav: "punkte (numeris)", v: b.salygosPunktas, privalomas: true }) +
       lauk({ k: K + "galimybe", pav: "Ką numato sąlyga", v: b.galimybe, eil: 2, klase: "ps-lauk--plati" }) + "</div>";
     if (pg === "keitimas_neesminis") h += esmHtml(b, i);
-    h += '<div class="ps-tink">' + lauk({ k: K + "kainaNesikeicia", pav: "Pakeitimas Sutarties kainos ir terminų nekeičia", tipas: "bool", v: b.kainaNesikeicia, klase: "ps-lauk--plati" }) + "</div>";
+    if (pg === "keitimas_nenumatytos") h += '<h4 class="ps-h4">Aplinkybės, kurių nebuvo galima numatyti</h4><div class="ps-tink">' +
+      lauk({ k: K + "aplinkybes", pav: "Kokios aplinkybės atsirado", v: b.aplinkybes, eil: 2, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., nuo 2026-01-01 įsigaliojo Saugumo įnašo įstatymas, kuriuo apmokestinamos draudimo įmokos" }) +
+      lauk({ k: K + "suzinota", pav: "Kada jos paaiškėjo", tipas: "data", v: b.suzinota }) +
+      lauk({ k: K + "pobudisNesikeicia", pav: "Pakeitimu iš esmės nepakeičiamas Sutarties pobūdis", tipas: "bool", v: b.pobudisNesikeicia, klase: "ps-lauk--plati" }) +
+      (b.kainaNesikeicia ? "" : lauk({ k: K + "verte", pav: "Numatoma pakeitimo vertė, Eur be PVM", tipas: "suma", v: b.verte, uz: "Kiek dėl pakeitimo padidės Sutarties kaina - įstatymas riboja atskirą pakeitimą 50 procentų pradinės Sutarties vertės." })) + "</div>";
+    h += '<div class="ps-tink">' + lauk({ k: K + "kainaNesikeicia", pav: "Pakeitimas Sutarties kainos ir terminų nekeičia", tipas: "bool", v: b.kainaNesikeicia, klase: "ps-lauk--plati", perpiesk: true }) + "</div>";
     return h;
   }
   /* Kuo remiasi patikros: VPT gairės ir teismų praktika (nuorodos į Liteko - naujame skirtuke). */

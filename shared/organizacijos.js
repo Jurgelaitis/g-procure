@@ -78,6 +78,11 @@
                   planas5: "https://epsog.lt/wp-content/uploads/2026/08/EPSO-G_pirkimu_planas.pdf" }, mvApklausa: null,
       taisykles: { saltinis: "S11", patikrinta: "2026-10-22", pav: { lt: "grupės pirkimų politika", en: "group procurement policy" },
                    pastaba: { lt: "EPSO-G įmonių grupės pirkimų politika - principai, planavimas, centralizuoti pirkimai (taikoma visoms grupės įmonėms).", en: "EPSO-G group procurement policy - principles, planning, centralised procurement (applies to all group companies)." } },
+      // Rekvizitai (2026-11-30, PP-sutartys pilotas): iš UAB „EPSO-G“ CVP IS paskelbtų 2026 m. susitarimų ir rašto blanko (buveinė, PVM mokėtojo kodas,
+      // atsiskaitomoji sąskaita, bankas, bendras el. paštas); telefono blanke - mobilusis numeris, todėl neįrašytas
+      rekvizitai: { kodas: "302826889", adresas: "Laisvės pr. 10, LT-04215 Vilnius", gatve: "Laisvės pr. 10", pastoKodas: "LT-04215", pvmKodas: "LT100007031415", saskaita: "LT49 7044 0600 0783 9920",
+                    bankas: "AB SEB bankas", bankoKodas: "70440", telefonas: null, elPastas: "info@epsog.lt",
+                    saltinis: "UAB „EPSO-G“ CVP IS paskelbti susitarimai ir raštai (2026 m.)", patikrinta: "2026-11-30" },
       patikrinta: "2026-10-22" },
     // Energy cells (2026-10-22): mažos vertės pirkimų tvarkos aprašas (vadovo 2024-07-10 įsak. Nr. 24BV-37) parengtas pagal PĮ
     // („Įstatymas“ - perkančiųjų subjektų įstatymas), todėl ir tikėtinas režimas - PĮ; principus nustato EPSO-G grupės pirkimų politika
