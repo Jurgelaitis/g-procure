@@ -4,7 +4,8 @@
  * 2026-11-29, naudotojo užduotis. Susitarimas ir jo priedai (Word, PDF, Excel) skaitomi šioje naršyklėje (shared/dokumentai.js), patikra -
  * taisyklėmis (patikra.js), be DI. Niekas neišsaugoma. Į G-Procure serverį siunčiama tik paspaudus „Palyginti su viešais CVP IS duomenimis“:
  * sutarties numeris ir pirkimo vykdytojo kodas (shared/viesos-sutartys.js). Paspaudus „Palyginti su Oficialiosios statistikos portalu“ (nuo 2026-11-30) - į portalą
- * siunčiamas tik indeksų duomenų rinkinio kodas ir laikotarpis (shared/osp-indeksai.js).
+ * siunčiamas tik indeksų duomenų rinkinio kodas ir laikotarpis (shared/osp-indeksai.js); ES suderintam vartotojų kainų indeksui - į Eurostat duomenų bazę
+ * (rinkinio kodas, šalių grupės, bazės ir laikotarpis; „Palyginti su Eurostat duomenimis“, nuo 2026-11-30).
  * Veiksmai - per data-veiksmas (shared/ivykiai.js).
  * ========================================================================== */
 ;(function (global) {
@@ -106,9 +107,12 @@
     }
     var O = global.GP_OSP_INDEKSAI, uz = O && P.ospUzklausa ? P.ospUzklausa(a, dabar()) : null;
     if (uz) {
-      h += '<div class="ps-tk-v"><button type="button" class="ps-btn" data-veiksmas="psTkOsp">' + (T.osp ? "Palyginti dar kartą" : "Palyginti su Oficialiosios statistikos portalu") + "</button>" +
-        '<p class="ps-uz">Indeksų reikšmės ir jų mėnesiai palyginami su paskelbtomis; iš jų perskaičiuojami koeficientai pagal Sutarties formą. Į Oficialiosios statistikos portalą siunčiamas tik indeksų duomenų rinkinio kodas ir laikotarpis (' +
-        esc(O.menuoZodziais(uz.nuo).replace(/ mėn\.$/, "") + " - " + O.menuoZodziais(uz.iki)) + ") - jokių susitarimo duomenų.</p>" +
+      var sr = saltiniai(uz), lp = esc(O.menuoZodziais(uz.nuo).replace(/ mėn\.$/, "") + " - " + O.menuoZodziais(uz.iki));
+      h += '<div class="ps-tk-v"><button type="button" class="ps-btn" data-veiksmas="psTkOsp">' + (T.osp ? "Palyginti dar kartą" : sr.mygt) + "</button>" +
+        '<p class="ps-uz">Indeksų reikšmės ir jų mėnesiai palyginami su paskelbtomis; iš jų perskaičiuojami ' + (sr.es && !sr.osp ? "kainų pokytis ir suapvalintas k" : "koeficientai pagal Sutarties formą") + ". " +
+        (sr.osp ? "Į Oficialiosios statistikos portalą siunčiamas tik indeksų duomenų rinkinio kodas ir laikotarpis (" + lp + ")" + (sr.es ? ", į Eurostat duomenų bazę - ES suderinto vartotojų kainų indekso rinkinio kodas, šalių grupės, bazės ir tas pats laikotarpis" : "")
+          : "Į Eurostat duomenų bazę siunčiamas tik ES suderinto vartotojų kainų indekso rinkinio kodas, šalių grupės (Europos Sąjunga, euro zona, Lietuva), bazės ir laikotarpis (" + lp + ")") +
+        " - jokių susitarimo duomenų.</p>" +
         '<div id="psTkOspBusena" class="ps-busena" hidden></div></div>';
     }
     return h + "</section>";
@@ -140,7 +144,7 @@
   function vaizdoHtml() {
     return '<div class="ps-atgal"><button type="button" class="ps-btn ps-btn--tylus" data-veiksmas="psTkAtgal">&larr; Visos sutartys</button></div>' +
       '<section class="ps-tk" aria-labelledby="psTkH"><p class="ps-hero-z">Prieš pasirašant</p><h2 id="psTkH" tabindex="-1">Parengto susitarimo patikra</h2>' +
-      '<p class="ps-hero-p">Įkelkite susitarimą dėl Sutarties pakeitimo (Word arba PDF) ir jo priedus. Patikrinama: sumos su PVM, indeksų reikšmės ir jų mėnesiai (ir pagal Oficialiosios statistikos portalą), koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraštį, vartotojų kainų indekso pokytis ir perskaičiuoti įkainiai, pakeitimo pagrindas pagal Pirkimų įstatymą (UAB „EPSO-G“ - pagal Viešųjų pirkimų įstatymą), ankstesni pakeitimai, priedų sąrašas, neužpildytos vietos ir Word lauko klaidos.</p>' +
+      '<p class="ps-hero-p">Įkelkite susitarimą dėl Sutarties pakeitimo (Word arba PDF) ir jo priedus. Patikrinama: sumos su PVM, indeksų reikšmės ir jų mėnesiai (ir pagal Oficialiosios statistikos portalą ar Eurostat), koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraštį, vartotojų kainų indekso pokytis ir perskaičiuoti įkainiai, pakeitimo pagrindas pagal Pirkimų įstatymą (UAB „EPSO-G“ - pagal Viešųjų pirkimų įstatymą), ankstesni pakeitimai, priedų sąrašas, neužpildytos vietos ir Word lauko klaidos.</p>' +
       '<div class="ps-tk-ikel" id="psTkIkel" data-veiksmas-dragover="psTkTempia" data-veiksmas-dragleave="psTkPalieka" data-veiksmas-drop="psTkMeta">' +
       '<button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psTkPasirink">Pasirinkti failus</button><span class="ps-tk-ikel-t">arba nutempkite juos čia</span>' +
       '<input type="file" id="psTkFailai" multiple hidden accept="' + PRIIMAMI + '" data-veiksmas-change="psTkFailai">' +
@@ -234,18 +238,27 @@
   }
   /* šis mėnuo („2026-11“) - vietinis laikas */
   function dabar() { var W = global.GP_WORKDAYS, d = W && W.siandien ? W.siandien() : null; if (!d) { var x = new Date(); d = x.getFullYear() + "-" + (x.getMonth() < 9 ? "0" : "") + (x.getMonth() + 1); } return d.slice(0, 7); }
-  /* Indeksų reikšmės iš Oficialiosios statistikos portalo: siunčiamas tik rinkinio kodas ir laikotarpis */
+  /* Kurie šaltiniai: Oficialiosios statistikos portalas (statybos sąnaudų ir vartotojų kainų indeksai) ir (ar) Eurostat (ES suderintas indeksas) */
+  function saltiniai(uz) {
+    var es = uz.ids.indexOf("hicp") >= 0, osp0 = uz.ids.some(function (id) { return id !== "hicp"; });
+    return { es: es, osp: osp0,
+      pav: osp0 && es ? "Oficialiosios statistikos portalo ir Eurostat" : es ? "Eurostat" : "Oficialiosios statistikos portalo",
+      mygt: osp0 && es ? "Palyginti su Oficialiosios statistikos portalu ir Eurostat" : es ? "Palyginti su Eurostat duomenimis" : "Palyginti su Oficialiosios statistikos portalu" };
+  }
+  /* Indeksų reikšmės iš Oficialiosios statistikos portalo ir Eurostat: siunčiamas tik rinkinio kodas, (Eurostat - serijos) ir laikotarpis */
   function osp(o) {
     var O = global.GP_OSP_INDEKSAI, a = T.a, uz = a && P.ospUzklausa ? P.ospUzklausa(a, dabar()) : null, sel = "#psTkOspBusena";
     if (!O || !uz || !global.GP_BUSENA) return Promise.resolve(null);
-    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Gaunamos indeksų reikšmės iš Oficialiosios statistikos portalo...", atsaukiama: true, kartoti: function () { return osp(o); },
+    var sr = saltiniai(uz);
+    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Gaunamos indeksų reikšmės iš " + sr.pav + "...", atsaukiama: true, kartoti: function () { return osp(o); },
       veiksmas: function (signal) {
         var f = (o && o.fetch) || T.fetch || undefined;
         return Promise.all(uz.ids.map(function (id) { return O.gauk(id, uz.nuo, uz.iki, { signal: signal, fetch: f }); })).then(function (rr) {
-          var bl = rr.filter(function (r) { return !r || !r.ok; })[0];
+          var bi = -1; rr.forEach(function (r, i) { if (bi < 0 && (!r || !r.ok)) bi = i; });
+          var bl = bi >= 0 ? rr[bi] || { rusis: "rysys" } : null;
           if (bl && bl.rusis === "atsaukta") throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-          if (bl) throw new Error(O.klaidosTekstas(bl.rusis, "lt").replace(/ Bandykite dar kartą arba įrašykite reikšmę ranka\.| arba įrašykite reikšmę ranka| Įrašykite reikšmę ranka\.| - įrašykite jas ranka/, ""));
-          var m = {}; uz.ids.forEach(function (id, i) { m[id] = rr[i].reiksmes; });
+          if (bl) throw new Error(O.klaidosTekstas(bl.rusis, "lt", uz.ids[bi]).replace(/ Bandykite dar kartą arba įrašykite reikšmę ranka\.| arba įrašykite reikšmę ranka| Įrašykite reikšmę ranka\.| - įrašykite jas ranka| Bandykite dar kartą arba palyginkite reikšmes Eurostat duomenų bazėje\.| arba palyginkite reikšmes Eurostat duomenų bazėje/, ""));
+          var m = {}; uz.ids.forEach(function (id, i) { m[id] = rr[i].reiksmes; if (rr[i].serijos) m[id + "Serijos"] = rr[i].serijos; });
           return m;
         });
       } }).then(function (rez) {
@@ -254,7 +267,7 @@
       T.r = P.tikrink(T.a, kontekstas()); perpiesk();
       var nb = doc.querySelector('[data-veiksmas="psTkOsp"]'); if (nb) nb.focus();
       var bb = $("psTkOspBusena"), n = T.r.radiniai.filter(function (x) { return x.tema === "Indeksų reikšmės"; }).length;
-      if (bb) global.GP_BUSENA.rodyk(bb, { tipas: n ? "tuscia" : "gerai", tekstas: "Palyginta su Oficialiosios statistikos portalo reikšmėmis (" + O.menuoZodziais(uz.nuo).replace(/ mėn\.$/, "") + " - " + O.menuoZodziais(uz.iki) + ")." + (n ? " Pastabų apie indeksų reikšmes: " + n + " - žr. patikros rezultatą." : " Indeksų reikšmės sutampa.") });
+      if (bb) global.GP_BUSENA.rodyk(bb, { tipas: n ? "tuscia" : "gerai", tekstas: "Palyginta su " + sr.pav + " reikšmėmis (" + O.menuoZodziais(uz.nuo).replace(/ mėn\.$/, "") + " - " + O.menuoZodziais(uz.iki) + ")." + (n ? " Pastabų apie indeksų reikšmes: " + n + " - žr. patikros rezultatą." : " Indeksų reikšmės sutampa.") });
       return rez;
     });
   }

@@ -78,6 +78,10 @@
     eurostat: { t: ["Eurostatas", "Eurostat"], kaip: "narsykle", nuoroda: "https://ec.europa.eu/eurostat",
       lt: ["Eurostatas", "ES gamintojų kainų indeksas (plastikai pirminėmis formomis) ir vandens bei oro transporto paslaugų kainų indeksai"],
       en: ["Eurostat", "EU producer price index (plastics in primary forms) and water and air transport services price indices"] },
+    /* 2026-11-30: PP-sutartys parengto susitarimo patikra (shared/osp-indeksai.js EUROSTAT) - atskirai, kad rinkos rodiklių įrankio aprašas jo neminėtų */
+    eurostat_hicp: { t: ["Eurostatas", "Eurostat"], kaip: "narsykle", nuoroda: "https://ec.europa.eu/eurostat/web/hicp",
+      lt: ["Eurostatas", "ES suderintas vartotojų kainų indeksas (Europos Sąjunga, euro zona, Lietuva) - indeksų reikšmėms susitarime palyginti"],
+      en: ["Eurostat", "Harmonised index of consumer prices (European Union, euro area, Lithuania) - to compare the index values in the agreement"] },
     comext: { t: ["Comext", "Comext"], kaip: "narsykle", nuoroda: "https://ec.europa.eu/eurostat/web/international-trade-in-goods/database",
       lt: ["Eurostato Comext", "ES importas iš ne ES šalių pagal prekes ir kilmės šalis"],
       en: ["Eurostat Comext", "EU imports from non-EU countries by product and country of origin"] },
@@ -128,7 +132,7 @@
     "pp-plan": ["vda_sutartys"],
     "pp-qual": ["vda_sutartys", "ted", "rc"],
     "pp-ts": ["vda_sutartys", "ted"],
-    "pp-sutartys": ["vda_sutartys", "osp"],
+    "pp-sutartys": ["vda_sutartys", "osp", "eurostat_hicp"],
     "pp-esg": ["sank_es", "sank_jt", "sank_ofac", "sank_jk", "vda_pirkimai"]
   };
   function saltiniai(moduleId) {

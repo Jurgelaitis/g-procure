@@ -1470,7 +1470,7 @@ async function testaiSasaja(){
     const [h, js, css] = await Promise.all(["index.html", "pakeitimai-ui.js", "pakeitimai.css"].map(f => fetch(f + "?cb=" + Date.now()).then(r => r.text())));
     tiesa(/script-src 'self';/.test(h) && !/unsafe-eval/.test(h) && !/<script(?![^>]*\bsrc=)/.test(h), "tik išoriniai skriptai, script-src 'self'");
     tiesa(!/\son[a-z]+\s*=/.test(h) && !/\son(click|change|input|keydown)\s*=/.test(js), "be įterptų įvykių atributų");
-    tiesa(/connect-src 'self' https:\/\/api\.g-procure\.com https:\/\/eu\.i\.posthog\.com data: blob: https:\/\/osp-rs\.stat\.gov\.lt"/.test(h), "connect-src - tik naudojami adresai");
+    tiesa(/connect-src 'self' https:\/\/api\.g-procure\.com https:\/\/eu\.i\.posthog\.com data: blob: https:\/\/osp-rs\.stat\.gov\.lt https:\/\/ec\.europa\.eu"/.test(h), "connect-src - tik naudojami adresai (Eurostat - ES suderintas vartotojų kainų indeksas)");
     const vardai = new Set(); (h + js).replace(/data-veiksmas(?:-[a-z]+)?="(ps[A-Za-z]+)"/g, (m, v) => { vardai.add(v); return m; });
     tiesa(vardai.size >= 25, "veiksmų vardai rasti: " + vardai.size);
     vardai.forEach(v => tiesa(typeof W.GP_PAKEITIMAI_UI.veiksmai[v] === "function", "veiksmas užregistruotas: " + v));
@@ -3081,13 +3081,14 @@ async function testaiVkiLitgrid1130(){
     r = ptRadiniai(vkiPdf(VKI_PDF1.replace("100,6088", "100,6188"), VKI_PDF2), "PASLAUGOS", { osp });
     tiesa(idxRad(r).some(x => x.lygis === "klaida" && /Gautame laikotarpyje tokios vartotojų kainų indekso reikšmės nėra\./.test(x.tekstas)), "nežinoma reikšmė: " + idxRad(r).map(x => x.tekstas).join(" / "));
   });
-  await testas("ES suderintas indeksas (Eurostat): reikšmės, k, kaina, įkainiai ir PVM be valiutos; formos riba netaikoma, su portalu nelyginama", () => {
+  await testas("ES suderintas indeksas (Eurostat): reikšmės, k, kaina, įkainiai ir PVM be valiutos; formos riba netaikoma, Eurostat užklausa - tik šio indekso", () => {
     const docs = vkiDocs(VKI_HICP, [VKI_HICP_AKTAS]), r = ptRadiniai(docs, "PREKES"), a = r.a;
     lygu([Object.keys(a.indeksai), a.indeksai.hicp.pr, a.indeksai.hicp.prMen, a.indeksai.hicp.pb, a.indeksai.hicp.pbMen, a.vkiTeiginiai.map(x => x.kat + ":" + x.v), a.kProc.v, a.kainos.map(k => [k.be, k.pvm, k.su]), a.sumos.atlikta.v, a.ribaSut],
       [["hicp"], 132.04, "2025-03", 136.95, "2026-04", ["hicp:3.7186"], 3.7, [[21852007.89, 4588921.66, 26440929.55]], 3578165.2, null], "faktai");
-    lygu([r.radiniai.filter(x => x.lygis === "klaida").map(x => x.tekstas), ptBus(r, "ikainiai"), ptBus(r, "sumos"), ptBus(r, "indeksas"), PT.ospUzklausa(a, "2026-11"), ptBus(r, "indeksu_osp")], [[], "gerai", "gerai", "gerai", null, "nėra"], "be klaidų ir be portalo");
+    lygu([r.radiniai.filter(x => x.lygis === "klaida").map(x => x.tekstas), ptBus(r, "ikainiai"), ptBus(r, "sumos"), ptBus(r, "indeksas"), PT.ospUzklausa(a, "2026-11"), ptBus(r, "indeksu_osp")], [[], "gerai", "gerai", "gerai", { ids: ["hicp"], nuo: "2024-12", iki: "2026-07" }, "nepatikrinta"], "be klaidų; Eurostat - dar nepalyginta");
     const t = r.patikros.find(p => p.id === "indeksas").tekstas;
-    tiesa(/Perskaičiuota kaina sutampa su apskaičiuota\. Riba nepatikrinta: susitarime necituojama Sutarties sąlyga su kainų pokyčio riba, o pasirinktos formos taisyklė skirta Valstybės duomenų agentūros vartotojų kainų indeksui\. ES suderinto vartotojų kainų indekso reikšmės su Eurostat duomenimis nepalygintos - patikrinkite Eurostat duomenų bazėje\.$/.test(t), "patikros tekstas: " + t);
+    tiesa(/Perskaičiuota kaina sutampa su apskaičiuota\. Riba nepatikrinta: susitarime necituojama Sutarties sąlyga su kainų pokyčio riba, o pasirinktos formos taisyklė skirta Valstybės duomenų agentūros vartotojų kainų indeksui\.$/.test(t), "patikros tekstas: " + t);
+    lygu([r.patikros.find(p => p.id === "indeksu_osp").pav, r.patikros.find(p => p.id === "indeksu_osp").tekstas], ["Indeksų reikšmės pagal Eurostat duomenis", "Dar nepalyginta - paspauskite „Palyginti su Eurostat duomenimis“."]);
     const rk = ptRadiniai(vkiDocs(VKI_HICP.replace("taikomas k = 3,7 %", "taikomas k = 3,8 %"), [VKI_HICP_AKTAS]), "PREKES");
     tiesa(ptYra(rk, "klaida", /^Kainų pokytis k nurodytas 3,8 %, o pagal indeksų reikšmes \(132,04 ir 136,95\) jis yra 3,7 %\.$/), "k: " + rk.radiniai.map(x => x.tekstas).join(" / "));
     const rp = ptRadiniai(vkiDocs(VKI_HICP.replace("sudaro 3,7186 %", "sudaro 3,7286 %"), [VKI_HICP_AKTAS]), "PREKES");
@@ -3109,6 +3110,103 @@ async function testaiVkiLitgrid1130(){
     const ar = PT.analizuok(vkiDocs(VKI_IX.replace("Jei Valstybės duomenų agentūros (www.stat.gov.lt) skelbiamo Vartotojų kainų indekso (toliau – VKI) reikšmė per 6 mėnesių arba ilgesnį laikotarpį, kuris skaičiuojamas nuo Sutarties sudarymo (arba nuo paskutinio Sutarties kainos perskaičiavimo dėl VKI pokyčio, jei Sutarties kaina buvo perskaičiuojama), pakinta7,5 %", "Jei indekso reikšmė pakinta7,5 proc.")));
     lygu([ar.riba, ar.ribaSut], [7.5, null], "„pakinta7,5 proc. arba daugiau“ be VKI - bendra riba");
     lygu(PT.indeksuVietos(PT.tekstas({ name: "a", blocks: [{ text: "Laikotarpio pradžios datos Bendro indekso reikšmė laikotarpio pradžioje (2024 m. sausio mėn.) – 125,3530;" }] })).map(x => x.kat + x.k + x.v + x.men), ["bendraspr125.353" + "2024-01"], "dvi formuluotės toje pačioje vietoje - viena reikšmė");
+  });
+}
+
+/* ES suderintas vartotojų kainų indeksas pagal Eurostat (2026-11-30, naudotojo „Taip, pradėkite nuo Eurostat reikšmių palyginimo“): rinkinys prc_hicp_minr,
+   serijos - šalių grupė ir bazė; reikšmės - tikros Eurostat 2026-11-30 (ES 2026-04 - 136,94, o LITGRID AB susitarime - 136,95: Eurostat patikslino 0,01). */
+const HICP_S = { "EU27_2020|I15": { "2025-02": 131.37, "2025-03": 132.04, "2025-04": 132.68, "2026-04": 136.94 }, "EU27_2020|I25": { "2025-03": 99.38, "2026-04": 103.07 },
+  "EA|I15": { "2025-03": 128.04, "2026-04": 132.66 }, "LT|I15": { "2025-03": 155.78, "2026-04": 163.73 } };
+function esJson(S){
+  const geos = [...new Set(Object.keys(S).map(k => k.split("|")[0]))], units = [...new Set(Object.keys(S).map(k => k.split("|")[1]))], men = [...new Set(Object.values(S).flatMap(o => Object.keys(o)))].sort();
+  const ix = a => Object.fromEntries(a.map((x, i) => [x, i]));
+  const d = { id: ["freq", "unit", "coicop18", "geo", "time"], size: [1, units.length, 1, geos.length, men.length], value: {},
+    dimension: { freq: { category: { index: { M: 0 } } }, unit: { category: { index: ix(units) } }, coicop18: { category: { index: { TOTAL: 0 } } }, geo: { category: { index: ix(geos) } }, time: { category: { index: ix(men) } } } };
+  Object.keys(S).forEach(k => { const [g, u] = k.split("|"); Object.keys(S[k]).forEach(m => { d.value[(units.indexOf(u) * geos.length + geos.indexOf(g)) * men.length + men.indexOf(m)] = S[k][m]; }); });
+  return d;
+}
+function hicpS(pakeisti){ const S = JSON.parse(JSON.stringify(HICP_S)); Object.keys(pakeisti || {}).forEach(k => { const [sr, m] = k.split("@"); S[sr][m] = pakeisti[k]; }); return S; }
+async function testaiEurostat1130(){
+  grupe("ES suderintas vartotojų kainų indeksas pagal Eurostat (2026-11-30)");
+  await testas("Šaltinis: Eurostat rinkinys, serijos, užklausa (tik kodas, serijos ir laikotarpis), klaidos; sutarties kainos perskaičiavimo taisyklėse - nėra", async () => {
+    lygu([I.KATALOGAS.hicp, I.EUROSTAT.hicp.flow, I.EUROSTAT.hicp.geo, I.EUROSTAT.hicp.unit], [undefined, "prc_hicp_minr", ["EU27_2020", "EA", "EA20", "EA21", "LT"], ["I15", "I25"]]);
+    const su = JSON.parse(JSON.stringify(HICP_S)); su["DE|I15"] = { "2025-03": 125 }; su["EU27_2020|I15"]["2025-05"] = 0;
+    const rik = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
+    lygu(rik(I.serijos(esJson(su), I.EUROSTAT.hicp)), rik(HICP_S), "nežinoma šalis ir nulis - neįtraukiami");
+    lygu([I.serijosPav("EU27_2020|I15"), I.serijosPav("EA|I25"), I.serijosPav("LT|I15", "en")], ["Europos Sąjungos (27 šalių), 2015 m. = 100", "euro zonos, 2025 m. = 100", "Lithuania, 2015 = 100"]);
+    const kv = [];
+    let r = await I.gauk("hicp", "2024-12", "2026-07", { fetch: async (u, o) => { kv.push([String(u), o.credentials, o.referrerPolicy]); return new Response(JSON.stringify(esJson(HICP_S)), { status: 200 }); } });
+    lygu(kv, [["https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?format=JSON&lang=EN&coicop18=TOTAL&geo=EU27_2020&geo=EA&geo=EA20&geo=EA21&geo=LT&unit=I15&unit=I25&sinceTimePeriod=2024-12&untilTimePeriod=2026-07", "omit", "no-referrer"]], "užklausa");
+    lygu([r.ok, r.indeksas, r.serija, r.reiksmes, Object.keys(r.serijos).sort(), r.paskutinis], [true, "hicp", "EU27_2020|I15", HICP_S["EU27_2020|I15"], Object.keys(HICP_S).sort(), "2026-04"]);
+    r = await I.gauk("hicp", "2024-12", "2026-07", { fetch: async () => new Response("klaida", { status: 500 }) });
+    lygu([r.ok, r.indeksas, r.rusis], [false, "hicp", "saltinis"]);
+    r = await I.gauk("hicp", "2024-12", "2026-07", { fetch: async () => new Response(JSON.stringify({ id: ["geo"], size: [1], dimension: {}, value: { 0: 132 } }), { status: 200 }) });
+    lygu([r.ok, r.rusis, r.klaida], [false, "saltinis", "atsakyme nėra laikotarpio, šalių ar bazės"], "be laikotarpio matmens");
+    r = await I.gauk("hicp", "2024-12", "2026-07", { fetch: async () => { throw new TypeError("Failed to fetch"); } });
+    lygu([r.ok, r.indeksas, r.rusis], [false, "hicp", "rysys"]);
+    tiesa(/nėra ryšio su Eurostat duomenų baze/.test(I.klaidosTekstas("rysys", "lt", "hicp")) && /Eurostat database returned no values/.test(I.klaidosTekstas("saltinis", "en", "hicp")) && /Oficialiosios statistikos portalu/.test(I.klaidosTekstas("rysys", "lt", "vki")) && /Atšaukta/.test(I.klaidosTekstas("atsaukta", "lt", "hicp")), "klaidų tekstai pagal šaltinį");
+  });
+  await testas("Serija parenkama pagal reikšmes: sutampančios, patikslintos 0,01, artimiausios dydžiu; be mėnesių - pagal tekstą", () => {
+    const a = PT.analizuok(vkiDocs(VKI_HICP, [VKI_HICP_AKTAS]));
+    lygu(PT.hicpSerija(a.indeksai.hicp, HICP_S, a), "EU27_2020|I15", "ES: pradžia sutampa, pabaiga - 0,01");
+    lygu([PT.hicpSerija({ pr: 99.38, prMen: "2025-03", pb: 103.07, pbMen: "2026-04" }, HICP_S), PT.hicpSerija({ pr: 128.04, prMen: "2025-03", pb: 132.66, pbMen: "2026-04" }, HICP_S),
+      PT.hicpSerija({ pr: 99.5, prMen: "2025-03", pb: 103.2, pbMen: "2026-04" }, HICP_S), PT.hicpSerija({ pr: 160, prMen: "2025-03", pb: 168, pbMen: "2026-04" }, HICP_S),
+      PT.hicpSerija({ pr: 132.04, prMen: "2025-03", pb: 163.73, pbMen: "2026-04" }, HICP_S)],
+      ["EU27_2020|I25", "EA|I15", "EU27_2020|I25", "EU27_2020|I15", "EU27_2020|I15"], "2025 m. bazė, euro zona; be sutapimų - šalių grupė pagal tekstą, bazė pagal dydį; po vieną sutampa - pagal tekstą");
+    const tx = t => ({ _T: [PT.tekstas({ name: "a", blocks: [{ text: t }] })] });
+    lygu([PT.hicpSerija({ pr: 120, pb: 125 }, HICP_S, tx("ES suderintas vartotojų kainų indeksas (euro zonos)")), PT.hicpSerija({ pr: 120, pb: 125 }, HICP_S, tx("Lietuvos suderintas vartotojų kainų indeksas")), PT.hicpSerija({ pr: 120, pb: 125 }, HICP_S, tx("Europos Sąjungos metinės infliacijos indeksas"))],
+      ["EA|I15", "LT|I15", "EU27_2020|I15"], "be mėnesių - pagal tekstą");
+    lygu([PT.hicpSerija(null, HICP_S), PT.hicpSerija({ pr: 1, pb: 2 }, {})], [null, null]);
+    const S2 = hicpS({ "EA|I15@2025-03": 132.03, "EA|I15@2026-04": 136.96 });
+    lygu(PT.hicpSerija({ pr: 132.04, prMen: "2025-03", pb: 136.95, pbMen: "2026-04" }, S2, tx("euro zonos")), "EU27_2020|I15", "sutampanti reikšmė - pirmesnė už tekstą");
+    lygu(PT.hicpSerija({ pr: 128.05, prMen: "2025-03", pb: 132.67, pbMen: "2026-04" }, HICP_S), "EA|I15", "abi patikslintos 0,01 - pirmesnės už tekstą");
+    const rv = PT.indeksuVietos(PT.tekstas({ name: "a", blocks: [{ text: "Laikotarpio pradžia yra sutarties įsigaliojimo mėnuo - 2025 m. kovas, o naujausia paskelbta indekso reikšmė, rengiant šį patikslintą prašymą, yra 2026 m. balandžio mėn. Eurostat HICP indekso reikšmė 2025 m. kovo mėn. yra 132,0400, o 2026 m. balandžio mėn. - 136,9500." }] }));
+    lygu(rv.map(x => x.k + x.v + x.men), [], "tiekėjo raštas: tarp „naujausia“ ir reikšmės - du skirtingi mėnesiai, reikšmė nepriskiriama pabaigai");
+  });
+  await testas("Patikra: sutampa - gerai su serija; skirtumas 0,01 - „Patikrinkite“ su poveikiu k; kita serija ir nežinoma reikšmė - klaida", () => {
+    const docs = () => vkiDocs(VKI_HICP, [VKI_HICP_AKTAS]), pt = r => r.patikros.find(p => p.id === "indeksu_osp");
+    let S = hicpS({ "EU27_2020|I15@2026-04": 136.95 }), r = ptRadiniai(docs(), "PREKES", { osp: { hicp: S["EU27_2020|I15"], hicpSerijos: S } });
+    lygu([idxRad(r).map(x => x.tekstas), pt(r).busena, pt(r).pav, pt(r).tekstas], [[], "gerai", "Indeksų reikšmės pagal Eurostat duomenis", "Palyginta reikšmių: 2, sutampa: 2. ES suderintas vartotojų kainų indeksas palygintas su Eurostat serija: Europos Sąjungos (27 šalių), 2015 m. = 100."], "sutampa");
+    r = ptRadiniai(docs(), "PREKES", { osp: { hicp: HICP_S["EU27_2020|I15"], hicpSerijos: HICP_S } });
+    lygu([idxRad(r).map(x => x.lygis + ": " + x.tekstas), pt(r).busena, pt(r).tekstas.slice(0, 37), r.radiniai.filter(x => x.lygis === "klaida").length], [["tikrinti: ES suderinto vartotojų kainų (Eurostat) indekso reikšmė laikotarpio pabaigoje nurodyta 136,95 (2026 m. balandžio mėn.), o Eurostat duomenyse (Europos Sąjungos (27 šalių), 2015 m. = 100) 2026 m. balandžio mėn. reikšmė - 136,94. Skirtumas 0,01 - Eurostat kartais patikslina anksčiau paskelbtas reikšmes, todėl patikrinkite, kokia reikšmė buvo paskelbta kreipimosi dieną. Su Eurostat reikšmėmis (132,04 ir 136,94) kainų pokytis būtų 3,711 % (pagal susitarimo reikšmes - 3,7186 %). Suapvalintas k - 3,7 %, toks pat kaip susitarime."], "radinys", "Palyginta reikšmių: 2, sutampa: 1. ES", 0], "patikslinta 0,01");
+    r = ptRadiniai(docs(), "PREKES", { osp: { hicp: HICP_S["EU27_2020|I15"] } });
+    tiesa(idxRad(r).length === 1 && /o Eurostat duomenyse 2026 m\. balandžio mėn\. reikšmė - 136,94\. Skirtumas 0,01/.test(idxRad(r)[0].tekstas) && !/serija/.test(pt(r).tekstas), "be serijų - viena serija, be pavadinimo: " + idxRad(r).map(x => x.tekstas).join(" / "));
+    S = hicpS({ "EU27_2020|I15@2026-04": 137.2 });
+    r = ptRadiniai(docs(), "PREKES", { osp: { hicp: S["EU27_2020|I15"], hicpSerijos: S } });
+    lygu(idxRad(r).map(x => x.lygis + ": " + x.tekstas), ["klaida: ES suderinto vartotojų kainų (Eurostat) indekso reikšmė laikotarpio pabaigoje nurodyta 136,95 (2026 m. balandžio mėn.), o Eurostat duomenyse (Europos Sąjungos (27 šalių), 2015 m. = 100) 2026 m. balandžio mėn. reikšmė - 137,2. Gautame laikotarpyje tokios ES suderinto vartotojų kainų indekso reikšmės nėra nė vienoje serijoje (Europos Sąjunga, euro zona, Lietuva; 2015 ir 2025 m. = 100). Su Eurostat reikšmėmis (132,04 ir 137,2) kainų pokytis būtų 3,9079 % (pagal susitarimo reikšmes - 3,7186 %). Suapvalintas k būtų 3,9 % (susitarime - 3,7 %). Neįvykdytos Sutarties dalies (17 621 834,80 Eur) kaina būtų didesnė 35 243,67 Eur be PVM."], "kitokia reikšmė - k ir kainos poveikis");
+    const lt = docs(); lt[0].blocks = lt[0].blocks.map(b => ({ text: b.text.replace("136,9500", "163,7300"), loc: b.loc })); lt[1] = JSON.parse(JSON.stringify(VKI_HICP_AKTAS)); lt[1].blocks.forEach(b => b.text = b.text.replace("136,9500", "163,7300"));
+    r = ptRadiniai(lt, "PREKES", { osp: { hicp: HICP_S["EU27_2020|I15"], hicpSerijos: HICP_S } });
+    tiesa(idxRad(r).some(x => x.lygis === "klaida" && /indekso reikšmė laikotarpio pabaigoje nurodyta 163,73 \(2026 m\. balandžio mėn\.\), o Eurostat duomenyse \(Europos Sąjungos \(27 šalių\), 2015 m\. = 100\) 2026 m\. balandžio mėn\. reikšmė - 136,94\. 163,73 - ES suderinto vartotojų kainų indekso \(Lietuvos, 2015 m\. = 100\) 2026 m\. balandžio mėn\. reikšmė: tikėtina, kad imta kitos šalių grupės ar kitos bazės serija\./.test(x.tekstas)), "kita serija: " + idxRad(r).map(x => x.tekstas).join(" / "));
+    const ea = docs(); ea[0].blocks = ea[0].blocks.map(b => ({ text: b.text.replace("136,9500", "132,6600").replace("132,0400", "128,0412"), loc: b.loc })); ea.length = 1;
+    r = ptRadiniai(ea, "PREKES", { osp: { hicp: HICP_S["EU27_2020|I15"], hicpSerijos: HICP_S } });
+    lygu([idxRad(r).length, pt(r).busena, pt(r).tekstas], [0, "gerai", "Palyginta reikšmių: 2, sutampa: 2. ES suderintas vartotojų kainų indeksas palygintas su Eurostat serija: euro zonos, 2015 m. = 100."], "euro zonos serija (ne numatytoji); 128,0412 suapvalinus sutampa su 128,04");
+    const vd = vkiPdf(VKI_PDF1.replace("100,6088", "100,6188"), VKI_PDF2);
+    r = ptRadiniai(vd, "PASLAUGOS", { osp: { vki: { "2025-11": 101.2345, "2025-12": 100.6088, "2026-07": 105.9805 }, sski_visos: { "2025-12": 100.6188 }, hicp: { "2025-12": 100.6188 } } });
+    tiesa(idxRad(r).some(x => x.lygis === "klaida" && /Gautame laikotarpyje tokios vartotojų kainų indekso reikšmės nėra\./.test(x.tekstas)) && !idxRad(r).some(x => /sąnaudų rūšies|serija/.test(x.tekstas)), "vartotojų kainų indekso reikšmė nelyginama su statybos sąnaudų ir Eurostat: " + idxRad(r).map(x => x.tekstas).join(" / "));
+    r = ptRadiniai(docs(), "PREKES", { ospKlaida: "Indekso reikšmių gauti nepavyko: nėra ryšio su Eurostat duomenų baze." });
+    lygu([pt(r).busena, pt(r).tekstas], ["nepatikrinta", "Indekso reikšmių gauti nepavyko: nėra ryšio su Eurostat duomenų baze."]);
+  });
+  await testas("Sąsaja: „Palyginti su Eurostat duomenimis“, į Eurostat - tik kodas, serijos ir laikotarpis; klaida su „Bandyti dar kartą“; rezultatas", async () => {
+    await modulis();
+    const U = W.GP_SUSITARIMO_PATIKRA_UI, adresai = [];
+    let klaida = false;
+    U.naudokFetch(async u => { adresai.push(String(u)); if (klaida) throw new TypeError("Failed to fetch"); return new W.Response(JSON.stringify(esJson(HICP_S)), { status: 200, headers: { "Content-Type": "application/json" } }); });
+    spausk('[data-veiksmas="psTkAtverk"]');
+    const S = vkiDocs(VKI_HICP, [VKI_HICP_AKTAS]), txt = d => new W.File([d.blocks.map(b => b.text).join("\n\n")], d.name.replace(/\.\w+$/, ".txt"));
+    U.pridek([txt(S[0]), txt(S[1])]);
+    await kol(() => U.busena().r, 15000);
+    const mg = q('[data-veiksmas="psTkOsp"]');
+    tiesa(mg && /^Palyginti su Eurostat duomenimis$/.test(mg.textContent.trim()) && /Į Eurostat duomenų bazę siunčiamas tik ES suderinto vartotojų kainų indekso rinkinio kodas, šalių grupės \(Europos Sąjunga, euro zona, Lietuva\), bazės ir laikotarpis \(2024 m\. gruodžio - 2026 m\. liepos mėn\.\) - jokių susitarimo duomenų/.test(mg.parentNode.textContent) && !/Oficialiosios statistikos/.test(mg.parentNode.textContent), "mygtukas ir kas siunčiama: " + (mg && mg.parentNode.textContent));
+    tiesa(/Dar nepalyginta - paspauskite „Palyginti su Eurostat duomenimis“/.test(q("#psTkRez").textContent), "prieš palyginimą - nepatikrinta");
+    klaida = true; spausk(mg);
+    await kol(() => /nėra ryšio su Eurostat duomenų baze/.test(q("#psTkOspBusena").textContent) && q("#psTkOspBusena button"), 8000);
+    tiesa(!/palyginkite reikšmes Eurostat|įrašykite reikšmę ranka/.test(q("#psTkOspBusena").textContent) && !U.busena().osp, "klaida be pasiūlymo ranka, palyginimo nėra: " + q("#psTkOspBusena").textContent);
+    klaida = false; adresai.length = 0; spausk("#psTkOspBusena button");
+    await kol(() => U.busena().osp, 8000);
+    lygu([...new Set(adresai)], ["https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?format=JSON&lang=EN&coicop18=TOTAL&geo=EU27_2020&geo=EA&geo=EA20&geo=EA21&geo=LT&unit=I15&unit=I25&sinceTimePeriod=2024-12&untilTimePeriod=2026-07"], "užklausa - tik rinkinio kodas, serijos ir laikotarpis");
+    tiesa(/Palyginta su Eurostat reikšmėmis \(2024 m\. gruodžio - 2026 m\. liepos mėn\.\)\. Pastabų apie indeksų reikšmes: 1/.test(q("#psTkOspBusena").textContent), q("#psTkOspBusena").textContent);
+    tiesa(/Skirtumas 0,01 - Eurostat kartais patikslina/.test(q("#psTkRez").textContent) && /- Indeksų reikšmės pagal Eurostat duomenis: Yra pastabų \(Palyginta reikšmių: 2, sutampa: 1\. ES suderintas vartotojų kainų indeksas palygintas su Eurostat serija: Europos Sąjungos \(27 šalių\), 2015 m\. = 100\.\)/.test(U.radiniuTekstas()), "radinys rezultate ir kopijuojamame tekste");
+    tiesa(D.activeElement === q('[data-veiksmas="psTkOsp"]') && /Palyginti dar kartą/.test(q('[data-veiksmas="psTkOsp"]').textContent), "fokusas lieka ant mygtuko");
   });
 }
 
@@ -3136,6 +3234,7 @@ async function testaiVkiLitgrid1130(){
     await testaiZiniarastisGen1130();
     await testaiIndeksuOsp1130();
     await testaiVkiLitgrid1130();
+    await testaiEurostat1130();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);
