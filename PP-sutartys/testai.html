@@ -2633,6 +2633,7 @@ async function testaiZiniarasciai1130(){
     tiesa(!r.radiniai.some(x => /todėl Sutarties kainai poveikis mažesnis/.test(x.tekstas)), "žiniaraštyje - tik neatlikta dalis");
     const visas = ptRadiniai(suZin({ mg: "1,0033", mm: "1,0352", du: "1,1837" }, ["Perskaičiavimas", e("6.1", "Medžiagos", 1000000, 0.33), e("6.2", "Mašinų ir mechanizmų darbas", 300000, 3.52)], "Įkainių perskaičiavimas.xlsx"), "PSR");
     tiesa(ptYra(visas, "klaida", /Žiniaraštyje perskaičiuota 1 300 000,00 Eur - daugiau nei perskaičiuojama neatliktų darbų vertė \(1 094 900,00 Eur\), todėl Sutarties kainai poveikis mažesnis\./), "visas įkainių sąrašas: " + visas.radiniai.map(x => x.tekstas).join(" / "));
+    lygu(visas.patikros.find(p => p.id === "ziniarastis").tekstas, "Patikrinta žiniaraščio eilučių: 2.", "visas įkainių sąrašas - be aprėpties");
     const k = PT.ziniarastis(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Indeksavimas", loc: {} }, { text: "Medžiagos | 132,000.00 | 0.997909 | 131723.988", loc: {} }] }), { mg: [0.997909] });
     lygu(k.map(x => [x.budas, x.H, x.J]), [["B", 132000, 131723.988]], "suma trimis skaitmenimis po kablelio - pagal rūšį");
   });
@@ -2671,6 +2672,22 @@ async function testaiZiniarasciai1130(){
     r = ptRadiniai(suZin(K, lap("3,745.50"), "Darbų žiniaraštis SDŽ.xlsx"), "PSR");
     tiesa(ptYra(r, "klaida", /Koeficientas \(darbo užmokestis ir pridėtinės išlaidos\) nurodytas 4 skaitmenimis po kablelio \(1,2485\), o pagal Sutarties formą jis nurodomas ir taikomas 3 skaitmenų tikslumu\.$/) && ptYra(r, "tikrinti", /Žiniaraštyje dalyje eilučių taikyti pagal Sutarties formą \(3 skaitmenų tikslumu\) suapvalinti koeficientai - darbo užmokestis ir pridėtinės išlaidos 1,249 \(2 eil\.\), o susitarime nurodyti 1,2485/) && ptYra(r, "klaida", /žiniaraščio sumos \(1 eil\.\) būtų didesnės 1,50 Eur be PVM\./), "skirtingi koeficientai eilutėse: " + r.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
     tiesa(ptYra(r, "tikrinti", /Koeficientas \(medžiagos ir gaminiai\) .* 0,998 \(2 eil\.\)/), "kitos rūšys - kaip iki tol");
+  });
+  await testas("Rudaminos TP sandara: turto grupė be sąnaudų rūšių skaidymo - pagal koeficientą, grupės suma ir neskaidyta grupė su skaidymu - ne, indeksų lentelė apačioje - ne žiniaraštis", () => {
+    const eil = ["SUTARTIES ĮKAINIAI PO INDEKSACIJOS", "IMT turto grupes pavadinimas | Kaina, Eur be PVM | Užaktuota | likutis | Likutis po indeksavimo | Kaina, Eur be PVM po indeksacijos",
+      "130010 | Keliai ir aikštelės | Keliai | 65,000.00 | 33,070.00 | 31,930.00 | 32,927.90 | 65,997.90", "Medžiagos | 35,000.00 | 18000 | 17000 | 16468.77 | 34,468.77",
+      "150010 | Skirstyklos įrenginiai | 145,000.00 | 114,500.00 | 30,500.00 | 29,546.92 | 144,046.92", "110 kV jungtuvas", "Medžiagos | 75,000.00 | 57000 | 18000 | 17437.53 | 74,437.53", "Laikančios konstrukcijos", "Medžiagos | 70,000.00 | 57500 | 12500 | 12109.39 | 69,609.39",
+      "160000 | Mašinos, įrengimai ir sistemos | 36,000.00 | 34,500.00 | 1,500.00 | 1,453.13 | 35,953.13", "160030 | Vėdinimo sistemos | 11,000.00 | 9500 | 1500 | 1453.13 | 10,953.13",
+      "190000 | Kompiuterinė technika | 276,000.00 | 227,900.00 | 48,100.00 | 46,596.94 | 274,496.94", "190040 | Duomenų perdavimo tinklų įranga | 57,000.00 | 57000 | 0 | 0.00 | 57,000.00",
+      "190070 | Apsauginės ir gaisrinės signalizacijos sistemos | 93,000.00 | 57400 | 35,600.00 | 34487.55 | 91,887.55",
+      "Pasiūlymo kaina Eur be PVM: | 2,138,000.00 | 1,672,550.00 | 465,450.00 | 491,126.48 | 2,163,676.48", "Indeksai | 2024-01 | 2026-05 | Pokytis %",
+      "medžiagų ir gaminių | 124.93 | 121.0297", "mašinų ir mechanizmų darbo | 124.93 | 129.00 | 3.258"];
+    const Z = PT.ziniarastis(zT(eil, "Sutarties įkainiai po indeksacijos.xlsx"), { mg: [0.9688], mm: [1.0326], du: [1.2441] });
+    lygu(Z.map(x => [x.kat, x.H, x.J]), [["mg", 17000, 16468.77], ["mg", 18000, 17437.53], ["mg", 12500, 12109.39], ["mg", 1500, 1453.13], ["mg", 35600, 34487.55]], "eilutės: " + JSON.stringify(Z.map(x => x.pav)));
+    lygu(Z.slice(3).map(x => x.pav), ["160030 Vėdinimo sistemos", "190070 Apsauginės ir gaisrinės signalizacijos sistemos"]);
+    const eil2 = eil.slice(), i7 = eil2.findIndex(x => /^190070/.test(x)); eil2.splice(i7 + 1, 0, "Signalizacija", "Medžiagos | 1,000.00 | 0 | 1000 | 968.75 | 968.75");
+    const be = PT.ziniarastis(zT(eil2, "A.xlsx"), { mg: [0.9688] });
+    lygu(be.filter(x => /^190070/.test(x.pav)).length, 0, "po grupės eina sąnaudų rūšies eilutė - grupė nelaikoma neskaidyta");
   });
 }
 
@@ -2895,6 +2912,14 @@ async function testaiIndeksuOsp1130(){
     tiesa(I.some(x => x.lygis === "klaida" && x.tekstas === "Medžiagų ir gaminių indekso reikšmė laikotarpio pradžioje nurodyta 124,9337 (2024 m. sausio mėn.), o Oficialiosios statistikos portale 2024 m. sausio mėn. reikšmė - 121,7811. 124,9337 - mašinų ir mechanizmų darbo indekso 2024 m. sausio mėn. reikšmė: tikėtina, kad įrašyta kitos sąnaudų rūšies reikšmė. Su portalo reikšmėmis (121,7811 ir 121,0297) koeficientas būtų 0,994, o susitarime - 0,999. Pagal žiniaraščio eilutes (500 000,00 Eur) perskaičiuota suma būtų mažesnė 2 500,00 Eur be PVM."), "kitos rūšies reikšmė: " + I.map(x => x.tekstas).join(" / "));
     tiesa(I.some(x => x.lygis === "tikrinti" && /^Medžiagų ir gaminių indekso reikšmė laikotarpio pabaigoje \(121,0297\) - Oficialiosios statistikos portalo 2026 m\. gegužės mėn\. reikšmė, o akte nurodytas 2026 m\. birželio mėnuo\. Kitų indeksų laikotarpio pabaigoje - irgi 2026 m\. gegužės mėn\./.test(x.tekstas)), "klaidingas mėnuo");
     tiesa(!I.some(x => /vienodos|skirtingų mėnesių/.test(x.tekstas)), "portalo paaiškinta - nekartojama");
+    /* poveikis - pagal žiniaraštyje faktiškai perskaičiuotas sumas: eilutė su 0,9985 (susitarime - 0,999) */
+    const zd = suAktu(RUDAMINA); zd[2] = { name: "Žiniaraštis.xlsx", parseStatus: "parsed", blocks: ["Likutis | Likutis po indeksavimo", "Medžiagos | 100,000.00 | 99850.00"].map((x, i) => ({ text: x, loc: { sheet: "Ž", row: i + 1 } })) };
+    const rzd = ptRadiniai(zd, "SR", { osp: OSPV });
+    tiesa(idxRad(rzd).some(x => /Pagal žiniaraščio eilutes \(100 000,00 Eur\) perskaičiuota suma būtų mažesnė 450,00 Eur be PVM\./.test(x.tekstas)), "poveikis pagal žiniaraščio sumas, ne pagal susitarimo koeficientą");
+    tiesa(rzd.radiniai.some(x => x.lygis === "info" && x.tekstas === "Žiniaraštyje perskaitytos eilutės sudaro 100 000,00 Eur iš 1 094 900,00 Eur perskaičiuojamos vertės - kitų eilučių sumos neatpažintos, todėl žiniaraščio poveikis apskaičiuotas tik perskaitytoms eilutėms.")
+      && /^Patikrinta žiniaraščio eilučių: 1 \(100 000,00 iš 1 094 900,00 Eur perskaičiuojamos vertės\)\.$/.test(rzd.patikros.find(p => p.id === "ziniarastis").tekstas), "dalinis žiniaraštis pasakomas: " + rzd.patikros.find(p => p.id === "ziniarastis").tekstas);
+    const pilnas = ptRadiniai(suAktu(RUDAMINA), "SR");
+    tiesa(!pilnas.radiniai.some(x => /Žiniaraštyje perskaitytos eilutės sudaro/.test(x.tekstas)) && /\(1 094 900,00 iš 1 094 900,00 Eur perskaičiuojamos vertės\)/.test(pilnas.patikros.find(p => p.id === "ziniarastis").tekstas), "visas žiniaraštis - be pastabos");
     lygu([ptBus(r, "indeksu_osp"), r.patikros.find(p => p.id === "indeksu_osp").tekstas, ptBus(r, "indeksu_menesiai")], ["radinys", "Palyginta reikšmių: 8, sutampa: 6.", "radinys"]);
     const kart = RUDAMINA.map(e => e.slice()); kart[1] = ["Medžiagų ir gaminių indeksas", "2024 01", "121.7811", "2026 06", "121.5264"]; kart[0][3] = kart[2][3] = "2026 06"; kart[0][4] = "134.4683"; kart[2][4] = "129.086";
     kart[3] = ["Darbo užmokesčio ir pridėtinių išlaidų indeksas", "2024 01", "133.7891", "2026 01", "167.0301"];

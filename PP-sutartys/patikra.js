@@ -293,10 +293,23 @@
      C - stulpelių poros „Medžiagos | Medžiagos indeksuotos | Mašinų ... | ... indeksuotas | ...“ (antraštė), eilutės - tik darbų (po porų eina mato vienetas), ne grupių sumos. */
   function pinig(c) { return /^-?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,4})?$/.test(c) || /^-?(\d{1,3}(\s\d{3})+|\d+),\d{1,4}$/.test(c); }
   function katLangelio(c) { var x = norm(c); if (!x || x.length > 70) return null; for (var j = 0; j < 3; j++) if (KAT[j][1].test(x)) return KAT[j][0]; return null; }
+  /* Turto grupės eilutė be skaidymo: po jos iki kitos eilutės su kodu (ar sumos eilutės) nėra sąnaudų rūšių eilučių */
+  function lapas(T, bi) {
+    var lap = T.blokai[bi].loc && T.blokai[bi].loc.sheet;
+    for (var i = bi + 1; i < T.blokai.length && i < bi + 40; i++) {
+      var b = T.blokai[i];
+      if (lap != null && b.loc && b.loc.sheet !== lap) return true;
+      var c = b.text.split(" | ").map(function (x) { return x.trim(); });
+      if (/^\d{6}$/.test(c[0]) || /kain\w*\s+(eur\s+)?be\s+pvm|is\s+viso|^viso/.test(norm(c[0]))) return true;
+      var l0 = /^\d+(\.\d+)*\.?$/.test(c[0]) || pinig(c[0]) ? 1 : 0;
+      if (katLangelio(c[l0])) return false;
+    }
+    return true;
+  }
   function ziniarastis(T, kand) {
     var eil = [], koef = /koeficient/.test(T.n), perskaic = koef || /indeks|perskaiciav/.test(T.n), poros = null;
     kand = kand || {};
-    T.blokai.forEach(function (b) {
+    T.blokai.forEach(function (b, bi) {
       if (b.text.indexOf(" | ") < 0) return;
       var c = b.text.split(" | ").map(function (x) { return x.trim(); }), i, j;
       /* C: antraštė su stulpelių poromis */
@@ -337,9 +350,15 @@
         }
         return;
       }
-      /* B: eilutė pagal sąnaudų rūšį; pora - kurios santykis artimiausias susitarime nurodytam koeficientui */
-      var l0 = /^\d+(\.\d+)*\.?$/.test(c[0]) || pinig(c[0]) ? 1 : 0, kb = katLangelio(c[l0]), K = kb && kand[kb];
-      if (!K || !K.length) return;
+      /* B: eilutė pagal sąnaudų rūšį; pora - kurios santykis artimiausias susitarime nurodytam koeficientui.
+         Turto grupės eilutė be sąnaudų rūšių skaidymo („190070 | Apsauginės ... sistemos | 93,000.00 | 57400 | 35,600.00 | 34487.55 | ...“; Rudaminos TP, 2026-11-30)
+         - tik pogrupio kodas (ne „...0000“ - tai grupės suma) ir tik kai po ja iki kito kodo nėra sąnaudų rūšių eilučių; rūšis - pagal artimiausią koeficientą */
+      var l0 = /^\d+(\.\d+)*\.?$/.test(c[0]) || pinig(c[0]) ? 1 : 0, kb = katLangelio(c[l0]), K = kb && kand[kb], visos = null;
+      if (!kb) {
+        if (!/^\d{6}$/.test(c[0]) || /0000$/.test(c[0]) || !lapas(T, bi)) return;
+        visos = Object.keys(kand).filter(function (q) { return kand[q] && kand[q].length; });
+        if (!visos.length) return;
+      } else if (!K || !K.length) return;
       var geriausia = null;
       for (i = l0 + 1; i < c.length; i++) {
         if (!pinig(c[i])) continue;
@@ -350,10 +369,12 @@
           var y = suma(c[j]);
           if (y == null || Math.abs(y - x) < 0.005) continue;
           var rr = y / x;
-          K.forEach(function (kv) { var d = Math.abs(rr - kv); if (d <= 0.0006 && (!geriausia || d < geriausia.d)) geriausia = { d: d, H: x, J: y, r: rr }; });
+          /* indeksų lentelė („medžiagų ir gaminių | 124.93 | 121.0297 | -3.12“) - ne žiniaraščio eilutė */
+          if (x > 20 && x < 1000 && y > 20 && y < 1000 && (desimtaines(c[j]) >= 4 || (j + 1 < c.length && /^-?\d{1,3}([.,]\d+)?$/.test(c[j + 1]) && Math.abs(+c[j + 1].replace(",", ".") - (rr - 1) * 100) < 0.01))) continue;
+          (visos || [kb]).forEach(function (q) { kand[q].forEach(function (kv) { var d = Math.abs(rr - kv); if (d <= 0.0006 && (!geriausia || d < geriausia.d)) geriausia = { d: d, H: x, J: y, r: rr, kat: q }; }); });
         }
       }
-      if (geriausia) eil.push({ H: geriausia.H, J: geriausia.J, k: null, kDec: null, r: geriausia.r, kat: kb, loc: b.loc, poz: b.nuo, pav: c[l0], budas: "B" });
+      if (geriausia) eil.push({ H: geriausia.H, J: geriausia.J, k: null, kDec: null, r: geriausia.r, kat: geriausia.kat, loc: b.loc, poz: b.nuo, pav: visos ? c[0] + " " + (c[1] || "") : c[l0], budas: "B" });
     });
     return eil;
   }
@@ -759,7 +780,10 @@
           if (kiti.length) rad("Kainos perskaičiavimas", "tikrinti", "Žiniaraštyje dalyje eilučių taikyti pagal Sutarties formą (" + kDec + " skaitmenų tikslumu) suapvalinti koeficientai - " + kiti.map(function (q) { return KAT_PAV[q] + " " + sk(pagalForma[q].kf) + " (" + pagalForma[q].n + " eil.)"; }).join(", ") +
             ", o susitarime nurodyti " + kiti.map(function (q) { return sk(Kst[q].v); }).join(", ") + ". Suvienodinkite: visose eilutėse taikykite tą patį koeficientą.", ZT, pagalForma[kiti[0]].poz, 0);
         }
-        pt("ziniarastis", "Žiniaraštis (kainos perskaičiavimas pagal eilutes)", kats.length || formaiN || pfk.length ? "radinys" : "gerai", "Patikrinta žiniaraščio eilučių: " + Z.length + ".");
+        /* aprėptis: perskaitytos eilutės ir perskaičiuojama vertė (Rudaminos TP, 2026-11-30: iš pradžių perskaityta tik dalis, o poveikis atrodė galutinis) */
+        var ne0 = a.sumos && a.sumos.neatlikta, apr = ne0 && zH <= ne0.v * 1.02 ? " (" + eur(zH) + " iš " + eur(ne0.v) + " Eur perskaičiuojamos vertės)" : "";
+        if (ne0 && zH < ne0.v * 0.98) rad("Kainos perskaičiavimas", "info", "Žiniaraštyje perskaitytos eilutės sudaro " + eur(zH) + " Eur iš " + eur(ne0.v) + " Eur perskaičiuojamos vertės - kitų eilučių sumos neatpažintos, todėl žiniaraščio poveikis apskaičiuotas tik perskaitytoms eilutėms.", ZT, Z[0].poz, 0);
+        pt("ziniarastis", "Žiniaraštis (kainos perskaičiavimas pagal eilutes)", kats.length || formaiN || pfk.length ? "radinys" : "gerai", "Patikrinta žiniaraščio eilučių: " + Z.length + apr + ".");
       } else if (!vki || Object.keys(Kst).length) pt("ziniarastis", "Žiniaraštis (kainos perskaičiavimas pagal eilutes)", "nepatikrinta", Z.length ? "Susitarime nerasti koeficientai pagal sąnaudų rūšis." : "Žiniaraščio su eilučių sumomis ir koeficientais tarp įkeltų failų nerasta - perskaičiuotos kainos tiksliai patikrinti negalima. Įkelkite žiniaraštį (Excel ar Word) kartu su susitarimu.");
       /* bendra kaina: atlikta + perskaičiuota neatlikta dalis turi būti tarp mažiausio ir didžiausio koeficiento */
       var at = a.sumos.atlikta, ne = a.sumos.neatlikta, nau = a.kainos.length ? a.kainos[a.kainos.length - 1].be : null, ks = Object.keys(Kst).map(function (q) { return Kst[q].v; });
@@ -816,8 +840,9 @@
         var d = KD != null ? KD : k.dec, Kc = apvalink(Kn, d);
         if (Math.abs(Kc - k.v) <= 0.5 * Math.pow(10, -Math.min(d, k.dec)) + 1e-9) return t + "koeficientas pagal Sutarties formą tas pats (" + sk(Kc, d) + ").";
         t += "koeficientas būtų " + sk(Kc, d) + ", o susitarime - " + sk(k.v) + ".";
-        var H = (a.ziniarastis || []).filter(function (e) { return e.kat === kat; }).reduce(function (x, e) { return x + e.H; }, 0);
-        if (H > 0) { var dlt = r2(H * (Kc - k.v)); t += " Pagal žiniaraščio eilutes (" + eur(H) + " Eur) perskaičiuota suma būtų " + (dlt >= 0 ? "didesnė " : "mažesnė ") + eur(Math.abs(dlt)) + " Eur be PVM."; }
+        /* poveikis - pagal žiniaraštyje faktiškai perskaičiuotas sumas (ne pagal susitarime nurodytą koeficientą) */
+        var ZK = (a.ziniarastis || []).filter(function (e) { return e.kat === kat; }), H = ZK.reduce(function (x, e) { return x + e.H; }, 0);
+        if (H > 0) { var dlt = r2(ZK.reduce(function (x, e) { return x + r2(e.H * Kc) - e.J; }, 0)); t += " Pagal žiniaraščio eilutes (" + eur(H) + " Eur) perskaičiuota suma būtų " + (dlt >= 0 ? "didesnė " : "mažesnė ") + eur(Math.abs(dlt)) + " Eur be PVM."; }
         else if (a.sumos && a.sumos.neatlikta) t += " Kiek pasikeistų kaina, priklauso nuo šios sąnaudų rūšies dalies perskaičiuojamoje vertėje.";
         return t;
       };
