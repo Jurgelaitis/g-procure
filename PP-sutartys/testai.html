@@ -2604,6 +2604,72 @@ async function testaiLitgridPatikra1130(){
   });
 }
 
+/* Žiniaraščių formatai (2026-11-30): eilutės pagal sąnaudų rūšis (su indeksacijos procentu ir be koeficiento langelio) ir stulpelių poros
+   „Medžiagos | Medžiagos indeksuotos“ - kaip paskelbtuose LITGRID AB susitarimuose; sumos ir pavadinimai išgalvoti. */
+async function testaiZiniarasciai1130(){
+  grupe("Žiniaraščių formatai: eilutės pagal sąnaudų rūšis ir stulpelių poros (2026-11-30)");
+  const us = x => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), r2 = x => Math.round(x * 100 + 1e-9) / 100;
+  /* susitarimas su nurodytais koeficientais (K.mg, K.mm, K.du - tekstu) ir žiniaraštis iš eilučių */
+  const suZin = (K, eil, vardas) => {
+    const S = sintDocs({ ziniarastis: false, kTekstas: K.du, keisk: t => t.map(x => x.replace(/0,999,/, K.mg + ",").replace(/1,034,/, K.mm + ",")) });
+    S.docs.push({ name: vardas, parseStatus: "parsed", blocks: eil.map((x, i) => ({ text: x, loc: { sheet: "Lapas", row: i + 1 } })) });
+    return S.docs;
+  };
+  await testas("Eilutės pagal sąnaudų rūšis su indeksacijos procentu: grupės eilutė neskaičiuojama, poveikis pagal formą - pagal rūšis; mažai sumai tinka abu koeficientai", () => {
+    const e = (nr, pav, H, p) => nr + " | " + pav + " | 33.33 | " + us(H) + " | " + p + " | " + us(r2(H * p / 100)) + " | " + us(r2(H * (1 + p / 100)));
+    const docs = suZin({ mg: "1,0033", mm: "1,0352", du: "1,1837" }, ["Rangovui mokėtinų sumų perskaičiavimo aktas (Priedas Nr. 2)",
+      "Eil. Nr. | Pavadinimas | Sąnaudų kategorijų dalis % | Neįvykdytų darbų vertė pagal sąnaudų kategorijas, EUR be PVM | Indeksacija % | Indeksacijos suma | Po indeksacijos",
+      "6 | 120000 | Pastatai | 700,000.00 | 0.00 | 0 | 100 | 700,000.00",
+      e("6.1", "Medžiagos", 400000, 0.33), e("6.2", "Mašinų ir mechanizmų darbas", 100000, 3.52), e("6.3", "Darbo užmokestis ir pridėtinės išlaidos", 200000, 18.37), e("11.2", "Mašinų ir mechanizmų darbas **", 48.5, 3.52)], "Perskaičiavimo akto detalizacija.xlsx");
+    const r = ptRadiniai(docs, "PSR"), Z = r.a.ziniarastis;
+    lygu(Z.map(x => [x.budas, x.kat, x.H]), [["B", "mg", 400000], ["B", "mm", 100000], ["B", "du", 200000], ["B", "mm", 48.5]]);
+    tiesa(ptYra(r, "klaida", /Pritaikius koeficientus pagal Sutarties formą \(3 skaitmenų tikslumu\), žiniaraščio sumos \(4 eil\.\) būtų mažesnės 80,01 Eur be PVM \(medžiagos ir gaminiai -120,00, mašinų ir mechanizmų darbas -20,01, darbo užmokestis ir pridėtinės išlaidos \+60,00\)/), "poveikis: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    tiesa(ptYra(r, "klaida", /Koeficientas \(medžiagos ir gaminiai\) nurodytas 4 skaitmenimis po kablelio \(1,0033\)/) && !r.radiniai.some(x => /Su susitarime nurodytais koeficientais|dalyje eilučių|taikytas pagal formą/.test(x.tekstas)), "taikytas susitarimo K - klaida lieka, kitų radinių nėra");
+    lygu(ptBus(r, "ziniarastis"), "radinys");
+    tiesa(!r.radiniai.some(x => /todėl Sutarties kainai poveikis mažesnis/.test(x.tekstas)), "žiniaraštyje - tik neatlikta dalis");
+    const visas = ptRadiniai(suZin({ mg: "1,0033", mm: "1,0352", du: "1,1837" }, ["Perskaičiavimas", e("6.1", "Medžiagos", 1000000, 0.33), e("6.2", "Mašinų ir mechanizmų darbas", 300000, 3.52)], "Įkainių perskaičiavimas.xlsx"), "PSR");
+    tiesa(ptYra(visas, "klaida", /Žiniaraštyje perskaičiuota 1 300 000,00 Eur - daugiau nei perskaičiuojama neatliktų darbų vertė \(1 094 900,00 Eur\), todėl Sutarties kainai poveikis mažesnis\./), "visas įkainių sąrašas: " + visas.radiniai.map(x => x.tekstas).join(" / "));
+    const k = PT.ziniarastis(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Indeksavimas", loc: {} }, { text: "Medžiagos | 132,000.00 | 0.997909 | 131723.988", loc: {} }] }), { mg: [0.997909] });
+    lygu(k.map(x => [x.budas, x.H, x.J]), [["B", 132000, 131723.988]], "suma trimis skaitmenimis po kablelio - pagal rūšį");
+  });
+  await testas("Eilutės pagal sąnaudų rūšis be koeficiento langelio: pora pagal susitarimo koeficientą, taikytas nesuapvalintas koeficientas rodomas tiksliau", () => {
+    const docs = suZin({ mg: "0,9688", mm: "1,0326", du: "1,2441" }, ["SUTARTIES ĮKAINIAI PO INDEKSACIJOS",
+      "IMT turto grupes pavadinimas | Kaina, Eur be PVM | Užaktuota | likutis | Likutis po indeksavimo | Kaina, Eur be PVM po indeksacijos",
+      "130010 | Keliai ir aikštelės | 65,000.00 | 28,000.00 | 37,000.00 | 37,235.52 | 65,235.52",
+      "Medžiagos | 35,000.00 | 18000 | 17000 | 16468.77 | 34,468.77", "Mašinų ir mechanizmų darbas | 20,000.00 | 10000 | 10000 | 10325.68 | 20,325.68",
+      "Darbo užmokestis ir pridėtinės išlaidos | 10,000.00 | 0 | 10000 | 12441.07 | 12,441.07", "Mašinų ir mechanizmų darbas | 50,000.00 | 50000 | 0 | 0 | 50,000.00"], "Sutarties įkainiai po indeksacijos.xlsx");
+    const r = ptRadiniai(docs, "PSR");
+    lygu(r.a.ziniarastis.map(x => [x.kat, x.H, x.J]), [["mg", 17000, 16468.77], ["mm", 10000, 10325.68], ["du", 10000, 12441.07]], "likutis ir likutis po; vienodos sumos ir nuliai - ne pora");
+    tiesa(ptYra(r, "klaida", /Žiniaraštyje 1 eil\. \(medžiagos ir gaminiai\) suma perskaičiuota su koeficientu 0,96875, o susitarime nurodytas koeficientas - 0,9688/) && ptYra(r, "klaida", /koeficientu 1,03257, o susitarime nurodytas koeficientas - 1,0326/) && ptYra(r, "klaida", /koeficientu 1,24411, o susitarime nurodytas koeficientas - 1,2441/), "taikytas koeficientas: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    tiesa(ptYra(r, "klaida", /Su susitarime nurodytais koeficientais perskaičiuota suma būtų didesnė 1,08 Eur/), "suma su susitarimo K");
+    tiesa(ptYra(r, "klaida", /žiniaraščio sumos \(3 eil\.\) būtų didesnės 7,48 Eur be PVM \(medžiagos ir gaminiai \+4,23, mašinų ir mechanizmų darbas \+4,32, darbo užmokestis ir pridėtinės išlaidos -1,07\)/), "poveikis pagal formą");
+    lygu(PT.ziniarastis(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Įkainiai po indeksacijos", loc: {} }, { text: "Medžiagos | 17000 | 16468.77", loc: {} }] })).length, 0, "be susitarimo koeficientų - eilutės pagal rūšį neatpažįstamos");
+    lygu(PT.ziniarastis(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Įkainiai", loc: {} }, { text: "Medžiagos | 17000 | 16468.77", loc: {} }] }), { mg: [0.96875] }).length, 0, "dokumentas be žodžių „indeks“, „perskaičiav“, „koeficient“ - ne žiniaraštis");
+    lygu(PT.ziniarastis(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Įkainiai po indeksacijos", loc: {} }, { text: "Medžiagos | 50,000.00 | 50000 | 0", loc: {} }] }), { mg: [1.0003] }).length, 0, "vienodos sumos - ne perskaičiavimo pora");
+    lygu(PT.ziniarastis(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Įkainiai po indeksacijos", loc: {} }, { text: "Medžiagos | 10,000.00 | 10,050.00", loc: {} }] }), { mg: [1.0033] }).length, 0, "santykis toli nuo susitarimo koeficiento - ne pora");
+    const f = ptRadiniai(suZin({ mg: "0,9979", mm: "1,034", du: "1,183" }, ["Įkainiai po indeksacijos", "Medžiagos | 10,000.00 | 9,980.00"], "Įkainiai.xlsx"), "PSR");
+    tiesa(f.a.ziniarastis.length === 1 && ptYra(f, "tikrinti", /Koeficientas \(medžiagos ir gaminiai\) nurodytas 4 skaitmenimis .* Žiniaraštyje taikytas pagal formą suapvalintas koeficientas 0,998 \(1 eil\.\)/), "eilutė pagal rūšį su formos koeficientu: " + f.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+  });
+  await testas("Stulpelių poros „Medžiagos | Medžiagos indeksuotos“: tik darbų eilutės; taikytas formos koeficientas - „Patikrinkite“, ne klaida", () => {
+    const H = "IMT turto grupes pavadinimas | Kodas | Medžiagos | Medžiagos\nIndeksuotos | Mašinų ir mechanizmų darbas | Mašinų ir mechanizmų darbas\nIndeksuotas | Darbo užmokestis ir pridėtinės išlaidos | Darbo užmokestis ir pridėtinės išlaidos\nIndeksuotos | Mato vnt | Kiekis | Kaina/vnt | Vertė, Eur | Indeksuota vertė";
+    const lap = du2 => [H, "1. Pastatai 120000 | 4,000.00 | 3,992.00 | 2,000.00 | 2,066.00 | 6,000.00 | 7,494.00 | 12,000.00 | 13,552.00",
+      "01. Cokolio apskardinimas | SK-008 | 2,000.00 | 1996.00 | 1,000.00 | 1033.00 | 3,000.00 | 3,747.00 | kompl | 1 | 6000.00 | 6,000.00 | 6,776.00",
+      "02. Laiptų įrengimas | SK-009 | 2,000.00 | 1996.00 | 1,000.00 | 1033.00 | 3,000.00 | " + du2 + " | kompl | 1 | 6000.00 | 6,000.00 | 6,776.00",
+      "03. Grunto kasimas | SK-001 | 0.00 | 0.00 | 0.00 | m3 | 55 | 0.00 | 0.00",
+      "1.1.1. Valdymo pultas 120020 | 4,000.00 | 3,992.00 | 2,000.00 | 2,066.00 | 6,000.00 | 7,494.00",
+      "04. Įrangos montavimas | SK-010 | 0.00 | 0.00 | 0.00 | 0.00 | 1,000.00 | 1,249.00 | kompl | 1 | 1000.00 | 1,000.00 | 1,249.00",
+      "05. Kiti darbai | SK-011 | 1.00 | 2,000.00 | 1996.00 | 1,000.00 | 1033.00 | 3,000.00 | 3,747.00 | kompl"];
+    const K = { mg: "0,9979", mm: "1,0332", du: "1,2485" };
+    let r = ptRadiniai(suZin(K, lap("3,747.00"), "Darbų žiniaraštis SDŽ.xlsx"), "PSR");
+    lygu(r.a.ziniarastis.map(x => [x.budas, x.kat, x.H, x.J]), [["C", "mg", 2000, 1996], ["C", "mm", 1000, 1033], ["C", "du", 3000, 3747], ["C", "mg", 2000, 1996], ["C", "mm", 1000, 1033], ["C", "du", 3000, 3747], ["C", "du", 1000, 1249]], "grupių eilutės (ir be sumų stulpelio), nulinės poros ir kitokio stulpelių skaičiaus eilutės neskaičiuojamos");
+    tiesa(ptYra(r, "tikrinti", /Koeficientas \(medžiagos ir gaminiai\) nurodytas 4 skaitmenimis po kablelio \(0,9979\), o pagal Sutarties formą .* Žiniaraštyje taikytas pagal formą suapvalintas koeficientas 0,998 \(2 eil\.\), todėl sumos atitinka formą - susitarime nurodykite taikytą koeficientą\./), "formos K: " + r.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+    tiesa(!r.radiniai.some(x => x.lygis === "klaida" && /skaitmenimis po kablelio|Pritaikius koeficientus|Su susitarime nurodytais/.test(x.tekstas)) && !r.radiniai.some(x => "_kDecKat" in x), "be klaidų dėl tikslumo ir be vidinių žymų");
+    r = ptRadiniai(suZin(K, lap("3,745.50"), "Darbų žiniaraštis SDŽ.xlsx"), "PSR");
+    tiesa(ptYra(r, "klaida", /Koeficientas \(darbo užmokestis ir pridėtinės išlaidos\) nurodytas 4 skaitmenimis po kablelio \(1,2485\), o pagal Sutarties formą jis nurodomas ir taikomas 3 skaitmenų tikslumu\.$/) && ptYra(r, "tikrinti", /Žiniaraštyje dalyje eilučių taikyti pagal Sutarties formą \(3 skaitmenų tikslumu\) suapvalinti koeficientai - darbo užmokestis ir pridėtinės išlaidos 1,249 \(2 eil\.\), o susitarime nurodyti 1,2485/) && ptYra(r, "klaida", /žiniaraščio sumos \(1 eil\.\) būtų didesnės 1,50 Eur be PVM\./), "skirtingi koeficientai eilutėse: " + r.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+    tiesa(ptYra(r, "tikrinti", /Koeficientas \(medžiagos ir gaminiai\) .* 0,998 \(2 eil\.\)/), "kitos rūšys - kaip iki tol");
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -2624,6 +2690,7 @@ async function testaiLitgridPatikra1130(){
     await testaiVptFormos1129();
     await testaiEpsoPilotas1130();
     await testaiLitgridPatikra1130();
+    await testaiZiniarasciai1130();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);
