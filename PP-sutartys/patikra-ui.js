@@ -3,7 +3,8 @@
  *
  * 2026-11-29, naudotojo užduotis. Susitarimas ir jo priedai (Word, PDF, Excel) skaitomi šioje naršyklėje (shared/dokumentai.js), patikra -
  * taisyklėmis (patikra.js), be DI. Niekas neišsaugoma. Į G-Procure serverį siunčiama tik paspaudus „Palyginti su viešais CVP IS duomenimis“:
- * sutarties numeris ir pirkimo vykdytojo kodas (shared/viesos-sutartys.js).
+ * sutarties numeris ir pirkimo vykdytojo kodas (shared/viesos-sutartys.js). Paspaudus „Palyginti su Oficialiosios statistikos portalu“ (nuo 2026-11-30) - į portalą
+ * siunčiamas tik indeksų duomenų rinkinio kodas ir laikotarpis (shared/osp-indeksai.js).
  * Veiksmai - per data-veiksmas (shared/ivykiai.js).
  * ========================================================================== */
 ;(function (global) {
@@ -17,7 +18,7 @@
   var PRIIMAMI = ".docx,.pdf,.xlsx,.odt,.txt,.zip,.adoc,.asice,.bdoc,.edoc";
   var MAX_FAILU = 20;
   /* T.failai - įkelti failai (tik atmintyje), T.docs - perskaityti (GP_DOK), T.a - susitarimo faktai, T.r - radiniai */
-  var T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", irasyta: null, fetch: null, skaito: false };
+  var T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", irasyta: null, fetch: null, skaito: false, osp: null, ospKlaida: null, ospLaik: null };
   var LYGIAI = { klaida: "Klaida", tikrinti: "Patikrinkite", info: "Informacija" };
   var BUSENOS = { gerai: "Patikrinta, pastabų nėra", radinys: "Yra pastabų", nepatikrinta: "Nepatikrinta" };
 
@@ -56,7 +57,7 @@
     var S0 = T.irasyta, nr = T.a && T.a.susitarimoNr, kainaIki = null;
     if (S0 && S0.sutartis && !(S0.ankstesni || []).some(function (x) { return nr != null && String(x.nr) === String(nr); })) { var dab = G.dabartine(S0); kainaIki = dab != null ? dab : null; }
     return { forma: T.forma || null, tarifas: G.pvmTarifas ? G.pvmTarifas() : null, kTikslumas: I ? I.kTikslumas : null, riba: I ? I.slenkstis : null, formule: I ? I.formule : null,
-      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs, rezimas: rezimas() };
+      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs, rezimas: rezimas(), osp: T.osp, ospKlaida: T.ospKlaida };
   }
   function vertink() {
     T.a = P.analizuok(T.docs);
@@ -103,6 +104,13 @@
         '<p class="ps-uz">' + esc(V.siunciama("sutartis", "lt")) + " Palyginama Sutarties sudarymo data ir paskelbtų pakeitimų skaičius.</p>" +
         '<div id="psTkViesaBusena" class="ps-busena" hidden></div></div>';
     }
+    var O = global.GP_OSP_INDEKSAI, uz = O && P.ospUzklausa ? P.ospUzklausa(a, dabar()) : null;
+    if (uz) {
+      h += '<div class="ps-tk-v"><button type="button" class="ps-btn" data-veiksmas="psTkOsp">' + (T.osp ? "Palyginti dar kartą" : "Palyginti su Oficialiosios statistikos portalu") + "</button>" +
+        '<p class="ps-uz">Indeksų reikšmės ir jų mėnesiai palyginami su paskelbtomis; iš jų perskaičiuojami koeficientai pagal Sutarties formą. Į Oficialiosios statistikos portalą siunčiamas tik indeksų duomenų rinkinio kodas ir laikotarpis (' +
+        esc(O.menuoZodziais(uz.nuo).replace(/ mėn\.$/, "") + " - " + O.menuoZodziais(uz.iki)) + ") - jokių susitarimo duomenų.</p>" +
+        '<div id="psTkOspBusena" class="ps-busena" hidden></div></div>';
+    }
     return h + "</section>";
   }
   function radinioHtml(x) {
@@ -132,7 +140,7 @@
   function vaizdoHtml() {
     return '<div class="ps-atgal"><button type="button" class="ps-btn ps-btn--tylus" data-veiksmas="psTkAtgal">&larr; Visos sutartys</button></div>' +
       '<section class="ps-tk" aria-labelledby="psTkH"><p class="ps-hero-z">Prieš pasirašant</p><h2 id="psTkH" tabindex="-1">Parengto susitarimo patikra</h2>' +
-      '<p class="ps-hero-p">Įkelkite susitarimą dėl Sutarties pakeitimo (Word arba PDF) ir jo priedus. Patikrinama: sumos su PVM, koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraštį, pakeitimo pagrindas pagal Pirkimų įstatymą (UAB „EPSO-G“ - pagal Viešųjų pirkimų įstatymą), ankstesni pakeitimai, priedų sąrašas ir neužpildytos vietos.</p>' +
+      '<p class="ps-hero-p">Įkelkite susitarimą dėl Sutarties pakeitimo (Word arba PDF) ir jo priedus. Patikrinama: sumos su PVM, indeksų reikšmės ir jų mėnesiai (ir pagal Oficialiosios statistikos portalą), koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraštį, pakeitimo pagrindas pagal Pirkimų įstatymą (UAB „EPSO-G“ - pagal Viešųjų pirkimų įstatymą), ankstesni pakeitimai, priedų sąrašas ir neužpildytos vietos.</p>' +
       '<div class="ps-tk-ikel" id="psTkIkel" data-veiksmas-dragover="psTkTempia" data-veiksmas-dragleave="psTkPalieka" data-veiksmas-drop="psTkMeta">' +
       '<button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psTkPasirink">Pasirinkti failus</button><span class="ps-tk-ikel-t">arba nutempkite juos čia</span>' +
       '<input type="file" id="psTkFailai" multiple hidden accept="' + PRIIMAMI + '" data-veiksmas-change="psTkFailai">' +
@@ -160,7 +168,7 @@
     var v = $("psTikr");
     if (v) { v.hidden = true; v.innerHTML = ""; }
     try { if (global.location.hash === "#patikra") global.history.replaceState(null, "", global.location.pathname + global.location.search); } catch (e) {}
-    T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", irasyta: null, fetch: T.fetch, skaito: false };
+    T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", irasyta: null, fetch: T.fetch, skaito: false, osp: null, ospKlaida: null, ospLaik: null };
     if (global.GP_PAKEITIMAI_UI) global.GP_PAKEITIMAI_UI.piesk();
     var m = doc.querySelector('[data-veiksmas="psTkAtverk"]'); if (m) m.focus();
   }
@@ -187,7 +195,7 @@
       T.skaito = false;
       if (!rez || !rez.ok) { perpiesk(); return rez; }
       if (failai.length !== T.failai.length || failai.some(function (f, i) { return f !== T.failai[i]; })) return rez;   /* failai pakeisti skaitant - rezultatas nebenaudojamas */
-      T.docs = rez.reiksme.docs; T.viesa = null; T.irasyta = null;
+      T.docs = rez.reiksme.docs; T.viesa = null; T.irasyta = null; T.osp = null; T.ospKlaida = null; T.ospLaik = null;
       if (T.formaKilme === "irasyta") { T.forma = ""; T.formaKilme = ""; }
       vertink(); perpiesk();
       var bt = $("psTkBusena"); if (bt) bt.hidden = true;
@@ -218,8 +226,35 @@
       if (!r.ok) { global.GP_BUSENA.rodyk($("psTkViesaBusena"), { tipas: "tuscia", tekstas: "Sutartis Nr. " + nr + " viešuose duomenyse nerasta - patikrinkite numerį. Ne visos sutartys viešuose duomenyse turi numerį." }); return rez; }
       T.viesa = G.viesaSutartis(Object.assign({}, r.sutartis || {}, { pakeitimai: r.pakeitimai || [] }));
       T.r = P.tikrink(T.a, kontekstas()); perpiesk();
+      var vb = doc.querySelector('[data-veiksmas="psTkViesa"]'); if (vb) vb.focus();
       var bb = $("psTkViesaBusena");
       if (bb && global.GP_BUSENA) global.GP_BUSENA.rodyk(bb, { tipas: "gerai", tekstas: "Palyginta su viešais CVP IS duomenimis: „" + ((T.viesa && T.viesa.pav) || nr) + "“." });
+      return rez;
+    });
+  }
+  /* šis mėnuo („2026-11“) - vietinis laikas */
+  function dabar() { var W = global.GP_WORKDAYS, d = W && W.siandien ? W.siandien() : null; if (!d) { var x = new Date(); d = x.getFullYear() + "-" + (x.getMonth() < 9 ? "0" : "") + (x.getMonth() + 1); } return d.slice(0, 7); }
+  /* Indeksų reikšmės iš Oficialiosios statistikos portalo: siunčiamas tik rinkinio kodas ir laikotarpis */
+  function osp(o) {
+    var O = global.GP_OSP_INDEKSAI, a = T.a, uz = a && P.ospUzklausa ? P.ospUzklausa(a, dabar()) : null, sel = "#psTkOspBusena";
+    if (!O || !uz || !global.GP_BUSENA) return Promise.resolve(null);
+    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Gaunamos indeksų reikšmės iš Oficialiosios statistikos portalo...", atsaukiama: true, kartoti: function () { return osp(o); },
+      veiksmas: function (signal) {
+        var f = (o && o.fetch) || T.fetch || undefined;
+        return Promise.all(uz.ids.map(function (id) { return O.gauk(id, uz.nuo, uz.iki, { signal: signal, fetch: f }); })).then(function (rr) {
+          var bl = rr.filter(function (r) { return !r || !r.ok; })[0];
+          if (bl && bl.rusis === "atsaukta") throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+          if (bl) throw new Error(O.klaidosTekstas(bl.rusis, "lt").replace(/ Bandykite dar kartą arba įrašykite reikšmę ranka\.| arba įrašykite reikšmę ranka| Įrašykite reikšmę ranka\.| - įrašykite jas ranka/, ""));
+          var m = {}; uz.ids.forEach(function (id, i) { m[id] = rr[i].reiksmes; });
+          return m;
+        });
+      } }).then(function (rez) {
+      if (!rez || !rez.ok || T.a !== a) return rez;
+      T.osp = rez.reiksme; T.ospKlaida = null; T.ospLaik = uz;
+      T.r = P.tikrink(T.a, kontekstas()); perpiesk();
+      var nb = doc.querySelector('[data-veiksmas="psTkOsp"]'); if (nb) nb.focus();
+      var bb = $("psTkOspBusena"), n = T.r.radiniai.filter(function (x) { return x.tema === "Indeksų reikšmės"; }).length;
+      if (bb) global.GP_BUSENA.rodyk(bb, { tipas: n ? "tuscia" : "gerai", tekstas: "Palyginta su Oficialiosios statistikos portalo reikšmėmis (" + O.menuoZodziais(uz.nuo).replace(/ mėn\.$/, "") + " - " + O.menuoZodziais(uz.iki) + ")." + (n ? " Pastabų apie indeksų reikšmes: " + n + " - žr. patikros rezultatą." : " Indeksų reikšmės sutampa.") });
       return rez;
     });
   }
@@ -248,12 +283,13 @@
     psTkSalink: function (el) {
       var i = +el.getAttribute("data-i");
       T.failai.splice(i, 1);
-      if (!T.failai.length) { T.docs = []; T.a = null; T.r = null; T.forma = ""; T.formaKilme = ""; T.viesa = null; perpiesk(); var p = doc.querySelector('[data-veiksmas="psTkPasirink"]'); if (p) p.focus(); return; }
+      if (!T.failai.length) { T.docs = []; T.a = null; T.r = null; T.forma = ""; T.formaKilme = ""; T.viesa = null; T.osp = null; T.ospKlaida = null; T.ospLaik = null; perpiesk(); var p = doc.querySelector('[data-veiksmas="psTkPasirink"]'); if (p) p.focus(); return; }
       skaityk();
     },
     psTkForma: function (el) { T.forma = G.FORMOS[el.value] ? el.value : ""; T.formaKilme = "zmogus"; T.r = P.tikrink(T.a, kontekstas()); perpiesk(); var s = $("psTkForma"); if (s) s.focus(); },
     psTkSiuloma: function (el) { var f = el.getAttribute("data-f"); if (!G.FORMOS[f]) return; T.forma = f; T.formaKilme = "siuloma"; T.r = P.tikrink(T.a, kontekstas()); perpiesk(); var s = $("psTkForma"); if (s) s.focus(); },
     psTkViesa: function () { viesa(); },
+    psTkOsp: function () { osp(); },
     psTkKopijuok: function () { if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(radiniuTekstas(), { sekme: "Radiniai nukopijuoti." }); },
     psTkSpausdink: function () { doc.querySelectorAll("#psTikr details").forEach(function (d) { d.open = true; }); global.print(); }
   };
@@ -262,6 +298,6 @@
   function isAdreso() { try { if (global.location.hash === "#patikra" && $("psTikr") && $("psTikr").hidden) atverk(); } catch (e) {} }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", function () { setTimeout(isAdreso, 0); }); else setTimeout(isAdreso, 0);
 
-  global.GP_SUSITARIMO_PATIKRA_UI = { korteleHtml: korteleHtml, atverk: atverk, uzdaryk: uzdaryk, pridek: pridek, skaityk: skaityk, viesa: viesa, radiniuTekstas: radiniuTekstas,
+  global.GP_SUSITARIMO_PATIKRA_UI = { korteleHtml: korteleHtml, atverk: atverk, uzdaryk: uzdaryk, pridek: pridek, skaityk: skaityk, viesa: viesa, osp: osp, radiniuTekstas: radiniuTekstas,
     siulomaForma: siulomaForma, busena: function () { return T; }, naudokFetch: function (f) { T.fetch = f; }, veiksmai: VEIKSMAI };
 })(typeof window !== "undefined" ? window : this);

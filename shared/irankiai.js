@@ -463,7 +463,7 @@
         "Kitos Šalies žiniaraštis: kiekviena eilutė perskaičiuojama su koeficientu pagal Sutarties formą, parodomi skirtumai, o perskaičiuotas žiniaraštis (Excel) pridedamas prie susitarimo - kaina sutampa su jo eilutėmis",
         "Sutarčių sąrašas: kaina nuo pradinės, nedidelės vertės pakeitimų dalis iš ribos, artimiausi darbai ir priminimai (paskelbimas CVP IS, užtikrinimo perskaičiavimas)",
         "Tiekėjo pakeitimas: perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto, pagal Sutarties sąlygą arba pirkimo vykdytojui prisiimant įsipareigojimus subtiekėjams - trišalis susitarimas su patikromis",
-        "Parengto susitarimo patikra prieš pasirašant: sumos su PVM, koeficientai ir perskaičiuota kaina pagal žiniaraščio eilutes, vartotojų kainų indekso pokytis k ir įkainiai, pagrindas, ankstesni pakeitimai ir priedai - su citata ir vieta faile",
+        "Parengto susitarimo patikra prieš pasirašant: sumos su PVM, indeksų reikšmės ir jų mėnesiai pagal Oficialiosios statistikos portalą, koeficientai ir perskaičiuota kaina pagal žiniaraščio eilutes, vartotojų kainų indekso pokytis k ir įkainiai, pagrindas, ankstesni pakeitimai ir priedai - su citata ir vieta faile",
         "Sutartys saugomos tik naršyklėje, kopija - failu"
       ],
       daugiauEn: [
@@ -471,7 +471,7 @@
         "The other party's bill of quantities: each line is recalculated with the coefficient set by the contract form, the differences are shown, and the recalculated bill (Excel) is attached to the agreement - the price matches its lines",
         "A list of contracts: the price against the original, the share of the low-value modification limit used, upcoming tasks and reminders (publication in CVP IS, recalculation of the performance security)",
         "Change of the supplier: takeover following reorganisation, separation, restructuring or bankruptcy, under a contract clause, or the buyer assuming the supplier's obligations towards subcontractors - a tripartite agreement with checks",
-        "A check of a prepared agreement before signing: amounts with VAT, coefficients and the recalculated price by the rows of the bill of quantities, the consumer price index change k and unit rates, the legal basis, previous amendments and annexes - with a quotation and the place in the file",
+        "A check of a prepared agreement before signing: amounts with VAT, index values and their months against the Official Statistics Portal, coefficients and the recalculated price by the rows of the bill of quantities, the consumer price index change k and unit rates, the legal basis, previous amendments and annexes - with a quotation and the place in the file",
         "Contracts are stored only in the browser, with a copy as a file"
       ],
       rezLt: "susitarimo dėl sutarties pakeitimo projektas, skaičiavimas ir pagrindimas (Word)",

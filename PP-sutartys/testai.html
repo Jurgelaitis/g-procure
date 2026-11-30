@@ -2574,6 +2574,9 @@ async function testaiLitgridPatikra1130(){
     tiesa(PT.tikrink(a, {}).radiniai.some(x => x.lygis === "klaida" && /skirtingos Sutarties sudarymo datos \(2024-10-09 ir 2024-10-04\)/.test(x.tekstas)), "datos tikrinamos ir be viešų duomenų");
     const reg = PT.analizuok([d1("Susitarimas.pdf", ["SUSITARIMAS NR. 1", "DĖL 2025 M. KOVO 13 D. DARBŲ PIRKIMO SUTARTIES NR. 25VP-SUT-99 PAKEITIMO", "2026 m. gegužės 22 d. Nr. 26VP-SUTP-58", "Vilnius", PI_1_1, "ATSIŽVELGDAMI Į TAI, KAD: a) Šalys 2025 m. kovo 13 d. sudarė sutartį;"])]);
     lygu(reg.susitarimoReg, "26VP-SUTP-58");
+    lygu([PT.analizuok([d1("Susitarimas.pdf", ["SUSITARIMAS NR. 1", "DĖL 2025 M. KOVO 13 D. DARBŲ PIRKIMO SUTARTIES NR. 25VP-SUT-99 PAKEITIMO", "2026 m. liepos d. Nr.", "Vilnius", PI_1_1])]).susitarimoReg,
+      PT.analizuok([d1("Susitarimas.pdf", ["SUSITARIMAS NR. 1", "DĖL 2025 M. KOVO 13 D. DARBŲ PIRKIMO SUTARTIES NR. 25VP-SUT-99 PAKEITIMO", "2026 m. gegužės 22 d. Nr. VILNIUS", PI_1_1])]).susitarimoReg,
+      PT.analizuok([d1("Susitarimas.pdf", ["SUSITARIMAS NR. 1", "DĖL 2025 M. KOVO 13 D. DARBŲ PIRKIMO SUTARTIES NR. 25VP-SUT-99 PAKEITIMO", "2026 m. liepos d. Nr.", "LT-01100 Vilnius", PI_1_1])]).susitarimoReg], ["", "", ""], "neįrašytas numeris - ne „Vilnius“ ir ne kitos eilutės pašto kodas");
     const v = G.viesaSutartis({ nr: "25VP-SUT-99", pav: "Kapsų TP remontas", sudaryta: "2025-03-13", pakeitimai: [{ nr: "26VP-SUTP-58", sudaryta: "2026-05-22", verte: 1000 }] });
     let r = PT.tikrink(reg, { viesa: v });
     tiesa(!r.radiniai.some(x => /jau paskelbta pakeitimų/.test(x.tekstas)) && r.patikros.some(p => p.id === "ankstesni" && /paskelbta šios Sutarties pakeitimų: 0/.test(p.tekstas)), "šis susitarimas - ne ankstesnis");
@@ -2840,6 +2843,125 @@ async function testaiZiniarastisGen1130(){
   });
 }
 
+/* Indeksų reikšmės ir mėnesiai pagal Oficialiosios statistikos portalą (2026-11-30). Portalo reikšmės - tikros, perskaitytos 2026-11-30. */
+const OSPV = {"sski_visos":{"2024-01":125.353,"2024-04":126.976,"2024-05":126.8971,"2026-01":129.7831,"2026-05":133.9701,"2026-06":134.4683},"sski_med":{"2024-01":121.7811,"2024-04":121.1319,"2024-05":121.1567,"2026-01":118.1182,"2026-05":121.0297,"2026-06":121.5264},"sski_mas":{"2024-01":124.9337,"2024-04":124.6923,"2024-05":124.7655,"2026-01":127.3338,"2026-05":129.0025,"2026-06":129.086},"sski_du":{"2024-01":133.7891,"2024-04":141.1123,"2024-05":140.7594,"2026-01":158.1747,"2026-05":166.448,"2026-06":167.0301}};
+const OSP_PJ = { sski_visos: "Visos statybos sąnaudos", sski_med: "Medžiagos ir gaminiai", sski_mas: "Mašinų ir mechanizmų darbas", sski_du: "Darbo užmokestis ir pridėtinės išlaidos" };
+function ospSdmx(){ const r = {}; Object.keys(OSPV).forEach(id => r[OSP_PJ[id]] = OSPV[id]); return sdmx(Object.values(OSP_PJ), ["2024-01", "2024-04", "2024-05", "2026-01", "2026-05", "2026-06"], r); }
+/* aktas: [kategorija, pradžios mėnuo, reikšmė, pabaigos mėnuo, reikšmė] */
+function aktoEilutes(eil){ const out = []; eil.forEach(e => { out.push(e[0] + " laikotarpio pradžioje (" + e[1] + " mėn.) | " + e[2]); out.push(e[0] + " laikotarpio pabaigoje (" + e[3] + " mėn.) | " + e[4]); }); return out; }
+const RUDAMINA = [["Bendro Indekso* reikšmė", "2024 01", "125.353", "2026 05", "133.9701"], ["Medžiagų ir gaminių indeksas", "2024 01", "124.9337", "2026 06", "121.0297"],
+  ["Mašinų ir mechanizmų darbo indeksas", "2024 01", "124.9337", "2026 05", "129.0025"], ["Darbo užmokesčio ir pridėtinių išlaidų indeksas", "2024 01", "133.7891", "2026 05", "166.448"]];
+function suAktu(eil, kiti){ const S = sintDocs(); S.docs[1] = { name: "Indeksacijos aktas.xlsx", parseStatus: "parsed", blocks: aktoEilutes(eil).map((x, i) => ({ text: x, loc: { sheet: "Aktas", row: i + 1 } })) }; return S.docs.concat(kiti || []); }
+function idxRad(r){ return r.radiniai.filter(x => x.tema === "Indeksų reikšmės"); }
+async function testaiIndeksuOsp1130(){
+  grupe("Indeksų reikšmės ir mėnesiai pagal Oficialiosios statistikos portalą (2026-11-30)");
+  await testas("Mėnesiai tekste: „(2024 01 mėn.)“, „2026M06“, „2024-01“, „2024 m. balandžio“; pilna data - ne", () => {
+    const M = s => PT.menesiai(PT.norm(s)).map(x => x.men);
+    lygu([M("laikotarpio pradžioje (2024 01 mėn.) | 125.353"), M("naujausias indeksas 2026M06"), M("už 2024-01 mėn."), M("2024 m. balandžio mėn. indeksas"), M("2024 m. kovo ir 2026 m. kovas")],
+      [["2024-01"], ["2026-06"], ["2024-01"], ["2024-04"], ["2024-03", "2026-03"]]);
+    lygu([M("2024 m. birželio 28 d. sudarė"), M("2024-01-15 pasiūlymų terminas"), M("2024 m. 2026 m."), M("2024 m. sausis | 2024.13")], [[], [], [], ["2024-01"]]);
+  });
+  await testas("Indeksų vietos: Excel eilutės, Word lentelė su mėnesiu po reikšme, PDF lentelė su mėnesiais antraštėje", () => {
+    const x = PT.indeksai(PT.tekstas({ name: "Aktas.xlsx", blocks: aktoEilutes(RUDAMINA).map(t => ({ text: t, loc: {} })) }));
+    lygu(Object.keys(x).map(k => [k, x[k].pr, x[k].prMen, x[k].pb, x[k].pbMen]), [["bendras", 125.353, "2024-01", 133.9701, "2026-05"], ["mg", 124.9337, "2024-01", 121.0297, "2026-06"], ["mm", 124.9337, "2024-01", 129.0025, "2026-05"], ["du", 133.7891, "2024-01", 166.448, "2026-05"]]);
+    const w = PT.indeksai(PT.tekstas({ name: "Indeksavimas.docx", blocks: [
+      "a | Bendro Indekso reikšmė laikotarpio pradžioje (IPr) (Pirkime galutinių pasiūlymų pateikimo termino pabaigos dieną (mėnesį) apskaičiuotas (skelbtas) Indeksas) | 125,3530 (pasiūlymo pateikimo dieną skelbtas indeksas 2024M01)",
+      "b | Indekso reikšmė laikotarpio pabaigoje (IPb) | 134,4683 (kreipimosi dėl kainos peržiūros naujausias indeksas 2026M06)"].map(t => ({ text: t, loc: {} })) }));
+    lygu([w.bendras.pr, w.bendras.prMen, w.bendras.pb, w.bendras.pbMen, w.bendras.prDec], [125.353, "2024-01", 134.4683, "2026-06", 4], "Word: kategorija ankstesnėje eilutėje, mėnuo po reikšme");
+    const pdf = "1 lentelė. Kainų indekso pokytis\nStatybos sąnaudų elementų kainų indeksas Procentinis\nSąnaudų kategorijos 2024 m. 2026 m. Pokytis indekso\npavadinimas balandis birželis K = IPb / Ipr* pokytis, %\nVisos statybos sąnaudos 126,976 134,4683 1,0590 +5.90\nMašinų ir mechanizmų +3.52\ndarbas 124,6923 129,086 1,0352\nDarbo užmokestis ir +18.37\npridėtinės išlaidos 141,1123 167,0301 1,1837\nMedžiagos ir gaminiai 121,1319 121,5264 1,0033 +0.33\nMedžiagos ir gaminiai 412,33 425,47 1,032\nMedžiagos ir gaminiai 125,500 130,200 1,500\nMedžiagų ir gaminių indekso reikšmė laikotarpio pradžioje; žr. 1 lentelę: 130,0000\n* K – Konkretaus Indekso pokyčio koeficientas;\nIPr – Konkretaus Indekso reikšmė laikotarpio pradžioje;\nIPb – Konkretaus Indekso reikšmė laikotarpio pabaigoje.";
+    const p = PT.indeksai(PT.tekstas({ name: "Aktas.pdf", blocks: [{ text: pdf, loc: { page: 1 } }] }));
+    lygu(Object.keys(p).map(k => [k, p[k].pr, p[k].prMen, p[k].pb, p[k].pbMen]), [["bendras", 126.976, "2024-04", 134.4683, "2026-06"], ["mm", 124.6923, "2024-04", 129.086, "2026-06"], ["du", 141.1123, "2024-04", 167.0301, "2026-06"], ["mg", 121.1319, "2024-04", 121.5264, "2026-06"]], "PDF lentelė: sumos su 2 skaitmenimis, koeficientas ne pabaiga / pradžia, apibrėžimai ir reikšmė po kabliataškio - ne reikšmės");
+    const be = PT.indeksai(PT.tekstas({ name: "Z.xlsx", blocks: [{ text: "Medžiagos | 125.50 | 130.20 | 1.037", loc: {} }, { text: "Medžiagos | 125.500 | 130.200 | 1.500", loc: {} }, { text: "Bendro indekso pokytis nuo laikotarpio pradžioje | 25.90 %", loc: {} }] }));
+    lygu(be, {}, "žiniaraščio sumos ir procentai - ne indeksų reikšmės");
+  });
+  await testas("Be portalo: skirtingi mėnesiai, vienodos skirtingų rūšių reikšmės, skirtingos reikšmės dokumentuose; palyginimas dar neatliktas", () => {
+    const rastas = { name: "Raštas.docx", parseStatus: "parsed", blocks: [{ text: "Bendro indekso reikšmė laikotarpio pradžioje - 125,3600", loc: { n: 1 } }] };
+    const r = ptRadiniai(suAktu(RUDAMINA, [rastas]), "SR"), I = idxRad(r);
+    tiesa(I.some(x => x.lygis === "tikrinti" && /^Medžiagų ir gaminių bei mašinų ir mechanizmų darbo indeksų reikšmės laikotarpio pradžioje vienodos \(124,9337\) - tikėtina, kad vienai sąnaudų rūšiai įrašyta kitos rūšies reikšmė\./.test(x.tekstas)), "vienodos: " + I.map(x => x.tekstas).join(" / "));
+    tiesa(I.some(x => x.lygis === "tikrinti" && /^Indeksų reikšmės laikotarpio pabaigoje nurodytos skirtingų mėnesių: medžiagų ir gaminių indekso - 2026 m\. birželio mėn\., kitų - 2026 m\. gegužės mėn\./.test(x.tekstas) && x.kur && /Indeksacijos aktas\.xlsx/.test(x.kur.failas) && /eil\. 4/.test(x.kur.vieta)), "mėnesiai ir vieta");
+    tiesa(I.some(x => x.lygis === "tikrinti" && /^Bendro \(„Visos statybos sąnaudos“\) indekso reikšmė laikotarpio pradžioje dokumentuose skiriasi: „Indeksacijos aktas\.xlsx“ - 125,353, „Raštas\.docx“ - 125,36\./.test(x.tekstas)), "skirtingi dokumentai");
+    lygu([ptBus(r, "indeksu_menesiai"), ptBus(r, "indeksu_osp")], ["radinys", "nepatikrinta"]);
+    tiesa(/pradžia - 2024 m\. sausio mėn\., pabaiga - 2026 m\. gegužės mėn\. \(ne visų\)\.$/.test(r.patikros.find(p => p.id === "indeksu_menesiai").tekstas));
+    const g = ptRadiniai(suAktu([["Bendro Indekso* reikšmė", "2024 05", "126.8971", "2026 05", "133.9701"], ["Medžiagų ir gaminių indeksas", "2024 05", "121.1567", "2026 05", "121.0297"]]), "SR");
+    lygu([idxRad(g).length, ptBus(g, "indeksu_menesiai")], [0, "gerai"], "nuoseklūs mėnesiai ir reikšmės");
+    lygu(ptRadiniai(sintDocs({ ziniarastis: false }).docs.slice(0, 1), "SR").patikros.filter(p => /^indeksu/.test(p.id)).length, 0, "be indeksų reikšmių - patikrų nėra");
+    const sus = sintDocs({ keisk: t => t.concat(["Bendro indekso reikšmė laikotarpio pradžioje - 126,8971; laikotarpio pabaigoje - 133,9701."]) });
+    sus.docs[1] = { name: "Aktas.xlsx", parseStatus: "parsed", blocks: aktoEilutes([["Bendro Indekso* reikšmė", "2024 05", "126.8971", "2026 05", "133.9701"]]).map((x, i) => ({ text: x, loc: { row: i + 1 } })) };
+    const ab = PT.analizuok(sus.docs).indeksai.bendras;
+    lygu([ab.doc, ab.pr, ab.prMen, ab.pb, ab.pbMen], [0, 126.8971, "2024-05", 133.9701, "2026-05"], "susitarimo reikšmė be mėnesio - mėnuo iš akto");
+  });
+  await testas("Su portalu: kitos rūšies reikšmė - klaida su teisingu koeficientu ir poveikiu; klaidingas tik mėnuo - „Patikrinkite“; viskas sutampa - gerai", () => {
+    let r = ptRadiniai(suAktu(RUDAMINA), "SR", { osp: OSPV }), I = idxRad(r);
+    tiesa(I.some(x => x.lygis === "klaida" && x.tekstas === "Medžiagų ir gaminių indekso reikšmė laikotarpio pradžioje nurodyta 124,9337 (2024 m. sausio mėn.), o Oficialiosios statistikos portale 2024 m. sausio mėn. reikšmė - 121,7811. 124,9337 - mašinų ir mechanizmų darbo indekso 2024 m. sausio mėn. reikšmė: tikėtina, kad įrašyta kitos sąnaudų rūšies reikšmė. Su portalo reikšmėmis (121,7811 ir 121,0297) koeficientas būtų 0,994, o susitarime - 0,999. Pagal žiniaraščio eilutes (500 000,00 Eur) perskaičiuota suma būtų mažesnė 2 500,00 Eur be PVM."), "kitos rūšies reikšmė: " + I.map(x => x.tekstas).join(" / "));
+    tiesa(I.some(x => x.lygis === "tikrinti" && /^Medžiagų ir gaminių indekso reikšmė laikotarpio pabaigoje \(121,0297\) - Oficialiosios statistikos portalo 2026 m\. gegužės mėn\. reikšmė, o akte nurodytas 2026 m\. birželio mėnuo\. Kitų indeksų laikotarpio pabaigoje - irgi 2026 m\. gegužės mėn\./.test(x.tekstas)), "klaidingas mėnuo");
+    tiesa(!I.some(x => /vienodos|skirtingų mėnesių/.test(x.tekstas)), "portalo paaiškinta - nekartojama");
+    lygu([ptBus(r, "indeksu_osp"), r.patikros.find(p => p.id === "indeksu_osp").tekstas, ptBus(r, "indeksu_menesiai")], ["radinys", "Palyginta reikšmių: 8, sutampa: 6.", "radinys"]);
+    const kart = RUDAMINA.map(e => e.slice()); kart[1] = ["Medžiagų ir gaminių indeksas", "2024 01", "121.7811", "2026 06", "121.5264"]; kart[0][3] = kart[2][3] = "2026 06"; kart[0][4] = "134.4683"; kart[2][4] = "129.086";
+    kart[3] = ["Darbo užmokesčio ir pridėtinių išlaidų indeksas", "2024 01", "133.7891", "2026 01", "167.0301"];
+    r = ptRadiniai(suAktu(kart), "SR", { osp: OSPV }); I = idxRad(r);
+    lygu(I.map(x => x.lygis), ["tikrinti"], "Kartena: " + I.map(x => x.tekstas).join(" / "));
+    tiesa(/^Darbo užmokesčio ir pridėtinių išlaidų indekso reikšmė laikotarpio pabaigoje \(167,0301\) - Oficialiosios statistikos portalo 2026 m\. birželio mėn\. reikšmė, o akte nurodytas 2026 m\. sausio mėnuo\./.test(I[0].tekstas));
+    kart[3] = ["Darbo užmokesčio ir pridėtinių išlaidų indeksas", "2024 01", "133.7891", "2026 01", "158.1747"];
+    r = ptRadiniai(suAktu(kart), "SR", { osp: OSPV }); I = idxRad(r);
+    tiesa(I.length === 1 && I[0].lygis === "klaida" && /^Darbo užmokesčio ir pridėtinių išlaidų indekso reikšmė laikotarpio pabaigoje \(158,1747\) - 2026 m\. sausio mėn\. \(sutampa su Oficialiosios statistikos portalu\), o kitų indeksų laikotarpio pabaigoje - 2026 m\. birželio mėn\. Visiems indeksams taikomas tas pats laikotarpis: 2026 m\. birželio mėn\. reikšmė - 167,0301\. Su portalo reikšmėmis \(133,7891 ir 167,0301\) koeficientas būtų 1,248, o susitarime - 1,183\./.test(I[0].tekstas), "tikrai kito mėnesio reikšmė: " + I.map(x => x.tekstas).join(" / "));
+    const gera = [["Bendro Indekso* reikšmė", "2024 05", "126.8971", "2026 05", "133.9701"], ["Medžiagų ir gaminių indeksas", "2024 05", "121.1567", "2026 05", "121.0297"], ["Mašinų ir mechanizmų darbo indeksas", "2024 05", "124.7655", "2026 05", "129.0025"], ["Darbo užmokesčio ir pridėtinių išlaidų indeksas", "2024 05", "140.7594", "2026 05", "166.4480"]];
+    r = ptRadiniai(suAktu(gera), "SR", { osp: OSPV });
+    lygu([idxRad(r).length, ptBus(r, "indeksu_osp"), ptBus(r, "indeksu_menesiai")], [0, "gerai", "gerai"], "Rumšiškės: viskas sutampa");
+    const raide = gera.map(e => e.slice()); raide[2][2] = "124.7665";
+    I = idxRad(ptRadiniai(suAktu(raide), "SR", { osp: OSPV }));
+    tiesa(I.length === 1 && I[0].lygis === "klaida" && /^Mašinų ir mechanizmų darbo indekso reikšmė laikotarpio pradžioje nurodyta 124,7665 \(2024 m\. gegužės mėn\.\), o Oficialiosios statistikos portale 2024 m\. gegužės mėn\. reikšmė - 124,7655\. Gautame laikotarpyje tokios šio ar kito statybos sąnaudų indekso reikšmės nėra\./.test(I[0].tekstas), "vienas skaitmuo: " + I.map(x => x.tekstas).join(" / "));
+  });
+  await testas("Su portalu: bendro indekso klaida keičia peržiūros sąlygos išvadą; reikšmė be mėnesio; portalas mėnesio reikšmės nepateikė", () => {
+    const b = [["Bendro Indekso* reikšmė", "2024 01", "125.353", "2026 01", "133.9701"], ["Medžiagų ir gaminių indeksas", "2024 01", "121.7811", "2026 01", "118.1182"]];
+    let r = ptRadiniai(suAktu(b), "SR", { osp: OSPV }), I = idxRad(r);
+    tiesa(I.some(x => x.lygis === "klaida" && /^Bendro \(„Visos statybos sąnaudos“\) indekso reikšmė laikotarpio pabaigoje nurodyta 133,9701 \(2026 m\. sausio mėn\.\), o Oficialiosios statistikos portale 2026 m\. sausio mėn\. reikšmė - 129,7831\. 133,9701 - šio indekso 2026 m\. gegužės mėn\. reikšmė\. Su portalo reikšmėmis \(125,353 ir 129,7831\) bendro indekso pokytis būtų 3,53 % \(pagal akto reikšmes - 6,87 %\)\. Kainos peržiūros sąlyga \(ne mažiau kaip 5 %\) NEBŪTŲ įvykdyta\./.test(x.tekstas)), "riba: " + I.map(x => x.tekstas).join(" / "));
+    const be = { name: "Aktas be mėnesių.xlsx", parseStatus: "parsed", blocks: ["Bendro indekso reikšmė laikotarpio pradžioje | 126.8971", "Bendro indekso reikšmė laikotarpio pabaigoje | 133.9701", "Medžiagų ir gaminių indekso reikšmė laikotarpio pradžioje | 121.1567", "Medžiagų ir gaminių indekso reikšmė laikotarpio pabaigoje | 121.0000"].map((t, i) => ({ text: t, loc: { sheet: "A", row: i + 1 } })) };
+    const S = sintDocs(); S.docs[1] = be;
+    r = ptRadiniai(S.docs, "SR", { osp: OSPV });
+    lygu(idxRad(r).length, 0, "be mėnesių - radinių nėra");
+    tiesa(/^Palyginta reikšmių: 3, sutampa: 3\. Nepalyginta: medžiagų ir gaminių pabaigos reikšmė 121 - mėnuo nenurodytas ir gautame laikotarpyje tokios reikšmės nėra\.$/.test(r.patikros.find(p => p.id === "indeksu_osp").tekstas), r.patikros.find(p => p.id === "indeksu_osp").tekstas);
+    lygu(PT.ospUzklausa(PT.analizuok(S.docs), "2026-11"), { ids: ["sski_visos", "sski_med", "sski_mas", "sski_du"], nuo: "2024-02", iki: "2026-11" }, "be mėnesių: nuo Sutarties sudarymo - 6 mėn. iki šio mėnesio");
+    const be06 = JSON.parse(JSON.stringify(OSPV)); Object.keys(be06).forEach(id => delete be06[id]["2026-05"]);
+    r = ptRadiniai(suAktu(RUDAMINA.slice(2)), "SR", { osp: be06 });
+    tiesa(/Nepalyginta: mašinų ir mechanizmų darbo - 2026 m\. gegužės reikšmės portalas nepateikė; darbo užmokesčio ir pridėtinių išlaidų - 2026 m\. gegužės reikšmės portalas nepateikė\./.test(r.patikros.find(p => p.id === "indeksu_osp").tekstas), r.patikros.find(p => p.id === "indeksu_osp").tekstas);
+    r = ptRadiniai(suAktu(RUDAMINA), "SR", { ospKlaida: "Indekso reikšmių gauti nepavyko: nėra ryšio su Oficialiosios statistikos portalu." });
+    lygu([ptBus(r, "indeksu_osp"), r.patikros.find(p => p.id === "indeksu_osp").tekstas], ["nepatikrinta", "Indekso reikšmių gauti nepavyko: nėra ryšio su Oficialiosios statistikos portalu."]);
+  });
+  await testas("Užklausa portalui: visi statybos sąnaudų indeksai, mėnesiai ± 3 (ne vėliau kaip šis mėnuo), vartotojų kainų indeksas atskirai", () => {
+    const a = PT.analizuok(suAktu(RUDAMINA));
+    lygu([PT.ospUzklausa(a, "2026-11"), PT.ospUzklausa(a, "2026-07")], [{ ids: ["sski_visos", "sski_med", "sski_mas", "sski_du"], nuo: "2023-10", iki: "2026-09" }, { ids: ["sski_visos", "sski_med", "sski_mas", "sski_du"], nuo: "2023-10", iki: "2026-07" }]);
+    lygu(PT.ospUzklausa({ indeksai: { vki: { pr: 100.5, pb: 108.9, prMen: "2024-12", pbMen: "2026-01" } } }, "2026-11"), { ids: ["vki"], nuo: "2024-09", iki: "2026-04" });
+    lygu([PT.ospUzklausa({ indeksai: {} }, "2026-11"), PT.ospUzklausa(PT.analizuok(sintDocs({ ziniarastis: false }).docs.slice(0, 1)), "2026-11")], [null, null]);
+  });
+  await testas("Sąsaja: mygtukas, į portalą - tik rinkinio kodas ir laikotarpis; rezultatas, klaida su „Bandyti dar kartą“; nauji failai - palyginimas iš naujo", async () => {
+    await modulis();
+    const U = W.GP_SUSITARIMO_PATIKRA_UI, adresai = [];
+    let klaida = false;
+    U.naudokFetch(async u => { adresai.push(String(u)); if (klaida) throw new TypeError("Failed to fetch"); return new W.Response(JSON.stringify(ospSdmx()), { status: 200, headers: { "Content-Type": "application/json" } }); });
+    spausk('[data-veiksmas="psTkAtverk"]');
+    const S = suAktu(RUDAMINA), txt = d => new W.File([d.blocks.map(b => b.text).join("\n\n")], d.name.replace(/\.\w+$/, ".txt"));
+    U.pridek([txt(S[0]), txt(S[1])]);
+    await kol(() => U.busena().r, 15000);
+    const sel = q("#psTkForma"); sel.value = "SR"; sel.dispatchEvent(new W.Event("change", { bubbles: true }));
+    const mg = q('[data-veiksmas="psTkOsp"]');
+    tiesa(mg && /tik indeksų duomenų rinkinio kodas ir laikotarpis \(2023 m\. spalio - 2026 m\. rugsėjo mėn\.\) - jokių susitarimo duomenų/.test(mg.parentNode.textContent), "mygtukas ir kas siunčiama");
+    tiesa(/Dar nepalyginta/.test(q("#psTkRez").textContent), "prieš palyginimą - nepatikrinta");
+    klaida = true; spausk(mg);
+    await kol(() => /nėra ryšio su Oficialiosios statistikos portalu/.test(q("#psTkOspBusena").textContent) && q("#psTkOspBusena button"), 8000);
+    tiesa(!/įrašykite reikšmę ranka/.test(q("#psTkOspBusena").textContent) && !U.busena().osp, "klaida be „įrašykite ranka“, palyginimo nėra");
+    klaida = false; adresai.length = 0; spausk("#psTkOspBusena button");
+    await kol(() => U.busena().osp, 8000);
+    lygu([...new Set(adresai)], ["https://osp-rs.stat.gov.lt/ords/ipospp/ospp/rest_json/data/S7R287_M2020424_2?startPeriod=2023-10&endPeriod=2026-09"], "užklausa - tik rinkinio kodas ir laikotarpis");
+    tiesa(/Palyginta su Oficialiosios statistikos portalo reikšmėmis \(2023 m\. spalio - 2026 m\. rugsėjo mėn\.\)\. Pastabų apie indeksų reikšmes: 2/.test(q("#psTkOspBusena").textContent), q("#psTkOspBusena").textContent);
+    tiesa(D.activeElement === q('[data-veiksmas="psTkOsp"]') && /Palyginti dar kartą/.test(q('[data-veiksmas="psTkOsp"]').textContent), "fokusas lieka ant mygtuko");
+    tiesa(/124,9337 - mašinų ir mechanizmų darbo indekso 2024 m\. sausio mėn\. reikšmė/.test(q("#psTkRez").textContent), "radinys rezultate");
+    tiesa(/- Indeksų reikšmės pagal Oficialiosios statistikos portalą: Yra pastabų \(Palyginta reikšmių: 8, sutampa: 6\.\)/.test(U.radiniuTekstas()), "kopijuojamame tekste");
+    U.pridek([new W.File(["Rangovo raštas"], "Rastas.txt")]);
+    await kol(() => U.busena().docs.length === 3 && !U.busena().skaito, 15000);
+    tiesa(!U.busena().osp && /Dar nepalyginta/.test(q("#psTkRez").textContent), "nauji failai - palyginimas iš naujo");
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -2862,6 +2984,7 @@ async function testaiZiniarastisGen1130(){
     await testaiLitgridPatikra1130();
     await testaiZiniarasciai1130();
     await testaiZiniarastisGen1130();
+    await testaiIndeksuOsp1130();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

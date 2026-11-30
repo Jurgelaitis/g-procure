@@ -71,6 +71,10 @@
   /* vki - vartotojų kainų indeksas (prekių ir paslaugų sutartys: kainų pokytis k procentais, nuo 2026-11-29) */
   var KAT = [["mg", /medziag/], ["mm", /masin/], ["du", /darbo\s+(\d+\s+)?uzmok/], ["vki", /vartotoju\s+kainu\s+indeks|vartojimo\s+prekes\s+ir\s+paslaugos|(^|[^a-z])vki([^a-z]|$)/],
     ["bendras", /visos\s+statybos\s+sanaud|bendr\w*\s+indeks/]];
+  /* kilmininkas („... indekso reikšmė“) ir Oficialiosios statistikos portalo rinkinys (shared/osp-indeksai.js) */
+  var KAT_KILM = { mg: "medžiagų ir gaminių", mm: "mašinų ir mechanizmų darbo", du: "darbo užmokesčio ir pridėtinių išlaidų", vki: "vartotojų kainų", bendras: "bendro („Visos statybos sąnaudos“)" };
+  var OSP_ID = { bendras: "sski_visos", mg: "sski_med", mm: "sski_mas", du: "sski_du", vki: "vki" };
+  var TASK = { pr: "laikotarpio pradžioje", pb: "laikotarpio pabaigoje" };
   var KAT_PAV = { mg: "medžiagos ir gaminiai", mm: "mašinų ir mechanizmų darbas", du: "darbo užmokestis ir pridėtinės išlaidos", vki: "vartotojų kainų indeksas", bendras: "visos statybos sąnaudos" };
   /* Artimiausia kategorija prieš poziciją (iki 160 ženklų) */
   function katPries(n, poz, ilgis) {
@@ -166,18 +170,85 @@
     return out;
   }
   function katPo(n, poz) { var seg = n.slice(poz, poz + 110); for (var i = 0; i < KAT.length; i++) if (KAT[i][1].test(seg)) return KAT[i][0]; return null; }
-  /* Indeksų reikšmės laikotarpio pradžioje ir pabaigoje */
-  function indeksai(T) {
-    var out = {}, re = /(pradzioje|pabaigoje)/g, m;
-    while ((m = re.exec(T.n))) {
-      var seg = T.t.slice(m.index, m.index + 90), mm = /(\d{2,3}[.,]\d{1,6})/.exec(seg);
-      if (!mm) continue;
-      var v = +mm[1].replace(",", "."), kat = katPries(T.n, m.index, 140);
-      if (!kat || !(v > 20 && v < 1000)) continue;
-      var x = out[kat] = out[kat] || {}, k = m[1] === "pradzioje" ? "pr" : "pb";
-      if (x[k] != null) continue;
-      x[k] = v; x[k + "Poz"] = m.index; x[k + "Dec"] = desimtaines(mm[1]);
+  /* ---------- mėnesiai (indeksų reikšmių laikotarpis, nuo 2026-11-30) ---------- */
+  var MEN_RE = [/^sausi/, /^vasari/, /^kov(as|o)$/, /^baland/, /^geguz/, /^birzel/, /^liep(a|os)$/, /^rugpj/, /^rugsej/, /^spali/, /^lapkri/, /^gruod/];
+  function menNr(w) { for (var i = 0; i < 12; i++) if (MEN_RE[i].test(w)) return i + 1; return 0; }
+  function menKodas(y, m) { return y + "-" + (m < 10 ? "0" : "") + m; }
+  function menPlius(men, d) { var y = +men.slice(0, 4), m = +men.slice(5) - 1 + d; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return menKodas(y, m + 1); }
+  var MEN_K = ["sausio", "vasario", "kovo", "balandžio", "gegužės", "birželio", "liepos", "rugpjūčio", "rugsėjo", "spalio", "lapkričio", "gruodžio"];
+  function menZod(men) { return men ? men.slice(0, 4) + " m. " + MEN_K[+men.slice(5) - 1] : ""; }
+  /* Mėnesiai normalizuotame tekste: „(2024 01 mėn.)“, „2024-01“, „2026M06“, „2024 m. balandžio“; pilna data („2024-01-15“, „2024 m. birželio 28 d.“) - ne */
+  function menesiai(s) {
+    var out = [], re = /(^|[^\d])(20\d\d)\s*(?:m\s*\.?\s*(0[1-9]|1[0-2])(?!\d)|m\s*\.?\s*([a-z]+)(?![a-z]|\s*\d{1,2}\s*d(\s|\.|,|$))|[\s.\-\/](0[1-9]|1[0-2])(?!\d|\s*[.\-\/]\s*\d))/g, m;
+    while ((m = re.exec(s))) {
+      var mm = m[3] ? +m[3] : m[6] ? +m[6] : menNr(m[4] || "");
+      if (mm) out.push({ men: menKodas(+m[2], mm), poz: m.index + m[1].length });
     }
+    return out;
+  }
+  /* Lentelės antraštės mėnesiai („2024 m. | 2026 m.“ ir „balandis | birželis“ - PDF lentelė eilutėmis) prieš pirmą eilutę */
+  function antrastesMen(n, poz) {
+    var seg = n.slice(Math.max(0, poz - 300), poz), mn = menesiai(seg);
+    if (mn.length >= 2) return { pr: mn[mn.length - 2].men, pb: mn[mn.length - 1].men };
+    var y = [], w = [], m, re = /(^|[^\d])(20\d\d)\s*m(?![a-z])/g, rw = /[a-z]+/g;
+    while ((m = re.exec(seg))) y.push(+m[2]);
+    while ((m = rw.exec(seg))) { var k = menNr(m[0]); if (k) w.push(k); }
+    return y.length >= 2 && w.length >= 2 ? { pr: menKodas(y[y.length - 2], w[w.length - 2]), pb: menKodas(y[y.length - 1], w[w.length - 1]) } : null;
+  }
+  /* Kategorija - toje pačioje ar ankstesnėje eilutėje (PDF eilutės lūžta; Word lentelėje „a | Bendro Indekso ... pradžioje“, „b | Indekso ... pabaigoje“),
+     ne toliau kaip 300 ženklų */
+  function katEilute(n, poz) {
+    var l = n.lastIndexOf("\n", poz - 1), l2 = l > 0 ? n.lastIndexOf("\n", l - 1) : -1, a = Math.max(l2 + 1, poz - 300);
+    return katPries(n, poz, poz - a);
+  }
+  /* Indeksų reikšmės su mėnesiu: „... laikotarpio pradžioje (2024 05 mėn.) | 126.8971“, „... pabaigoje (IPb) | 134,4683 (... indeksas 2026M06)“ ir
+     lentelė „Visos statybos sąnaudos 126,976 134,4683 1,0590“ (pradžia, pabaiga, koeficientas; mėnesiai - antraštėje).
+     -> [{ kat, k: "pr" | "pb", v, dec, men, poz, ilgis, budas }] */
+  var IND_SK = /(^|[^\d.,])(\d{2,3}[.,]\d{1,6})(?!\d)/g;
+  function indeksuVietos(T) {
+    var out = [], n = T.n, re = /(pradzioje|pabaigoje)/g, m;
+    while ((m = re.exec(n))) {
+      var kat = katEilute(n, m.index);
+      if (!kat) continue;
+      /* reikšmė - toje pačioje eilutėje (Excel ir Word lentelės eilutė „... | reikšmė“) arba kitoje (PDF eilutė lūžta), iki kabliataškio */
+      var nuo = m.index, l1 = n.indexOf("\n", nuo), eil = n.slice(n.lastIndexOf("\n", nuo) + 1, l1 < 0 ? n.length : l1), l2 = l1 < 0 ? -1 : n.indexOf("\n", l1 + 1);
+      var gal = eil.indexOf(" | ") >= 0 ? (l1 < 0 ? n.length : l1) : (l2 < 0 ? n.length : l2), seg = n.slice(nuo, Math.min(gal, nuo + 160)), kab = seg.indexOf(";"), sk0 = new RegExp(IND_SK.source, "g"), mm, vp = -1, vt = "";
+      if (kab >= 0) seg = seg.slice(0, kab);
+      while ((mm = sk0.exec(seg))) {
+        var p = mm.index + mm[1].length;
+        if (/^\s*(%|proc|eur|€)/.test(seg.slice(p + mm[2].length, p + mm[2].length + 6))) continue;
+        var x = +mm[2].replace(",", ".");
+        if (x > 20 && x < 1000) { vp = p; vt = mm[2]; }
+        break;
+      }
+      if (vp < 0) continue;
+      var nl = n.indexOf("\n", nuo + vp), po = n.slice(nuo + vp + vt.length, nl >= 0 ? Math.min(nl, nuo + vp + vt.length + 80) : nuo + vp + vt.length + 80);
+      var mn = menesiai(n.slice(nuo, nuo + vp)), mn2 = mn.length ? mn : menesiai(po);
+      out.push({ kat: kat, k: m[1] === "pradzioje" ? "pr" : "pb", v: +vt.replace(",", "."), dec: desimtaines(vt), men: mn2.length ? mn2[0].men : null, poz: nuo + vp, ilgis: vt.length, budas: "zodis" });
+    }
+    if (/indeks/.test(n)) {
+      var re2 = /(^|[^\d.,])(\d{2,3}[.,]\d{1,6})(\s*\|\s*|\s+)(\d{2,3}[.,]\d{1,6})(\s*\|\s*|\s+)([0-2][.,]\d{2,10})(?!\d)/g, q, lent = [];
+      while ((q = re2.exec(n))) {
+        var p0 = q.index + q[1].length, a1 = q[2], b1 = q[4], pr = +a1.replace(",", "."), pb = +b1.replace(",", "."), K = +q[6].replace(",", ".");
+        re2.lastIndex = p0 + a1.length;
+        if (!(pr > 20 && pr < 1000 && pb > 20 && pb < 1000) || Math.max(desimtaines(a1), desimtaines(b1)) < 3 || Math.abs(K - pb / pr) > 0.005 * K) continue;
+        var kt = katEilute(n, p0);
+        if (!kt || !/(ipr|ipb|pradzi|pabaig|reiksm)/.test(n.slice(Math.max(0, p0 - 800), p0 + 400))) continue;
+        if (out.some(function (x) { return x.poz === p0; })) continue;
+        lent.push({ kat: kt, k: "pr", v: pr, dec: desimtaines(a1), men: null, poz: p0, ilgis: a1.length, budas: "lentele" }, { kat: kt, k: "pb", v: pb, dec: desimtaines(b1), men: null, poz: p0 + a1.length + q[3].length, ilgis: b1.length, budas: "lentele" });
+      }
+      if (lent.length) { var h = antrastesMen(n, lent[0].poz); if (h) lent.forEach(function (x) { x.men = h[x.k]; }); out = out.concat(lent); }
+    }
+    return out;
+  }
+  /* Indeksų reikšmės laikotarpio pradžioje ir pabaigoje - pirmoji kiekvienos rūšies */
+  function indeksai(T) {
+    var out = {};
+    indeksuVietos(T).forEach(function (r) {
+      var x = out[r.kat] = out[r.kat] || {};
+      if (x[r.k] != null) return;
+      x[r.k] = r.v; x[r.k + "Poz"] = r.poz; x[r.k + "Dec"] = r.dec; x[r.k + "Men"] = r.men; x[r.k + "Ilgis"] = r.ilgis;
+    });
     return out;
   }
   /* Pokyčiai procentais: „pokytis yra 5,57 %“, „pakito 5,5738 proc.“, „pokytis procentais | 5.5738%“ */
@@ -348,7 +419,9 @@
     a.sutartisPoz = mSut ? mSut.index : -1;
     a.sutartiesNr = mSut ? P.t.substr(mSut.index + mSut[0].length - mSut[1].length, mSut[1].length).toUpperCase() : "";
     /* registracijos numeris po susitarimo datos („2026 m. gegužės 22 d. Nr. 26VP-SUTP-58“) - paskelbtame pakeitimų sąraše tai šis susitarimas */
-    var mReg = /\d{4}\s*m\.\s*[a-z]+\s+(?:\d{1,2}\s*)?d\.\s*nr\.?\s*([a-z0-9][a-z0-9\-\/]{3,30}[a-z0-9])/.exec(h);
+    /* numeris - toje pačioje eilutėje ir su skaitmeniu (neįrašius - kitoje eilutėje būna vieta „Vilnius“) */
+    var mReg = /\d{4}\s*m\.\s*[a-z]+\s+(?:\d{1,2}\s*)?d\.\s*nr\.?[ \t]*([a-z0-9][a-z0-9\-\/]{3,30}[a-z0-9])/.exec(h);
+    if (mReg && !/\d/.test(mReg[1])) mReg = null;
     a.susitarimoReg = mReg ? P.t.substr(mReg.index + mReg[0].length - mReg[1].length, mReg[1].length).toUpperCase() : "";
     var mDel = /del\s+(\d{4}\s*m\.)/.exec(h);
     a.sutartiesData = mDel ? dataIs(n, mDel.index + 4) : "";
@@ -389,14 +462,24 @@
     });
     a.kDecFormoje = (function () { var m = /koeficient\w*[^.]{0,80}?(\d)\s*(?:skaic\w*|skaitmen\w*)\s*po\s*kablelio/.exec(T.map(function (x) { return x.n; }).join("\n")); return m ? +m[1] : null; })();
     /* koeficientai, indeksai, pokyčiai ir sumos - visuose dokumentuose (aktas, žiniaraštis) */
-    a.koeficientai = []; a.indeksai = {}; a.pokyciai = {}; a.sumos = {}; a.ziniarastis = [];
+    a.koeficientai = []; a.indeksai = {}; a.indeksuVietos = []; a.pokyciai = {}; a.sumos = {}; a.ziniarastis = [];
     /* pagrindinis dokumentas pirmas: jo sakinys („neatliktų darbų vertė, kuri gali būti perskaičiuojama, - X Eur“) pirmesnis už žiniaraščio antraštę */
     [best].concat(T.map(function (x, i) { return i; }).filter(function (i) { return i !== best; })).forEach(function (i) {
       var x = T[i];
       koeficientai(x).forEach(function (k) { k.doc = i; a.koeficientai.push(k); });
       var ix = indeksai(x); Object.keys(ix).forEach(function (k) { if (!a.indeksai[k] && ix[k].pr != null && ix[k].pb != null) { a.indeksai[k] = ix[k]; a.indeksai[k].doc = i; } });
+      indeksuVietos(x).forEach(function (r) { r.doc = i; a.indeksuVietos.push(r); });
       var pk = pokyciai(x); Object.keys(pk).forEach(function (k) { if (!a.pokyciai[k]) { a.pokyciai[k] = pk[k]; a.pokyciai[k].doc = i; } });
       var s = perskaiciavimoSumos(x); ["atlikta", "neatlikta", "likutisPo"].forEach(function (k) { if (s[k] && !a.sumos[k]) { a.sumos[k] = s[k]; a.sumos[k].doc = i; } });
+    });
+    /* mėnuo, kurio neturi pasirinkta reikšmė, - iš kitos tos pačios reikšmės vietos (aktas su mėnesiu, susitarimas be jo) */
+    Object.keys(a.indeksai).forEach(function (kat) {
+      ["pr", "pb"].forEach(function (k) {
+        var ix = a.indeksai[kat];
+        if (ix[k + "Men"]) return;
+        var r = a.indeksuVietos.filter(function (x) { return x.kat === kat && x.k === k && x.men && Math.abs(x.v - ix[k]) < 1e-9; })[0];
+        if (r) ix[k + "Men"] = r.men;
+      });
     });
     /* žiniaraštis - kai jau žinomi susitarime nurodyti koeficientai (pagal juos atpažįstamos eilutės be koeficiento langelio) */
     var kand = {};
@@ -404,6 +487,28 @@
     T.forEach(function (x, i) { if (i === best) return; var z = ziniarastis(x, kand); if (z.length > a.ziniarastis.length) { a.ziniarastis = z; a.ziniarastisDoc = i; } });
     a._T = T;
     return a;
+  }
+
+  /* Kurių indeksų ir kokiam laikotarpiui reikia Oficialiosios statistikos portalo reikšmių: visų statybos sąnaudų indeksų (kitos rūšies reikšmei atpažinti),
+     nuo anksčiausio mėnesio - 3 iki vėliausio + 3 (ne vėliau kaip šis mėnuo); reikšmei be mėnesio - nuo Sutarties sudarymo - 6 mėn. iki šio mėnesio.
+     Į portalą siunčiamas tik duomenų rinkinio kodas ir laikotarpis. */
+  function ospUzklausa(a, dabar) {
+    var IX = a && a.indeksai || {}, ks = Object.keys(IX).filter(function (k) { return OSP_ID[k]; });
+    if (!ks.length) return null;
+    var ids = [], mn = [], be = false, dab = dabar && /^\d{4}-\d{2}$/.test(dabar) ? dabar : null;
+    if (ks.some(function (k) { return k !== "vki"; })) ids = ["sski_visos", "sski_med", "sski_mas", "sski_du"];
+    if (IX.vki) ids.push("vki");
+    ks.forEach(function (k) { ["pr", "pb"].forEach(function (q) { if (IX[k][q + "Men"]) mn.push(IX[k][q + "Men"]); else be = true; }); });
+    mn.sort();
+    var nuo = mn.length ? menPlius(mn[0], -3) : null, iki = mn.length ? menPlius(mn[mn.length - 1], 3) : dab;
+    if (be) {
+      var sd = a.sutartiesData && /^\d{4}-\d{2}/.test(a.sutartiesData) ? menPlius(a.sutartiesData.slice(0, 7), -6) : null;
+      if (sd && (!nuo || sd < nuo)) nuo = sd;
+      if (!nuo && dab) nuo = menPlius(dab, -36);
+      if (dab) iki = dab;
+    }
+    if (dab && iki > dab) iki = dab;
+    return nuo && iki && nuo <= iki ? { ids: ids, nuo: nuo, iki: iki } : null;
   }
 
   /* ---------- patikra ---------- */
@@ -670,6 +775,147 @@
       if (a.tipai.ind && !a.uztikrinimas && ctx.garantija !== false) rad("Kainos perskaičiavimas", "tikrinti", "Kaina keičiama, bet susitarime neaptarta, kaip perskaičiuojamas Sutarties įvykdymo užtikrinimas (ir draudimas, jei taikomas) - patikrinkite pagal Sutartį.", P, a.kainos.length ? a.kainos[a.kainos.length - 1].poz : 0, 0);
     }
 
+    /* 4b. Indeksų reikšmės ir jų mėnesiai (2026-11-30): tarpusavio nuoseklumas, o paspaudus mygtuką - Oficialiosios statistikos portalo reikšmės (ctx.osp).
+       Patikra su paskelbtais LITGRID AB susitarimais rado: vienai sąnaudų rūšiai įrašyta kitos rūšies reikšmė, akte nurodytas ne tas mėnuo. */
+    var IX = a.indeksai || {}, ixKat = Object.keys(IX).filter(function (k) { return OSP_ID[k]; });
+    if (ixKat.length) {
+      var busMen = "gerai", busOsp = "gerai", osp = ctx.osp || null, KD = ctx.kTikslumas != null ? ctx.kTikslumas : a.kDecFormoje, ospN = 0, ospOk = 0, ospBe = [], paaiskinta = {};
+      var koefSut = function (kat) { var k = null; a.koeficientai.forEach(function (x) { if (!k && x.kat === kat && x.doc === a.pagrindinis) k = x; }); if (!k) a.koeficientai.forEach(function (x) { if (!k && x.kat === kat) k = x; }); return k; };
+      var ospV = function (kat, men) { var d = osp && osp[OSP_ID[kat]]; return d && men && typeof d[men] === "number" ? d[men] : null; };
+      var lygus = function (v, dec, x) { return Math.abs(v - x) <= 0.5 * Math.pow(10, -Math.min(dec, 4)) + 1e-9; };
+      /* kurio indekso ir mėnesio reikšmė tai yra (tik gautame laikotarpyje) */
+      var kieno = function (v, dec, kat0) {
+        var out = [];
+        [kat0].concat(Object.keys(OSP_ID).filter(function (q) { return q !== kat0; })).forEach(function (q) {
+          var d = osp && osp[OSP_ID[q]]; if (!d) return;
+          Object.keys(d).sort().forEach(function (mn) { if (lygus(v, dec, d[mn])) out.push({ kat: q, men: mn }); });
+        });
+        return out;
+      };
+      /* daugumos mėnuo kiekvienam taškui (visų indeksų laikotarpis turi būti tas pats) */
+      var dauguma = {};
+      ["pr", "pb"].forEach(function (k) {
+        var c = {}; ixKat.forEach(function (kat) { var mn = IX[kat][k + "Men"]; if (mn) c[mn] = (c[mn] || 0) + 1; });
+        var ks = Object.keys(c).sort(function (x, y) { return c[y] - c[x] || (x < y ? -1 : 1); });
+        dauguma[k] = ks.length ? { men: ks[0], vienas: ks.length === 1, aiski: ks.length === 1 || c[ks[0]] > c[ks[1]], c: c } : null;
+      });
+      var vieta = function (kat, k) { return { T: T[IX[kat].doc], poz: IX[kat][k + "Poz"], ilgis: IX[kat][k + "Ilgis"] || 0 }; };
+      var didz = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+      /* teisingos reikšmės iš portalo (pagal daugumos mėnesį) -> koeficientas ir poveikis */
+      var perskaiciuok = function (kat, tiesa) {
+        var pr = tiesa.pr, pb = tiesa.pb;
+        if (pr == null || pb == null) return "";
+        var k = kat === "bendras" ? null : koefSut(kat), Kn = pb / pr, t = " Su portalo reikšmėmis (" + sk(pr) + " ir " + sk(pb) + ") ";
+        if (kat === "bendras") {
+          var pok = (Kn - 1) * 100, rb = ctx.riba != null ? ctx.riba : a.riba, ix = IX.bendras, senas = (ix.pb / ix.pr - 1) * 100;
+          t += "bendro indekso pokytis būtų " + sk(apvalink(pok, 2), 2) + " % (pagal akto reikšmes - " + sk(apvalink(senas, 2), 2) + " %).";
+          if (rb != null && (Math.abs(pok) >= rb - 1e-9) !== (Math.abs(senas) >= rb - 1e-9)) t += Math.abs(pok) >= rb ? " Kainos peržiūros sąlyga (ne mažiau kaip " + sk(rb) + " %) būtų įvykdyta." : " Kainos peržiūros sąlyga (ne mažiau kaip " + sk(rb) + " %) NEBŪTŲ įvykdyta.";
+          return t;
+        }
+        if (!k) return t + "koeficientas būtų " + sk(apvalink(Kn, KD != null ? KD : 4), KD != null ? KD : 4) + ".";
+        var d = KD != null ? KD : k.dec, Kc = apvalink(Kn, d);
+        if (Math.abs(Kc - k.v) <= 0.5 * Math.pow(10, -Math.min(d, k.dec)) + 1e-9) return t + "koeficientas pagal Sutarties formą tas pats (" + sk(Kc, d) + ").";
+        t += "koeficientas būtų " + sk(Kc, d) + ", o susitarime - " + sk(k.v) + ".";
+        var H = (a.ziniarastis || []).filter(function (e) { return e.kat === kat; }).reduce(function (x, e) { return x + e.H; }, 0);
+        if (H > 0) { var dlt = r2(H * (Kc - k.v)); t += " Pagal žiniaraščio eilutes (" + eur(H) + " Eur) perskaičiuota suma būtų " + (dlt >= 0 ? "didesnė " : "mažesnė ") + eur(Math.abs(dlt)) + " Eur be PVM."; }
+        else if (a.sumos && a.sumos.neatlikta) t += " Kiek pasikeistų kaina, priklauso nuo šios sąnaudų rūšies dalies perskaičiuojamoje vertėje.";
+        return t;
+      };
+      /* 1) palyginimas su portalu */
+      if (osp) {
+        ixKat.forEach(function (kat) {
+          var tiesa = {}, rastos = [];
+          ["pr", "pb"].forEach(function (k) {
+            var ix = IX[kat], v = ix[k], dec = ix[k + "Dec"] != null ? ix[k + "Dec"] : 4, men = ix[k + "Men"], dm = dauguma[k], tiksl = dm && dm.aiski ? dm.men : men;
+            tiesa[k] = ospV(kat, tiksl || men);
+            if (!men) {
+              var kk = kieno(v, dec, kat).filter(function (x) { return x.kat === kat; });
+              if (kk.length) { ospN++; ospOk++; return; }
+              ospBe.push(KAT_KILM[kat] + " " + (k === "pr" ? "pradžios" : "pabaigos") + " reikšmė " + sk(v) + " - mėnuo nenurodytas ir gautame laikotarpyje tokios reikšmės nėra");
+              return;
+            }
+            var ov = ospV(kat, men);
+            if (ov == null) { ospBe.push(KAT_KILM[kat] + " - " + menZod(men) + " reikšmės portalas nepateikė"); return; }
+            ospN++;
+            if (lygus(v, dec, ov)) {
+              ospOk++;
+              /* reikšmė teisinga savo mėnesiui, bet kitų indeksų laikotarpis kitas */
+              if (dm && dm.aiski && men !== dm.men) {
+                paaiskinta[kat + k] = true;
+                rastos.push({ k: k, lygis: "klaida", t: didz(KAT_KILM[kat]) + " indekso reikšmė " + TASK[k] + " (" + sk(v) + ") - " + menZod(men) + " mėn. (sutampa su Oficialiosios statistikos portalu), o kitų indeksų " + TASK[k] + " - " + menZod(dm.men) + " mėn. Visiems indeksams taikomas tas pats laikotarpis: " + menZod(dm.men) + " mėn. reikšmė - " + (ospV(kat, dm.men) != null ? sk(ospV(kat, dm.men)) : "portalas nepateikė") + "." });
+              }
+              return;
+            }
+            paaiskinta[kat + k] = true;
+            var kk2 = kieno(v, dec, kat), tas = kk2.filter(function (x) { return x.kat === kat; }), kitas = kk2.filter(function (x) { return x.kat !== kat && x.men === men; })[0] || kk2.filter(function (x) { return x.kat !== kat; })[0];
+            var tekstas = didz(KAT_KILM[kat]) + " indekso reikšmė " + TASK[k] + " nurodyta " + sk(v) + " (" + menZod(men) + " mėn.), o Oficialiosios statistikos portale " + menZod(men) + " mėn. reikšmė - " + sk(ov) + ".";
+            var men2 = tas.length ? tas.filter(function (x) { return dm && x.men === dm.men; })[0] || tas[0] : null;
+            if (men2 && dm && dm.aiski && men2.men === dm.men && men !== dm.men) {
+              /* reikšmė teisinga, klaidingas tik mėnuo akte */
+              rastos.push({ k: k, lygis: "tikrinti", t: didz(KAT_KILM[kat]) + " indekso reikšmė " + TASK[k] + " (" + sk(v) + ") - Oficialiosios statistikos portalo " + menZod(men2.men) + " mėn. reikšmė, o akte nurodytas " + menZod(men) + " mėnuo. Kitų indeksų " + TASK[k] + " - irgi " + menZod(dm.men) + " mėn., todėl tikėtina, kad klaidingas tik mėnuo - jį pataisykite." });
+              tiesa[k] = v;
+              return;
+            }
+            if (men2) tekstas += " " + sk(v) + " - šio indekso " + menZod(men2.men) + " mėn. reikšmė.";
+            else if (kitas) tekstas += " " + sk(v) + " - " + KAT_KILM[kitas.kat] + " indekso " + menZod(kitas.men) + " mėn. reikšmė: tikėtina, kad įrašyta kitos sąnaudų rūšies reikšmė.";
+            else tekstas += " Gautame laikotarpyje tokios šio ar kito statybos sąnaudų indekso reikšmės nėra.";
+            rastos.push({ k: k, lygis: "klaida", t: tekstas });
+          });
+          if (!rastos.length) return;
+          busOsp = "radinys";
+          /* teisingomis reikšmėmis perskaičiuotas koeficientas - prie pirmos klaidos */
+          var pi = -1; rastos.forEach(function (x, i) { if (pi < 0 && x.lygis === "klaida") pi = i; });
+          var pers = pi >= 0 ? perskaiciuok(kat, tiesa) : "";
+          rastos.forEach(function (x, i) { var vt = vieta(kat, x.k); rad("Indeksų reikšmės", x.lygis, x.t + (i === pi ? pers : ""), vt.T, vt.poz, vt.ilgis); });
+        });
+      }
+      /* 2) be portalo (arba jo nepaaiškinta): skirtingi mėnesiai ir vienodos skirtingų rūšių reikšmės */
+      ["pr", "pb"].forEach(function (k) {
+        var dm = dauguma[k];
+        if (dm && !dm.vienas) {
+          busMen = "radinys";
+          var kitokie = ixKat.filter(function (kat) { var mn = IX[kat][k + "Men"]; return mn && (dm.aiski ? mn !== dm.men : true) && !paaiskinta[kat + k]; });
+          if (kitokie.length && (dm.aiski ? true : !osp)) {
+            busMen = "radinys";
+            var vt = vieta(kitokie[0], k);
+            rad("Indeksų reikšmės", "tikrinti", "Indeksų reikšmės " + TASK[k] + " nurodytos skirtingų mėnesių: " + (dm.aiski ? kitokie.map(function (kat) { return KAT_KILM[kat] + " indekso - " + menZod(IX[kat][k + "Men"]) + " mėn."; }).join(", ") + ", kitų - " + menZod(dm.men) + " mėn."
+              : ixKat.map(function (kat) { return KAT_KILM[kat] + " - " + menZod(IX[kat][k + "Men"]) + " mėn."; }).join(", ") + ".") + " Visiems indeksams taikomas tas pats laikotarpis - patikrinkite mėnesį ir reikšmę" + (osp ? "." : " (palyginkite su Oficialiosios statistikos portalu)."), vt.T, vt.poz, vt.ilgis);
+          }
+        }
+        var bv = {};
+        ixKat.forEach(function (kat) {
+          if (kat === "bendras" || paaiskinta[kat + k]) return;
+          var key = String(IX[kat][k]);
+          (bv[key] = bv[key] || []).push(kat);
+        });
+        Object.keys(bv).forEach(function (key) {
+          var ks = bv[key];
+          if (ks.length < 2 || (ks.every(function (kat) { var ov = ospV(kat, IX[kat][k + "Men"]); return ov != null && lygus(IX[kat][k], IX[kat][k + "Dec"] || 4, ov); }))) return;
+          busMen = "radinys";
+          var vt = vieta(ks[1], k);
+          rad("Indeksų reikšmės", "tikrinti", didz(ks.map(function (kat) { return KAT_KILM[kat]; }).join(" bei ")) + " indeksų reikšmės " + TASK[k] + " vienodos (" + sk(+key) + ") - tikėtina, kad vienai sąnaudų rūšiai įrašyta kitos rūšies reikšmė." + (osp ? "" : " Palyginkite su Oficialiosios statistikos portalu."), vt.T, vt.poz, vt.ilgis);
+        });
+      });
+      /* 3) ta pati reikšmė skirtinguose dokumentuose skiriasi (aktas ir susitarimas) */
+      var mat = {};
+      (a.indeksuVietos || []).forEach(function (r) {
+        if (!OSP_ID[r.kat]) return;
+        var key = r.kat + r.k, x = mat[key];
+        if (!x) { mat[key] = r; return; }
+        if (x.doc !== r.doc && !x.pranesta && Math.abs(x.v - r.v) > 0.5 * Math.pow(10, -Math.min(x.dec, r.dec)) + 1e-9) {
+          x.pranesta = true; busMen = "radinys";
+          rad("Indeksų reikšmės", "tikrinti", didz(KAT_KILM[r.kat]) + " indekso reikšmė " + TASK[r.k] + " dokumentuose skiriasi: „" + T[x.doc].vardas.split(/[\/›]/).pop().trim() + "“ - " + sk(x.v) + ", „" + T[r.doc].vardas.split(/[\/›]/).pop().trim() + "“ - " + sk(r.v) + ".", T[r.doc], r.poz, r.ilgis);
+        }
+      });
+      var menT = ["pr", "pb"].map(function (k) { var dm = dauguma[k]; return dm ? (k === "pr" ? "pradžia - " : "pabaiga - ") + menZod(dm.men) + " mėn." + (dm.vienas ? "" : " (ne visų)") : null; }).filter(Boolean);
+      pt("indeksu_menesiai", "Indeksų reikšmės ir jų mėnesiai", busMen,
+        ("Rasta indeksų: " + ixKat.length + "; " + (menT.length ? menT.join(", ") : "mėnesiai dokumentuose nenurodyti") + ".").replace(/\.\.$/, "."));
+      if (ctx.ospKlaida) pt("indeksu_osp", "Indeksų reikšmės pagal Oficialiosios statistikos portalą", "nepatikrinta", ctx.ospKlaida);
+      else if (!osp) pt("indeksu_osp", "Indeksų reikšmės pagal Oficialiosios statistikos portalą", "nepatikrinta", "Dar nepalyginta - paspauskite „Palyginti su Oficialiosios statistikos portalu“.");
+      else pt("indeksu_osp", "Indeksų reikšmės pagal Oficialiosios statistikos portalą", !ospN && ospBe.length ? "nepatikrinta" : busOsp === "gerai" && ospOk === ospN && !ospBe.length ? "gerai" : "radinys",
+        "Palyginta reikšmių: " + ospN + ", sutampa: " + ospOk + "." + (ospBe.length ? " Nepalyginta: " + ospBe.join("; ") + "." : ""));
+    }
+
     if (a.tipai.ter && !a.uztikrinimas && ctx.garantija !== false) rad("Termino pratęsimas", "tikrinti", "Terminas pratęsiamas, bet susitarime neaptarta, ar Sutarties įvykdymo užtikrinimas ir draudimas galios pratęstu terminu - patikrinkite pagal Sutartį (LVAT 2025-02-05 nutartis byloje Nr. eA-227-415/2025: nepratęstas užtikrinimas pakeitė pusiausvyrą rangovo naudai).", P, 0, 0);
 
     /* 5. Ankstesni pakeitimai */
@@ -725,6 +971,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.3.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
-    koeficientai: koeficientai, indeksai: indeksai, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.4.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+    koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, menesiai: menesiai, ospUzklausa: ospUzklausa, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);
