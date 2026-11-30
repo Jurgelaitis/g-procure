@@ -4,7 +4,8 @@
  * Sutartys ir jų pakeitimų sąrašai saugomi tik šioje naršyklėje (raktas gprocure.pakeitimai, per GP_SAUGYKLA).
  * Į serverius siunčiama tik naudotojo veiksmu: pirkimo vykdytojo kodas (viešai paskelbtų sutarčių sąrašas paieškai; paieškos žodžiai
  * lieka naršyklėje) ir sutarties numeris - į G-Procure serverį
- * (vieši CVP IS sutarčių duomenys), indekso rinkinio kodas ir laikotarpis - į Oficialiosios statistikos portalą.
+ * (vieši CVP IS sutarčių duomenys), indekso rinkinio kodas ir laikotarpis - į Oficialiosios statistikos portalą, ES suderinto vartotojų kainų
+ * indekso (nuo 2026-11-30) - į Eurostat duomenų bazę (rinkinio kodas, šalių grupės, bazės ir laikotarpis).
  * Veiksmai - per data-veiksmas (shared/ivykiai.js); puslapio CSP griežta, įterptų įvykių atributų nėra.
  * ========================================================================== */
 ;(function (global) {
@@ -142,9 +143,11 @@
       if (p[2] === "pradzia" && pakito) b.eilutes.forEach(function (e) { if (e.prS === "osp") { e.pr = null; e.prS = ""; } });
       if (p[2] === "pabaiga" && pakito) b.eilutes.forEach(function (e) { if (e.pbS === "osp") { e.pb = null; e.pbS = ""; } });
       if (p[2] === "e" && p[4] === "indeksas") {
-        var e = b.eilutes[+p[3]], k = I && Object.prototype.hasOwnProperty.call(I.KATALOGAS, v) ? I.KATALOGAS[v] : null;
-        e.pav = k ? k.pav : ""; e.saltinis = ""; e.pr = e.pb = null; e.prS = e.pbS = "";
+        var e = b.eilutes[+p[3]], k = G.indKat(v);
+        e.pav = k ? k.pav : ""; e.saltinis = ""; e.serija = ""; e.pr = e.pb = null; e.prS = e.pbS = "";
       }
+      /* Kita Eurostat serija (šalių grupė ar bazė) - gautos reikšmės nebetinka */
+      if (p[2] === "e" && p[4] === "serija" && pakito) { var es = b.eilutes[+p[3]]; if (es.prS === "osp") { es.pr = null; es.prS = ""; } if (es.pbS === "osp") { es.pb = null; es.pbS = ""; } }
       if (p[2] === "e" && p[4] === "slenksciui" && v) b.eilutes.forEach(function (x, i) { if (i !== +p[3]) x.slenksciui = false; });
     }
   }
@@ -496,7 +499,12 @@
   function dokParinktys() { return [["", "- nenurodyta -"], ["bendrųjų sąlygų", "bendrųjų sąlygų"], ["specialiųjų sąlygų", "specialiųjų sąlygų"]]; }
   function indHtml(b, i) {
     var t = b.taisykle, I = global.GP_OSP_INDEKSAI, K = "b." + i + ".", s = S.sutartis, Pk = G.salisP(s), Tk = G.salisT(s);
-    var kat = [["", "Kitas indeksas (reikšmės įrašomos ranka)"]].concat(I ? Object.keys(I.KATALOGAS).map(function (k) { return [k, I.KATALOGAS[k].pav]; }) : []);
+    var kat = [["", "Kitas indeksas (reikšmės įrašomos ranka)"]].concat(I ? Object.keys(I.KATALOGAS).map(function (k) { return [k, I.KATALOGAS[k].pav]; }) : [])
+      .concat(I && I.EUROSTAT ? Object.keys(I.EUROSTAT).map(function (k) { return [k, I.EUROSTAT[k].pav]; }) : []);
+    /* Eurostat serijos (šalių grupė ir bazė) - pasirenkamos pagal Sutartį */
+    var serijos = function (id) { var ap = I && I.EUROSTAT && I.EUROSTAT[id], o = [["", "- nepasirinkta -"]]; if (ap) ap.geo.forEach(function (g) { ap.unit.forEach(function (u) { o.push([g + "|" + u, I.serijosPav(g + "|" + u)]); }); }); return o; };
+    var esY = b.eilutes.some(function (e) { return G.eurostatInd(e.indeksas); }), ospY = b.eilutes.some(function (e) { return e.indeksas && !G.eurostatInd(e.indeksas); });
+    var srcPav = ospY && esY ? "Oficialiosios statistikos portalo ir Eurostat" : esY ? "Eurostat" : "Oficialiosios statistikos portalo";
     var h = '<div class="ps-tink">' + lauk({ k: K + "dok", pav: "Kainos peržiūra numatyta Sutarties", v: b.dok, parinktys: dokParinktys() }) + lauk({ k: K + "punktas", pav: "punkte (numeris)", v: b.punktas, pvz: "pvz., 7.3", privalomas: true }) + "</div>";
     h += '<details class="ps-tais"><summary>Peržiūros taisyklė pagal Sutartį: <span data-tais="' + i + '">' + esc(taisyklesSantrauka(t)) + '</span></summary><p class="ps-uz">Taisyklė pasiūlyta pagal Sutarties formą. Jei Sutartyje nustatyta kitaip, pakeiskite - skaičiuojama pagal tai, kas įrašyta čia.' + (G.FORMOS[s.forma] && G.FORMOS[s.forma].vpt ? " VPT tipinėse sąlygose (specialiųjų sąlygų 5.3.3 punktas) riba - „viršija 5 procentus“ (Pirkėjas gali įrašyti kitą), o trumpiausią laikotarpį ir jo pradžią Pirkėjas įrašo Sutartyje - patikrinkite pagal savo Sutartį." : "") + '</p><div class="ps-tink">' +
       lauk({ k: K + "t.slenkstis", pav: "Indekso pokyčio riba, %", tipas: "skaicius", v: t.slenkstis, pvz: "pvz., 5" }) +
@@ -514,16 +522,18 @@
       var E = K + "e." + j + ".";
       return '<div class="ps-ind-e">' + lauk({ k: E + "indeksas", pav: "Indeksas", v: e.indeksas, parinktys: kat, perpiesk: true, klase: "ps-lauk--plati" }) +
         (e.indeksas ? "" : lauk({ k: E + "pav", pav: "Indekso pavadinimas", v: e.pav, privalomas: true }) + lauk({ k: E + "saltinis", pav: "Šaltinis", v: e.saltinis, pvz: "pvz., Eurostat" })) +
-        lauk({ k: E + "pr", pav: "Reikšmė pradžioje", tipas: "indeksas", v: e.pr, uz: e.prS === "osp" ? "iš Oficialiosios statistikos portalo" : e.pr != null ? "įrašyta ranka" : "" }) +
-        lauk({ k: E + "pb", pav: "Reikšmė pabaigoje", tipas: "indeksas", v: e.pb, uz: e.pbS === "osp" ? "iš Oficialiosios statistikos portalo" : e.pb != null ? "įrašyta ranka" : "" }) +
+        (G.eurostatInd(e.indeksas) ? lauk({ k: E + "serija", pav: "Eurostat serija (šalių grupė ir bazė)", v: e.serija, parinktys: serijos(e.indeksas), perpiesk: true, privalomas: true, klase: "ps-lauk--plati",
+          uz: "Pasirinkite pagal Sutartį: šalių grupę (Europos Sąjunga, euro zona ar Lietuva) ir bazę (2015 ar 2025 m. = 100). Jei bazė Sutartyje nenurodyta, imkite tą pačią kaip ankstesniame perskaičiavime." }) : "") +
+        lauk({ k: E + "pr", pav: "Reikšmė pradžioje", tipas: "indeksas", v: e.pr, uz: e.prS === "osp" ? "iš " + G.saltinioIs(e) : e.pr != null ? "įrašyta ranka" : "" }) +
+        lauk({ k: E + "pb", pav: "Reikšmė pabaigoje", tipas: "indeksas", v: e.pb, uz: e.pbS === "osp" ? "iš " + G.saltinioIs(e) : e.pb != null ? "įrašyta ranka" : "" }) +
         lauk({ k: E + "slenksciui", pav: "Šio indekso pokytis lyginamas su riba", tipas: "bool", v: e.slenksciui, perpiesk: true }) +
         lauk({ k: E + "suSuma", pav: "Pagal šį indeksą perskaičiuojama suma", tipas: "bool", v: e.suSuma, perpiesk: true }) +
         (e.suSuma ? lauk({ k: E + "suma", pav: "Perskaičiuojama suma, Eur be PVM", tipas: "suma", v: e.suma, privalomas: true, uz: e.sumaS === "zin" ? "Iš žiniaraščio (šios sąnaudų rūšies eilučių sumos iki perskaičiavimo)." : "" }) : "") +
         lauk({ k: E + "taikoma", pav: "Kam taikoma (naudininku)", v: e.taikoma, pvz: "pvz., likusiai neaktuotai Sutarties kainai", klase: "ps-lauk--plati" }) +
         '<div class="ps-ind-r"><span data-ind-rez="' + i + "." + j + '"></span>' + (b.eilutes.length > 1 ? '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkEilute" data-b="' + i + '" data-e="' + j + '" aria-label="Pašalinti ' + (j + 1) + ' indeksą">Pašalinti indeksą</button>' : "") + "</div></div>";
-    }).join("") + '<div class="ps-mygt"><button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psGaukIndeksus" data-b="' + i + '">Gauti reikšmes iš Oficialiosios statistikos portalo</button>' +
+    }).join("") + '<div class="ps-mygt"><button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psGaukIndeksus" data-b="' + i + '">Gauti reikšmes iš ' + srcPav + "</button>" +
       '<button type="button" class="ps-btn" data-veiksmas="psPridekEilute" data-b="' + i + '">Pridėti indeksą</button></div>' +
-      '<p class="ps-uz">Į Oficialiosios statistikos portalą siunčiamas tik indekso duomenų rinkinio kodas ir laikotarpis - jokių sutarties duomenų.</p><div class="ps-busena" data-ind-busena="' + i + '" hidden></div>' +
+      '<p class="ps-uz">' + (esY ? (ospY ? "Į Oficialiosios statistikos portalą siunčiamas tik indekso duomenų rinkinio kodas ir laikotarpis, į Eurostat duomenų bazę - ES suderinto vartotojų kainų indekso rinkinio kodas, šalių grupės, bazės ir laikotarpis" : "Į Eurostat duomenų bazę siunčiamas tik ES suderinto vartotojų kainų indekso rinkinio kodas, šalių grupės, bazės ir laikotarpis") : "Į Oficialiosios statistikos portalą siunčiamas tik indekso duomenų rinkinio kodas ir laikotarpis") + " - jokių sutarties duomenų.</p>" + '<div class="ps-busena" data-ind-busena="' + i + '" hidden></div>' +
       '<div class="ps-viso" data-ind-viso="' + i + '" role="status"></div></div>';
     h += '<h4 class="ps-h4">Kitos Šalies žiniaraštis (neprivaloma)</h4><p class="ps-uz">Įkėlus kitos Šalies žiniaraštį (Excel, Word ar PDF), kiekviena jo eilutė perskaičiuojama su koeficientu pagal Sutarties formą: matysite, kurios eilutės perskaičiuotos kitaip ir kiek, ' +
       "galėsite atsisiųsti perskaičiuotą žiniaraštį (Excel) ir pridėti jį prie susitarimo, o susitarimo kaina bus apskaičiuota sudėjus jo eilutes. Failas skaitomas tik šioje naršyklėje ir niekur nesiunčiamas.</p>" +
@@ -992,12 +1002,15 @@
     var ids = [];
     b.eilutes.forEach(function (e) { if (e.indeksas && ids.indexOf(e.indeksas) < 0) ids.push(e.indeksas); });
     if (!ids.length) { busena(sel, "tuscia", I.klaidosTekstas("indeksas")); return Promise.resolve(null); }
-    var sid = S.id, pr = b.pradzia, pb = b.pabaiga;
-    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Gaunamos indeksų reikšmės iš Oficialiosios statistikos portalo...", atsaukiama: true, kartoti: function () { return gaukIndeksus(bi, o); },
+    /* Eurostat indeksui reikia pasirinktos serijos (šalių grupė ir bazė) */
+    var beSer = b.eilutes.filter(function (e) { return G.eurostatInd(e.indeksas) && !e.serija; }).length;
+    if (beSer && ids.every(function (id) { return G.eurostatInd(id); })) { busena(sel, "klaida", "Pasirinkite ES suderinto vartotojų kainų indekso seriją (šalių grupę ir bazę) pagal Sutartį."); return Promise.resolve(null); }
+    var sid = S.id, pr = b.pradzia, pb = b.pabaiga, esY = ids.some(function (id) { return G.eurostatInd(id); }), ospY = ids.some(function (id) { return !G.eurostatInd(id); });
+    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Gaunamos indeksų reikšmės iš " + (ospY && esY ? "Oficialiosios statistikos portalo ir Eurostat" : esY ? "Eurostat" : "Oficialiosios statistikos portalo") + "...", atsaukiama: true, kartoti: function () { return gaukIndeksus(bi, o); },
       veiksmas: function (signal) {
         return Promise.all(ids.map(function (id) { return I.gauk(id, pr, pb, { signal: signal, fetch: o && o.fetch }); })).then(function (rs) {
           if (rs.some(function (r) { return r.rusis === "atsaukta"; })) throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-          if (rs.every(function (r) { return !r.ok; })) throw new Error(I.klaidosTekstas(rs[0].rusis));
+          if (rs.every(function (r) { return !r.ok; })) throw new Error(I.klaidosTekstas(rs[0].rusis, "lt", ids[0]));
           return rs;
         });
       } }).then(function (rez) {
@@ -1007,15 +1020,19 @@
       b.eilutes.forEach(function (e) {
         var r = pagal[e.indeksas];
         if (!r || !r.ok) return;
-        if (r.reiksmes[pr] != null) { e.pr = r.reiksmes[pr]; e.prS = "osp"; } else if (truksta.indexOf(pr) < 0) truksta.push(pr);
-        if (r.reiksmes[pb] != null) { e.pb = r.reiksmes[pb]; e.pbS = "osp"; } else { if (truksta.indexOf(pb) < 0) truksta.push(pb); e.naujausias = r.paskutinis; }
+        /* Eurostat: pasirinktos serijos reikšmės (be serijos - neįrašoma) */
+        var rv = G.eurostatInd(e.indeksas) ? (e.serija && r.serijos ? r.serijos[e.serija] : null) : r.reiksmes;
+        if (!rv) return;
+        if (rv[pr] != null) { e.pr = rv[pr]; e.prS = "osp"; } else if (truksta.indexOf(pr) < 0) truksta.push(pr);
+        if (rv[pb] != null) { e.pb = rv[pb]; e.pbS = "osp"; } else { if (truksta.indexOf(pb) < 0) truksta.push(pb); e.naujausias = Object.keys(rv).sort().pop(); }
       });
       var nauj = b.eilutes.map(function (e) { var x = e.naujausias; delete e.naujausias; return x; }).filter(Boolean)[0];
       b.gauta = siandien();
       issaugok(); piesk();
       var t = truksta.length ? ("Šių mėnesių reikšmės šaltinyje dar nepaskelbtos arba jų nėra: " + truksta.map(I.menuoZodziais).join(", ") + "." + (nauj ? " Naujausia paskelbta - " + I.menuoZodziais(nauj) + "." : "")).replace(/\.\./g, ".")
-        : "Reikšmės gautos " + b.gauta + "." + (nepavyko ? " Dalies indeksų gauti nepavyko - įrašykite juos ranka arba bandykite dar kartą." : "");
-      busena(sel, truksta.length || nepavyko ? "nezinoma" : "gerai", t);
+        : "Reikšmės gautos " + b.gauta + "." + (nepavyko ? " Dalies indeksų gauti nepavyko - įrašykite juos ranka arba bandykite dar kartą." : "") +
+          (beSer ? " ES suderinto vartotojų kainų indekso serija nepasirinkta - jo reikšmės neįrašytos." : "");
+      busena(sel, truksta.length || nepavyko || beSer ? "nezinoma" : "gerai", t);
       var m = doc.querySelector('[data-veiksmas="psGaukIndeksus"][data-b="' + bi + '"]'); if (m) m.focus();
       return rez;
     });
@@ -1226,7 +1243,7 @@
     psPridekEilute: function (el) {
       var b = S.rengiamas.blokai[+el.getAttribute("data-b")];
       if (!b || b.eilutes.length >= G.RIBOS.eiluciu) return;
-      b.eilutes.push({ indeksas: "", pav: "", saltinis: "", taikoma: "", suSuma: true, slenksciui: false, suma: null, pr: null, pb: null, prS: "", pbS: "", sumaS: "" });
+      b.eilutes.push({ indeksas: "", pav: "", saltinis: "", serija: "", taikoma: "", suSuma: true, slenksciui: false, suma: null, pr: null, pb: null, prS: "", pbS: "", sumaS: "" });
       issaugok(); piesk("#" + lid("b." + el.getAttribute("data-b") + ".e." + (b.eilutes.length - 1) + ".indeksas"));
     },
     psSalinkEilute: function (el) { var b = S.rengiamas.blokai[+el.getAttribute("data-b")]; if (b) { b.eilutes.splice(+el.getAttribute("data-e"), 1); issaugok(); piesk('[data-veiksmas="psPridekEilute"][data-b="' + el.getAttribute("data-b") + '"]'); } },

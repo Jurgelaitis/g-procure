@@ -301,6 +301,8 @@
       if (!mm) continue;
       var pre = seg.slice(0, mm.index), poz = a0 + mm.index, po = n.slice(poz + mm[0].length, poz + mm[0].length + 24);
       if (/\d|;/.test(pre) || /\n\s*[-\u2022]/.test(pre)) continue;
+      /* „taikomas kainų pokytis k = 3,7 %“ - suapvalintas k (tikrinamas kaip a.kProc), ne indekso pokytis */
+      if (/(^|[^a-z])k\s*=\s*$/.test(pre)) continue;
       /* ribos teiginiai („pakinta 7,5 % arba daugiau“, „viršija ... minimalią 7,5 proc. ribą“, „pokytis ≥ 7,5 %“) - ne apskaičiuotas pokytis */
       if (/^\s*\.?\s*((arba|ir)\s+daugiau|rib)/.test(po) || /(daugiau|mazesn\w*|maziau)\s+kaip|virsij\w*|[\u2265\u2264<>]|minimal\w*|rib\w*/.test(pre)) continue;
       out.push({ kat: katPries(n, poz, poz - Math.max(0, m.index - 80)), v: +mm[1].replace(",", "."), dec: desimtaines(mm[1]), poz: poz, ilgis: mm[1].length });
@@ -1215,6 +1217,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.6.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.6.1", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
     koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, vkiTeiginiai: vkiTeiginiai, laukuKlaidos: laukuKlaidos, menesiai: menesiai, ospUzklausa: ospUzklausa, hicpSerija: hicpSerija, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);
