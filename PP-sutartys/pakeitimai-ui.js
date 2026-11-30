@@ -696,6 +696,10 @@
       (b.ribosTaikymas === "kiekvienam" ? "" : lauk({ k: K + "ankstesniPrat", pav: "Jau pratęsta pagal šį punktą (tais pačiais vienetais)", tipas: "sveikas", v: b.ankstesniPrat, pvz: "0" })) +
       lauk({ k: K + "bendraRiba", pav: "Galutinė riba - terminas negali baigtis vėliau kaip (neprivaloma)", tipas: "data", v: b.bendraRiba, uz: "Pvz., kai Sutartis leidžia pratęsti kelis kartus, bet ne ilgiau kaip 3 metus nuo įsigaliojimo." }) + "</div>";
     if (pg === "keitimas_neesminis") h += esmHtml(b, i);
+    if (pg === "keitimas_nenumatytos") h += '<h4 class="ps-h4">Aplinkybės, kurių nebuvo galima numatyti</h4><div class="ps-tink">' +
+      lauk({ k: K + "aplinkybes", pav: "Kokios aplinkybės atsirado", v: b.aplinkybes, eil: 2, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., potvynis užliejo statybvietę ir darbai sustabdyti" }) +
+      lauk({ k: K + "suzinota", pav: "Kada jos paaiškėjo", tipas: "data", v: b.suzinota }) +
+      lauk({ k: K + "pobudisNesikeicia", pav: "Pratęsimu iš esmės nepakeičiamas Sutarties pobūdis", tipas: "bool", v: b.pobudisNesikeicia, klase: "ps-lauk--plati" }) + "</div>";
     h += '<div class="ps-viso" data-ter-viso="' + i + '" role="status"></div>';
     h += kreipimasisHtml(b, i, "Dėl pratęsimo kreipėsi");
     h += '<h4 class="ps-h4">Susitarimo tekstui</h4><div class="ps-tink">' +

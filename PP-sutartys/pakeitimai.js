@@ -268,7 +268,8 @@
     ind: { pav: "Kainos perskaičiavimas pagal indeksą", pagrindas: "perziuros_salygos", esme: "Sutarties kainos perskaičiavimo pagal kainų indeksą" },
     pap: { pav: "Papildomi darbai, paslaugos ar prekės", pagrindai: ["keitimas_mazos_vertes", "keitimas_papildomi", "keitimas_nenumatytos", "perziuros_salygos"], esme: "papildomų darbų (paslaugų, prekių) įsigijimo", kaina: 1 },
     ats: { pav: "Atsisakomi darbai, paslaugos ar prekės", pagrindai: ["perziuros_salygos", "keitimas_neesminis"], esme: "dalies darbų (paslaugų, prekių) atsisakymo", kaina: -1 },
-    ter: { pav: "Termino pratęsimas", pagrindai: ["perziuros_salygos", "keitimas_neesminis"], esme: "termino pratęsimo" },
+    /* 2026-11-30 (LITGRID AB paskelbti susitarimai): ir dėl aplinkybių, kurių nebuvo galima numatyti (LVAT eA-227-415/2025 - termino pratęsimas, nenumatytos aplinkybės) */
+    ter: { pav: "Termino pratęsimas", pagrindai: ["perziuros_salygos", "keitimas_nenumatytos", "keitimas_neesminis"], esme: "termino pratęsimo" },
     sub: { pav: "Subtiekėjo pasitelkimas ar pakeitimas", pagrindas: "keitimas_neesminis", esme: "subtiekėjų pasitelkimo" },
     asm: { pav: "Atsakingų asmenų pakeitimas", pagrindas: "keitimas_neesminis", esme: "atsakingų asmenų pakeitimo" },
     /* 2026-11-30 (pilotas su UAB „EPSO-G“ susitarimais): ir dėl aplinkybių, kurių nebuvo galima numatyti (pvz. naujas mokestis - kainos peržiūros sąlygos keitimas) */
@@ -354,7 +355,7 @@
       vertesBudas: "", poreikis: "", dok: "", punktas: "", galimybe: "", esm: tusciasEsm(), nebaigta: false, samata: false, kainosDok: kd, kainosPunktas: kpn };
     if (tipas === "ter") return { tipas: "ter", pagrindas: "", kas: "", dok: "specialiųjų sąlygų", punktas: "", dabartinis: "", naujas: "", priezastis: "", aplinkybe: "",
       maxPrat: null, maxVnt: "men", ankstesniPrat: null, ribosTaikymas: "viso", bendraRiba: "", dabPildyta: false, iniciatorius: "tiekejas", rastoData: "", rastoNr: "", kainaNesikeicia: false, grafikas: false, vertinimoKriterijus: "",
-      garantija: t.garantija ? "" : "netaikoma", esm: tusciasEsm() };
+      aplinkybes: "", suzinota: "", pobudisNesikeicia: false, garantija: t.garantija ? "" : "netaikoma", esm: tusciasEsm() };
     if (tipas === "kit") return { tipas: "kit", pagrindas: "", kas: "punktas", dok: "specialiųjų sąlygų", punktas: "", priedoNr: "", priedoPav: "", redakcija: "", priezastis: "",
       salygosDok: "", salygosPunktas: "", galimybe: "", kainaNesikeicia: false, aplinkybes: "", suzinota: "", pobudisNesikeicia: false, verte: null, esm: tusciasEsm() };
     return null;
@@ -416,7 +417,8 @@
         maxPrat: teig(b.maxPrat), maxVnt: b.maxVnt === "d" ? "d" : "men", ankstesniPrat: teig(b.ankstesniPrat), ribosTaikymas: b.ribosTaikymas === "kiekvienam" ? "kiekvienam" : "viso",
         bendraRiba: dataISO(b.bendraRiba), dabPildyta: b.dabPildyta === true, iniciatorius: b.iniciatorius === "pirkejas" ? "pirkejas" : "tiekejas",
         rastoData: dataISO(b.rastoData), rastoNr: laukas(b, "rastoNr", 60), kainaNesikeicia: b.kainaNesikeicia === true, grafikas: b.grafikas === true,
-        vertinimoKriterijus: vien("vertinimoKriterijus", ["taip", "ne"]), garantija: vien("garantija", ["taip", "galioja", "netaikoma"]), esm: esm };
+        vertinimoKriterijus: vien("vertinimoKriterijus", ["taip", "ne"]), garantija: vien("garantija", ["taip", "galioja", "netaikoma"]), esm: esm,
+        aplinkybes: laukas(b, "aplinkybes", 600), suzinota: dataISO(b.suzinota), pobudisNesikeicia: b.pobudisNesikeicia === true };
     }
     if (b.tipas === "salis") {
       return { tipas: "salis", pagrindas: pagr, pav: laukas(b, "pav", 200), kodas: laukas(b, "kodas", 20), adresas: laukas(b, "adresas", 300), budas: vien("budas", Object.keys(BUDAI)),
@@ -888,6 +890,13 @@
         else if (T.riba) out.push(P("ok", "Pratęsimas telpa į Sutartyje leidžiamą laikotarpį (iki " + T.riba + ")."));
       }
       if (pagr === "keitimas_neesminis") esmPatikros(b, out, L);
+      if (pagr === "keitimas_nenumatytos") {
+        if (!b.aplinkybes) out.push(P("klaida", "Aprašykite aplinkybes, kurių " + (vpi() ? "protinga ir apdairi perkančioji organizacija" : "protingas ir apdairus perkantysis subjektas") + " negalėjo numatyti rengdama" + (vpi() ? "" : "s") + " pirkimą (pvz. stichinė nelaimė, teisės akto pakeitimas, trečiųjų asmenų veiksmai, kurių nebuvo galima numatyti).", L("aplinkybes")));
+        else out.push(P("info", "Tiekėjo vėlavimas, reikalavimai, kurie turėjo būti įvertinti rengiant pirkimą, ir planavimo trūkumai nenumatytomis aplinkybėmis nelaikomi (" + bylos("eA-227-415/2025") + ")."));
+        if (!b.suzinota) out.push(P("tikrinti", "Įrašykite, kada aplinkybės paaiškėjo - tai padeda pagrįsti, kad jų nebuvo galima numatyti.", L("suzinota")));
+        if (!b.pobudisNesikeicia) out.push(P("klaida", "Pažymėkite, kad pakeitimu iš esmės nepakeičiamas Sutarties pobūdis.", L("pobudisNesikeicia")));
+        if (s.pirkimoRusis === "tarptautinis") out.push(P("info", "Po pakeitimo per 3 darbo dienas reikia paskelbti skelbimą apie Sutarties pakeitimą (" + cit("skelbimas_apie_keitima") + ") - įrašyta „Kas toliau“."));
+      }
       if (b.kas !== "galiojimo" && s.galiojaIki && b.naujas && b.naujas > s.galiojaIki) out.push(P("tikrinti", "Nauja data vėlesnė už Sutarties galiojimo pabaigą (" + s.galiojaIki + "). VPT gairėse primenama, kad galiojimo terminas turi apimti įsipareigojimų įvykdymo terminą - įvertinkite, ar reikia pratęsti ir galiojimą."));
       if (!b.kainaNesikeicia) out.push(P("tikrinti", "Patvirtinkite, kad pratęsimas nekeičia Sutarties kainos. Jei keičia - tai atskiras pakeitimas su savo pagrindu.", L("kainaNesikeicia")));
       if (b.garantija === "") out.push(P("tikrinti", "Pasirinkite, ar Sutarties įvykdymo užtikrinimas ir draudimas galios pratęstu terminu. " + bylos("eA-227-415/2025") + ": pratęsus terminą nepratęstas užtikrinimas ir draudimas pakeitė pusiausvyrą rangovo naudai; bylose eA-636-821/2026 ir eA-570-556/2026 Sutarties vykdymas be galiojančio užtikrinimo vertintas kaip pažeidimas.", L("garantija")));
@@ -1052,6 +1061,7 @@
       if (b.priezastis) pre.push(be(b.priezastis));
       if (pg === "perziuros_salygos") pre.push((vp || "Sutartyje") + " numatyta galimybė pratęsti " + T[0] + (b.aplinkybe ? ", kai " + be(b.aplinkybe) : ""));
       if (pg === "keitimas_neesminis" && esmVisiNe(b)) pre.push(esmSakinys(Tk));
+      if (pg === "keitimas_nenumatytos") pre.push((b.aplinkybes ? be(b.aplinkybes) + " - šių aplinkybių" : "Pratęsimo būtinybė atsirado dėl aplinkybių, kurių") + " protingas ir apdairus " + Pk + " negalėjo numatyti rengdamas pirkimą, o pratęsimu iš esmės nepakeičiamas Sutarties pobūdis");
       var dn = dienuTarp(b.dabartinis, b.naujas);
       punktai.push({ tekstas: "Pratęsti " + (vp ? vp + " nurodytą " : "") + T[0] + (dn > 0 ? " " + dn + " " + dienuKilm(dn) + " laikotarpiui, t. y." : "") + " iki " + (b.naujas ? dataZ(b.naujas) : "20__ m. ____________ d.") + (b.dabartinis ? " (iki šiol - " + dataZ(b.dabartinis) + ")" : "") + "." });
       if (b.grafikas) punktai.push({ tekstas: "Atnaujintas Sutarties vykdymo grafikas pateiktas Susitarimo " + c.priedas("Atnaujintas Sutarties vykdymo grafikas") + " priede." });
@@ -1307,7 +1317,7 @@
     var bl = S.rengiamas.blokai, gS = false, gT = false;
     bl.forEach(function (b) { if (b.garantija === "taip") { if (b.tipas === "ter") gT = true; else gS = true; } });
     if (gS || gT) out.push({ kas: "garantija", tekstas: salisT(s) + " per 10 darbo dienų nuo pasirašymo pateikia " + (gS && gT ? "perskaičiuotą ir pratęstą" : gS ? "perskaičiuotą" : "pratęstą") + " Sutarties įvykdymo užtikrinimą ir draudimą.", iki: darbo(10) });
-    var skelbti = s.pirkimoRusis === "tarptautinis" && bl.some(function (b) { var pg = blokoPagrindas(b); return (b.tipas === "pap" && (pg === "keitimas_papildomi" || pg === "keitimas_nenumatytos")) || (b.tipas === "kit" && pg === "keitimas_nenumatytos" && !b.kainaNesikeicia); });
+    var skelbti = s.pirkimoRusis === "tarptautinis" && bl.some(function (b) { var pg = blokoPagrindas(b); return (b.tipas === "pap" && (pg === "keitimas_papildomi" || pg === "keitimas_nenumatytos")) || (b.tipas === "kit" && pg === "keitimas_nenumatytos" && !b.kainaNesikeicia) || (b.tipas === "ter" && pg === "keitimas_nenumatytos"); });
     if (skelbti) out.push({ kas: "skelbimas", tekstas: "Paskelbti skelbimą apie Sutarties pakeitimą ne vėliau kaip per 3 darbo dienas po pakeitimo (" + cit("skelbimas_apie_keitima") + ").", iki: darbo(3) });
     bl.forEach(function (b) {
       if (b.tipas === "ind") out.push({ kas: "kitas", tekstas: "Kitas kainos perskaičiavimas negali apimti laikotarpio iki " + (menZ(b.pabaiga) || "šio laikotarpio pabaigos") + " - įrankis tai įsimins pakeitimų sąraše." });
