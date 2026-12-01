@@ -121,6 +121,7 @@
       if (!b) return;
       if (p[2] === "t") b.taisykle[p[3]] = v;
       else if (p[2] === "esm" && b.esm) b.esm[p[3]] = v;
+      else if (p[2] === "kr" && b.kr) b.kr[p[3]] = v;
       else if (p[2] === "e" && b.eilutes[+p[3]]) {
         var e = b.eilutes[+p[3]];
         e[p[4]] = v;
@@ -149,6 +150,9 @@
       /* Kita Eurostat serija (šalių grupė ar bazė) - gautos reikšmės nebetinka */
       if (p[2] === "e" && p[4] === "serija" && pakito) { var es = b.eilutes[+p[3]]; if (es.prS === "osp") { es.pr = null; es.prS = ""; } if (es.pbS === "osp") { es.pb = null; es.pbS = ""; } }
       if (p[2] === "e" && p[4] === "slenksciui" && v) b.eilutes.forEach(function (x, i) { if (i !== +p[3]) x.slenksciui = false; });
+      /* Vienašalis nutraukimas: pasirinkus pagrindą - formos nutraukimo punktas ir įspėjimo terminas (kol žmogus punkto nekeitė); pakeitus punktą - jau žmogaus */
+      if (b.tipas === "nutr" && (p[2] === "pagrindas" || p[2] === "istPunktas") && pakito) G.nutrTaikyk(b, S);
+      if (b.tipas === "nutr" && (p[2] === "punktas" || p[2] === "dok" || p[2] === "papunktis") && pakito) b.punktasS = "";
     }
   }
 
@@ -293,13 +297,13 @@
     if (arti.length) h += '<div class="ps-arti" role="group" aria-labelledby="psArtiH"><h3 id="psArtiH" class="ps-h4">Artimiausi darbai</h3><ul>' + arti.map(function (x) {
       return '<li class="ps-arti-el' + (x.veluoja ? " ps-arti-el--vel" : "") + '"><span class="ps-arti-d">' + esc(x.iki) + (x.veluoja ? " · vėluojama " + (-x.liko) + " d." : x.liko === 0 ? " · šiandien" : " · liko " + x.liko + " d.") + "</span>" +
         '<span class="ps-arti-t">Sutartis ' + esc(x.sutartis) + ": " + esc(x.tekstas) + "</span>" +
-        (x.ai >= 0 ? '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psAtlikta" data-id="' + esc(x.id) + '" data-a="' + x.ai + '" data-p="' + x.pi + '" aria-label="Atlikta: ' + esc(x.tekstas) + '">Atlikta</button>' : "") + "</li>";
+        (x.ai >= 0 || x.ai === -2 ? '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psAtlikta" data-id="' + esc(x.id) + '" data-a="' + x.ai + '" data-p="' + x.pi + '" aria-label="Atlikta: ' + esc(x.tekstas) + '">Atlikta</button>' : "") + "</li>";
     }).join("") + '</ul><p class="ps-uz">Priminimai sudaromi iš pasirašytų susitarimų terminų („Kas toliau“) ir Sutarties galiojimo pabaigos. Jie saugomi tik šioje naršyklėje.</p></div>';
     h += '<ul class="ps-sar">' + B.visos.map(function (x) {
       var s = x.sutartis, n = x.ankstesni.length, bl = x.rengiamas.blokai.length;
       return '<li class="ps-sar-el"><button type="button" class="ps-sut" data-veiksmas="psAtverk" data-id="' + esc(x.id) + '"><span class="ps-sut-p">' + esc(s.pavadinimasKilm ? G.sutartiesZodis(s.pavadinimasKilm, "sutartis") || s.pavadinimasKilm : (s.viesaPav || "Sutartis be pavadinimo")) + "</span>" +
         '<span class="ps-sut-d">' + esc([s.nr ? "Nr. " + s.nr : "", s.tiekejoPav].filter(Boolean).join(" · ") || "duomenys dar neįrašyti") + "</span>" +
-        '<span class="ps-zymos"><span class="ps-zyme">' + n + " " + forma(n, "pakeitimas", "pakeitimai", "pakeitimų") + "</span>" + apzZymos(x, dsn) + (bl ? '<span class="ps-zyme ps-zyme--reng">Rengiamas susitarimas Nr. ' + esc(x.rengiamas.nr || "?") + "</span>" : "") + "</span></button>" +
+        '<span class="ps-zymos"><span class="ps-zyme">' + n + " " + forma(n, "pakeitimas", "pakeitimai", "pakeitimų") + "</span>" + apzZymos(x, dsn) + (bl ? '<span class="ps-zyme ps-zyme--reng">' + (G.nutrisBlokas(x) ? "Rengiamas nutraukimas" : "Rengiamas susitarimas Nr. " + esc(x.rengiamas.nr || "?")) + "</span>" : "") + "</span></button>" +
         '<div class="ps-sar-v"><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psEksportas" data-id="' + esc(x.id) + '">Atsisiųsti kopiją</button>' +
         (TVIRTINA === "trinti:" + x.id ? '<span class="ps-tvirt" role="group" aria-label="Patvirtinimas">Ištrinti šią sutartį ir jos pakeitimų sąrašą? <button type="button" class="ps-btn ps-btn--maz ps-btn--pav" data-veiksmas="psTrinkTikrai" data-id="' + esc(x.id) + '">Ištrinti</button> <button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psAtsaukTvirtinima">Atšaukti</button></span>'
           : '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psTrink" data-id="' + esc(x.id) + '">Ištrinti</button>') + "</div></li>";
@@ -343,6 +347,8 @@
     if (A.nuoPradines != null && Math.abs(A.nuoPradines) >= 0.005) h += '<span class="ps-zyme">kaina ' + (A.nuoPradines > 0 ? "+" : "") + esc(G.proc(A.nuoPradines)) + " % nuo pradinės</span>";
     if (A.d2Proc != null && A.d2Riba) h += '<span class="ps-zyme' + (A.d2Proc > A.d2Riba * 0.8 ? " ps-zyme--reng" : "") + '">nedidelės vertės pakeitimai - ' + esc(G.proc(A.d2Proc)) + " % iš " + A.d2Riba + " %</span>";
     if (A.galiojaIki) h += '<span class="ps-zyme' + (A.baigiasi || A.pasibaige ? " ps-zyme--reng" : "") + '">' + (A.pasibaige ? "galiojimas baigėsi " : "galioja iki ") + esc(A.galiojaIki) + "</span>";
+    if (A.nutraukta != null) h += '<span class="ps-zyme ps-zyme--reng">nutraukta' + (A.nutraukta ? " nuo " + esc(A.nutraukta) : "") + "</span>";
+    else if (A.pretenzija != null) h += '<span class="ps-zyme ps-zyme--reng">pateikta pretenzija' + (A.pretenzija ? ", terminas iki " + esc(A.pretenzija) : "") + "</span>";
     if (A.priminimai.length) h += '<span class="ps-zyme">priminimų: ' + A.priminimai.length + "</span>";
     return h;
   }
@@ -354,11 +360,12 @@
     return '<div class="ps-k-virsus"><div><p class="ps-k-pav">' + esc(s.pavadinimasKilm ? G.sutartiesZodis(s.pavadinimasKilm, "sutartis") || s.pavadinimasKilm : (s.viesaPav || "Nauja sutartis")) + "</p>" +
       '<p class="ps-k-sub">' + esc([s.nr ? "Nr. " + s.nr : "", s.tiekejoPav, s.galiojaIki ? "galioja iki " + s.galiojaIki : ""].filter(Boolean).join(" · ") || "Įrašykite sutarties duomenis 1 žingsnyje") + "</p></div>" +
       '<div class="ps-k-z"><span class="ps-zyme" title="' + esc(G.istatymoPav()) + '">' + esc(G.santrumpa()) + "</span>" +
-      (s.gauta ? '<span class="ps-zyme ps-zyme--ok">Papildyta iš CVP IS duomenų ' + esc(s.gauta) + "</span>" : "") + "</div></div>" +
+      (s.gauta ? '<span class="ps-zyme ps-zyme--ok">Papildyta iš CVP IS duomenų ' + esc(s.gauta) + "</span>" : "") +
+      (S.nutraukimas ? '<span class="ps-zyme ps-zyme--reng">' + (S.nutraukimas.busena === "nutraukta" ? "Nutraukta" + (S.nutraukimas.data ? " nuo " + esc(S.nutraukimas.data) : "") : "Pateikta pretenzija" + (S.nutraukimas.terminasIki ? ", terminas iki " + esc(S.nutraukimas.terminasIki) : "")) + "</span>" : "") + "</div></div>" +
       '<div class="ps-pls">' + pl("Pradinė kaina be PVM", R.pradine != null ? esc(G.eur(R.pradine)) + " Eur" : "neįrašyta") + pl("Kaina iki šio pakeitimo", R.sena != null ? esc(G.eur(R.sena)) + " Eur" : "neįrašyta") +
       pl("Kaina po šio pakeitimo", po, R.keiciasi ? (R.nevykdyta && !R.delta ? "ps-pl--ne" : "ps-pl--nauja") : "") + pl("Pokytis nuo pradinės kainos", R.nuoPradines != null ? esc(G.proc(R.nuoPradines)) + " %" : "-") + "</div>" +
       '<div class="ps-eiga"><span class="ps-eiga-p">Pakeitimų eiga</span>' + (n ? S.ankstesni.map(function (a) { return '<span class="ps-zyme">' + esc("Nr. " + (a.nr || "?") + (a.data ? " · " + a.data : "") + (a.esme ? " · " + a.esme : "")) + "</span>"; }).join("") : '<span class="ps-eiga-n">ankstesnių pakeitimų sąraše nėra</span>') +
-      '<span class="ps-zyme ps-zyme--reng">Nr. ' + esc(S.rengiamas.nr || "?") + " · rengiamas</span></div>";
+      (G.nutrisBlokas(S) ? '<span class="ps-zyme ps-zyme--reng">rengiamas vienašalis nutraukimas</span>' : '<span class="ps-zyme ps-zyme--reng">Nr. ' + esc(S.rengiamas.nr || "?") + " · rengiamas</span>") + "</div>";
   }
 
   /* ---------- 1 žingsnis ---------- */
@@ -679,9 +686,10 @@
   }
   function pagrindoLaukas(b, i) {
     var tp = G.TIPAI[b.tipas];
-    return lauk({ k: "b." + i + ".pagrindas", pav: "Pakeitimo pagrindas", v: b.pagrindas, perpiesk: true, privalomas: true, klase: "ps-lauk--plati",
+    var sak = G.blokoPagrindas(b) ? G.pagrindas(G.blokoPagrindas(b)).sakinys : "";
+    return lauk({ k: "b." + i + ".pagrindas", pav: b.tipas === "nutr" ? "Nutraukimo pagrindas" : "Pakeitimo pagrindas", v: b.pagrindas, perpiesk: true, privalomas: true, klase: "ps-lauk--plati",
       parinktys: [["", "- pasirinkite -"]].concat(tp.pagrindai.map(function (k) { return [k, G.cit(k) + " - " + G.pagrindas(k).trumpai]; })),
-      uz: G.blokoPagrindas(b) ? G.pagrindas(G.blokoPagrindas(b)).sakinys + "." : "Pagrindą pasirinkite pagal faktines aplinkybes - įrankis patikrins įstatymo sąlygas." });
+      uz: sak ? sak.charAt(0).toUpperCase() + sak.slice(1) + "." : "Pagrindą pasirinkite pagal faktines aplinkybes - įrankis patikrins įstatymo sąlygas." });
   }
   function kreipimasisHtml(b, i, kas) {
     var K = "b." + i + ".", s = S.sutartis;
@@ -802,29 +810,86 @@
     h += '<div class="ps-tink">' + lauk({ k: K + "kainaNesikeicia", pav: "Pakeitimas Sutarties kainos ir terminų nekeičia", tipas: "bool", v: b.kainaNesikeicia, klase: "ps-lauk--plati", perpiesk: true }) + "</div>";
     return h;
   }
+  /* ---------- vienašalis Sutarties nutraukimas (2026-12-01) ---------- */
+  function tn(pirmas) { return [["", "- pasirinkite -"], ["taip", "Taip"], ["ne", "Ne"]].concat(pirmas || []); }
+  function nutrHtml(b, i) {
+    var K = "b." + i + ".", s = S.sutartis, pg = G.blokoPagrindas(b), f = G.nutrF(s), Tk = G.salisT(s), Pk = G.salisP(s), ist = pg === "nutraukimas_istatymas", pran = b.etapas === "pranesimas";
+    var h = '<p class="ps-uz">Tai ne susitarimas: parengiama pretenzija su papildomu terminu pažeidimui ištaisyti arba pranešimas apie vienašalį Sutarties nutraukimą, kurį pasirašo ' + esc(G.link(Pk, "k")) + " atstovas.</p>";
+    h += '<div class="ps-tink">' + lauk({ k: K + "etapas", pav: "Ką rengiate", v: b.etapas, privalomas: true, perpiesk: true, klase: "ps-lauk--plati",
+        parinktys: [["", "- pasirinkite -"], ["pretenzija", "Pretenziją - papildomas terminas pažeidimui ištaisyti"], ["pranesimas", "Pranešimą apie Sutarties nutraukimą"]],
+        uz: "Kai pažeidimą galima ištaisyti, pirmiausia teikiama pretenzija; pranešimas apie nutraukimą - kai terminas baigėsi ir pažeidimas neištaisytas, kai pažeidimas esminis ir neištaisomas arba kai nutraukiama įstatyme ar Sutartyje nurodytu atveju." }) +
+      pagrindoLaukas(b, i);
+    if (ist) h += lauk({ k: K + "istPunktas", pav: "Įstatyme nurodytas pagrindas", v: b.istPunktas, privalomas: true, perpiesk: true, klase: "ps-lauk--plati",
+      parinktys: [["", "- pasirinkite -"]].concat(Object.keys(G.IST_P).map(function (k) { return [k, G.cit(G.IST_P[k][0]) + " - " + G.IST_P[k][1]]; })),
+      uz: b.istPunktas ? G.apie(G.IST_P[b.istPunktas][0]).replace(/^./, function (c) { return c.toUpperCase(); }) + "." : "" });
+    h += lauk({ k: K + "pazeidimas", pav: ist ? "Aplinkybės (faktai, datos, dokumentai)" : "Kokią Sutarties prievolę " + Tk + " pažeidė ir kaip", v: b.pazeidimas, eil: 4, klase: "ps-lauk--plati", privalomas: true,
+      pvz: ist ? "pvz., 2026-11-20 Vyriausybė priėmė sprendimą ..." : "pvz., iki 2026-10-01 turėjo būti pristatyti 3 transformatoriai, iki šiol nepristatytas nė vienas; į 2026-10-15 raginimą neatsakyta" });
+    if (!ist) h += lauk({ k: K + "pazPunktas", pav: "Pažeista Sutarties sąlyga (punktas, jei yra)", v: b.pazPunktas, pvz: "pvz., specialiųjų sąlygų 4.1" }) +
+      lauk({ k: K + "suzinota", pav: "Kada sužinota apie pažeidimą", tipas: "data", v: b.suzinota });
+    h += "</div>";
+    h += '<h4 class="ps-h4">Sutarties nutraukimo nuostata</h4><div class="ps-tink">' +
+      lauk({ k: K + "dok", pav: "Nutraukimo tvarka nustatyta Sutarties", v: b.dok, parinktys: dokParinktys() }) + lauk({ k: K + "punktas", pav: "punkte (numeris)", v: b.punktas, pvz: "pvz., 22.2.1" }) +
+      lauk({ k: K + "papunktis", pav: "papunktis (raidė, jei yra)", v: b.papunktis, klase: "ps-lauk--siaura", pvz: "pvz., b" }) +
+      lauk({ k: K + "ispejimas", pav: "Įspėjimo terminas, dienos", tipas: "sveikas", v: b.ispejimas, privalomas: pran, pvz: "pvz., 14", uz: "Kiek dienų iki nutraukimo įspėjama pagal Sutartį; jei Sutartyje nenustatyta - 30 dienų." }) +
+      lauk({ k: K + "kitaDiena", pav: "Sutartis laikoma nutraukta kitą dieną po įspėjimo termino pabaigos", tipas: "bool", v: b.kitaDiena, klase: "ps-lauk--plati" }) +
+      (pran ? lauk({ k: K + "nutraukimoData", pav: "Sutartis laikoma nutraukta nuo (neprivaloma)", tipas: "data", v: b.nutraukimoData,
+        uz: S.rengiamas.data ? "Pagal pranešimo datą ir įspėjimo terminą - ne anksčiau kaip " + G.dataZ(G.nutrAnksciausia(b, S.rengiamas)) + ". Nenurodžius pranešime rašoma, kad Sutartis nutraukiama pasibaigus įspėjimo terminui nuo pranešimo gavimo dienos." : "Nenurodžius pranešime rašoma, kad Sutartis nutraukiama pasibaigus įspėjimo terminui nuo pranešimo gavimo dienos." }) : "") + "</div>" +
+      (f ? '<p class="ps-uz">' + esc(f.hint) + (b.punktasS === "forma" ? " Punktas ir terminas pasiūlyti pagal šią formą - patikrinkite pagal savo Sutartį." : "") + "</p>" : "");
+    if (pg === "ck_esminis_pazeidimas") h += '<fieldset class="ps-esm"><legend>Ar pažeidimas esminis?</legend><p class="ps-uz">Nurodykite Sutarties punktą, kuriame toks pažeidimas įvardytas esminiu, arba atsakykite į klausimus (' + esc(G.cit("ck_esminio_kriterijai")) + ") - pakanka bent vieno „Taip“ į 1-4 klausimą; 5 klausimas vertinamas prieš nutraukimą.</p>" +
+      lauk({ k: K + "esmPunktas", pav: "Sutarties punktas, kuriame pažeidimas įvardytas esminiu (jei yra)", v: b.esmPunktas, klase: "ps-lauk--plati", pvz: "pvz., specialiųjų sąlygų 12.2.1.2" }) +
+      G.KR.map(function (q, j) { return lauk({ k: K + "kr." + q[0], pav: (j + 1) + ". " + G.krKlausimas(q, s), v: b.kr[q[0]], parinktys: [["", "- neatsakyta -"], ["ne", "Ne"], ["taip", "Taip"]], klase: "ps-lauk--plati" }); }).join("") + "</fieldset>";
+    else if (!ist) h += '<div class="ps-tink">' + lauk({ k: K + "esminis", pav: "Ar Sutartis nutraukiama dėl esminio pažeidimo?", v: b.esminis, parinktys: tn(), klase: "ps-lauk--plati",
+      uz: "Nuo to priklauso, ar informacija apie " + G.link(Tk, "g") + " bus skelbiama CVP IS (" + G.cit("nutraukimas_skelbimas") + ")." }) + "</div>";
+    if (b.etapas === "pretenzija") h += '<h4 class="ps-h4">Pretenzija</h4><div class="ps-tink">' +
+      lauk({ k: K + "pretPunktas", pav: "Pretenzijų tvarka nustatyta Sutarties punkte (jei yra)", v: b.pretPunktas, pvz: "pvz., 22.1.1" }) +
+      lauk({ k: K + "terminasIki", pav: "Ištaisyti pažeidimą iki", tipas: "data", v: b.terminasIki, privalomas: true, uz: "Papildomas terminas turi būti protingas - tiek, kiek objektyviai reikia pažeidimui ištaisyti." }) + "</div>";
+    else if (pran && !ist) h += '<h4 class="ps-h4">Pretenzija ir pažeidimo ištaisymas</h4><div class="ps-tink">' +
+      lauk({ k: K + "pretenzija", pav: "Ar dėl šio pažeidimo buvo pateikta pretenzija su papildomu terminu?", v: b.pretenzija, perpiesk: true, parinktys: tn(), klase: "ps-lauk--plati" }) +
+      (b.pretenzija === "taip" ? lauk({ k: K + "pretenzijosData", pav: "Pretenzijos data", tipas: "data", v: b.pretenzijosData }) + lauk({ k: K + "pretenzijosNr", pav: "Pretenzijos Nr.", v: b.pretenzijosNr }) +
+        lauk({ k: K + "terminasIki", pav: "Pretenzijoje nustatytas terminas - iki", tipas: "data", v: b.terminasIki }) +
+        lauk({ k: K + "pasalinta", pav: "Ar per šį terminą pažeidimas ištaisytas?", v: b.pasalinta, parinktys: [["", "- pasirinkite -"], ["ne", "Ne"], ["dalis", "Iš dalies"], ["taip", "Taip"]] }) : "") +
+      lauk({ k: K + "pasiule", pav: "Ar " + Tk + " iki nutraukimo pasiūlė įvykdyti Sutartį?", v: b.pasiule, parinktys: tn(), klase: "ps-lauk--plati" }) + "</div>";
+    if (pran) {
+      var bp = f && f.baudaProc ? "Pagal formą „" + G.forma(s).pav + "“ - " + f.baudaProc + " % Sutarties kainos" + (G.dabartine(S) != null ? " (nuo dabartinės kainos be PVM - " + G.eur(G.r2(G.dabartine(S) * f.baudaProc / 100)) + " Eur)" : "") + "; patikrinkite pagal savo Sutartį." : "";
+      h += '<h4 class="ps-h4">Pasekmės</h4><div class="ps-tink">' +
+        (!ist ? lauk({ k: K + "bauda", pav: "Ar reikalaujama Sutartyje nustatytos baudos?", v: b.bauda, perpiesk: true, parinktys: tn([["netaikoma", "Sutartyje bauda nenustatyta"]]), klase: "ps-lauk--plati" }) +
+          (b.bauda === "taip" ? lauk({ k: K + "baudosSuma", pav: "Baudos suma, Eur", tipas: "suma", v: b.baudosSuma, uz: bp }) + lauk({ k: K + "baudosDok", pav: "Bauda nustatyta Sutarties", v: b.baudosDok, parinktys: dokParinktys() }) +
+            lauk({ k: K + "baudosPunktas", pav: "Baudos punktas (numeris)", v: b.baudosPunktas, pvz: "pvz., 9.3.5" }) : "") +
+          lauk({ k: K + "uztikrinimas", pav: "Ar bus reikalaujama išmokėti Sutarties įvykdymo užtikrinimo sumą?", v: b.uztikrinimas, parinktys: tn([["netaikoma", "Užtikrinimo nėra"]]), klase: "ps-lauk--plati" }) : "") +
+        lauk({ k: K + "pareigosPunktas", pav: "Šalių pareigos nutraukus Sutartį nustatytos punkte (jei yra)", v: b.pareigosPunktas, pvz: "pvz., 22.4.2" }) +
+        lauk({ k: K + "atsiskaitymas", pav: "Kita informacija apie atsiskaitymą ar perdavimą (neprivaloma)", v: b.atsiskaitymas, eil: 2, klase: "ps-lauk--plati", pvz: "pvz., Iki Sutarties nutraukimo dienos pristatytos ir priimtos Prekės bus apmokėtos Sutartyje nustatyta tvarka" }) + "</div>";
+    }
+    return h;
+  }
   /* Kuo remiasi patikros: VPT gairės ir teismų praktika (nuorodos į Liteko - naujame skirtuke). */
   function praktikaHtml(b) {
-    var nr = G.blokoPraktika(b), vpt = b.tipas !== "ind" && b.tipas !== "sub" && b.tipas !== "asm";
+    var nr = G.blokoPraktika(b), vpt = b.tipas !== "ind" && b.tipas !== "sub" && b.tipas !== "asm" && b.tipas !== "nutr";
     if (!nr.length && !vpt) return "";
     return '<details class="ps-prakt"><summary>Kuo remiasi patikros</summary><ul>' +
       (vpt ? '<li><a href="' + esc(G.SALTINIAI.vpt.url) + '" target="_blank" rel="noopener">' + esc(G.SALTINIAI.vpt.pav) + "</a>. " + esc(G.SALTINIAI.vpt.pastaba) + "</li>" : "") +
       nr.map(function (n) { var x = G.PRAKTIKA[n]; return '<li><a href="' + esc(G.LITEKO + x.id) + '" target="_blank" rel="noopener">' + esc(x.teismas + " byla Nr. " + n) + "</a> (" + esc(x.data) + (x.istatymas ? ", pagal PĮ" : "") + "): " + esc(x.teze) + ".</li>"; }).join("") +
-      '</ul><p class="ps-uz">Dauguma bylų išnagrinėtos pagal Viešųjų pirkimų įstatymą; Lietuvos Aukščiausiasis Teismas byloje Nr. e3K-3-245-916/2023 nurodė, kad PĮ ir VPĮ sutarčių keitimo pagrindai iš esmės sutampa. Tai nėra teisinė išvada.</p></details>';
+      '</ul><p class="ps-uz">' + (b.tipas === "nutr" ? "Bylos dėl vienašalio sutarties nutraukimo pagal Civilinio kodekso 6.209 ir 6.217 straipsnius - jie taikomi ir PĮ, ir VPĮ sutartims. Tai nėra teisinė išvada."
+        : "Dauguma bylų išnagrinėtos pagal Viešųjų pirkimų įstatymą; Lietuvos Aukščiausiasis Teismas byloje Nr. e3K-3-245-916/2023 nurodė, kad PĮ ir VPĮ sutarčių keitimo pagrindai iš esmės sutampa. Tai nėra teisinė išvada.") + "</p></details>";
   }
   function z2Html() {
-    var r = S.rengiamas, h = '<section class="ps-card" aria-labelledby="psZ2a"><h2 id="psZ2a">Rengiamas susitarimas</h2><div class="ps-tink">' +
+    var r = S.rengiamas, nb = G.nutrisBlokas(S), h = nb ? '<section class="ps-card" aria-labelledby="psZ2a"><h2 id="psZ2a">Rengiamas vienašalis Sutarties nutraukimas</h2>' +
+        '<p class="ps-uz">Nutraukimas rengiamas atskirai nuo susitarimų: pretenzija ar pranešimas siunčiamas kitai Šaliai, susitarimo numeris nereikalingas. Kitų pakeitimų kartu pridėti negalima.</p></section>'
+      : '<section class="ps-card" aria-labelledby="psZ2a"><h2 id="psZ2a">Rengiamas susitarimas</h2><div class="ps-tink">' +
       lauk({ k: "r.nr", pav: "Susitarimo eilės numeris", v: r.nr, klase: "ps-lauk--siaura", privalomas: true, pvz: "pvz., " + (S.ankstesni.length + 1) }) + "</div>" +
       '<p class="ps-uz">Pagal ankstesnių pakeitimų sąrašą eilės numeris būtų ' + (S.ankstesni.length + 1) + ". Vienas susitarimas gali jungti kelis pakeitimus - kiekvienas turi savo pagrindą ir patikras.</p></section>";
+    if (S.nutraukimas && S.nutraukimas.busena === "nutraukta") h = '<p class="ps-pastaba ps-pastaba--klaida">Sutartis pažymėta nutraukta' + (S.nutraukimas.data ? " nuo " + esc(G.dataZ(S.nutraukimas.data)) : "") + " - keisti galima tik galiojančią Sutartį.</p>" + h;
     h += r.blokai.map(function (b, i) {
       var tp = G.TIPAI[b.tipas];
       return '<section class="ps-card ps-blokas" data-blokas="' + i + '" aria-labelledby="psB' + i + '"><div class="ps-eil"><h2 id="psB' + i + '" tabindex="-1">' + (i + 1) + ". " + esc(tp.pav) + "</h2>" +
-        '<div class="ps-mygt"><span class="ps-zyme ps-zyme--pagr"' + (G.blokoPagrindas(b) ? ' title="' + esc(G.apie(G.blokoPagrindas(b))) + '">' + esc(G.cit(G.blokoPagrindas(b))) : ">pagrindas nepasirinktas") + '</span><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkBloka" data-b="' + i + '">Pašalinti pakeitimą</button></div></div>' +
-        (b.tipas === "ind" ? indHtml(b, i) : b.tipas === "sub" ? subHtml(b, i) : b.tipas === "asm" ? asmHtml(b, i) : b.tipas === "pap" ? papHtml(b, i) : b.tipas === "ats" ? atsHtml(b, i) : b.tipas === "ter" ? terHtml(b, i) : b.tipas === "salis" ? salisHtml(b, i) : kitHtml(b, i)) +
+        '<div class="ps-mygt"><span class="ps-zyme ps-zyme--pagr"' + (G.blokoPagrindas(b) ? ' title="' + esc(G.apie(G.blokoPagrindas(b))) + '">' + esc(G.cit(G.blokoPagrindas(b))) : ">pagrindas nepasirinktas") + '</span><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkBloka" data-b="' + i + '">' + (b.tipas === "nutr" ? "Pašalinti nutraukimą" : "Pašalinti pakeitimą") + "</button></div></div>" +
+        (b.tipas === "ind" ? indHtml(b, i) : b.tipas === "sub" ? subHtml(b, i) : b.tipas === "asm" ? asmHtml(b, i) : b.tipas === "pap" ? papHtml(b, i) : b.tipas === "ats" ? atsHtml(b, i) : b.tipas === "ter" ? terHtml(b, i) : b.tipas === "salis" ? salisHtml(b, i) : b.tipas === "nutr" ? nutrHtml(b, i) : kitHtml(b, i)) +
         '<div class="ps-pat" data-patikros="' + i + '" aria-live="polite"></div>' + praktikaHtml(b) + "</section>";
     }).join("");
     h += '<section class="ps-card" aria-labelledby="psZ2p"><h2 id="psZ2p">Pridėti pakeitimą</h2><div class="ps-tipai">' + Object.keys(G.TIPAI).map(function (k) {
-      return '<button type="button" class="ps-tipas" data-veiksmas="psPridekBloka" data-tipas="' + k + '"><span class="ps-tipas-p">' + esc(G.TIPAI[k].pav) + '</span><span class="ps-tipas-s">' + esc(G.TIPAI[k].pagrindas ? G.cit(G.TIPAI[k].pagrindas) : G.TIPAI[k].zyme ? G.cit(G.TIPAI[k].zyme) : G.TIPAI[k].pagrindai.map(function (x) { return G.cit(x).replace(/^V?PĮ /, ""); }).join(", ").replace(/^/, G.santrumpa() + " ")) + "</span></button>";
-    }).join("") + '</div><p class="ps-uz">Kai rūšiai galimi keli pagrindai, juos pasirenkate pakeitime - nuo pagrindo priklauso patikros ir susitarimo tekstas. Jei pakeitimas netelpa į čia esančias rūšis, susitarimą renkite įprastu būdu.</p></section>';
+      var sub = k === "nutr" ? G.cit("ck_esminis_pazeidimas").replace(/ \d+ d\.$/, "") + ", " + G.cit("nutraukimas_istatymas").replace(/ \d+ d\.$/, "")
+        : G.TIPAI[k].pagrindas ? G.cit(G.TIPAI[k].pagrindas) : G.TIPAI[k].zyme ? G.cit(G.TIPAI[k].zyme) : G.TIPAI[k].pagrindai.map(function (x) { return G.cit(x).replace(/^V?PĮ /, ""); }).join(", ").replace(/^/, G.santrumpa() + " ");
+      return '<button type="button" class="ps-tipas' + (k === "nutr" ? " ps-tipas--nutr" : "") + '" data-veiksmas="psPridekBloka" data-tipas="' + k + '"><span class="ps-tipas-p">' + esc(G.TIPAI[k].pav) + '</span><span class="ps-tipas-s">' + esc(sub) + "</span></button>";
+    }).join("") + '</div><p class="ps-uz">Kai rūšiai galimi keli pagrindai, juos pasirenkate pakeitime - nuo pagrindo priklauso patikros ir susitarimo tekstas. Jei pakeitimas netelpa į čia esančias rūšis, susitarimą renkite įprastu būdu. Vienašalis Sutarties nutraukimas - ne susitarimas: rengiama pretenzija arba pranešimas kitai Šaliai.</p></section>';
     return h;
   }
   function patikruHtml(sar) {
@@ -838,25 +903,27 @@
   /* ---------- 3 žingsnis ---------- */
   function z3Html() {
     var r = S.rengiamas, pat = G.patikros(S), kl = pat.filter(function (p) { return p.lygis === "klaida"; }), ind = r.blokai.some(function (b) { return b.tipas === "ind"; });
+    var nb = G.nutrisBlokas(S), pret = nb && nb.etapas === "pretenzija", dokPav = nb ? (pret ? "Pretenzija" : "Pranešimas apie nutraukimą") : "Susitarimas", dokK = nb ? (pret ? "Pretenzijos" : "Pranešimo") : "Susitarimo";
     var h = '<section class="ps-card" aria-labelledby="psZ3a"><h2 id="psZ3a" tabindex="-1">Patikra prieš rengiant</h2>';
     if (!pat.length) h += '<p class="ps-pastaba ps-pastaba--ok">Pastabų nėra: privalomi duomenys įrašyti, pakeitimų sąlygos patikrintos pagal tai, kas įvesta.</p>';
     else h += '<p class="ps-uz">' + (kl.length ? "Kol yra taisytinų vietų (" + kl.length + "), Word failai nerengiami - peržiūra rodoma." : "Taisytinų vietų nėra. Peržiūrėkite pastabas - jos dokumentų nestabdo.") + "</p>" + patikruHtml(pat);
     h += "</section>";
-    h += '<section class="ps-card" aria-labelledby="psZ3b"><h2 id="psZ3b">Susitarimo duomenys</h2><div class="ps-tink">' + lauk({ k: "r.data", pav: "Susitarimo data", tipas: "data", v: r.data, uz: "Neįrašius paliekama vieta įrašyti registruojant." }) +
+    h += '<section class="ps-card" aria-labelledby="psZ3b"><h2 id="psZ3b">' + dokK + ' duomenys</h2><div class="ps-tink">' + lauk({ k: "r.data", pav: dokK + " data", tipas: "data", v: r.data, uz: nb ? "Nuo jos skaičiuojami terminai. Neįrašius paliekama vieta įrašyti registruojant." : "Neįrašius paliekama vieta įrašyti registruojant." }) +
       lauk({ k: "r.regNr", pav: "Registracijos numeris", v: r.regNr, pvz: "įrašoma registruojant" }) + lauk({ k: "r.vieta", pav: "Sudarymo vieta", v: r.vieta }) + "</div></section>";
-    h += '<section class="ps-card" aria-labelledby="psZ3c"><div class="ps-eil"><h2 id="psZ3c">Susitarimo projektas</h2><div class="ps-mygt">' +
-      '<button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psWord" data-dok="susitarimas"' + (kl.length ? " disabled" : "") + ">Atsisiųsti susitarimą (Word)</button>" +
+    h += '<section class="ps-card" aria-labelledby="psZ3c"><div class="ps-eil"><h2 id="psZ3c">' + dokK + ' projektas</h2><div class="ps-mygt">' +
+      '<button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psWord" data-dok="susitarimas"' + (kl.length ? " disabled" : "") + ">Atsisiųsti " + (nb ? (pret ? "pretenziją" : "pranešimą") : "susitarimą") + " (Word)</button>" +
       (ind ? '<button type="button" class="ps-btn" data-veiksmas="psWord" data-dok="skaiciavimas"' + (kl.length ? " disabled" : "") + ">Skaičiavimas (Word)</button>" : "") +
       '<button type="button" class="ps-btn" data-veiksmas="psWord" data-dok="pagrindimas"' + (kl.length ? " disabled" : "") + ">Pagrindimas derinimui (Word)</button>" +
       '<button type="button" class="ps-btn" data-veiksmas="psKopijuok"' + (kl.length ? " disabled" : "") + '>Kopijuoti tekstą</button></div></div><div id="psWordBusena" class="ps-busena" hidden></div>' +
       (kl.length ? '<p class="ps-pastaba ps-pastaba--klaida">Kol patikroje yra taisytinų vietų, peržiūra rodoma tik darbui: tekstas dar netinka derinti ar pasirašyti.</p>' : "") +
-      '<p class="ps-uz">Projektą sudaro taisyklės ir šablonai pagal įvestus duomenis, be dirbtinio intelekto. Prieš pasirašant jis derinamas įprasta organizacijos tvarka.</p>' +
-      '<div class="ps-lapas" id="psPerziura" tabindex="0" role="group" aria-label="Susitarimo projekto peržiūra">' + DK.html(G.susitarimas(S)) + "</div></section>";
-    h += '<section class="ps-card" aria-labelledby="psZ3d"><h2 id="psZ3d">Kas toliau</h2><div class="ps-tink">' + lauk({ k: "x.pasirasyta", pav: "Pasirašymo data (jei jau žinoma)", tipas: "data", v: PASIRASYTA, perpiesk: true, uz: "Pagal ją apskaičiuojami terminai. Data čia neišsaugoma." }) + "</div>" +
+      '<p class="ps-uz">Projektą sudaro taisyklės ir šablonai pagal įvestus duomenis, be dirbtinio intelekto. Prieš pasirašant jis derinamas įprasta organizacijos tvarka' + (nb ? "; vienašalis nutraukimas - ginčytinas veiksmas, todėl pranešimą verta suderinti su teisininku." : ".") + "</p>" +
+      '<div class="ps-lapas" id="psPerziura" tabindex="0" role="group" aria-label="' + dokK + ' projekto peržiūra">' + DK.html(G.susitarimas(S)) + "</div></section>";
+    h += '<section class="ps-card" aria-labelledby="psZ3d"><h2 id="psZ3d">Kas toliau</h2><div class="ps-tink">' + lauk({ k: "x.pasirasyta", pav: nb ? "Išsiuntimo data (jei jau žinoma)" : "Pasirašymo data (jei jau žinoma)", tipas: "data", v: PASIRASYTA, perpiesk: true, uz: "Pagal ją apskaičiuojami terminai. Data čia neišsaugoma." }) + "</div>" +
       '<ul class="ps-toliau">' + G.terminai(S, PASIRASYTA).map(function (x) { return "<li>" + esc(x.tekstas) + (x.iki ? ' <span class="ps-zyme ps-zyme--reng">iki ' + esc(x.iki) + "</span>" : "") + "</li>"; }).join("") + "</ul>" +
-      '<div class="ps-uzbaik">' + (TVIRTINA === "uzbaik" ? '<span class="ps-tvirt" role="group" aria-label="Patvirtinimas">Susitarimas Nr. ' + esc(r.nr || "?") + ' bus įrašytas į ankstesnių pakeitimų sąrašą, o rengiamas - išvalytas. <button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psUzbaikTikrai">Įrašyti į sąrašą</button> <button type="button" class="ps-btn" data-veiksmas="psAtsaukTvirtinima">Atšaukti</button></span>'
-        : '<button type="button" class="ps-btn" data-veiksmas="psUzbaik"' + (r.blokai.length && !kl.length ? "" : " disabled") + ">Susitarimas pasirašytas - įrašyti į pakeitimų sąrašą</button>" +
-          (r.blokai.length && kl.length ? '<p class="ps-uz" id="psUzbaikKodel">Kol patikroje yra taisytinų vietų, susitarimas į pakeitimų sąrašą neįrašomas.</p>' : "")) + "</div></section>";
+      '<div class="ps-uzbaik">' + (TVIRTINA === "uzbaik" ? '<span class="ps-tvirt" role="group" aria-label="Patvirtinimas">' + (nb ? (pret ? "Pretenzijos terminas bus įsimintas (priminimas), o rengiamas pranešimas apie nutraukimą - užpildytas pretenzijos duomenimis." : "Sutartis bus pažymėta nutraukta, priminimai įrašyti, o rengiamas pranešimas - išvalytas.")
+          : "Susitarimas Nr. " + esc(r.nr || "?") + " bus įrašytas į ankstesnių pakeitimų sąrašą, o rengiamas - išvalytas.") + ' <button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psUzbaikTikrai">' + (nb ? "Patvirtinti" : "Įrašyti į sąrašą") + '</button> <button type="button" class="ps-btn" data-veiksmas="psAtsaukTvirtinima">Atšaukti</button></span>'
+        : '<button type="button" class="ps-btn" data-veiksmas="psUzbaik"' + (r.blokai.length && !kl.length ? "" : " disabled") + ">" + (nb ? (pret ? "Pretenzija išsiųsta - įsiminti terminą" : "Pranešimas išsiųstas - pažymėti Sutartį nutraukta") : "Susitarimas pasirašytas - įrašyti į pakeitimų sąrašą") + "</button>" +
+          (r.blokai.length && kl.length ? '<p class="ps-uz" id="psUzbaikKodel">Kol patikroje yra taisytinų vietų, ' + (nb ? (pret ? "pretenzija" : "nutraukimas") + " neįrašomas" : "susitarimas į pakeitimų sąrašą neįrašomas") + ".</p>" : "")) + "</div></section>";
     return h;
   }
 
@@ -1150,7 +1217,9 @@
     if (G.kliuciu(S)) { busena(sel, "klaida", "Pirmiausia pataisykite patikroje nurodytas vietas."); return Promise.resolve(null); }
     if (global.GP_BIBLIOTEKOS && !global.GP_BIBLIOTEKOS.yra("docx", "Word dokumentų biblioteka")) return Promise.resolve(null);
     var dok = kuris === "skaiciavimas" ? G.skaiciavimoDok(S) : kuris === "pagrindimas" ? G.pagrindimoDok(S, { pasirasyta: PASIRASYTA }) : G.susitarimas(S);
-    var vardas = kuris === "skaiciavimas" ? "Kainos-perskaiciavimo-skaiciavimas" : kuris === "pagrindimas" ? "Pakeitimo-pagrindimas" : "Susitarimas-Nr-" + (r.nr || "");
+    var nb = G.nutrisBlokas(S);
+    var vardas = kuris === "skaiciavimas" ? "Kainos-perskaiciavimo-skaiciavimas" : kuris === "pagrindimas" ? (nb ? "Nutraukimo-pagrindimas" : "Pakeitimo-pagrindimas")
+      : nb ? (nb.etapas === "pretenzija" ? "Pretenzija" : "Pranesimas-del-nutraukimo") : "Susitarimas-Nr-" + (r.nr || "");
     if (!dok) return Promise.resolve(null);
     return DK.docx(dok, { pastaba: "Parengta G-Procure įrankiu pagal įvestus duomenis; prieš pasirašant derinama įprasta tvarka." }).then(function (blob) {
       var fv = global.GP_EKSPORTAS ? global.GP_EKSPORTAS.failoVardas({ numeris: s.nr, dokumentas: vardas, data: siandien(), pletinys: "docx" }) : vardas + ".docx";
@@ -1311,6 +1380,8 @@
       if (!b || S.rengiamas.blokai.length >= G.RIBOS.bloku) return;
       if (b.tipas === "ind" && S.rengiamas.blokai.some(function (x) { return x.tipas === "ind"; })) { pranesk("Viename susitarime gali būti tik vienas kainos perskaičiavimas.", "ispejimas"); return; }
       if (b.tipas === "salis" && S.rengiamas.blokai.some(function (x) { return x.tipas === "salis"; })) { pranesk("Viename susitarime gali būti tik vienas tiekėjo pakeitimas.", "ispejimas"); return; }
+      if (G.nutrisBlokas(S)) { pranesk("Rengiamas vienašalis Sutarties nutraukimas - kitų pakeitimų kartu pridėti negalima.", "ispejimas"); return; }
+      if (b.tipas === "nutr" && S.rengiamas.blokai.length) { pranesk("Vienašalis Sutarties nutraukimas rengiamas atskirai nuo susitarimų - pirmiausia pašalinkite kitus pakeitimus.", "ispejimas"); return; }
       S.rengiamas.blokai.push(b); issaugok(); piesk("#psB" + (S.rengiamas.blokai.length - 1));
     },
     psSalinkBloka: function (el) { S.rengiamas.blokai.splice(+el.getAttribute("data-b"), 1); issaugok(); piesk('[data-veiksmas="psPridekBloka"]'); },
@@ -1351,25 +1422,31 @@
       if (n) { var d = n.closest("details"); if (d) { d.open = true; if (d.hasAttribute("data-dalis")) ATVERTA[d.getAttribute("data-dalis")] = true; } n.focus(); if (n.scrollIntoView) n.scrollIntoView({ block: "center" }); }
     },
     psWord: function (el) { word(el.getAttribute("data-dok")); },
-    psKopijuok: function () { if (G.kliuciu(S)) { busena("#psWordBusena", "klaida", "Pirmiausia pataisykite patikroje nurodytas vietas."); return; } if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(DK.tekstas(G.susitarimas(S)), { sekme: "Susitarimo tekstas nukopijuotas." }); },
+    psKopijuok: function () { if (G.kliuciu(S)) { busena("#psWordBusena", "klaida", "Pirmiausia pataisykite patikroje nurodytas vietas."); return; } if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(DK.tekstas(G.susitarimas(S)), { sekme: G.nutrisBlokas(S) ? "Tekstas nukopijuotas." : "Susitarimo tekstas nukopijuotas." }); },
     psUzbaik: function () {
       if (G.patikros(S).some(function (p) { return p.lygis === "klaida"; })) return;
       TVIRTINA = "uzbaik"; piesk(); var m = doc.querySelector('[data-veiksmas="psUzbaikTikrai"]'); if (m) m.focus(); },
     psUzbaikTikrai: function () {
       TVIRTINA = "";
-      if (G.uzbaik(S, { data: PASIRASYTA || S.rengiamas.data })) { S = G.sutartiesForma(S); issaugokDabar(); ZING = 1; piesk("#psKortele"); pranesk("Susitarimas įrašytas į pakeitimų sąrašą."); }
+      var nb = G.nutrisBlokas(S), pret = nb && nb.etapas === "pretenzija";
+      if (G.uzbaik(S, { data: PASIRASYTA || S.rengiamas.data })) {
+        S = G.sutartiesForma(S); issaugokDabar();
+        if (pret) { ZING = 2; piesk("#psB0"); pranesk("Pretenzijos terminas įsimintas. Jam pasibaigus, jei pažeidimas neištaisytas, užbaikite pranešimą apie nutraukimą."); }
+        else { ZING = 1; piesk("#psKortele"); pranesk(nb ? "Sutartis pažymėta nutraukta." : "Susitarimas įrašytas į pakeitimų sąrašą."); }
+      }
     }
   };
   if (global.GP_IVYKIAI) global.GP_IVYKIAI.veiksmai(VEIKSMAI);
 
   /* ---------- informacinė skiltis ---------- */
   var INFO = { lt: { title: "Kas tai ir kaip naudotis",
-    purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys ir kitos sąlygos.",
+    purpose: "Sutarties pakeitimo (susitarimo) projektas su skaičiavimu ir pagrindimu: kainos perskaičiavimas pagal indeksą, papildomi ir atsisakomi darbai (paslaugos, prekės) su vertės ribomis, termino pratęsimas, subtiekėjai, tiekėjo pakeitimas, atsakingi asmenys ir kitos sąlygos; taip pat vienašalio Sutarties nutraukimo pretenzija ir pranešimas.",
     stepsTitle: "Kaip naudotis", steps: ["<b>Sutartis.</b> Įrašykite pirkimo objekto pavadinimo žodį, tiekėją ar sutarties numerį ir pasirinkite sutartį iš viešai paskelbtų - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys. Pavadinimas kilmininku, pradinė kaina be PVM (iš paskelbtos vertės) ir sutarties forma (LITGRID AB sutartims - pagal LITGRID AB formas, UAB „EPSO-G“ prekių ir paslaugų sutartims - VPT tipinės sąlygos) pasiūlomi patys - juos patikrinkite ir patvirtinkite. Nepaskelbtą sutartį galima įrašyti ranka.",
       "<b>Pakeitimai.</b> Pridėkite vieną ar kelis pakeitimus ir pasirinkite pagrindą. Įrankis patikrina įstatymo sąlygas ir ribas (pakeitimų vertę, pirkimo rūšies ribą, termino pratęsimo galimybę, esminio pakeitimo požymius); kainos perskaičiavimui indeksų reikšmes gauna iš Oficialiosios statistikos portalo, o įkėlus kitos Šalies žiniaraštį - perskaičiuoja kiekvieną jo eilutę pagal Sutarties formą ir parengia perskaičiuotą žiniaraštį (Excel) susitarimo priedui.",
       "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą.",
+      "<b>Vienašalis nutraukimas.</b> 2 žingsnyje pasirinkite „Vienašalis Sutarties nutraukimas“: pagrindą (esminis pažeidimas, papildomas terminas, Sutartyje ar įstatyme numatytas atvejis), ką rengiate (pretenziją su papildomu terminu ar pranešimą), pažeidimą ir Sutarties nutraukimo punktą (LITGRID AB ir VPT tipinių formų punktai ir įspėjimo terminai pasiūlomi). Įrankis patikrina esminio pažeidimo požymius, ar pateikta pretenzija ir pasibaigęs jos terminas, įspėjimo terminą ir nutraukimo datą, o „Kas toliau“ - CVP IS skelbimo terminus, kai nutraukiama dėl esminio pažeidimo. Išsiuntus pranešimą, Sutartis pažymima nutraukta.",
       "<b>Jau parengtas susitarimas.</b> Pradžios puslapyje „Tikrinti susitarimą“: įkelkite susitarimą (Word ar PDF) ir priedus (aktą, žiniaraštį Excel formatu, tiekėjo raštą) - prieš pasirašant bus patikrintos sumos su PVM, indeksų reikšmės ir jų mėnesiai (paspaudus - ir pagal Oficialiosios statistikos portalą, ES suderinto vartotojų kainų indekso - pagal Eurostat), koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraščio eilutes, prekių ir paslaugų sutartyse - vartotojų kainų indekso (ir ES suderinto, Eurostat) pokytis, riba, perskaičiuota kaina ir įkainiai (ir pagal ankstesnių formų formulę Cpn = Sn × (1 + (I − X) / 100)), pakeitimo pagrindas, ankstesni pakeitimai, priedai, neužpildytos vietos ir Word lauko klaidos. Prie kiekvienos pastabos - citata ir vieta faile."],
-    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis, į Eurostat duomenų bazę (ES suderintas vartotojų kainų indeksas) - rinkinio kodas, šalių grupės, bazės ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi (indeksų reikšmėms palyginti - į portalą ir Eurostat tik tie patys užklausos duomenys); įkelto žiniaraščio eilutės (pavadinimai ir sumos) išsaugomos kartu su rengiamu pakeitimu šioje naršyklėje. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu (perkantiesiems subjektams - LITGRID AB, AB „Amber Grid“, UAB „Energy cells“) arba Viešųjų pirkimų įstatymu (perkančiajai organizacijai - UAB „EPSO-G“), VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Įstatymas parenkamas pagal pirkimo vykdytoją; jį galima pakeisti 1 žingsnyje." } };
+    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis, į Eurostat duomenų bazę (ES suderintas vartotojų kainų indeksas) - rinkinio kodas, šalių grupės, bazės ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi (indeksų reikšmėms palyginti - į portalą ir Eurostat tik tie patys užklausos duomenys); įkelto žiniaraščio eilutės (pavadinimai ir sumos) išsaugomos kartu su rengiamu pakeitimu šioje naršyklėje. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu (perkantiesiems subjektams - LITGRID AB, AB „Amber Grid“, UAB „Energy cells“) arba Viešųjų pirkimų įstatymu (perkančiajai organizacijai - UAB „EPSO-G“), VPT Sutarčių keitimo gairėmis, vienašalio nutraukimo atveju - ir Civiliniu kodeksu, ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Įstatymas parenkamas pagal pirkimo vykdytoją; jį galima pakeisti 1 žingsnyje." } };
   INFO.en = INFO.lt;
 
   function pradek() {

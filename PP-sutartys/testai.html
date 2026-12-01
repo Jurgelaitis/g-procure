@@ -2424,7 +2424,7 @@ async function testaiEpso1129(){
     tiesa(raktai.size >= 18, "nuorodų: " + raktai.size);
     for (const k of raktai) {
       let c = ""; try { c = T.cit(k, "VPI"); } catch (e) { c = String(e.message); }
-      tiesa(/^VPĮ \d+ str\./.test(c), k + ": nėra VPĮ atitikmens - " + c);
+      tiesa(/^VPĮ \d+ str\./.test(c) || /^CK \d+\.\d+ str\./.test(c), k + ": nėra VPĮ atitikmens - " + c);
       tiesa(!/perkant\w* subjekt|perkanči\w* subjekt/.test(T.apie(k, "VPI")), k + ": VPĮ aprašas su PĮ sąvoka - " + T.apie(k, "VPI"));
     }
     lygu(Object.keys(G.PAGRINDAI_VPI).every(k => G.PAGRINDAI[k]), true, "VPĮ sakiniai - tiems patiems pagrindams");
@@ -3661,6 +3661,240 @@ async function testaiEurostat1130(){
   });
 }
 
+/* Vienašalis Sutarties nutraukimas (2026-12-01, naudotojo užduotis): pretenzija ir pranešimas, PĮ 98-99 str. / VPĮ 90-91 str., CK 6.209, 6.217, 6.218 str. */
+function nutrBlokas(S, keisk){
+  const b = G.naujasBlokas("nutr", S);
+  Object.assign(b, { etapas: "pranesimas", pagrindas: "ck_esminis_pazeidimas", pazeidimas: "iki 2026-10-01 turėjo būti pristatyti 3 transformatoriai, iki šiol nepristatytas nė vienas",
+    pazPunktas: "specialiųjų sąlygų 4.1", suzinota: "2026-10-02", esmPunktas: "specialiųjų sąlygų 12.2.1.2", pretenzija: "taip", pretenzijosData: "2026-10-05", pretenzijosNr: "S-12",
+    terminasIki: "2026-10-20", pasalinta: "ne", pasiule: "ne", bauda: "taip", baudosSuma: 25000, uztikrinimas: "taip" });
+  G.nutrTaikyk(b, S);
+  if (keisk) keisk(b);
+  S.rengiamas.blokai.push(b); S.rengiamas.data = "2026-10-23"; S.rengiamas.regNr = "R-77";
+  return b;
+}
+function nutrYra(b, S, lygis, re){ return G.blokoPatikros(b, S, 0).some(p => p.lygis === lygis && re.test(p.tekstas)); }
+function nutrKl(b, S){ return G.blokoPatikros(b, S, 0).filter(p => p.lygis === "klaida"); }
+async function testaiNutraukimas1201(){
+  grupe("Vienašalis Sutarties nutraukimas (2026-12-01)");
+  await testas("Registras: PĮ 98-99 str., VPĮ 90-91 str., CK nutraukimo straipsniai; ilgoji forma; rūšis ir formų pasiūlymai; nepatikimi duomenys", () => {
+    lygu(["nutraukimas_pakeista", "nutraukimas_pasalinimas", "nutraukimas_estt", "nutraukimas_nacsaug", "nutraukimas_tvarka", "nutraukimas_kitais", "nutraukimas_skelbimas", "nutraukimas_skelbimo_terminas", "nutraukimas_informavimas"].map(k => T.cit(k, "PI")),
+      ["PĮ 98 str. 1 d. 1 p.", "PĮ 98 str. 1 d. 2 p.", "PĮ 98 str. 1 d. 3 p.", "PĮ 98 str. 1 d. 4 p.", "PĮ 98 str. 2 d.", "PĮ 98 str. 3 d.", "PĮ 99 str. 1 d.", "PĮ 99 str. 2 d.", "PĮ 99 str. 3 d."], "PĮ");
+    lygu(["nutraukimas_istatymas", "nutraukimas_tvarka", "nutraukimas_skelbimas"].map(k => T.cit(k, "VPI")), ["VPĮ 90 str. 1 d.", "VPĮ 90 str. 2 d.", "VPĮ 91 str. 1 d."], "VPĮ");
+    lygu(["ck_esminis_pazeidimas", "ck_esminio_kriterijai", "ck_papildomas_terminas", "ck_papildomo_termino_nustatymas", "ck_sutartyje_numatyti", "ck_pranesimas_nutraukimas", "ck_nutraukimo_teise_praranda", "ck_nutraukimo_pasekmes", "ck_restitucija"].map(k => T.cit(k, "PI")),
+      ["CK 6.217 str. 1 d.", "CK 6.217 str. 2 d.", "CK 6.217 str. 3 d.", "CK 6.209 str. 3 d.", "CK 6.217 str. 5 d.", "CK 6.218 str. 1 d.", "CK 6.218 str. 2 d.", "CK 6.221 str.", "CK 6.222 str."], "CK");
+    lygu([T.cit("pasalinimas_esminis_pazeidimas", "PI"), T.cit("pasalinimas_esminis_pazeidimas", "VPI")], ["PĮ 59 str. 1 d. (taikant VPĮ 46 str. 4 d. 6 p.)", "VPĮ 46 str. 4 d. 6 p."], "pašalinimo pagrindas");
+    tiesa(/perkančioji organizacija/.test(T.apie("nutraukimas_istatymas", "VPI")) && /perkantysis subjektas/.test(T.apie("nutraukimas_istatymas", "PI")) && /per 10 dienų/.test(T.apie("nutraukimas_skelbimo_terminas", "PI")) && /3 darbo dienas/.test(T.apie("nutraukimas_informavimas", "PI")) && /prieš trisdešimt dienų/.test(T.apie("ck_pranesimas_nutraukimas", "PI")), "aprašai");
+    lygu(["ck_esminis_pazeidimas", "nutraukimas_tvarka", "ck_restitucija"].map(k => T.tikrinta(k)), ["2026-12-01", "2026-12-01", "2026-12-01"], "patikros data");
+    G.nustatykRezima(sutartis("EKS"));
+    lygu([G.ilgas("ck_esminis_pazeidimas"), G.ilgas("ck_nutraukimo_pasekmes")], ["Lietuvos Respublikos civilinio kodekso 6.217 straipsnio 1 dalimi", "Lietuvos Respublikos civilinio kodekso 6.221 straipsniu"], "CK ilgoji forma");
+    tiesa(/įstatymo 98 straipsnio 1 dalies 4 punktu$/.test(G.ilgas("nutraukimas_nacsaug")), "PĮ ilgoji forma");
+    lygu([G.TIPAI.nutr.pav, G.TIPAI.nutr.pagrindai], ["Vienašalis Sutarties nutraukimas", ["ck_esminis_pazeidimas", "ck_papildomas_terminas", "ck_sutartyje_numatyti", "nutraukimas_istatymas"]], "rūšis");
+    const si = (f, pg, ist) => { const S = sutartis(f), b = G.naujasBlokas("nutr", S); b.pagrindas = pg; b.istPunktas = ist || ""; const x = G.nutrSiulymas(b, S); return x && [x.punktas, x.papunktis, x.ispejimas, x.kitaDiena]; };
+    lygu([si("PREKES", "ck_esminis_pazeidimas"), si("PREKES", "ck_papildomas_terminas"), si("VPT_PASLAUGOS", "ck_papildomas_terminas"), si("SR", "nutraukimas_istatymas", "pakeista"), si("PSR", "ck_esminis_pazeidimas"),
+      si("EKS", "nutraukimas_istatymas", "nacsaug"), si("EKS", "nutraukimas_istatymas", "pakeista"), si("PPS", "ck_papildomas_terminas"), si("DARBAI", "ck_esminis_pazeidimas"), si("KITA", "ck_esminis_pazeidimas")],
+      [["22.2.1", "", 5, true], ["22.2.2.12", "", 10, true], ["22.2.2", "", 10, true], ["9.3.2", "m", 14, false], ["10.3.2", "", 14, false], ["9.3.9", "", 7, false], ["9.3.8", "", null, false], ["8.3.2", "l", 14, false], ["4.2.2", "a", 10, false], null], "formų pasiūlymai");
+    const S0 = sutartis("SR"), n0 = G.naujasBlokas("nutr", S0);
+    lygu([n0.pretPunktas, n0.baudosDok, n0.baudosPunktas, n0.pareigosPunktas], ["", "bendrųjų sąlygų", "9.3.5", "9.3.9"], "naujas blokas - formos baudos ir pareigų punktai");
+    lygu([G.nutrPunktas("bendrųjų sąlygų", "9.3.2", "b", "u"), G.nutrPunktas("bendrųjų sąlygų", "22.2.1", "", "e"), G.nutrPunktas("", "", "", "u")], ["Sutarties bendrųjų sąlygų 9.3.2 punkto b) papunkčiu", "Sutarties bendrųjų sąlygų 22.2.1 punkte", ""], "punkto tekstas");
+    const f = G.blokoForma({ tipas: "nutr", pagrindas: "kitas", istPunktas: "<b>", etapas: "x", kr: { negauna: "taip", tycia: "gal", __proto__: { x: 1 } }, ispejimas: 9999, kitaDiena: "taip", nutraukimoData: "2026-02-30",
+      pasalinta: "?", bauda: "gal", baudosSuma: -5, uztikrinimas: "taip", esminis: "taip", punktasS: "kita", pazeidimas: "a\nb" });
+    lygu([f.pagrindas, f.istPunktas, f.etapas, f.kr, f.ispejimas, f.kitaDiena, f.nutraukimoData, f.pasalinta, f.bauda, f.baudosSuma, f.uztikrinimas, f.esminis, f.punktasS, f.pazeidimas],
+      ["", "", "", { negauna: "taip", griezta: "", tycia: "", ateityje: "", nuostoliai: "" }, null, false, "", "", "", null, "taip", "taip", "", "a b"], "nepatikimi duomenys");
+    lygu([G.nutraukimoForma({ busena: "kita" }), G.nutraukimoForma({ busena: "nutraukta", data: "2026-11-01", esminis: "taip", pagrindas: "<b>x</b>", priminimai: [{ kas: "<x>", tekstas: "a", iki: "2026-11-05" }, { tekstas: "", iki: "2026-11-05" }] })],
+      [null, { busena: "nutraukta", data: "2026-11-01", pranesta: "", pretenzijosData: "", terminasIki: "", pagrindas: "<b>x</b>", esminis: false, priminimai: [{ kas: "kita", tekstas: "a", iki: "2026-11-05", atlikta: "" }] }], "nutraukimo įrašas");
+  });
+  await testas("Patikros - esminis pažeidimas (prekių forma): pretenzija, terminas, ištaisymas, kriterijai, įspėjimas, nutraukimo data, pasekmės, delsimas", () => {
+    let S = sutartis("PREKES"), b = nutrBlokas(S);
+    lygu(nutrKl(b, S).map(p => p.tekstas), [], "užpildžius - klaidų nėra");
+    tiesa(nutrYra(b, S, "ok", /įvardytas esminiu Sutarties specialiųjų sąlygų 12\.2\.1\.2 punkte/) && nutrYra(b, S, "ok", /Per pretenzijoje nustatytą terminą pažeidimas neištaisytas/) && nutrYra(b, S, "ok", /Įspėjimo terminas - 5 d\.; Sutartis laikoma nutraukta kitą dieną po jo pabaigos/), "gerai");
+    tiesa(nutrYra(b, S, "tikrinti", /pasiūlyti pagal formą „Prekių pirkimo-pardavimo sutartis“ - patikrinkite pagal savo Sutartį/), "formos pasiūlymas pažymėtas");
+    tiesa(nutrYra(b, S, "info", /per 3 darbo dienas nuo sprendimo informuojama, kad apie jį bus paskelbta CVP IS \(PĮ 99 str\. 3 d\.;.*per 10 dienų \(PĮ 99 str\. 2 d\.\).*\(PĮ 59 str\. 1 d\. \(taikant VPĮ 46 str\. 4 d\. 6 p\.\)\)/), "PĮ 99 str. informacija");
+    tiesa(nutrYra(b, S, "info", /Nutraukimo data nenurodyta.*gavus pranešimo dieną - 2026 m\. spalio 29 d\./), "anksčiausia data: 2026-10-23 + 5 + 1");
+    const pirmas = (keisk) => { const S2 = sutartis("PREKES"), b2 = nutrBlokas(S2, keisk); return [S2, b2]; };
+    let x = pirmas(b => { b.pretenzija = "ne"; });
+    tiesa(nutrKl(x[1], x[0]).some(p => /dėl esminio pažeidimo Sutartis nutraukiama tik tada, kai Tiekėjas, gavęs pretenziją/.test(p.tekstas) && p.laukas === "b0.pretenzija"), "prekių forma reikalauja pretenzijos");
+    x = pirmas(b => { b.pretenzija = "ne"; b.punktasS = ""; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /tik tada, kai Tiekėjas, gavęs pretenziją/), "forma ta pati - klaida lieka ir pakeitus punktą");
+    x = pirmas(b => { b.terminasIki = "2026-10-23"; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /Pretenzijoje nustatytas terminas baigiasi 2026 m\. spalio 23 d\. - pranešimą apie nutraukimą siųskite jam pasibaigus/), "terminas nepasibaigęs");
+    x = pirmas(b => { b.pasalinta = "taip"; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /Pažeidimas ištaisytas per nustatytą terminą - šiuo pagrindu Sutarties nutraukti negalima \(formos „Prekių pirkimo-pardavimo sutartis“ bendrųjų sąlygų 22\.2\.8 punktas\)/), "ištaisyta");
+    x = pirmas(b => { b.pasalinta = "dalis"; });
+    tiesa(nutrYra(x[1], x[0], "tikrinti", /ištaisytas iš dalies.*LAT byla Nr\. e3K-3-180-469\/2023/), "iš dalies");
+    x = pirmas(b => { b.esmPunktas = ""; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /arba atsakykite į esminio pažeidimo klausimus \(CK 6\.217 str\. 2 d\.\) - neatsakyta: 4/), "be punkto ir be kriterijų");
+    x = pirmas(b => { b.esmPunktas = ""; Object.assign(b.kr, { negauna: "ne", griezta: "ne", tycia: "ne", ateityje: "ne" }); });
+    tiesa(nutrYra(x[1], x[0], "klaida", /neatitinka esminio pažeidimo požymių \(CK 6\.217 str\. 2 d\.\).*\(CK 6\.209 str\. 3 d\.\).*pakeiskite pagrindą/), "visi „Ne“");
+    x = pirmas(b => { b.esmPunktas = ""; Object.assign(b.kr, { negauna: "taip", griezta: "ne", tycia: "ne", ateityje: "ne", nuostoliai: "taip" }); });
+    tiesa(nutrYra(x[1], x[0], "ok", /atitinka esminio pažeidimo požymius \(CK 6\.217 str\. 2 d\.\): dėl pažeidimo Pirkėjas iš esmės negauna to, ko tikėjosi pagal Sutartį\./) && nutrYra(x[1], x[0], "tikrinti", /labai didelių nuostolių/), "vienas „Taip“ ir 5 kriterijus");
+    x = pirmas(b => { b.ispejimas = 3; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /įspėjama ne vėliau kaip prieš 5 d\., o įrašyta - 3 d\./), "įspėjimas trumpesnis už formos");
+    x = pirmas(b => { b.ispejimas = 3; b.punktasS = ""; });
+    tiesa(!nutrYra(x[1], x[0], "klaida", /įspėjama ne vėliau/), "punktas pakeistas - formos minimumas netaikomas");
+    x = pirmas(b => { b.ispejimas = null; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /Įrašykite įspėjimo terminą.*30 dienų \(CK 6\.218 str\. 1 d\.\)/), "be įspėjimo");
+    x = pirmas(b => { b.nutraukimoData = "2026-10-28"; });
+    tiesa(nutrYra(x[1], x[0], "klaida", /ne anksčiau kaip 2026 m\. spalio 29 d\./), "per anksti");
+    x = pirmas(b => { b.nutraukimoData = "2026-10-29"; });
+    tiesa(nutrYra(x[1], x[0], "tikrinti", /sutampa su anksčiausia galima/), "lygiai anksčiausia");
+    x = pirmas(b => { b.nutraukimoData = "2026-11-02"; });
+    tiesa(!nutrKl(x[1], x[0]).length && !nutrYra(x[1], x[0], "tikrinti", /anksčiausia/), "su atsarga");
+    x = pirmas(b => { b.bauda = ""; b.uztikrinimas = ""; });
+    tiesa(nutrYra(x[1], x[0], "tikrinti", /Sutartyje nustatytos baudos \(Sutarties bendrųjų sąlygų 22\.2\.5 punkte\)/) && nutrYra(x[1], x[0], "tikrinti", /įvykdymo užtikrinimo sumą/), "pasekmės neatsakytos");
+    x = pirmas(b => { b.baudosSuma = null; });
+    tiesa(nutrYra(x[1], x[0], "tikrinti", /Įrašykite reikalaujamos baudos sumą/), "baudos suma");
+    x = pirmas(b => { b.suzinota = "2026-08-01"; b.pasiule = "taip"; });
+    tiesa(nutrYra(x[1], x[0], "tikrinti", /Nuo sužinojimo apie pažeidimą praėjo 83 d\..*toleruojamas/) && nutrYra(x[1], x[0], "tikrinti", /praranda teisę vienašališkai nutraukti Sutartį.*\(CK 6\.218 str\. 2 d\.\); nuo sužinojimo apie pažeidimą praėjo 83 d\./), "delsimas ir pasiūlymas įvykdyti");
+    x = pirmas(b => { b.pazeidimas = ""; b.etapas = ""; });
+    lygu(nutrKl(x[1], x[0]).map(p => p.laukas), ["b0.etapas", "b0.pazeidimas"], "privalomi");
+  });
+  await testas("Patikros - pretenzija, papildomas terminas, Sutartyje ir įstatyme numatyti atvejai, bendros patikros", () => {
+    let S = sutartis("SR"), b = nutrBlokas(S, b => { b.etapas = "pretenzija"; b.pagrindas = "ck_papildomas_terminas"; G.nutrTaikyk(b, S); b.terminasIki = ""; b.pretenzija = ""; b.esminis = "ne"; });
+    lygu(nutrKl(b, S).map(p => p.laukas), ["b0.terminasIki"], "pretenzijai - terminas");
+    b.terminasIki = "2026-10-25";
+    tiesa(nutrYra(b, S, "tikrinti", /Papildomas terminas - 2 d\..*protingas \(CK 6\.209 str\. 3 d\.\)/), "trumpas terminas");
+    b.terminasIki = "2026-11-06";
+    tiesa(nutrYra(b, S, "ok", /iki 2026 m\. lapkričio 6 d\. \(14 d\.\)/) && !nutrKl(b, S).length, "protingas terminas");
+    b.etapas = "pranesimas"; b.pretenzija = "ne";
+    tiesa(nutrYra(b, S, "klaida", /neįvykdo per raštu nustatytą papildomą terminą \(CK 6\.217 str\. 3 d\., CK 6\.209 str\. 3 d\.\)/), "papildomo termino pagrindas be pretenzijos");
+    S = sutartis("SR"); b = nutrBlokas(S, b => { b.pagrindas = "ck_sutartyje_numatyti"; b.punktas = ""; b.punktasS = ""; b.esminis = ""; b.pretenzija = "ne"; });
+    tiesa(nutrYra(b, S, "klaida", /Nurodykite Sutarties punktą, kuriame numatytas šis nutraukimo atvejis \(CK 6\.217 str\. 5 d\.\)/) && nutrYra(b, S, "tikrinti", /Atsakykite, ar Sutartis nutraukiama dėl esminio pažeidimo.*\(PĮ 99 str\. 1 d\.\)/), "Sutartyje numatytas atvejis");
+    S = sutartis("EKS"); b = nutrBlokas(S, b => { b.pagrindas = "nutraukimas_istatymas"; b.istPunktas = ""; b.etapas = "pretenzija"; });
+    tiesa(nutrYra(b, S, "klaida", /Pasirinkite, kuris įstatyme nurodytas pagrindas taikomas \(PĮ 98 str\. 1 d\.\)/) && nutrYra(b, S, "klaida", /pretenzija su papildomu terminu nereikalinga/), "įstatymo pagrindas");
+    b.istPunktas = "nacsaug"; b.etapas = "pranesimas"; G.nutrTaikyk(b, S);
+    tiesa(nutrYra(b, S, "ok", /^PĮ 98 str\. 1 d\. 4 p\.: paaiškėjo įstatyme nurodytos nacionalinio saugumo aplinkybės/) && b.punktas === "9.3.9" && b.ispejimas === 7, "nacionalinis saugumas - 9.3.9, 7 d.");
+    tiesa(!nutrYra(b, S, "tikrinti", /baudos|užtikrinimo|sužinota|esminio pažeidimo/) && !nutrYra(b, S, "info", /CVP IS/), "įstatymo pagrindu - be pasekmių ir CVP IS");
+    S = sutartis("EKS"); b = nutrBlokas(S, b => { b.pagrindas = "nutraukimas_istatymas"; b.istPunktas = "pakeista"; b.punktas = ""; b.punktasS = ""; G.nutrTaikyk(b, S); b.ispejimas = null; });
+    tiesa(nutrYra(b, S, "klaida", /30 dienų \(PĮ 98 str\. 2 d\.\)/), "įstatymo pagrindu be termino - PĮ 98 str. 2 d.");
+    S = sutartis("PREKES"); b = nutrBlokas(S); S.rengiamas.nr = "";
+    tiesa(!G.patikros(S).some(p => /susitarimo eilės numeris/.test(p.tekstas)), "susitarimo numeris nereikalingas");
+    S.ankstesni.push({ nr: "1", data: "", esme: "" });
+    tiesa(!G.patikros(S).some(p => /Ankstesnio pakeitimo/.test(p.tekstas)), "ankstesnių pakeitimų duomenys netikrinami");
+    S.rengiamas.blokai.push(G.naujasBlokas("ter", S));
+    tiesa(G.patikros(S).some(p => p.lygis === "klaida" && /rengiamas atskirai nuo susitarimų/.test(p.tekstas)), "kartu su kitu pakeitimu - klaida");
+    S = sutartis("PREKES", x => { x.sutartis.galiojaIki = "2026-09-30"; }); b = nutrBlokas(S);
+    tiesa(G.patikros(S).some(p => p.lygis === "tikrinti" && /Nutraukti galima tik galiojančią Sutartį/.test(p.tekstas)), "pasibaigusi Sutartis");
+    lygu([G.blokoPraktika(b), G.blokoPraktika(Object.assign({}, b, { pagrindas: "nutraukimas_istatymas" }))], [["e3K-3-180-469/2023", "e3K-3-7-378/2026"], []], "teismų praktika");
+    tiesa(/^Lietuvos Aukščiausiojo Teismo 2026 m\. vasario 11 d\. nutartis byloje Nr\. e3K-3-7-378\/2026: papildomą terminą nustatyti būtina/.test(G.praktikosEilute("e3K-3-7-378/2026")), "praktikos eilutė");
+  });
+  await testas("Dokumentai: pranešimas (esminis, prekės), pretenzija (rangos), įstatymo pagrindas (eksploatavimas), VPĮ; pagrindimas ir Word", async () => {
+    let S = sutartis("PREKES"), b = nutrBlokas(S), dok = G.susitarimas(S), t = tekstas(dok), B = dok.blokai;
+    lygu(B[0].tekstas, "UAB „Pavyzdinė ranga“, juridinio asmens kodas 300000001, Pavyzdžio g. 1, Vilnius", "gavėjas");
+    lygu([B[1].tekstas, B[3].tekstas], ["2026 m. spalio 23 d. Nr. R-77", "PRANEŠIMAS DĖL VIENAŠALIO 2024 M. LAPKRIČIO 20 D. ELEKTROS PERDAVIMO LINIJŲ EKSPLOATAVIMO DARBŲ PIRKIMO SUTARTIES NR. 24VP-SUT-001 NUTRAUKIMO"], "data ir antraštė");
+    const reik = ["LITGRID AB (toliau - „Pirkėjas“) ir UAB „Pavyzdinė ranga“ (toliau - „Tiekėjas“) 2024 m. lapkričio 20 d. sudarė Elektros perdavimo linijų eksploatavimo darbų pirkimo sutartį Nr. 24VP-SUT-001 (toliau - Sutartis).",
+      "Tiekėjas pažeidė Sutartį: iki 2026-10-01 turėjo būti pristatyti 3 transformatoriai, iki šiol nepristatytas nė vienas (Sutarties specialiųjų sąlygų 4.1 punktas).",
+      "Pirkėjas 2026 m. spalio 5 d. pretenzija Nr. S-12 pareikalavo ištaisyti pažeidimą iki 2026 m. spalio 20 d., tačiau per nustatytą terminą pažeidimas neištaisytas.",
+      "Pagal Sutarties specialiųjų sąlygų 12.2.1.2 punktą toks pažeidimas laikomas esminiu Sutarties pažeidimu.",
+      "Atsižvelgdamas į tai, vadovaudamasis Lietuvos Respublikos civilinio kodekso 6.217 straipsnio 1 dalimi ir Sutarties bendrųjų sąlygų 22.2.1 punktu, Pirkėjas vienašališkai nutraukia Sutartį.",
+      "Sutartis laikoma nutraukta kitą dieną po to, kai pasibaigia 5 dienų įspėjimo terminas, skaičiuojamas nuo šio pranešimo gavimo dienos, jeigu iki tol Tiekėjas neištaisys pažeidimo (Sutarties bendrųjų sąlygų 22.2.8 punktas).",
+      "Pirkėjas reikalauja sumokėti 25 000,00 Eur baudą, nustatytą Sutarties bendrųjų sąlygų 22.2.5 punkte, ir atlyginti dėl Sutarties nutraukimo patirtus nuostolius, kurių nepadengia bauda.",
+      "Pirkėjas pareikalaus išmokėti Sutarties įvykdymo užtikrinimo sumą.", "Tiekėjas privalo įvykdyti Sutarties bendrųjų sąlygų 22.4.2 punkte nustatytas pareigas.",
+      "Sutarties nutraukimas nepanaikina teisės reikalauti atlyginti nuostolius ir sumokėti netesybas, o Sutarties sąlygos dėl ginčų nagrinėjimo tvarkos lieka galioti."];
+    reik.forEach(x => tiesa(t.indexOf(x) >= 0, "trūksta: " + x + "\n" + t));
+    tiesa(/Informuojame, kad vadovaujantis Lietuvos Respublikos pirkimų, atliekamų .* įstatymo 99 straipsnio 1 dalimi, Centrinėje viešųjų pirkimų informacinėje sistemoje bus paskelbta informacija apie Tiekėją/.test(t), "CVP IS informavimas");
+    lygu(B[B.length - 1], { t: "parasai", kaire: "Pirkėjo vardu:", desine: "" }, "vienas parašas");
+    lygu(dok.pavadinimas, "Pranešimas dėl vienašalio sutarties Nr. 24VP-SUT-001 nutraukimo");
+    tiesa(!/—|–/.test(t) && !/SUSITARIMAS NR/.test(t), "be ilgųjų brūkšnių, ne susitarimas");
+    b.nutraukimoData = "2026-11-02"; b.bauda = "ne"; b.uztikrinimas = "ne"; b.esmPunktas = ""; Object.assign(b.kr, { negauna: "taip", ateityje: "taip" });
+    t = tekstas(G.susitarimas(S));
+    tiesa(t.indexOf("Sutartis laikoma nutraukta nuo 2026 m. lapkričio 2 d., jeigu iki tol Tiekėjas neištaisys pažeidimo") >= 0 && t.indexOf("Šis pažeidimas yra esminis Sutarties pažeidimas: Pirkėjas iš esmės negauna to, ko tikėjosi pagal Sutartį, neįvykdymas duoda pagrindo manyti, kad Sutartis nebus įvykdyta ir ateityje.") >= 0 && !/baudą|užtikrinimo sumą/.test(t), "data ir kriterijai");
+    S = sutartis("SR"); b = nutrBlokas(S, b => { b.etapas = "pretenzija"; b.pagrindas = "ck_papildomas_terminas"; G.nutrTaikyk(b, S); b.terminasIki = "2026-11-06"; });
+    dok = G.susitarimas(S); t = tekstas(dok);
+    lygu(dok.blokai[3].tekstas, "PRETENZIJA DĖL 2024 M. LAPKRIČIO 20 D. ELEKTROS PERDAVIMO LINIJŲ EKSPLOATAVIMO DARBŲ PIRKIMO SUTARTIES NR. 24VP-SUT-001 PAŽEIDIMO", "pretenzijos antraštė");
+    tiesa(t.indexOf("Vadovaudamasis Lietuvos Respublikos civilinio kodekso 6.209 straipsnio 3 dalimi, Užsakovas reikalauja ne vėliau kaip iki 2026 m. lapkričio 6 d. ištaisyti nurodytą pažeidimą ir apie tai raštu informuoti Užsakovą.") >= 0, "papildomas terminas: " + t);
+    tiesa(t.indexOf("Informuojame, kad jei per nurodytą terminą pažeidimas nebus ištaisytas, Užsakovas vienašališkai nutrauks Sutartį vadovaudamasis Sutarties bendrųjų sąlygų 9.3.2 punkto r) papunkčiu") >= 0, "įspėjimas apie nutraukimą");
+    tiesa(!/pretenziją privalo atsakyti/.test(t) && !/vienašališkai nutraukia Sutartį\./.test(t), "rangos formoje - be atsakymo termino; nenutraukiama");
+    S = sutartis("PREKES"); b = nutrBlokas(S, b => { b.etapas = "pretenzija"; b.terminasIki = "2026-11-06"; });
+    t = tekstas(G.susitarimas(S));
+    tiesa(t.indexOf("Vadovaudamasis Sutarties bendrųjų sąlygų 22.1.1 punktu, Pirkėjas reikalauja") >= 0 && /per 5 darbo dienas/.test(t) && !/6\.209/.test(t), "prekių forma: pretenzija pagal Sutartį, be CK 6.209");
+    S = sutartis("EKS"); b = nutrBlokas(S, b => { b.pagrindas = "nutraukimas_istatymas"; b.istPunktas = "nacsaug"; G.nutrTaikyk(b, S); b.pazeidimas = "2026-10-20 Vyriausybė priėmė sprendimą, kad Sutartis neatitinka nacionalinio saugumo interesų"; });
+    t = tekstas(G.susitarimas(S));
+    tiesa(t.indexOf("Paaiškėjo, kad yra įstatyme nurodytos nacionalinio saugumo aplinkybės: 2026-10-20 Vyriausybė priėmė sprendimą") >= 0 && /įstatymo 98 straipsnio 1 dalies 4 punktu ir Sutarties bendrųjų sąlygų 9\.3\.9 punktu, Užsakovas vienašališkai nutraukia Sutartį/.test(t) && /pasibaigus 7 dienų įspėjimo terminui/.test(t), "įstatymo pagrindas: " + t);
+    tiesa(!/Centrinėje viešųjų pirkimų/.test(t) && !/pažeidė Sutartį/.test(t), "be CVP IS ir pažeidimo");
+    S = sutartis("VPT_PREKES", x => { x.sutartis.vykdytojas = "epso-g"; x.sutartis.pirkejoPav = "UAB „EPSO-G“"; }); b = nutrBlokas(S, b => { b.pagrindas = "nutraukimas_istatymas"; b.istPunktas = "pasalinimas"; G.nutrTaikyk(b, S); b.ispejimas = 30; });
+    G.nustatykRezima(S); t = tekstas(G.susitarimas(S));
+    tiesa(/Lietuvos Respublikos viešųjų pirkimų įstatymo 90 straipsnio 1 dalies 2 punktu ir Sutarties bendrųjų sąlygų 22\.2\.6 punktu, Pirkėjas vienašališkai nutraukia Sutartį/.test(t), "VPĮ: " + t);
+    S = sutartis("PREKES"); b = nutrBlokas(S);
+    const pg = G.pagrindimoDok(S, {}), pt = tekstas(pg);
+    tiesa(/^SUTARTIES NUTRAUKIMO PAGRINDIMAS\nVidaus dokumentas pranešimui apie vienašalį Sutarties nutraukimą derinti\. Neskelbiamas\./.test(pt) && /3\. Nutraukimo pagrindas ir patikros/.test(pt) && /4\. Po išsiuntimo/.test(pt) && /e3K-3-7-378\/2026/.test(pt) && !/Sutarčių keitimo gairės/.test(pt), "pagrindimas: " + pt.slice(0, 300));
+    const blob = await DK.docx(G.susitarimas(S));
+    const zip = await JSZip.loadAsync(blob), xml = await zip.file("word/document.xml").async("string");
+    tiesa(/NUTRAUKIMO/.test(xml), "Word: antraštė");
+    tiesa(/Pirkėjo vardu:/.test(xml), "Word: parašas");
+    tiesa(!/—|–/.test(xml), "Word: brūkšniai " + (xml.match(/.{40}[—–].{40}/) || [""])[0]);
+  });
+  await testas("Eiga: pretenzija išsiųsta - terminas įsimenamas; pranešimas išsiųstas - Sutartis nutraukta; priminimai, „Atlikta“, kopija ir apžvalga", () => {
+    let S = sutartis("PREKES"), b = nutrBlokas(S, b => { b.etapas = "pretenzija"; b.pretenzija = ""; b.pretenzijosData = ""; b.pretenzijosNr = ""; b.terminasIki = "2026-11-06"; b.pasalinta = ""; });
+    S.rengiamas.data = "2026-10-23"; S.rengiamas.regNr = "P-5";
+    const tp = G.terminai(S, "2026-10-23");
+    lygu(tp.map(x => [x.kas, x.iki || ""]), [["pretenzija", ""], ["atsakymas", "2026-10-30"], ["pretenzija", "2026-11-06"]], "pretenzijos terminai (5 darbo dienos)");
+    tiesa(G.uzbaik(S, { data: "2026-10-23" }), "pretenzija įrašyta");
+    lygu([S.nutraukimas.busena, S.nutraukimas.terminasIki, b.etapas, b.pretenzija, b.pretenzijosData, b.pretenzijosNr, S.rengiamas.data, S.rengiamas.blokai.length],
+      ["pretenzija", "2026-11-06", "pranesimas", "taip", "2026-10-23", "P-5", "", 1], "pretenzija -> pranešimas");
+    let A = G.apzvalga(S, "2026-11-01");
+    lygu([A.pretenzija, A.priminimai.map(x => [x.ai, x.iki])], ["2026-11-06", [[-2, "2026-10-30"], [-2, "2026-11-06"]]], "apžvalga");
+    tiesa(G.pazymekAtlikta(S, -2, 0, "2026-10-29") && S.nutraukimas.priminimai[0].atlikta === "2026-10-29", "„Atlikta“ nutraukimo priminimui");
+    b.pasalinta = "ne"; b.pasiule = "ne"; b.suzinota = "2026-10-02"; S.rengiamas.data = "2026-11-09";
+    tiesa(!G.patikros(S).some(p => p.lygis === "klaida"), "pranešimui klaidų nėra: " + JSON.stringify(G.patikros(S).filter(p => p.lygis === "klaida")));
+    const tn = G.terminai(S, "2026-11-09");
+    lygu(tn.map(x => [x.kas, x.iki || ""]), [["pranesimas", ""], ["nutraukimas", "2026-11-15"], ["uztikrinimas", ""], ["bauda", ""], ["informavimas", "2026-11-12"], ["cvpis", "2026-11-19"]], "pranešimo terminai");
+    tiesa(/ne anksčiau, nei Tiekėjas informuotas, ir ne vėliau kaip per 10 dienų nuo sprendimo \(PĮ 99 str\. 2 d\.\)/.test(tn[5].tekstas), "CVP IS skelbimas");
+    tiesa(G.uzbaik(S, { data: "2026-11-09" }), "pranešimas įrašytas");
+    lygu([S.nutraukimas.busena, S.nutraukimas.data, S.nutraukimas.pranesta, S.nutraukimas.esminis, S.nutraukimas.pagrindas, S.sutartis.galiojaIki, S.rengiamas.blokai.length, S.ankstesni.length],
+      ["nutraukta", "2026-11-15", "2026-11-09", true, "CK 6.217 str. 1 d.", "2026-11-15", 0, 0], "Sutartis nutraukta");
+    const K = G.sutartiesForma(JSON.parse(JSON.stringify(S)));
+    lygu(K.nutraukimas, S.nutraukimas, "kopija išsaugo nutraukimą");
+    A = G.apzvalga(S, "2026-11-10");
+    lygu([A.nutraukta, A.baigiasi, A.priminimai.map(x => x.kas)], ["2026-11-15", false, ["informavimas", "nutraukimas", "cvpis"]], "apžvalga po nutraukimo");
+    tiesa(!G.artimiausi([S], "2026-11-10").some(x => x.kas === "galiojimas"), "nutrauktai - be „Sutartis baigiasi“");
+    S.rengiamas.blokai.push(G.naujasBlokas("ter", S));
+    tiesa(G.patikros(S).some(p => /Sutartis pažymėta nutraukta nuo 2026 m\. lapkričio 15 d\. - keisti galima tik galiojančią Sutartį/.test(p.tekstas)), "nutrauktos Sutarties keisti negalima");
+  });
+  await testas("Sąsaja: pridėjimas atskirai, formos pasiūlymai, laukai pagal etapą, dokumentai ir mygtukai, eiga, sąrašo žymos, telefonas", async () => {
+    await modulis();
+    await uzpildykSutarti(); spausk("#psToliau");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="ter"]');
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="nutr"]');
+    lygu(ui().S.rengiamas.blokai.map(x => x.tipas), ["ter"], "su kitu pakeitimu - nepridedama");
+    spausk('[data-veiksmas="psSalinkBloka"]');
+    const mygt = q('[data-veiksmas="psPridekBloka"][data-tipas="nutr"]');
+    tiesa(/CK 6\.217 str\., PĮ 98 str\./.test(mygt.textContent), "mygtuko paantraštė: " + mygt.textContent);
+    spausk(mygt);
+    tiesa(/Rengiamas vienašalis Sutarties nutraukimas/.test(q("#psZ2a").textContent) && !q('[data-kelias="r.nr"]'), "be susitarimo numerio");
+    spausk('[data-veiksmas="psPridekBloka"][data-tipas="pap"]');
+    lygu(ui().S.rengiamas.blokai.length, 1, "prie nutraukimo kitų nepridedama");
+    rasyk("b.0.pagrindas", "ck_esminis_pazeidimas");
+    lygu([q('[data-kelias="b.0.punktas"]').value, q('[data-kelias="b.0.ispejimas"]').value], ["9.3.1", "30"], "eksploatavimo formos pasiūlymas");
+    tiesa(/9\.3\.1\.1-9\.3\.1\.8 papunkčiai/.test(q('[data-blokas="0"]').textContent) && /pasiūlyti pagal šią formą/.test(q('[data-blokas="0"]').textContent), "formos užuomina");
+    rasyk("b.0.punktas", "9.3.1.2");
+    rasyk("b.0.pagrindas", "ck_sutartyje_numatyti");
+    lygu(q('[data-kelias="b.0.punktas"]').value, "9.3.1.2", "žmogaus punktas nekeičiamas");
+    rasyk("b.0.pagrindas", "ck_esminis_pazeidimas");
+    tiesa(!q('[data-kelias="b.0.terminasIki"]') && !q('[data-kelias="b.0.bauda"]'), "be etapo - be pretenzijos ir pasekmių laukų");
+    tiesa(q('[data-kelias="b.0.kr.negauna"]') && /1\. Ar dėl pažeidimo Užsakovas iš esmės negauna/.test(q('[data-blokas="0"] .ps-esm').textContent), "esminio pažeidimo klausimai");
+    rasyk("b.0.etapas", "pretenzija");
+    tiesa(q('[data-kelias="b.0.terminasIki"]') && !q('[data-kelias="b.0.bauda"]') && !q('[data-kelias="b.0.nutraukimoData"]'), "pretenzijos laukai");
+    rasyk("b.0.pazeidimas", "darbai nepradėti"); rasyk("b.0.esmPunktas", "bendrųjų sąlygų 9.3.1.1"); rasyk("b.0.terminasIki", "2026-12-20");
+    spausk("#psToliau");
+    tiesa(/Pretenzijos projektas/.test(q("#psZ3c").textContent) && /Atsisiųsti pretenziją \(Word\)/.test(q('[data-veiksmas="psWord"][data-dok="susitarimas"]').textContent) && /Pretenzijos data/.test(q('[for="ps-r-data"]').textContent), "3 žingsnis - pretenzija");
+    tiesa(/PRETENZIJA DĖL/.test(q("#psPerziura").textContent), "peržiūra");
+    rasyk("r.data", "2026-12-01");
+    const w = await W.GP_PAKEITIMAI_UI.word("susitarimas");
+    tiesa(w && /^24VP-SUT-001_Pretenzija_\d{4}-\d{2}-\d{2}\.docx$/.test(w.vardas), "failo vardas: " + (w && w.vardas) + " " + q("#psWordBusena").textContent);
+    spausk('[data-veiksmas="psUzbaik"]');
+    tiesa(/Pretenzijos terminas bus įsimintas/.test(q(".ps-tvirt").textContent), "patvirtinimo tekstas");
+    spausk('[data-veiksmas="psUzbaikTikrai"]');
+    lygu([ui().zingsnis, ui().S.nutraukimas.busena, ui().S.rengiamas.blokai[0].etapas], [2, "pretenzija", "pranesimas"], "po pretenzijos - pranešimas");
+    tiesa(/Pateikta pretenzija, terminas iki 2026-12-20/.test(q("#psKortele").textContent) && q('[data-kelias="b.0.pretenzijosData"]').value === "2026-12-01", "kortelė ir pretenzijos duomenys");
+    rasyk("b.0.pasalinta", "ne");
+    spausk("#psToliau");
+    tiesa(/Pranešimo projektas/.test(q("#psZ3c").textContent) && /Išsiuntimo data/.test(q('[for="ps-x-pasirasyta"]').textContent), "pranešimo 3 žingsnis");
+    await modulis(375);
+    await uzpildykSutarti(); spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="nutr"]'); rasyk("b.0.pagrindas", "ck_esminis_pazeidimas"); rasyk("b.0.etapas", "pranesimas"); rasyk("b.0.pretenzija", "taip"); rasyk("b.0.bauda", "taip");
+    tiesa(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, "375 px: " + D.documentElement.scrollWidth);
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -3690,6 +3924,7 @@ async function testaiEurostat1130(){
     await testaiSavininkas1201();
     await testaiJar1201();
     await testaiPradineVerte1201();
+    await testaiNutraukimas1201();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);
