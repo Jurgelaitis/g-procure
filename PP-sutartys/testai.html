@@ -159,7 +159,7 @@ async function testaiSkaiciavimas(){
     const r2 = G.skaiciuokInd(b2, S2), p2 = G.blokoPatikros(b2, S2, 0).filter(x => /apskaičiuotą pokytį/.test(x.tekstas))[0];
     tiesa(r2.slenkstis.pasiektas === true && r2.slenkstis.ribinis && r2.tinka && r2.eilutes[0].K === 5 && r2.nauja === 105000, "5,04 % - sąlyga įvykdyta, kaina +5,0 %: " + JSON.stringify([r2.eilutes[0].K, r2.nauja]));
     tiesa(p2 && p2.lygis === "tikrinti" && /sąlyga įvykdyta/.test(p2.tekstas) && /suapvalintas pokytis k \(5,0 %\)/.test(p2.tekstas), "paaiškinimas: " + (p2 && p2.tekstas));
-    tiesa(!G.rezultatas(S2).nevykdyta && /perskaičiuota Sutarties kaina yra 105 000,00 Eur be PVM/.test(DK.tekstas(G.susitarimas(S2))), "susitarime - perskaičiuota kaina");
+    tiesa(!G.rezultatas(S2).nevykdyta && /perskaičiuota Pradinė Sutarties vertė - 105 000,00 Eur be PVM/.test(DK.tekstas(G.susitarimas(S2))) && /Pradinės Sutarties vertė Eur be PVM: 105 000,00 Eur/.test(DK.tekstas(G.susitarimas(S2))), "susitarime - perskaičiuota Pradinė Sutarties vertė ir SS 5.2 sumos");
   });
   await testas("Indekso sumažėjimas: su riba lyginamas pokyčio dydis - sumažėjus 8 % kaina mažinama, sumažėjus 3 % - neperskaičiuojama", async () => {
     const S = sutartis("EKS"), b = indBlokas(S);
@@ -2184,6 +2184,96 @@ async function testaiJar1201(){
   });
 }
 
+/* Prekių ir paslaugų formų SS 5.3.1.2.5 (VPT tipinėse - 5.3.3.5): susitarime privaloma nurodyti indekso reikšmes ir nustatymo datas, k,
+   perskaičiuotą kainą / įkainius ir perskaičiuotą Pradinę Sutarties vertę (2026-12-01, naudotojo „įgyvendinkite 1-4 punktus“) */
+async function testaiPradineVerte1201(){
+  grupe("Pradinė Sutarties vertė ir SS 5.3.1.2.5 duomenys (2026-12-01)");
+  await testas("Susitarimas: pradinės vertės išskaidymas ir SS 5.2 sumos prekių ir paslaugų formose, VPT forma, be apmokėtos dalies, nevykdyta sąlyga, kitos formos - kaip iki tol", async () => {
+    let t = tekstas(G.susitarimas(vkiSutartis("PREKES")));
+    tiesa(/Perskaičiuoti Pradinę Sutarties vertę ir nustatyti ją tokią:/.test(t), "punktas: " + t);
+    tiesa(/už priimtą ir apmokėtą \(išpirktą\) Sutarties dalį taikoma iki šio perskaičiavimo galiojusi kaina - 3 000 000,00 Eur be PVM;/.test(t), "apmokėta dalis");
+    tiesa(/likusiai neišpirktai Sutarties daliai taikoma perskaičiuota kaina - 2 168 000,00 Eur be PVM;/.test(t), "neišpirkta dalis perskaičiuota");
+    tiesa(/perskaičiuota Pradinė Sutarties vertė - 5 168 000,00 Eur be PVM\./.test(t), "bendra vertė");
+    tiesa(/Pakeisti Sutarties specialiųjų sąlygų 5\.1 punkte nurodytas sumas ir nustatyti jas tokias:/.test(t) && /Pradinės Sutarties vertė Eur be PVM: 5 168 000,00 Eur;/.test(t) && /PVM: 1 085 280,00 Eur;/.test(t) && /Sutarties kaina Eur su PVM: 6 253 280,00 Eur\./.test(t), "5.2 sumos (įrašytas punktas)");
+    tiesa(!/perskaičiuota Sutarties kaina yra/.test(t), "senas kainos punktas nekartojamas");
+    /* punktas neįrašytas - specialiųjų sąlygų 5.2 */
+    t = tekstas(G.susitarimas(vkiSutartis("PASLAUGOS", b => { b.kainosPunktas = ""; b.kainosDok = ""; })));
+    tiesa(/Pakeisti Sutarties specialiųjų sąlygų 5\.2 punkte nurodytas sumas/.test(t), "numatytas 5.2 punktas");
+    /* VPT forma - „Sutarties kaina su PVM“ (jos 5.2 punktas kitoks) */
+    t = tekstas(G.susitarimas(vkiSutartis("VPT_PREKES")));
+    tiesa(/Sutarties kaina su PVM: 6 253 280,00 Eur\./.test(t) && /perskaičiuota Pradinė Sutarties vertė - 5 168 000,00 Eur be PVM/.test(t), "VPT forma");
+    /* visa kaina perskaičiuojama - apmokėtos dalies eilutės nėra */
+    t = tekstas(G.susitarimas(vkiSutartis("PREKES", b => { b.eilutes[0].suma = 5000000; })));
+    tiesa(!/priimtą ir apmokėtą/.test(t) && /likusiai neišpirktai Sutarties daliai taikoma perskaičiuota kaina - 5 420 000,00 Eur be PVM/.test(t), "be apmokėtos dalies: " + t);
+    /* sąlyga neįvykdyta - sumos neįrašomos */
+    t = tekstas(G.susitarimas(vkiSutartis("PREKES", b => { b.eilutes[0].pb = 105.525; })));
+    tiesa(/perskaičiuota Pradinė Sutarties vertė - __________ Eur be PVM/.test(t) && /Pradinės Sutarties vertė Eur be PVM: __________ Eur/.test(t) && /(^|\n)\W*PVM: __________ Eur;/.test(t) && !/(^|\n)\W*PVM: \d/.test(t), "nevykdyta - be sumų: " + t);
+    /* kitos formos (eksploatavimas) - kaip iki tol */
+    const S = sutartis("EKS"), b = indBlokas(S); reiksmes(b, 0, 100, 110, 1000000); reiksmes(b, 1, 100, 110); reiksmes(b, 2, 100, 110);
+    t = tekstas(G.susitarimas(S));
+    tiesa(/perskaičiuota Sutarties kaina yra/.test(t) && !/Pradinę Sutarties vertę/.test(t), "EKS - be pradinės vertės išskaidymo");
+    /* papildomi darbai kartu - vienas bendras kainos punktas, kaip iki tol */
+    const S2 = vkiSutartis("PREKES"); const p = G.naujasBlokas("pap", S2); p.pagrindas = "keitimas_mazos_vertes"; p.verte = 1000; S2.rengiamas.blokai.push(p);
+    t = tekstas(G.susitarimas(S2));
+    tiesa(!/Perskaičiuoti Pradinę Sutarties vertę/.test(t) && /Sutarties kaina po perskaičiavimo ir/.test(t), "su papildomais - bendras punktas");
+  });
+  await testas("Patikra: perskaičiuoti įkainiai prekių ir paslaugų formose - be priedo „Patikrinkite“, fiksuota kaina - informacija, kitos formos - nieko; laukas išsaugomas", async () => {
+    const tik = (f, k) => { const S = vkiSutartis(f, k); return G.blokoPatikros(S.rengiamas.blokai[0], S, 0).filter(x => /perskaičiuotus įkainius|įkainių nėra/.test(x.tekstas)); };
+    let r = tik("PREKES");
+    tiesa(r.length === 1 && r[0].lygis === "tikrinti" && /specialiųjų sąlygų 5\.3\.1\.2\.5 papunktis/.test(r[0].tekstas) && r[0].laukas === "b0.ikainiuPriedas", "be priedo: " + JSON.stringify(r));
+    r = tik("VPT_PASLAUGOS");
+    tiesa(r.length === 1 && /5\.3\.3\.5 papunktis/.test(r[0].tekstas), "VPT - 5.3.3.5");
+    lygu(tik("PREKES", b => { b.ikainiuPriedas = true; }).length, 0, "pridedami įkainiai");
+    r = tik("PASLAUGOS", b => { b.kainaFiksuota = true; });
+    tiesa(r.length === 1 && r[0].lygis === "info", "fiksuota kaina - informacija");
+    const S = sutartis("EKS"), b = indBlokas(S); reiksmes(b, 0, 100, 110, 1000000); reiksmes(b, 1, 100, 110); reiksmes(b, 2, 100, 110);
+    lygu(G.blokoPatikros(b, S, 0).filter(x => /perskaičiuotus įkainius|įkainių nėra/.test(x.tekstas)).length, 0, "EKS - nėra");
+    const S2 = vkiSutartis("PREKES", b2 => { b2.kainaFiksuota = true; });
+    lygu(G.sutartiesForma(JSON.parse(JSON.stringify(S2))).rengiamas.blokai[0].kainaFiksuota, true, "išsaugoma");
+    S2.rengiamas.blokai[0].kainaFiksuota = "taip";
+    lygu(G.sutartiesForma(JSON.parse(JSON.stringify(S2))).rengiamas.blokai[0].kainaFiksuota, false, "tik true");
+  });
+  await testas("Parengto susitarimo patikra: penki SS 5.3.1.2.5 elementai - sugeneruotas susitarimas gerai, be pradinės vertės, be mėnesių ir be k - „Patikrinkite“; forma iš nuorodos; kitoms formoms nėra", async () => {
+    const t0 = tekstas(G.susitarimas(vkiSutartis("PREKES")));
+    const pv = r => r.patikros.filter(p => p.id === "pv_elementai")[0];
+    let r = ptRadiniai(vkiDocs(t0), "PREKES");
+    tiesa(pv(r) && pv(r).busena === "gerai" && /5\.3\.1\.2\.5/.test(pv(r).pav), "sugeneruotas - gerai: " + JSON.stringify(pv(r)) + " / " + r.radiniai.map(x => x.tekstas).join(" / "));
+    lygu(r.radiniai.filter(x => /5\.3\.1\.2\.5 papunktis reikalauja/.test(x.tekstas)).length, 0, "be radinio");
+    /* senas formatas - be pradinės vertės */
+    const be = t0.split("\n").filter(x => !/Pradin|pradin|priimtą ir apmokėtą|neišpirktai Sutarties daliai/.test(x)).join("\n") + "\nNustatyti, kad perskaičiuota Sutarties kaina yra 5 168 000,00 Eur be PVM, PVM - 1 085 280,00 Eur, iš viso - 6 253 280,00 Eur su PVM.";
+    r = ptRadiniai(vkiDocs(be), "PREKES");
+    tiesa(pv(r).busena === "radinys" && ptYra(r, "tikrinti", /specialiųjų sąlygų 5\.3\.1\.2\.5 papunktis reikalauja .*Susitarime nerasta: perskaičiuota Pradinė Sutarties vertė\./), "be pradinės vertės: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    /* be indekso mėnesių */
+    const beMen = t0.replace(/\s*\([^()]*(?:m\.|mėn\.)[^()]*\)/g, "");
+    r = ptRadiniai(vkiDocs(beMen), "PREKES");
+    tiesa(ptYra(r, "tikrinti", /Susitarime nerasta: laikotarpio pradžios indekso nustatymo data \(mėnuo\); laikotarpio pabaigos indekso nustatymo data \(mėnuo\)/), "be mėnesių: " + r.radiniai.map(x => x.tekstas).join(" / "));
+    /* VPT forma - 5.3.3.5 */
+    r = ptRadiniai(vkiDocs(t0), "VPT_PREKES");
+    tiesa(pv(r) && /5\.3\.3\.5/.test(pv(r).pav), "VPT - 5.3.3.5");
+    /* forma nepasirinkta: pagal nuorodą į specialiųjų sąlygų 5.3.1.2 punktą; be nuorodos - netikrinama */
+    r = ptRadiniai(vkiDocs(t0), "");
+    tiesa(pv(r) && pv(r).busena === "gerai", "pagal nuorodą (5.3.1.2): " + JSON.stringify(r.patikros.map(p => p.id)));
+    r = ptRadiniai(vkiDocs(t0.split("5.3.1.2").join("5.9.9.9")), "");
+    tiesa(!pv(r), "be nuorodos ir formos - netikrinama");
+    /* rangos forma - netikrinama */
+    r = ptRadiniai(vkiDocs(t0), "SR");
+    tiesa(!pv(r), "SR - netikrinama");
+  });
+  await testas("Sąsaja: žymė „Sutartyje įkainių nėra (fiksuota kaina)“ tik prekių ir paslaugų formoms; punkto užuomina - 5.2", async () => {
+    await modulis();
+    await uzpildykSutarti(); rasyk("s.forma", "PASLAUGOS");
+    spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="ind"]');
+    tiesa(q('[data-kelias="b.0.kainaFiksuota"]') && /5\.3\.1\.2\.5 papunktis/.test(q('#' + q('[data-kelias="b.0.kainaFiksuota"]').getAttribute("aria-describedby")).textContent), "žymė su paaiškinimu");
+    tiesa(/specialiųjų sąlygų 5\.2 punktas/.test(q('#' + q('[data-kelias="b.0.kainosPunktas"]').getAttribute("aria-describedby")).textContent) && q('[data-kelias="b.0.kainosPunktas"]').placeholder === "pvz., 5.2", "punkto užuomina");
+    rasyk("b.0.kainaFiksuota", true);
+    tiesa(ui().S.rengiamas.blokai[0].kainaFiksuota === true, "įrašyta");
+    await modulis();
+    await uzpildykSutarti();
+    spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="ind"]');
+    tiesa(!q('[data-kelias="b.0.kainaFiksuota"]'), "EKS - žymės nėra");
+  });
+}
+
 /* Vartotojų kainų indeksas parengtame prekių ir paslaugų susitarime (2026-11-29) */
 function vkiSutartis(forma, keisk){
   const S = sutartis(forma || "PREKES", x => { x.sutartis.pavadinimasKilm = "Transformatorių pirkimo sutarties"; });
@@ -2437,7 +2527,7 @@ async function testaiVki1129(){
   });
   await testas("Klaidos: neapvalintas pokytis kainoje, k tikslumas ir reikšmė, pokytis, riba (griežta ir ribinis atvejis), be k", async () => {
     const S = vkiSutartis(), t0 = tekstas(G.susitarimas(S));
-    let r = ptRadiniai(vkiDocs(t0.replace("5 168 000,00 Eur be PVM, PVM - 1 085 280,00 Eur, iš viso - 6 253 280,00", "5 167 164,18 Eur be PVM, PVM - 1 085 104,48 Eur, iš viso - 6 252 268,66")), "PREKES", { kainaIki: 5000000 });
+    let r = ptRadiniai(vkiDocs(t0.split("5 168 000,00").join("5 167 164,18").split("1 085 280,00").join("1 085 104,48").split("6 253 280,00").join("6 252 268,66")), "PREKES", { kainaIki: 5000000 });
     tiesa(ptYra(r, "klaida", /Perskaičiuota kaina \(5 167 164,18 Eur be PVM\) nesutampa su apskaičiuota: 5 000 000,00 \+ 2 000 000,00 × 8,4 \/ 100 = 5 168 000,00 Eur\. Kaina perskaičiuota pagal neapvalintą pokytį \(8,3582 %\), o taikomas suapvalintas k = 8,4 %\. Kaina iki pakeitimo - pagal šioje naršyklėje įrašytą Sutartį\./), "neapvalintas pokytis: " + r.radiniai.map(x => x.tekstas).join(" / "));
     r = ptRadiniai(vkiDocs(t0.replace("k = 8,4 %", "k = 8,36 %")), "PREKES", { kainaIki: 5000000 });
     tiesa(ptYra(r, "klaida", /Kainų pokytis k nurodytas 2 skaitmenimis po kablelio \(8,36 %\), o pagal Sutarties formą jis apvalinamas iki 1 skaitmens po kablelio \(8,4 %\)/), "k tikslumas");
@@ -2482,7 +2572,7 @@ async function testaiVki1129(){
     lygu([U.busena().forma, U.busena().formaKilme], ["PREKES", "irasyta"], "forma - pagal įrašytą sutartį");
     tiesa(U.busena().r.radiniai.some(x => x.lygis === "klaida" && /neviršija Sutartyje nustatytos ribos \(daugiau kaip 5 %\)/.test(x.tekstas)), "riba pagal formą: " + U.busena().r.radiniai.map(x => x.tekstas).join(" / "));
     spausk('[data-veiksmas="psTkAtgal"]'); spausk('[data-veiksmas="psTkAtverk"]');
-    const t0 = tekstas(G.susitarimas(vkiSutartis())).replace("5 168 000,00 Eur be PVM, PVM - 1 085 280,00 Eur, iš viso - 6 253 280,00", "5 167 164,18 Eur be PVM, PVM - 1 085 104,48 Eur, iš viso - 6 252 268,66");
+    const t0 = tekstas(G.susitarimas(vkiSutartis())).split("5 168 000,00").join("5 167 164,18").split("1 085 280,00").join("1 085 104,48").split("6 253 280,00").join("6 252 268,66");
     U.pridek([new W.File([t0], "Susitarimas.txt", { type: "text/plain" })]);
     await kol(() => U.busena().r, 15000);
     tiesa(U.busena().r.radiniai.some(x => x.lygis === "klaida" && /pagal neapvalintą pokytį \(8,3582 %\).*Kaina iki pakeitimo - pagal šioje naršyklėje įrašytą Sutartį/.test(x.tekstas)), "kaina iki - iš įrašytos sutarties: " + U.busena().r.radiniai.map(x => x.tekstas).join(" / "));
@@ -3599,6 +3689,7 @@ async function testaiEurostat1130(){
     await testaiEurostatGen1130();
     await testaiSavininkas1201();
     await testaiJar1201();
+    await testaiPradineVerte1201();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

@@ -243,6 +243,15 @@
       eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Paslaugoms, kurios nėra priimtos ir apmokėtos." },
     KITA: { formule: "koef", slenkstis: null, grieztas: false, minMen: null, pirmamTaikoma: true, kTikslumas: null, pradzia: "", dok: "", punktas: "", eilutes: [["", "", true, true]], taikymas: "" }
   };
+  /* Prekių ir paslaugų formų SS 5.3.1.2.5 (VPT tipinėse sąlygose - 5.3.3.5): „Šalys privalo susitarime nurodyti vartojimo prekių ir paslaugų indekso
+     reikšmę laikotarpio pradžioje ir jo nustatymo datą, indekso reikšmę laikotarpio pabaigoje ir jo nustatymo datą, kainų pokytį (k), perskaičiuotą
+     Sutarties kainą / įkainius, perskaičiuotą Pradinės Sutarties vertę.“ (2026-12-01, naudotojo pritarimas): pradinė vertė - kaip LITGRID AB susitarime
+     26VP-SUTP-98 (priimta ir apmokėta dalis, neišpirkta perskaičiuota dalis, bendra vertė) ir SS 5.2 punkto sumos (LITGRID formoje - „Pradinės Sutarties
+     vertė Eur be PVM / PVM / Sutarties kaina Eur su PVM“; VPT formoje 5.2 punktas kitoks, todėl keičiama tik vertė); „nustatymo data“ - indekso mėnuo,
+     kaip formos formulėje (Indpradžia - mėnesio indeksas). */
+  var PV_FORMOS = { PREKES: { punktas: "5.3.1.2.5", kaina: "5.2", vpt: false }, PASLAUGOS: { punktas: "5.3.1.2.5", kaina: "5.2", vpt: false },
+    VPT_PREKES: { punktas: "5.3.3.5", kaina: "5.2", vpt: true }, VPT_PASLAUGOS: { punktas: "5.3.3.5", kaina: "5.2", vpt: true } };
+  function pvForma(s) { return s && turi(PV_FORMOS, s.forma) ? PV_FORMOS[s.forma] : null; }
   var SUB = { EKS: ["bendrųjų sąlygų", "5.2"], SR: ["bendrųjų sąlygų", "4.2"], PSR: ["bendrųjų sąlygų", "5.2"], DARBAI: ["bendrųjų sąlygų", ""], PPS: ["bendrųjų sąlygų", "4.2"],
     PREKES: ["bendrųjų sąlygų", "3.2"], PASLAUGOS: ["bendrųjų sąlygų", "3.2"], VPT_PREKES: ["bendrųjų sąlygų", "3.2"], VPT_PASLAUGOS: ["bendrųjų sąlygų", "3.2"], KITA: ["", ""] };
   var DOKAI = ["", "bendrųjų sąlygų", "specialiųjų sąlygų"];
@@ -349,7 +358,7 @@
     if (tipas === "ind") {
       var ank = paskutinisInd(S);
       return { tipas: "ind", taisykle: taisykle(f), dok: t.dok, punktas: t.punktas, pradzia: ank ? ank : "", pabaiga: "", pirmas: !ank, eilutes: t.eilutes.map(indEilute),
-        iniciatorius: "tiekejas", rastoData: "", rastoNr: "", aktas: "", aktoData: "", darbuAktoData: "", tiekejoKaina: null, kainosDok: "", kainosPunktas: "", ikainiuPriedas: false, skaiciavimoPriedas: false,
+        iniciatorius: "tiekejas", rastoData: "", rastoNr: "", aktas: "", aktoData: "", darbuAktoData: "", tiekejoKaina: null, kainosDok: "", kainosPunktas: "", ikainiuPriedas: false, kainaFiksuota: false, skaiciavimoPriedas: false,
         taikymas: t.taikymas, garantija: t.garantija ? "" : "netaikoma", gauta: "", zin: null, zinPriedas: false };
     }
     if (tipas === "sub") {
@@ -402,7 +411,7 @@
         dok: DOKAI.indexOf(b.dok) >= 0 ? b.dok : "", punktas: laukas(b, "punktas", 40), pradzia: menuo(b.pradzia) || "", pabaiga: menuo(b.pabaiga) || "", pirmas: b.pirmas !== false, eilutes: el,
         iniciatorius: b.iniciatorius === "pirkejas" ? "pirkejas" : "tiekejas", rastoData: dataISO(b.rastoData), rastoNr: laukas(b, "rastoNr", 60), aktas: b.aktas === "taip" || b.aktas === "ne" ? b.aktas : "",
         aktoData: dataISO(b.aktoData), darbuAktoData: dataISO(b.darbuAktoData), tiekejoKaina: teig(b.tiekejoKaina), kainosDok: DOKAI.indexOf(b.kainosDok) >= 0 ? b.kainosDok : "", kainosPunktas: laukas(b, "kainosPunktas", 40),
-        ikainiuPriedas: b.ikainiuPriedas === true, skaiciavimoPriedas: b.skaiciavimoPriedas === true, taikymas: txt(b.taikymas, 600).replace(/\n+/g, " "),
+        ikainiuPriedas: b.ikainiuPriedas === true, kainaFiksuota: b.kainaFiksuota === true, skaiciavimoPriedas: b.skaiciavimoPriedas === true, taikymas: txt(b.taikymas, 600).replace(/\n+/g, " "),
         garantija: ["taip", "ne", "netaikoma"].indexOf(b.garantija) >= 0 ? b.garantija : "", gauta: laukas(b, "gauta", 40),
         zin: zf, zinPriedas: !!zf && b.zinPriedas === true };
     }
@@ -966,6 +975,13 @@
       zinPatikros(b, r, out, L);
       if (!b.rastoData) out.push(P("tikrinti", "Neįrašyta kreipimosi dėl kainos perskaičiavimo data - susitarime ji liks tuščia.", L("rastoData")));
       if (b.garantija === "") out.push(P("tikrinti", "Nepasirinkta, ar perskaičiuojamos Sutarties įvykdymo užtikrinimo ir draudimo sumos.", L("garantija")));
+      /* SS 5.3.1.2.5 (VPT tipinėse sąlygose - 5.3.3.5): susitarime privaloma nurodyti ir perskaičiuotus įkainius (2026-12-01); fiksuotos kainos Sutartyje
+         įkainių nėra - tai pažymi žmogus (priedas pats nežymimas) */
+      var pvF = pvForma(s);
+      if (pvF) {
+        if (b.kainaFiksuota) out.push(P("info", "Pažymėta, kad Sutartyje įkainių nėra (fiksuota kaina) - susitarime nurodoma perskaičiuota kaina ir Pradinė Sutarties vertė."));
+        else if (!(b.ikainiuPriedas || (b.zinPriedas && r.zin && r.zin.ikainiai))) out.push(P("tikrinti", "Sutarties specialiųjų sąlygų " + pvF.punktas + " papunktis reikalauja susitarime nurodyti ir perskaičiuotus įkainius. Pridėkite perskaičiuotų įkainių lentelę (įkelkite kitos Šalies įkainių lentelę arba pažymėkite, kad pridedami perskaičiuoti įkainiai) arba, jei Sutartyje įkainių nėra (fiksuota kaina), pažymėkite tai.", L("ikainiuPriedas")));
+      }
     } else if (b.tipas === "sub") {
       var z = forma(s).sub;
       if (!b.pav) out.push(P("klaida", "Įrašykite " + link(z, "k") + " pavadinimą.", L("pav")));
@@ -1447,9 +1463,18 @@
               (t.formule === "proc" ? ", perskaičiavimui taikomas kainų pokytis k = " + kTekstas(e.K, t) : ", pokyčio koeficientas K = " + kTekstas(e.K, t)) + (e.taikoma ? ", taikomas " + e.taikoma : "") : ""));
             return o;
           })) });
-        var pv = R.pvm, kp = punktoTekstas(b.kainosDok, b.kainosPunktas, "punkte");
+        var pv = R.pvm, kp = punktoTekstas(b.kainosDok, b.kainosPunktas, "punkte"), pvF = pvForma(s), TU = "__________";
         /* Kai keičiama ir apimtis, kainos punktas vienas - po visų pakeitimų. */
-        if (!papAts) punktai.push({ tekstas: (kp ? "Pakeisti " + kp + " nurodytą Sutarties kainą ir nustatyti" : "Nustatyti") + ", kad perskaičiuota Sutarties kaina yra " + (Rz.nevykdyta ? "__________" : eur(R.nauja)) + " Eur be PVM" +
+        if (!papAts && pvF) {
+          /* SS 5.3.1.2.5 (5.3.3.5): perskaičiuota Pradinė Sutarties vertė - priimta ir apmokėta dalis lieka, neišpirkta perskaičiuojama */
+          var nev = Rz.nevykdyta || R.nauja == null, apm = R.sena != null && R.perskaiciuojama != null ? r2(R.sena - R.perskaiciuojama) : null;
+          punktai.push({ tekstas: "Perskaičiuoti Pradinę Sutarties vertę ir nustatyti ją tokią:", sarasas: (apm != null && apm > 0.005 ? ["už priimtą ir apmokėtą (išpirktą) Sutarties dalį taikoma iki šio perskaičiavimo galiojusi kaina - " + eur(apm) + " Eur be PVM"] : []).concat([
+            "likusiai neišpirktai Sutarties daliai taikoma perskaičiuota kaina - " + (nev || apm == null ? TU : eur(r2(R.nauja - apm))) + " Eur be PVM",
+            "perskaičiuota Pradinė Sutarties vertė - " + (nev ? TU : eur(R.nauja)) + " Eur be PVM"]) });
+          punktai.push({ tekstas: "Pakeisti " + (kp || punktoTekstas("specialiųjų sąlygų", pvF.kaina, "punkte")) + " nurodytas sumas ir nustatyti jas tokias:", sarasas: [
+            "Pradinės Sutarties vertė Eur be PVM: " + (nev ? TU : eur(R.nauja)) + " Eur", "PVM: " + (nev || !pv ? TU : eur(pv.pvm)) + " Eur",
+            (pvF.vpt ? "Sutarties kaina su PVM: " : "Sutarties kaina Eur su PVM: ") + (nev || !pv ? TU : eur(pv.viso)) + " Eur"] });
+        } else if (!papAts) punktai.push({ tekstas: (kp ? "Pakeisti " + kp + " nurodytą Sutarties kainą ir nustatyti" : "Nustatyti") + ", kad perskaičiuota Sutarties kaina yra " + (Rz.nevykdyta ? "__________" : eur(R.nauja)) + " Eur be PVM" +
           (pv && !Rz.nevykdyta ? ", PVM - " + eur(pv.pvm) + " Eur, iš viso - " + eur(pv.viso) + " Eur su PVM." : ".") });
         priedas(priedoRastas(b, kas));
         if (b.aktas === "taip") priedas("Perskaičiavimo aktas");
@@ -2131,7 +2156,7 @@
   jarPastabos = suRezimu(jarPastabos);
   global.GP_PAKEITIMAI = {
     indKat: indKat, eurostatInd: eurostatInd, saltinioIs: saltinioIs,
-    VERSIJA: VERSIJA, SCHEMA: SCHEMA, RAKTAS: RAKTAS, RIBOS: RIBOS, FORMOS: FORMOS, IND: IND, SUB: SUB, TIPAI: TIPAI, DOKAI: DOKAI, PRADZIOS: PRADZIOS, PAGRINDAI: PAGRINDAI,
+    VERSIJA: VERSIJA, SCHEMA: SCHEMA, RAKTAS: RAKTAS, RIBOS: RIBOS, FORMOS: FORMOS, IND: IND, PV_FORMOS: PV_FORMOS, pvForma: pvForma, SUB: SUB, TIPAI: TIPAI, DOKAI: DOKAI, PRADZIOS: PRADZIOS, PAGRINDAI: PAGRINDAI,
     eur: eur, fiks: fiks, proc: proc, r2: r2, apvalink: apvalink, dataISO: dataISO, dataZ: dataZ, link: link, cit: cit, apie: apie, ilgas: ilgas, pridekDienas: pridekDienas,
     forma: forma, salisP: salisP, salisT: salisT, taisykle: taisykle, naujasBlokas: naujasBlokas, naujaSutartis: naujaSutartis,
     sutartiesForma: sutartiesForma, saugyklosForma: saugyklosForma, blokoForma: blokoForma, indKilm: indKilm,

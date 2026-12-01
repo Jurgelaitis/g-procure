@@ -548,9 +548,12 @@
       (b.aktas === "taip" ? lauk({ k: K + "aktoData", pav: "Akto data", tipas: "data", v: b.aktoData }) : "") +
       lauk({ k: K + "tiekejoKaina", pav: "Kitos Šalies apskaičiuota Sutarties kaina, Eur be PVM", tipas: "suma", v: b.tiekejoKaina, uz: "Įrašius palyginama su įrankio skaičiavimu." }) + "</div>";
     h += '<h4 class="ps-h4">Susitarimo tekstui</h4><div class="ps-tink">' + lauk({ k: K + "kainosDok", pav: "Sutarties kaina nurodyta Sutarties", v: b.kainosDok, parinktys: dokParinktys() }) +
-      lauk({ k: K + "kainosPunktas", pav: "punkte (numeris)", v: b.kainosPunktas, pvz: "pvz., 11", uz: "Neįrašius susitarime bus tik nauja kaina, be nuorodos į keičiamą punktą." }) +
+      lauk({ k: K + "kainosPunktas", pav: "punkte (numeris)", v: b.kainosPunktas, pvz: G.pvForma(s) ? "pvz., 5.2" : "pvz., 11",
+        uz: G.pvForma(s) ? "Neįrašius - Sutarties specialiųjų sąlygų " + G.pvForma(s).kaina + " punktas (Pradinė Sutarties vertė)." : "Neįrašius susitarime bus tik nauja kaina, be nuorodos į keičiamą punktą." }) +
       lauk({ k: K + "garantija", pav: "Ar perskaičiuojamos užtikrinimo ir draudimo sumos?", v: b.garantija, parinktys: [["", "- nepasirinkta -"], ["taip", "Taip - per 10 darbo dienų"], ["ne", "Ne"], ["netaikoma", "Netaikoma"]] }) +
       lauk({ k: K + "ikainiuPriedas", pav: "Prie susitarimo pridedami perskaičiuoti įkainiai (priedas)", tipas: "bool", v: b.ikainiuPriedas }) +
+      (G.pvForma(s) ? lauk({ k: K + "kainaFiksuota", pav: "Sutartyje įkainių nėra (fiksuota kaina)", tipas: "bool", v: b.kainaFiksuota,
+        uz: "Sutarties specialiųjų sąlygų " + G.pvForma(s).punktas + " papunktis reikalauja susitarime nurodyti perskaičiuotus įkainius - jei jų Sutartyje nėra, pažymėkite." }) : "") +
       lauk({ k: K + "skaiciavimoPriedas", pav: "Prie susitarimo pridedamas įrankio skaičiavimas (priedas)", tipas: "bool", v: b.skaiciavimoPriedas }) +
       lauk({ k: K + "taikymas", pav: "Nuo kada taikoma perskaičiuota kaina", v: b.taikymas, eil: 3, klase: "ps-lauk--plati", uz: "Sakinys pagal Sutarties formą - sutikrinkite su Sutarties tekstu." }) + "</div>" +
       '<p class="ps-uz">Jei darbai, prekių tiekimas ar paslaugos vėluoja dėl kitos Šalies kaltės, uždelstos dalies kaina dėl kainų kilimo paprastai neperskaičiuojama - patikrinkite Sutartį ir tokių sumų į perskaičiuojamą dalį neįtraukite.</p>';

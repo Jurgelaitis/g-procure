@@ -1087,6 +1087,27 @@
       else pt("indeksas", "Kainos perskaičiavimas pagal indeksą", bus4, (Object.keys(a.indeksai).length ? "Patikrinti koeficientai ir indeksų reikšmės." : "Indeksų reikšmių (laikotarpio pradžioje ir pabaigoje) įkeltuose failuose nerasta - koeficientai pagal jas neperskaičiuoti.") +
         (kDec == null && ctx.forma == null ? " Sutarties forma nepasirinkta - koeficientų tikslumas pagal formą nepatikrintas." : ""));
       if (a.tipai.ind && !a.uztikrinimas && ctx.garantija !== false) rad("Kainos perskaičiavimas", "tikrinti", "Kaina keičiama, bet susitarime neaptarta, kaip perskaičiuojamas Sutarties įvykdymo užtikrinimas (ir draudimas, jei taikomas) - patikrinkite pagal Sutartį.", P, a.kainos.length ? a.kainos[a.kainos.length - 1].poz : 0, 0);
+      /* 4a. Prekių ir paslaugų formų SS 5.3.1.2.5 (VPT tipinėse sąlygose - 5.3.3.5; 2026-12-01): „Šalys privalo susitarime nurodyti vartojimo prekių ir
+         paslaugų indekso reikšmę laikotarpio pradžioje ir jo nustatymo datą, indekso reikšmę laikotarpio pabaigoje ir jo nustatymo datą, kainų pokytį (k),
+         perskaičiuotą Sutarties kainą / įkainius, perskaičiuotą Pradinės Sutarties vertę.“ Nustatymo data - indekso mėnuo (kaip formos formulėje).
+         Forma - pasirinkta (ctx.forma) arba, jei nepasirinkta, pagal susitarimo nuorodą į specialiųjų sąlygų 5.3.1.2 ar 5.3.3 punktą. */
+      var pvP = ctx.forma === "VPT_PREKES" || ctx.forma === "VPT_PASLAUGOS" || (!ctx.forma && a.formosPozymiai.ss533) ? "5.3.3.5"
+        : ctx.forma === "PREKES" || ctx.forma === "PASLAUGOS" || (!ctx.forma && a.formosPozymiai.ss5312) ? "5.3.1.2.5" : null;
+      if (pvP) {
+        var pvK = Object.keys(a.indeksai).filter(vkiKat)[0], pvIx = pvK ? a.indeksai[pvK] : null, pvTr = [], pvIk = typeof IE !== "undefined" && IE && IE.length;
+        if (!pvIx) pvTr.push("indekso reikšmės laikotarpio pradžioje ir pabaigoje");
+        else {
+          if (!pvIx.prMen) pvTr.push("laikotarpio pradžios indekso nustatymo data (mėnuo)");
+          if (!pvIx.pbMen) pvTr.push("laikotarpio pabaigos indekso nustatymo data (mėnuo)");
+        }
+        if (!a.kProc && !(a.vkiTeiginiai || []).length && !(pvK && Kst[pvK])) pvTr.push("kainų pokytis (k)");
+        if (!a.kainos.length && !a.sumos.nauja && !pvIk) pvTr.push("perskaičiuota Sutarties kaina / įkainiai");
+        var pvPrad = /(perskaiciuo\w*\s+(pradin\w*\s+)?(pirkimo\s+)?sutarties\s+vert|pradin\w*\s+(pirkimo\s+)?sutarties\s+vert\w*\s+eur\s+be\s+pvm\s*:)/.test(P.n);
+        if (!pvPrad) pvTr.push("perskaičiuota Pradinė Sutarties vertė");
+        if (pvTr.length) rad("Kainos perskaičiavimas", "tikrinti", "Sutarties specialiųjų sąlygų " + pvP + " papunktis reikalauja susitarime nurodyti indekso reikšmes ir jų nustatymo datas, kainų pokytį (k), perskaičiuotą Sutarties kainą ar įkainius ir perskaičiuotą Pradinę Sutarties vertę. Susitarime nerasta: " + pvTr.join("; ") + ".", P, 0, 0);
+        pt("pv_elementai", "Privalomi perskaičiavimo duomenys (specialiųjų sąlygų " + pvP + " p.)", pvTr.length ? "radinys" : "gerai",
+          pvTr.length ? "" : "Indekso reikšmės su mėnesiais, kainų pokytis (k), perskaičiuota kaina" + (pvIk ? " ir įkainiai" : "") + " ir perskaičiuota Pradinė Sutarties vertė - nurodyti.");
+      }
     }
 
     /* 4b. Indeksų reikšmės ir jų mėnesiai (2026-11-30): tarpusavio nuoseklumas, o paspaudus mygtuką - Oficialiosios statistikos portalo reikšmės (ctx.osp).
@@ -1337,6 +1358,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.7.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.8.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
     koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, vkiTeiginiai: vkiTeiginiai, laukuKlaidos: laukuKlaidos, menesiai: menesiai, ospUzklausa: ospUzklausa, hicpSerija: hicpSerija, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);
