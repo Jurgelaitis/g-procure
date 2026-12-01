@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MexiUdZw2EqRVarVRwxc0LCJ+STp7FbHiRnweErGd/k=' 'sha256-1Bumh75LCEQVMuuOQv/X5bK5fOk52lOwX2vzzwt8ODU=' 'sha256-xSWaTCXMXR1qe2EuxbCC+aVbC3PfWGsST9k03gPFd4A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kljRkBCP0RRVNRV01FpA72FyHLQpzX/GI7tP+oU3GV0=' 'sha256-1Bumh75LCEQVMuuOQv/X5bK5fOk52lOwX2vzzwt8ODU=' 'sha256-xSWaTCXMXR1qe2EuxbCC+aVbC3PfWGsST9k03gPFd4A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mažos vertės pirkimo apklausa ir pažyma · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -934,6 +934,7 @@ function goBackToSelector() {
 // ============================================================
 function renderForm(formNum) {
   patikraSlepk();
+  DALIU_VARDAI = null; KVALIF_ATMINTIS = {};   // K4: kita forma ar juodraštis - ankstesnių dalių atmintis nebetaikoma
   const container = document.getElementById('form-container');
   container.innerHTML = formNum === 1 ? renderForm1() : renderForm2();
   attachEventHandlers();
@@ -1624,13 +1625,13 @@ function renderSection7(formNum) {
               <div class="field">
                 <label>Apmokėjimas</label>
                 <div class="radio-group">
-                  <label><input type="radio" name="apmokejimasTipas" value="standart" checked> Standartinis (po sąskaitos gavimo)</label>
+                  <label><input type="radio" name="apmokejimasTipas" value="standart"> Standartinis (po sąskaitos gavimo)</label>
                   <label><input type="radio" name="apmokejimasTipas" value="isankst"> Išankstinis</label>
                 </div>
               </div>
               <div class="field">
                 <label>Apmokėjimo terminas (kalendorinės dienos)</label>
-                <input type="number" id="apmok-terminas" data-field="apmokTerminas" min="1" value="30">
+                <input type="number" id="apmok-terminas" data-field="apmokTerminas" min="1" placeholder="pvz., 30">
               </div>
             </div>
           </div>
@@ -2005,18 +2006,26 @@ function onBudasChange() {
 // ============================================================
 // SCENARIJAUS keitimas (Sprendimai)
 // ============================================================
+/* 2026-12-01 (pažymos patikra D2): skaidomame pirkime scenarijai - dalims, todėl atmetimo pagrindas ir nutraukimo priežastis rodomi
+   ir be bendro scenarijaus (iki tol blokas likdavo paslėptas, o patikros nuoroda vesdavo į nematomą lauką). */
+function atnaujinkSprendimoDetales() {
+  const det = document.getElementById('sprendimo-detales');
+  if (!det) return;
+  const scen = (document.getElementById('sprendimo-scenarijus') || {}).value || '';
+  const dalys = getCurrentDalys();
+  const dalScen = dalys ? Array.from(document.querySelectorAll('[data-field^="dalisScenarijus__"]')).map(el => el.value) : [];
+  det.classList.toggle('show', !!scen || !!dalys);
+  const lf = document.getElementById('laimet-fields');
+  if (lf) lf.classList.toggle('show', scen === 'sutartis' || scen === 'vienas-tiekejas');
+  const nf = document.getElementById('nutraukimo-fields');
+  if (nf) nf.classList.toggle('show', scen === 'nutraukta' || dalScen.includes('nutraukta'));
+}
 function onScenarijusChange() {
   const scen = document.getElementById('sprendimo-scenarijus').value;
   rodykScenarijausNesutapima();
-  document.getElementById('sprendimo-detales').classList.toggle('show', !!scen);
-  document.getElementById('laimet-fields').classList.toggle('show',
-    scen === 'sutartis' || scen === 'vienas-tiekejas');
-  document.getElementById('nutraukimo-fields').classList.toggle('show',
-    scen === 'nutraukta');
-  // Pasirinkus "Sudaroma sutartis" - automatiškai užpildom pasiūlymų eilę ir laimėtoją
-  if (scen === 'sutartis' || scen === 'vienas-tiekejas') {
-    autoFillSprendimai();
-  }
+  atnaujinkSprendimoDetales();
+  // Pasirinkus "Sudaroma sutartis" - automatiškai užpildom pasiūlymų eilę ir laimėtoją; kitais scenarijais (K5, 2026-12-01) - išvalom
+  autoFillSprendimai();
 }
 
 // ============================================================
@@ -2593,7 +2602,7 @@ function restructureDaliuScenarijus() {
   const blokas = document.getElementById('daliu-scenarijai');
   if (!blokas) return;
   const dalys = getCurrentDalys();
-  if (!dalys) { blokas.innerHTML = ''; return; }
+  if (!dalys) { blokas.innerHTML = ''; atnaujinkSprendimoDetales(); return; }
   // Išsaugom TIK rengėjo pasirinktas reikšmes. Automatiškai pasiūlytos
   // perskaičiuojamos kaskart iš naujo - kitaip pasiūlymas, padarytas dar
   // neįvedus pasiūlymų (tada siūloma "negauta"), įstrigtų visam laikui.
@@ -2604,6 +2613,7 @@ function restructureDaliuScenarijus() {
   const eilutes = dalys.map(d => {
     const dataKey = dalisRaktas(d.name);
     const safe = escapeAttr(d.name);
+    if (vartotojo[d.name] === undefined && vartotojo[DALIU_PERVADINIMAI[d.name]] !== undefined) vartotojo[d.name] = vartotojo[DALIU_PERVADINIMAI[d.name]];
     const rankinis = vartotojo[d.name] !== undefined;
     const dabartinis = rankinis ? vartotojo[d.name] : siulomasDaliesScenarijus(d.name);
     const opts = SCENARIJU_PARINKTYS
@@ -2621,6 +2631,7 @@ function restructureDaliuScenarijus() {
       Pirkimas skaidomas į dalis, tad <strong>sprendimai priimami atskirai kiekvienai daliai</strong> ir baigtis gali skirtis.
       Scenarijai pasiūlyti pagal įvestus duomenis - patikslinkite, jei reikia.
     </div>${eilutes}`;
+  atnaujinkSprendimoDetales();
 }
 
 /* Skaidomame pirkime laimėtojas yra KIEKVIENAI daliai atskiras, tad vienas
@@ -2684,7 +2695,16 @@ function autoFillSprendimai() {
   const scenSel = document.getElementById('sprendimo-scenarijus');
   // K3 (2026-10-26): ir „vienas tiekėjas“ - laimėtojas ir sutarties kaina pildomi taip pat (eilė nesudaroma)
   const vienas = !!scenSel && scenSel.value === 'vienas-tiekejas';
-  if (!scenSel || (scenSel.value !== 'sutartis' && !vienas)) { atnaujinkBaluIspejima(null, false); sinchronizuokSprendimuTeksta(); return; }
+  if (!scenSel || (scenSel.value !== 'sutartis' && !vienas)) {
+    // 2026-12-01 (pažymos patikra K5): atmetus visus, negavus ar nutraukus - sutartis nesudaroma, todėl anksčiau
+    // automatiškai įrašyti laimėtojas, eilė ir sutarties kaina išvalomi (iki tol likdavo 7 skyriuje)
+    if (scenSel && SUTARTIS_NESUDAROMA.includes(scenSel.value) && !getCurrentDalys()) {
+      const e = document.getElementById('pasiulymu-eile'); if (e) e.value = '';
+      const l = document.getElementById('laimetojas'); if (l) l.value = '';
+    }
+    autoFillSutartiesKaina();
+    atnaujinkBaluIspejima(null, false); sinchronizuokSprendimuTeksta(); return;
+  }
 
   // Pasiūlymų eilė ir laimėtojas (vienas, jei nesusiskaido į dalis).
   // Į eilę traukiami TIK visus reikalavimus atitinkantys tiekėjai: pasiūlymas
@@ -2705,6 +2725,7 @@ function autoFillSprendimai() {
     if (tuscia) tuscia.value = '';
     const lf = document.getElementById('laimetojas');
     if (lf) lf.value = '';
+    autoFillSutartiesKaina();   // K5: nėra atitinkančių - automatiškai įrašyta kaina išvaloma
     return;
   }
 
@@ -2815,11 +2836,14 @@ function autoFillSutartiesKaina() {
     dalys.forEach(d => {
       // Kaina imama is KVALIFIKACIJA PRAEJUSIO laimetojo pasiulymo, ne tiesiog
       // pigiausio: kritus kandidatui sutartis sudaroma su kitu eileje (30.18 p.).
-      const laim = kvalifikuotasLaimetojas(d.name);
+      const dataKey = dalisRaktas(d.name);
+      // K5: dalyje, kurioje sutartis nesudaroma (atmesti visi, negauta, nutraukta), kaina neįrašoma
+      const dScenEl = document.querySelector(`[data-field="dalisScenarijus__${dataKey}"]`);
+      const dScen = (dScenEl && dScenEl.value) || ((document.getElementById('sprendimo-scenarijus') || {}).value || '');
+      const laim = SUTARTIS_NESUDAROMA.includes(dScen) ? '' : kvalifikuotasLaimetojas(d.name);
       const best = laim
         ? _collectOffersForAuto(d.name).find(it => it.name === laim && it.vert === 'Atitinka')
         : null;
-      const dataKey = dalisRaktas(d.name);
       const beEl = document.querySelector(`[data-field="sutartiesBePvm__${dataKey}"]`);
       const suEl = document.querySelector(`[data-field="sutartiesSuPvm__${dataKey}"]`);
       // Nelikus laimetojo - laukai isvalomi (7 skyriuje pazymima "sutartis nesudaroma").
@@ -2827,7 +2851,8 @@ function autoFillSutartiesKaina() {
       if (suEl) suEl.value = best ? best.suStr : '';
     });
   } else {
-    const laim = kvalifikuotasLaimetojas('');
+    const scenV = (document.getElementById('sprendimo-scenarijus') || {}).value || '';
+    const laim = SUTARTIS_NESUDAROMA.includes(scenV) ? '' : kvalifikuotasLaimetojas('');
     const best = laim
       ? _collectOffersForAuto().find(it => it.name === laim && it.vert === 'Atitinka')
       : null;
@@ -2883,13 +2908,32 @@ function addDalis() {
   onDalisChange();
 }
 
+/* 2026-12-01 (pažymos patikra K4): pervadinus dalį (tas pats dalių skaičius, kitas pavadinimas tame pačiame eilės numeryje) jos
+   pasiūlymai, kvalifikacijos vertinimai, sutarties kaina ir scenarijus lieka jai - iki tol visi pasiūlymai be įspėjimo atsidurdavo
+   1 dalyje, o kvalifikacijos vertinimai dingdavo (ir perjungus „Neskaidomas“ ir atgal). */
+var DALIU_VARDAI = null;        // paskutinis skaidomo pirkimo dalių sąrašas (neskaidomame - nekeičiamas)
+var DALIU_PERVADINIMAI = {};    // naujas pavadinimas -> ankstesnis (tik vienam perpiešimui)
+function daliuPervadinimai(dalys) {
+  const m = {};
+  if (!dalys || !DALIU_VARDAI || DALIU_VARDAI.length !== dalys.length) return m;
+  const naujos = new Set(dalys.map(d => d.name));
+  dalys.forEach((d, i) => { const s = DALIU_VARDAI[i]; if (s !== d.name && !naujos.has(s)) m[d.name] = s; });
+  return m;
+}
 // Centrinis kvietėjas, kai keičiasi dalys arba pasiūlymai pagal dalis
 function onDalisChange() {
-  validateDalysVerte();
-  restructureOfferTables();
-  restructureKvalifBlock();
-  restructureSutartiesBlock();
-  restructureDaliuScenarijus();
+  const dalys = getCurrentDalys();
+  DALIU_PERVADINIMAI = daliuPervadinimai(dalys);
+  try {
+    validateDalysVerte();
+    restructureOfferTables();
+    restructureKvalifBlock();
+    restructureSutartiesBlock();
+    restructureDaliuScenarijus();
+  } finally {
+    if (dalys) DALIU_VARDAI = dalys.map(d => d.name);
+    DALIU_PERVADINIMAI = {};
+  }
 }
 
 // Grąžina einamųjų dalių sąrašą [{idx, name}, ...] arba null jei pirkimas neskaidomas
@@ -2930,7 +2974,7 @@ function collectAllPasiulymai() {
       tr.querySelectorAll('[data-field]').forEach(el => {
         data[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;
       });
-      if (!data.dalis) data.dalis = tbodyDalis;
+      if (!data.dalis) data.dalis = tbodyDalis || tr.dataset.buvusiDalis || '';
       all.push(data);
     });
   });
@@ -2946,7 +2990,7 @@ function collectAllGalutiniai() {
       tr.querySelectorAll('[data-field]').forEach(el => {
         data[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;
       });
-      if (!data.dalis) data.dalis = tbodyDalis;
+      if (!data.dalis) data.dalis = tbodyDalis || tr.dataset.buvusiDalis || '';
       all.push(data);
     });
   });
@@ -3016,28 +3060,22 @@ function restructureOfferTables() {
     pasBlock.innerHTML = dalys.map(d => buildPasiulymaiSubBlockHTML(d, formNum, lent1Suffix)).join('');
     galBlock.innerHTML = dalys.map(d => buildGalutiniaiSubBlockHTML(d, formNum)).join('');
 
-    // Distribuojam savedPas pagal dalis
-    savedPas.forEach(d => {
-      // Jei rows dalis tuščia - palikti unassigned (į "Be priskirtos dalies" sub-bloką, kuris dabar dar nesukuriamas)
-      // Pirma bandom įdėti į esamą dalies sub-bloką
-      const targetDalis = (d.dalis || '').trim();
-      const known = dalys.some(x => x.name === targetDalis);
-      if (known) {
-        populatePasiulymasFromData(d, targetDalis);
-      } else {
-        // Įdedam į pirmą dalį, jeigu dalis nežinoma
-        populatePasiulymasFromData(d, dalys[0].name);
-      }
-    });
-    savedGal.forEach(d => {
-      const targetDalis = (d.dalis || '').trim();
-      const known = dalys.some(x => x.name === targetDalis);
-      if (known) {
-        populateGalutiniaiFromData(d, targetDalis);
-      } else {
-        populateGalutiniaiFromData(d, dalys[0].name);
-      }
-    });
+    // Distribuojam savedPas pagal dalis: žinoma dalis - ten pat, pervadinta - į naują pavadinimą (K4), kita - į 1 dalį su pranešimu
+    const atgal = {};
+    Object.keys(DALIU_PERVADINIMAI).forEach(n => { atgal[DALIU_PERVADINIMAI[n]] = n; });
+    let nezinomi = 0;
+    const kur = (d, skaiciuoti) => {
+      const t = (d.dalis || '').trim();
+      if (dalys.some(x => x.name === t)) return t;
+      if (atgal[t]) return atgal[t];
+      // pašalintos dalies (žinomas, bet nebesantis pavadinimas) ar be dalies įrašyti pasiūlymai - pranešama
+      if (skaiciuoti && String(d.tiekejas || '').trim() && (t || dalys.length > 1)) nezinomi++;
+      return dalys[0].name;
+    };
+    savedPas.forEach(d => populatePasiulymasFromData(Object.assign({}, d, { dalis: kur(d, true) }), kur(d)));
+    savedGal.forEach(d => populateGalutiniaiFromData(Object.assign({}, d, { dalis: kur(d) }), kur(d)));
+    if (nezinomi && window.GP_PRANESIMAS)
+      GP_PRANESIMAS.rodyk(`${nezinomi} ${nezinomi % 10 === 1 && nezinomi % 100 !== 11 ? 'pasiūlymas be žinomos pirkimo objekto dalies perkeltas' : (nezinomi % 10 === 0 || (nezinomi % 100 > 10 && nezinomi % 100 < 20)) ? 'pasiūlymų be žinomos pirkimo objekto dalies perkelta' : 'pasiūlymai be žinomos pirkimo objekto dalies perkelti'} į 1 dalį - patikrinkite, kuriai daliai priklauso.`, { tipas: 'ispejimas', trukme: 0 });
   }
 
   // Po restruktūrizavimo - sinchronizuokim galutinius su pirminiais (jei vyksta derybos)
@@ -3106,6 +3144,7 @@ function populatePasiulymasFromData(d, forDalis) {
   if (!tbody) return;
   const tr = tbody.lastElementChild;
   if (!tr) return;
+  if (!forDalis && d.dalis) tr.dataset.buvusiDalis = d.dalis;   // K4: neskaidomame lieka atmintis, kuriai daliai priklausė
   Object.keys(d).forEach(k => {
     if (k.startsWith('_')) return;
     if (k === 'dalis') return; // jau nustatyta hidden input
@@ -3131,6 +3170,7 @@ function populateGalutiniaiFromData(d, forDalis) {
   if (!tbody) return;
   const tr = tbody.lastElementChild;
   if (!tr) return;
+  if (!forDalis && d.dalis) tr.dataset.buvusiDalis = d.dalis;
   Object.keys(d).forEach(k => {
     if (k.startsWith('_')) return;
     if (k === 'dalis') return;
@@ -3363,15 +3403,22 @@ function onKvalifChange() {
   autoFillSprendimai();
 }
 
+var KVALIF_ATMINTIS = {};   // K4: { dalis: { tiekėjas: {vertinimas, kiti, pastabos} } } - kai dalies (ar neskaidomo) bloko DOM nebėra
 function restructureKvalifBlock() {
   const block = document.getElementById('kvalif-block');
   if (!block) return; // tik form 2
   const dalys = getCurrentDalys();
+  // Esamų blokų vertinimai - į atmintį; ten, kur bloko DOM nėra (perjungta, pervadinta), imama iš atminties
+  const domDalys = new Set();
+  block.querySelectorAll('.kvalif-tbody').forEach(tb => domDalys.add(tb.dataset.dalis || ''));
+  domDalys.forEach(dn => { KVALIF_ATMINTIS[dn] = _kvalifIssaugotaPagalVarda(dn); });
+  const vertinimai = dn => domDalys.has(dn) ? _kvalifIssaugotaPagalVarda(dn)
+    : Object.assign({}, KVALIF_ATMINTIS[DALIU_PERVADINIMAI[dn]] || {}, KVALIF_ATMINTIS[dn] || {}, KVALIF_SEED && KVALIF_SEED[dn] || {});
 
   if (!dalys) {
     // Neskaidomas pirkimas - viena grandinė
     const laimet = document.getElementById('galimas-laimetojas')?.value || '';
-    const grandine = _kvalifGrandine('', _kvalifIssaugotaPagalVarda(''));
+    const grandine = _kvalifGrandine('', vertinimai(''));
     block.innerHTML = `
       <div class="kvalif-single">
         <div class="field full-row">
@@ -3383,11 +3430,12 @@ function restructureKvalifBlock() {
   } else {
     // Sub-blokai pagal dalis
     const issaugota = {};
-    dalys.forEach(d => { issaugota[d.name] = _kvalifIssaugotaPagalVarda(d.name); });
+    dalys.forEach(d => { issaugota[d.name] = vertinimai(d.name); });
     const laimetojai = {};
     block.querySelectorAll('.kvalif-subblock').forEach(sub => {
       laimetojai[sub.dataset.dalis] = sub.querySelector('[data-field^="galimasLaimetojas__"]')?.value || '';
     });
+    Object.keys(DALIU_PERVADINIMAI).forEach(n => { if (laimetojai[n] === undefined) laimetojai[n] = laimetojai[DALIU_PERVADINIMAI[n]] || ''; });
     block.innerHTML = dalys.map(d => {
       const dn = d.name;
       const safe = escapeAttr(dn);
@@ -3447,7 +3495,7 @@ function restructureSutartiesBlock() {
   } else {
     block.innerHTML = dalys.map(d => {
       const dn = d.name;
-      const s = saved[dn] || { be: '', su: '' };
+      const s = saved[dn] || saved[DALIU_PERVADINIMAI[dn]] || { be: '', su: '' };
       const safe = escapeAttr(dn);
       const dataKey = dalisRaktas(dn);
       return `
@@ -3586,10 +3634,11 @@ function cpoSakinys(f) {
 }
 
 /* Lėšų sakinys pažymai (Aprašo 10 ir 30.15 p.). Tuščias, jei lėšos nenurodytos. */
-function lesuSakinys(f) {
+function lesuSakinys(f, beSutarties) {
   const lesos = String(f.lesosBePvm || '').trim();
   if (!lesos) return '';
   const kiek = `Pirkimui skirtos lėšos: ${formatEurNum(lesos)} Eur be PVM (Aprašo 10 p.).`;
+  if (beSutarties) return kiek;   // K5: sutartis nesudaroma - kainos ir lėšų santykis pažymoje neaktualus
   const a = f.lesuAtitiktis;
   if (a === 'neviršija')        return `${kiek} Pasiūlymo kaina neviršija pirkimui skirtų lėšų.`;
   if (a === 'viršija-didinta')  return `${kiek} Pasiūlymo kaina viršija pirkimui skirtas lėšas, lėšos padidintos.`;
@@ -4240,7 +4289,7 @@ function buildPreviewHtml(data) {
     html += `<strong>Pirkimo kortelės registravimo data ir Nr.:</strong> ${formatDocDate(f.korteleData)}, Nr. ${escapeHtml(f.korteleNr)}<br>`;
   }
   html += `<strong>Numatoma vertė:</strong> ${escapeHtml(formatEurNum(f.verteBePvm))} Eur be PVM; ${escapeHtml(formatEurNum(f.verteSuPvm))} Eur su PVM.<br>`;
-  const lesTxt = lesuSakinys(f);
+  const lesTxt = lesuSakinys(f, !sutartisKurNorsSudaroma(data));
   if (lesTxt) html += `${escapeHtml(lesTxt)}<br>`;
 
   if (formNum === 2 && r.skaidoma === 'taip') {
@@ -4381,11 +4430,18 @@ function buildPreviewHtml(data) {
   // Section 7
   html += `<tr><td colspan="4" class="section-title">7. Sutarties nuostatos</td></tr>`;
   html += `<tr><td colspan="4">`;
+  if (!sutartisKurNorsSudaroma(data)) {
+    html += `${escapeHtml(sutartisNesudaromaTekstas(data, ''))}`;
+  } else {
   if (isSkaidoma && data.perDalis) {
     // Per dalis sutarties kainos
     (data.rows.dalys || []).forEach((d, idx) => {
       const dn = d.dalisPav || `${idx+1} dalis`;
       const perD = data.perDalis[dn] || {};
+      if (sutartisNesudaroma(data, dn) || !String(perD.sutartiesBePvm || '').trim()) {
+        html += `<strong>${idx+1} dalis. ${escapeHtml(dn)} - </strong>${escapeHtml(sutartisNesudaromaTekstas(data, dn).replace(/^Sutartis/, 'sutartis'))}<br>`;
+        return;
+      }
       html += `<strong>${idx+1} dalis. ${escapeHtml(dn)} - Sutarties kaina:</strong> ${escapeHtml(formatEurNum(perD.sutartiesBePvm))} Eur be PVM, t. y. ${escapeHtml(formatEurNum(perD.sutartiesSuPvm))} Eur su PVM.<br>`;
     });
   } else {
@@ -4400,9 +4456,11 @@ function buildPreviewHtml(data) {
     if (f.kainaLygiLaimejusio) html += `☒ Lygi laimėjusio pasiūlymo kainai.<br>`;
     html += `<strong>Sutartis sudaroma:</strong> ${r.sutartisRastu === 'Žodžiu' ? '☒ Žodžiu ☐ Raštu' : r.sutartisRastu === 'Raštu' ? '☐ Žodžiu ☒ Raštu' : '☐ Žodžiu ☐ Raštu'}<br>`;
     if (r.sutartisRastu === 'Žodžiu') {
-      const tipas = r.apmokejimasTipas === 'isankst' ? 'išankstinis apmokėjimas' : 'apmokėjimas po sąskaitos gavimo';
+      // D4 (2026-12-01): apmokėjimo būdas - tik pasirinktas (iki tol nepasirinkus - „po sąskaitos gavimo“)
+      const tipas = r.apmokejimasTipas === 'isankst' ? 'išankstinis apmokėjimas' : r.apmokejimasTipas === 'standart' ? 'apmokėjimas po sąskaitos gavimo' : '☐ po sąskaitos gavimo ☐ išankstinis';
       html += `Apmokėjimo terminas: ${escapeHtml(f.apmokTerminas || '__')} kalendorinių dienų (${tipas}).`;
     }
+  }
   }
   html += `</td></tr>`;
 
@@ -4426,7 +4484,10 @@ function buildSprendimaiHtml(data) {
   const f = data.fields;
   const formNum = data.formNum;
   const scen = f.sprendimoScenarijus;
-  if (!scen) return '<em>Pasirinkite scenarijų sprendimų skyriuje.</em>';
+  // 2026-12-01 (pažymos patikra D3): skaidomame pirkime scenarijai - dalims, o rankinis tekstas - be scenarijaus; peržiūra = Word
+  const skaidomaP = formNum === 2 && (data.radios || {}).skaidoma === 'taip' && (data.rows.dalys || []).length > 0;
+  const rankinisP = f.sprendimuRankinis && String(f.sprendimuTekstas || '').trim();
+  if (!scen && !skaidomaP && !rankinisP) return '<em>Pasirinkite scenarijų sprendimų skyriuje.</em>';
 
   const sprendimai = sprendimaiIsvedimui(data);
   return sprendimai.map((s, i) => {
@@ -4556,7 +4617,8 @@ function generateSprendimai(data) {
         block += `\n  • Atitinkančių reikalavimus tiekėjų nėra.`;
       }
       if (partNeatit.length > 0) {
-        block += `\n  • Neatitinkantys reikalavimų tiekėjai: ${partNeatit.join(', ')}.`;
+        // D2 (2026-12-01): su atmetimo pagrindu, kaip neskaidomame pirkime ir raštuose tiekėjams (iki tol - tik sąrašas be sprendimo)
+        block += `\n  • Remiantis šioje pažymoje nurodytu neatitikimo aprašymu, vadovaujantis ${atmetimoPagrindas(f)}, atmesti toliau nurodyto (-ų) tiekėjo (-ų) pasiūlymą (-us): ${partNeatit.join(', ')}.`;
       }
       // Kvalifikacijos grandinė (Aprašo 30.18 p.): kandidatai, neatitikę
       // kvalifikacijos ar kitų reikalavimų, ir jų pasiūlymų atmetimas.
@@ -4773,7 +4835,7 @@ function generateDocx(o) {
 /* U2 (2026-11-06): patikros santrauka puslapyje. Trūkstamas atsakymas („Neįrašyta“, „Nepasirinkta“, „Nepažymėta“,
    „Neatsakyta“) - klaida, pažymima ir prie lauko; prieštaravimas ar riba - „Patikrinkite“. Pildant santrauka atsinaujina
    (pažymėtų laukų nedaugėja - jie žymimi tik bandant generuoti). Sprendžia žmogus: pataisyti arba „Generuoti vis tiek“. */
-const TRUKUMO_RE = /^Ne(įrašyt|pasirinkt|pažymėt|atsakyt)|nepažymėta, kas tikrinama/;
+const TRUKUMO_RE = /^Ne(įrašyt|pasirinkt|pažymėt|atsakyt|įvertint)|nepažymėta, kas tikrinama/;
 function patikraPunktai(trukumai) {
   return trukumai.map((t, i) => ({ tekstas: t, vieta: (trukumai.vietos || [])[i] || null, lygis: TRUKUMO_RE.test(t) ? 'klaida' : 'ispejimas' }));
 }
@@ -4790,9 +4852,9 @@ function rodykPatikra(trukumai, o) {
   const punktai = patikraPunktai(trukumai);
   if (o.fokusuoti !== false) GP_VEDLYS.nuimk('#form-container');
   GP_VEDLYS.santrauka('#gen-patikra', punktai, {
-    antraste: 'Prieš generuojant patikrinkite',
-    aprasas: 'Pažyma ir raštai tiekėjams bus parengti pagal įvestus duomenis. Pasirinkite pastabą - pateksite prie lauko. '
-      + 'Pataisykite arba generuokite vis tiek.',
+    antraste: o.antraste || 'Prieš generuojant patikrinkite',
+    aprasas: o.aprasas || ('Pažyma ir raštai tiekėjams bus parengti pagal įvestus duomenis. Pasirinkite pastabą - pateksite prie lauko. '
+      + 'Pataisykite arba generuokite vis tiek.'),
     veiksmai: [{ tekstas: 'Generuoti vis tiek', f: () => generateDocx({ visTiek: true }) }],
     atverk: atverkSkyriu, fokusuoti: o.fokusuoti
   });
@@ -4910,7 +4972,123 @@ function patikraPriesGeneruojant(data) {
         pr(`Galimo laimėtojo ${eil.tiekejas}${dn ? ` (dalis „${dn}“)` : ''} pašalinimo pagrindų ir kvalifikacijos vertinimas neįrašytas (4 skyrius) - pažymoje nebus sakinio, kad jis atitinka reikalavimus.`, '[data-field^="kvalifVertinimas"]');
     });
   }
+  // 2026-12-01 (pažymos patikra K1): pasiūlymas su tiekėju, bet be vertinimo, į eilę, sprendimus ir raštus nepatenka - tyliai
+  // laimėdavo kitas tiekėjas. Eilutės nuoroda - pagal jos id (data-id).
+  const beKab = v => String(v).replace(/["\\]/g, '');
+  const eilVieta = (p, lf) => p._id ? `.pasiulymu-tbody tr[data-id="${beKab(p._id)}"] [data-field="${lf}"]`
+    : p._linkedId ? `.galutiniai-tbody tr[data-linked-id="${beKab(p._linkedId)}"] [data-field="${lf}"]` : `[data-field="${lf}"]`;
+  (data.rows.pasiulymai || []).forEach(p => {
+    const t = String(p.tiekejas || '').trim();
+    if (t && !p.pasiulVert) pr(`Neįvertintas ${t} pasiūlymas (4 skyrius) - pasirinkite „Atitinka“ arba „Neatitinka“. Neįvertintas pasiūlymas neįtraukiamas į pasiūlymų eilę, sprendimus ir raštus tiekėjams.`, eilVieta(p, 'pasiulVert'));
+  });
+  if (r.derybos === 'Vykdomos') (data.rows.galutiniai || []).forEach(p => {
+    const t = String(p.tiekejas || '').trim();
+    if (t && !p.galVert) pr(`Neįvertintas ${t} galutinis pasiūlymas (4 skyrius) - pasirinkite „Atitinka“ arba „Neatitinka“. Neįvertintas pasiūlymas neįtraukiamas į pasiūlymų eilę, sprendimus ir raštus tiekėjams.`, eilVieta(p, 'galVert'));
+  });
+  // K2: kaina viršija lėšas, lėšos nedidinamos, o sprendimas - sudaryti sutartį
+  const laimetojai = laimetojaiIsData(data);
+  if (f.lesuAtitiktis === 'viršija-nedidinta' && laimetojai.length)
+    pr(`Pasirinkta „Viršija, lėšos nedidintos“, bet sprendimas - pripažinti pasiūlymą laimėjusiu ir sudaryti sutartį. Laimėjusiu gali būti nustatytas tik pasiūlymas, kurio kaina neviršija pirkimui skirtų lėšų (${teise('kaina_virsija_lesas')}) - padidinkite lėšas arba pasiūlymą atmeskite.`, '[data-field="lesuAtitiktis"]');
+  // K3: nacionalinio saugumo lentelėje laimėtojui pažymėta „Ne“
+  if (r.natSaug === 'Taip') {
+    const lv = new Set(laimetojai.map(l => vardoRaktas(l.tiekejas)));
+    (data.rows.natSaug || []).forEach(n => {
+      const t = String(n.natTiekejas || '').trim();
+      if (!t || !lv.has(vardoRaktas(t))) return;
+      const ne = [];
+      if (n.natDok === 'Ne') ne.push('„Pateikė dokumentus“ - Ne');
+      if (n.natRiziking === 'Ne') ne.push('„Neregistruoti rizikinguose sąrašuose“ - Ne');
+      if (ne.length) pr(`Nacionalinio saugumo lentelėje (4 skyrius) ${t}: ${ne.join(', ')}, bet sprendimas - pripažinti jo pasiūlymą laimėjusiu. Patikrinkite lentelę ir sprendimą.`, '#natsaug-tbody [data-field="natDok"]');
+    });
+  }
+  // K6: vertės ribos - 1 priedo forma, apklausa žodžiu ir 29.1 p. pagrindas (LITGRID AB mažos vertės pirkimų aprašas, GP_ORG mvApklausa)
+  {
+    const verte = parseFloat(f.verteBePvm);
+    const mv = mvApklausaLitgrid();
+    const iki = mv ? mv.neskelbiamaIki : 15000;
+    if (verte > iki) {
+      if (forma === 1) pr(`Numatoma vertė ${formatEurNum(verte)} Eur be PVM viršija ${formatEurNum(iki)} Eur - pildoma 2 priedo (organizatorių) forma, ne 1 priedo.`, '[data-field="verteBePvm"]');
+      if (budas.includes('žodžiu')) pr(`Neskelbiama apklausa žodžiu galima, kai vertė neviršija ${formatEurNum(iki)} Eur be PVM${mv ? ` (Aprašo ${mv.punktai.neskelbiama})` : ''}, o numatoma vertė - ${formatEurNum(verte)} Eur.`, '[data-field="pirkimoBudas"]');
+      if (neskelb && f.aprasoPagrindas === '29.1') pr(`Pagrindas „Aprašo 29.1 p.“ taikomas, kai sutarties vertė neviršija ${formatEurNum(iki)} Eur be PVM, o numatoma vertė - ${formatEurNum(verte)} Eur. Pasirinkite kitą 29 p. pagrindą.`, '[data-field="aprasoPagrindas"]');
+    }
+  }
+  // Vienodos kainos ar įvertinimai (vadovo D1, iniciatoriaus K1): eilę lemia lentelės tvarka - priminimas pagal Aprašo 30.17 p.
+  {
+    const suBal = !!(f.vertinimoKriterijus && f.vertinimoKriterijus !== 'Kaina');
+    const kita = String(f.kitaInfo || '').split('\n');
+    const dalysT = skaidoma ? (data.rows.dalys || []).map((d, i) => d.dalisPav || `${i + 1} dalis`) : [undefined];
+    dalysT.forEach(dn => {
+      if (dn !== undefined ? sutartisNesudaroma(data, dn) : SUTARTIS_NESUDAROMA.includes(scen)) return;
+      const e = atitinkanciuEileIsData(data, dn);
+      for (let i = 1; i < e.length; i++) {
+        const a = e[i - 1], b = e[i];
+        if (a.price !== b.price || (suBal && a.balas !== b.balas && !(isNaN(a.balas) && isNaN(b.balas)))) continue;
+        // elektroninė apklausa vienodas kainas jau išsprendė pagal gavimo laiką ir eilutes perdavė ta tvarka
+        if (kita.some(l => /^Vienodos kainos: pirmesnis - anksčiau gautas/.test(l) && l.indexOf(a.name) >= 0 && l.indexOf(b.name) > l.indexOf(a.name))) continue;
+        pr(`${a.name} ir ${b.name}${dn ? ` (dalis „${dn}“)` : ''} pasiūlymų ${suBal ? 'įvertinimas ir kaina vienodi' : 'kaina vienoda'} - eilėje pirmesnis tas, kuris lentelėje įrašytas aukščiau. Pirmesnis turi būti anksčiau pateiktas pasiūlymas (Aprašo 30.17 p.): patikrinkite, ar lentelėje jie surašyti pateikimo tvarka.`, '[data-field="pasiulVert"]');
+      }
+    });
+  }
+  // D2: nutraukimas (ir dalies) be priežasties
+  { const nutr = scen === 'nutraukta' || (skaidoma && (data.rows.dalys || []).some((d, i) => daliesScenarijus(data, d.dalisPav || `${i + 1} dalis`) === 'nutraukta'));
+    if (nutr && !String(f.nutraukimoPriezastis || '').trim()) pr('Neįrašyta nutraukimo priežastis (6 skyrius) - pažymoje ir raštuose bus „____“.', '[data-field="nutraukimoPriezastis"]'); }
+  // D5: CPO „yra kataloge, bet netinka“ be pagrindimo
+  if (f.cpoBusena === 'netinka' && !String(f.cpoPagrindimas || '').trim())
+    pr('Neįrašytas CPO netinkamumo pagrindimas (1 skyrius, Aprašo 9 p.) - pažymoje bus „____“.', '[data-field="cpoPagrindimas"]');
+  // D4: žodinės sutarties apmokėjimas - be numatytųjų
+  if (forma === 1 && r.sutartisRastu === 'Žodžiu') {
+    if (!r.apmokejimasTipas) pr('Nepasirinkta, ar apmokėjimas standartinis (po sąskaitos gavimo), ar išankstinis (7 skyrius).', 'input[name="apmokejimasTipas"]');
+    if (!String(f.apmokTerminas || '').trim()) pr('Neįrašytas apmokėjimo terminas (7 skyrius).', '[data-field="apmokTerminas"]');
+  }
   out.vietos = vietos;
+  return out;
+}
+
+/* LITGRID AB mažos vertės apklausos taisyklės iš organizacijų sąrašo (pažyma - LITGRID AB forma). */
+function mvApklausaLitgrid() {
+  const o = window.GP_ORG && (GP_ORG.ORGANIZACIJOS || []).find(x => x.id === 'litgrid');
+  return (o && o.mvApklausa) || null;
+}
+function vardoRaktas(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+var SUTARTIS_NESUDAROMA = ['atmesta', 'negauta', 'nutraukta'];
+/* Ar dalyje (ar visame pirkime) sutartis nesudaroma pagal scenarijų (pažymos patikra K5). */
+function sutartisNesudaroma(data, dalisName) {
+  const sc = dalisName ? daliesScenarijus(data, dalisName) : ((data.fields || {}).sprendimoScenarijus || '');
+  return SUTARTIS_NESUDAROMA.includes(sc);
+}
+/* Kodėl sutartis nesudaroma - pagal scenarijų (pažymos 7 skyrius). */
+function sutartisNesudaromaTekstas(data, dalisName) {
+  const sc = dalisName ? daliesScenarijus(data, dalisName) : ((data.fields || {}).sprendimoScenarijus || '');
+  if (sc === 'atmesta') return 'Sutartis nesudaroma (atmesti visi pasiūlymai).';
+  if (sc === 'negauta') return 'Sutartis nesudaroma (pasiūlymų negauta).';
+  if (sc === 'nutraukta') return dalisName ? 'Sutartis nesudaroma (šios dalies procedūros nutrauktos).' : 'Sutartis nesudaroma (pirkimo procedūros nutrauktos).';
+  return 'Sutartis nesudaroma (nėra reikalavimus atitinkančių pasiūlymų).';
+}
+/* Ar bent kurioje dalyje (ar pirkime) sutartis gali būti sudaroma pagal scenarijų. Scenarijaus nepasirinkus - taip (nežinoma). */
+function sutartisKurNorsSudaroma(data) {
+  const r = data.radios || {};
+  const skaidoma = data.formNum === 2 && r.skaidoma === 'taip' && (data.rows.dalys || []).length > 0;
+  if (!skaidoma) return !sutartisNesudaroma(data, '');
+  return (data.rows.dalys || []).some((d, i) => !sutartisNesudaroma(data, d.dalisPav || `${i + 1} dalis`));
+}
+/* Laimėtojai, su kuriais pagal sprendimus sudaroma sutartis: [{ tiekejas, dalis }] - ta pati logika kaip generateSprendimai. */
+function laimetojaiIsData(data) {
+  const f = data.fields || {}, r = data.radios || {};
+  const skaidoma = data.formNum === 2 && r.skaidoma === 'taip' && (data.rows.dalys || []).length > 0;
+  if (!skaidoma) {
+    if (f.sprendimoScenarijus !== 'sutartis' && f.sprendimoScenarijus !== 'vienas-tiekejas') return [];
+    const l = laimetojasIsData(data);
+    return l ? [{ tiekejas: l, dalis: '' }] : [];
+  }
+  const out = [];
+  (data.rows.dalys || []).forEach((d, i) => {
+    const dn = d.dalisPav || `${i + 1} dalis`;
+    const sc = daliesScenarijus(data, dn) || 'sutartis';
+    if (SUTARTIS_NESUDAROMA.includes(sc)) return;
+    const kv = kvalifLaimetojasIsData(data, dn);
+    const l = kv || (kvalifKritusieji(data, dn).length ? '' : ((atitinkanciuEileIsData(data, dn)[0] || {}).name || ''));
+    if (l) out.push({ tiekejas: l, dalis: dn });
+  });
   return out;
 }
 
@@ -5118,7 +5296,7 @@ async function buildDocx(data) {
     } else {
       s1Children.push(par([txt('☒ Pirkimo objektas neskaidomas į dalis.')]));
     }
-    const lesDocx = lesuSakinys(f);
+    const lesDocx = lesuSakinys(f, !sutartisKurNorsSudaroma(data));
     if (lesDocx) s1Children.push(par([txt(lesDocx)]));
     if (String(f.bvpzKodas || '').trim()) s1Children.push(par([txt('BVPŽ kodas: ', { bold: true }), txt(f.bvpzKodas.trim() + '.')]));
     s1Children.push(par([txt(cpoSakinys(f))]));
@@ -5351,7 +5529,11 @@ async function buildDocx(data) {
     // ===== Section 7 =====
     rows.push(sectionTitleRow('7. SUTARTIES NUOSTATOS'));
     const s7Children = [];
-    if (isSkaidoma && data.perDalis) {
+    const s7Sudaroma = sutartisKurNorsSudaroma(data);
+    if (!s7Sudaroma) {
+      // K5 (2026-12-01): sutartis nesudaroma - jokios sutarties kainos ir sąlygų (iki tol likdavo kaina ir „Sutartis sudaroma raštu“)
+      s7Children.push(par([txt(sutartisNesudaromaTekstas(data, ''))]));
+    } else if (isSkaidoma && data.perDalis) {
       // Per-dalis sutarties kainos
       (data.rows.dalys || []).forEach((d, idx) => {
         const dn = d.dalisPav || `${idx+1} dalis`;
@@ -5359,11 +5541,11 @@ async function buildDocx(data) {
         // Dalis, kurioje sutartis nesudaroma (visi pasiūlymai atmesti arba
         // negauta), anksčiau būdavo spausdinama su tuščia "____ Eur" kaina.
         // Dabar aiškiai pažymima, kad sutarties nėra.
-        const beKainos = !String(perD.sutartiesBePvm || '').trim();
+        const beKainos = !String(perD.sutartiesBePvm || '').trim() || sutartisNesudaroma(data, dn);
         s7Children.push(par(beKainos
           ? [
               txt(`${idx+1} dalis. ${dn} - `, { bold: true }),
-              txt('sutartis nesudaroma (nėra reikalavimus atitinkančių pasiūlymų).')
+              txt(sutartisNesudaromaTekstas(data, dn).replace(/^Sutartis/, 'sutartis'))
             ]
           : [
               txt(`${idx+1} dalis. ${dn} - Sutarties kaina: `, { bold: true }),
@@ -5376,18 +5558,20 @@ async function buildDocx(data) {
         txt(`${formatEurNum(f.sutartiesBePvm)} Eur be PVM, t. y. ${formatEurNum(f.sutartiesSuPvm)} Eur su PVM.`)
       ]));
     }
-    if (formNum === 2) {
+    if (s7Sudaroma && formNum === 2) {
       if (r.kainosTipas === 'specialios') s7Children.push(par([txt('☒ lygi sumai, nurodytai Sutarties Specialiosiose sąlygose.')]));
       else if (r.kainosTipas === 'kita') s7Children.push(par([txt('☒ kita: ' + (f.kainosKita || ''))]));
       else s7Children.push(par([txt('☒ lygi laimėjusio pasiūlymo kainai.')]));
       s7Children.push(par([txt('Sutartis sudaroma raštu.', { bold: true })]));
-    } else {
+    } else if (s7Sudaroma) {
       if (f.kainaLygiLaimejusio) s7Children.push(par([txt('☒ lygi laimėjusio pasiūlymo kainai.')]));
       const sudaroma = r.sutartisRastu === 'Žodžiu' ? '☒ žodžiu / ☐ raštu' : r.sutartisRastu === 'Raštu' ? '☐ žodžiu / ☒ raštu' : '☐ žodžiu / ☐ raštu';
       s7Children.push(par([txt('Sutartis sudaroma: ', { bold: true }), txt(sudaroma)]));
       if (r.sutartisRastu === 'Žodžiu') {
         s7Children.push(par([txt('Pildoma tik tuo atveju, jei sutartis sudaroma žodžiu:', { italics: true })]));
         const isankst = r.apmokejimasTipas === 'isankst';
+        // D4 (2026-12-01): apmokėjimo būdas nepasirinktas - abu langeliai tušti (iki tol - „po sąskaitos gavimo“)
+        if (!r.apmokejimasTipas) s7Children.push(par([txt('Apmokėjimas: ', { bold: true }), txt('☐ po sąskaitos gavimo  ☐ išankstinis')]));
         if (isankst) {
           s7Children.push(par([txt(`Taikomas išankstinis apmokėjimas - per ${f.apmokTerminas || '__'} kalendorinių dienų nuo išankstinio apmokėjimo sąskaitos gavimo dienos.`)]));
         } else {

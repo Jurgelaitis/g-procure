@@ -464,7 +464,7 @@
         if (r.v !== (vd.verte === null || vd.verte === undefined ? "" : String(vd.verte))) pr.push("Numatoma vertė pakeista po paskelbimo");
         if (r.l !== (vd.lesos === null || vd.lesos === undefined ? "" : String(vd.lesos))) pr.push("Pirkimui skirtos lėšos pakeistos po paskelbimo");
       }
-      if ((e.ivykis === "gauta" || e.ivykis === "pakeista") && r.t) exp[r.t] = { h: r.h, g: r.g };
+      if ((e.ivykis === "gauta" || e.ivykis === "pakeista" || e.ivykis === "pataisyta") && r.t) exp[r.t] = { h: r.h, g: r.g };
       if (e.ivykis === "atverta" && r.x) r.x.split(",").forEach(function (t) { if (t) neperskaityti[t] = true; });
       if (e.ivykis === "sprendimas") sp = { r: r.r, w: r.w || "" };
       if (e.ivykis === "atsaukta") sp = null;
@@ -514,23 +514,28 @@
   /* ---------- laikas ---------- */
   var VILNIUS = "Europe/Vilnius";
   function dalys(d) {
-    var f = new Intl.DateTimeFormat("en-GB", { timeZone: VILNIUS, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), o = {};
+    var f = new Intl.DateTimeFormat("en-GB", { timeZone: VILNIUS, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }), o = {};
     f.formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
     return o;
   }
   /* „2026-12-03T14:00“ Lietuvos laiku -> „2026-12-03T12:00:00Z“ (nepriklauso nuo kompiuterio laiko juostos). */
+  /* Ir su sekundėmis („2026-12-03T14:00:35“ - 2026-12-01: el. laiško gavimo laikas termino minutę). */
   function vilniausIUtc(vietinis) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(vietinis || ""));
-    if (!m) return "";
-    var norimas = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), t = norimas;
-    for (var i = 0; i < 3; i++) { var d = dalys(new Date(t)); t += norimas - Date.UTC(+d.year, +d.month - 1, +d.day, +d.hour, +d.minute); }
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(vietinis || ""));
+    if (!m) return "";   // sekundės > 59 atmetamos tikrinant žemiau (minutė pasikeistų)
+    var norimas = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)), t = norimas;
+    for (var i = 0; i < 3; i++) { var d = dalys(new Date(t)); t += norimas - Date.UTC(+d.year, +d.month - 1, +d.day, +d.hour, +d.minute, +(d.second || 0)); }
     var g = dalys(new Date(t));
     // neegzistuojantis laikas: valanda, praleista keičiant laiką, arba data, kurios nėra (2026-02-30 - Date.UTC ją tyliai paverstų kovo 2 d.)
-    if (g.year + "-" + g.month + "-" + g.day + "T" + g.hour + ":" + g.minute !== vietinis) return "";
+    if (g.year + "-" + g.month + "-" + g.day + "T" + g.hour + ":" + g.minute !== String(vietinis).slice(0, 16)) return "";
     return new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
   }
   function utcIVilniaus(iso) { var d = dalys(new Date(iso)); return d.year + "-" + d.month + "-" + d.day + "T" + d.hour + ":" + d.minute; }
-  function rodykLaika(iso) { return iso ? utcIVilniaus(iso).replace("T", " ") : ""; }
+  function rodykLaika(iso, sek) {
+    if (!iso) return "";
+    var d = dalys(new Date(iso));
+    return d.year + "-" + d.month + "-" + d.day + " " + d.hour + ":" + d.minute + (sek ? ":" + d.second : "");
+  }
   function forma(n, viena, kelios, daug) { var a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 || b === 0 ? daug : b === 1 ? viena : kelios; }
   function liko(iso, dabar, kalba) {
     var ms = new Date(iso).getTime() - (dabar && typeof dabar.getTime === "function" ? dabar.getTime() : Date.now()), en = kalba === "en";
