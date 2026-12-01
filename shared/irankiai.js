@@ -441,7 +441,8 @@
     {
       id: "pp-sutartys", code: "PP-Sutartys", stage: 4, cat: "execution",
       badgeLt: "Sutartys", badgeEn: "Contracts",
-      maturity: "kuriamas",
+      /* 2026-12-01 - bandomas (naudotojo sprendimas: pagrindiniai darbai baigti, patikra su 50 paskelbtų LITGRID AB susitarimų) */
+      maturity: "bandomasis",
       nameLt: "Sutarties pakeitimai", nameEn: "Contract amendments",
       href: "PP-sutartys/index.html",
       sumLt: "Susitarimo projektas: indeksavimas, papildomi darbai, terminas - su įstatymo ribomis.",
