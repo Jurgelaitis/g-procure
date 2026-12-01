@@ -49,7 +49,8 @@
 
   var PATIKRINTA = "2026-09-24";
   /* mvApklausa (2026-11-06, naudotojo sprendimas): mažos vertės apklausos rūšis pagal įmonės aprašą - kada galima neskelbiama
-     apklausa (ir žodžiu) ir kokie punktai; perskaityta iš aprašų. Įmonei, kurios aprašo G-Procure neturi, - null (rūšis nesiūloma). */
+     apklausa (ir žodžiu) ir kokie punktai; perskaityta iš aprašų. Įmonei, kurios aprašo G-Procure neturi, - null (rūšis nesiūloma).
+     neskelbiamaIki - riba eurais be PVM; griezta: true - aprašas sako „mažesnė kaip“ (riba nebeleidžia), be jo - „neviršija“ (imtinai). */
 
   var ORGANIZACIJOS = [
     { id: "litgrid", pavadinimas: "LITGRID AB", jarKodas: "302564383", atpazinimas: /\blitgrid\b/i, cvpisPaieska: "LITGRID AB", rezimasTiketinas: "PI", centrinesValdzios: false, sektorius: "elektra",
@@ -63,9 +64,19 @@
                     punktai: { neskelbiama: "27.2.2, 29.1 p.", rastu: "27.2.3 p.", virs: "27.1, 27.2.1, 29 p.", visada: "28 p." }, patikrinta: "2026-11-06" },
       patikrinta: PATIKRINTA },
     // Amber Grid (2026-10-22): svetainės „Viešieji pirkimai“ nuoroda „Mažos vertės pirkimų tvarkos aprašas“ veda į nebeveikiantį seną
-    // CVP IS adresą (mw.eviesiejipirkimai.lt neatsako), todėl taisyklės neįrašytos - tik pirkimų puslapis
+    // CVP IS adresą (mw.eviesiejipirkimai.lt neatsako), todėl taisyklės neįrašytos - tik pirkimų puslapis.
+    // mvApklausa (2026-12-01, naudotojo leidimas): aprašas rastas CVP IS mažos vertės pirkimų aprašų sąraše (per viešųjų duomenų jungtį, viespirkiai.org):
+    // keturios redakcijos, naujausia - vadovo 2024-08-30 įsak. Nr. 1-56 (PDF sukurtas 2024-09-04); perskaityta visa. 21 punktas - lentelė su dviem
+    // skiltimis (skelbiama ir neskelbiama apklausa), kiekviena savo numeracija: neskelbiama apklausa - kai vertė MAŽESNĖ kaip 15 000 Eur (neskelbiamos
+    // skilties 21.2.1 p.; griežta riba), žodžiu arba raštu (21.1.2 p.), ne mažiau kaip 3 tiekėjai su išimtimis (21.1.1 p.), kiti atvejai -
+    // 21.2.2-21.2.22 p. (ir motyvuotu Komisijos sprendimu); skelbiama apklausa - visais atvejais (skelbiamos skilties 21.2.1 p.); nacionalinio
+    // saugumo apklausos raštu taisyklės (kaip LITGRID 27.2.3 p.) šioje redakcijoje nėra. Jei įmonė paskelbs naujesnę redakciją - perskaityti iš naujo.
     { id: "amber-grid", pavadinimas: "AB Amber Grid", jarKodas: "303090867", atpazinimas: /\bamber\s*grid\b/i, cvpisPaieska: "Amber Grid", rezimasTiketinas: "PI", centrinesValdzios: false, sektorius: "dujos",
-      nuorodos: { pirkimai: "https://ambergrid.lt/viesieji-pirkimai/10" }, taisykles: null, mvApklausa: null,
+      nuorodos: { pirkimai: "https://ambergrid.lt/viesieji-pirkimai/10" }, taisykles: null,
+      mvApklausa: { neskelbiamaIki: 15000, griezta: true, tiekejuMin: 3,
+                    aprasas: { lt: "mažos vertės pirkimų tvarkos aprašą (2024-08-30 įsak. Nr. 1-56; naujausia viešai rasta redakcija)", en: "low-value procurement rules (order No. 1-56 of 2024-08-30; latest version found publicly)" },
+                    punktai: { neskelbiama: "neskelbiamos apklausos 21.1.2, 21.2.1 p.", tiekejai: "21.1.1 p.", virs: "21.2.2-21.2.22 p.", visada: "skelbiamos apklausos 21.2.1 p." },
+                    saltinis: "https://viespirkiai.org/failas/49893239", patikrinta: "2026-12-01" },
       // Rekvizitai (2026-11-03): iš įmonės paskelbtų CVP IS sutarčių projektų (specialiosios sąlygos) ir bendrųjų pirkimo sąlygų
       rekvizitai: { kodas: "303090867", adresas: "Laisvės pr. 10, LT-04215 Vilnius", gatve: "Laisvės pr. 10", pastoKodas: "LT-04215", pvmKodas: "LT100007844014", saskaita: "LT71 7044 0600 0790 5969",
                     bankas: "AB SEB bankas", bankoKodas: "70440", telefonas: "+370 5 236 0855", elPastas: "info@ambergrid.lt", incidentuPastas: "cyber@ambergrid.lt",

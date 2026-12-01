@@ -109,6 +109,9 @@
     rc: { t: ["Registrų centras", "Centre of Registers"], kaip: "serveris", nuoroda: "https://data.gov.lt/",
       lt: ["Registrų centras (data.gov.lt) - juridinių asmenų finansinės ataskaitos", "Pardavimo pajamos - tik suskaičiuoti, kiek įmonių atitiktų ribą (įmonių pavadinimai nerodomi)"],
       en: ["Centre of Registers (data.gov.lt) - financial statements of legal entities", "Sales revenue - only to count how many companies would meet the threshold (company names are not shown)"] },
+    rc_statusas: { t: ["Registrų centras", "Centre of Registers"], kaip: "serveris", nuoroda: "https://www.registrucentras.lt/jar/p/",
+      lt: ["Registrų centras (data.gov.lt) - Juridinių asmenų registro atvirieji duomenys", "Tiekėjo teisinis statusas pagal įmonės kodą (veikia, reorganizuojamas, bankrutuoja, išregistruotas); duomenys atnaujinami su vėlavimu, būklės data rodoma"],
+      en: ["Centre of Registers (data.gov.lt) - Register of Legal Entities open data", "Supplier legal status by company code (active, under reorganisation, going bankrupt, removed); data are updated with a delay, the date is shown"] },
     sank_es: { t: ["ES sankcijos", "EU sanctions"], kaip: "serveris", nuoroda: "https://webgate.ec.europa.eu/fsd/fsf",
       lt: ["ES finansinių sankcijų sąrašas (Europos Komisija)", "Asmenys ir subjektai, kuriems taikomos ES sankcijos (serverio kopija; sąrašo data rodoma rezultate)"],
       en: ["EU financial sanctions list (European Commission)", "Persons and entities subject to EU sanctions (server copy; the list date is shown in the result)"] },
@@ -132,7 +135,8 @@
     "pp-plan": ["vda_sutartys"],
     "pp-qual": ["vda_sutartys", "ted", "rc"],
     "pp-ts": ["vda_sutartys", "ted"],
-    "pp-sutartys": ["vda_sutartys", "osp", "eurostat_hicp"],
+    "pp-sutartys": ["vda_sutartys", "osp", "eurostat_hicp", "rc_statusas"],
+    "pp-report": ["rc_statusas"],
     "pp-esg": ["sank_es", "sank_jt", "sank_ofac", "sank_jk", "vda_pirkimai"]
   };
   function saltiniai(moduleId) {

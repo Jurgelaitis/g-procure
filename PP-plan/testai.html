@@ -1237,7 +1237,7 @@ async function testaiPastabos1105(){
 
 async function testaiSprendimai1106(){
   grupe("Naudotojo sprendimai 2026-11-06: mažos vertės apklausa pagal įmonės aprašą, centralizavimas be santaupų");
-  await testas("Mažos vertės apklausos rūšis - pagal LITGRID (25IS-54) ir Energy cells (24BV-37) aprašus su punktais; Amber Grid ir EPSO-G - aprašo neturime, rūšis nesiūloma; 30 000 € - nebe riba", async () => {
+  await testas("Mažos vertės apklausos rūšis - pagal LITGRID (25IS-54) ir Energy cells (24BV-37) aprašus su punktais; Amber Grid (1-56, nuo 2026-12-01) - griežta 15 000 € riba; EPSO-G - aprašo neturime, rūšis nesiūloma; 30 000 € - nebe riba", async () => {
     const r = (v, org, law) => W.recommendMethod(v, "Prekės", law || "PI", false, org);
     const lg = [14000, 15000, 15001, 29000].map(v => r(v, "litgrid"));
     lygu(lg.map(x => x.recommended), ["MV-NZ", "MV-NZ", "MV-SAB", "MV-SAB"], "LITGRID: iki 15 000 € imtinai - neskelbiama žodžiu, viršijus - skelbiama");
@@ -1248,11 +1248,17 @@ async function testaiSprendimai1106(){
     lygu(ec.map(x => x.recommended), ["MV-SAB", "MV-SAB"], "Energy cells: prioritetas - skelbiama apklausa");
     tiesa(/24BV-37/.test(ec[0].reason) && /prioritetinis būdas - skelbiama apklausa \(3\.15 p\.\)/.test(ec[0].reason) && /galima ir neskelbiama apklausa, ir žodžiu \(3\.24\.1, 4\.1\.2\.3 p\.\)/.test(ec[0].reason)
       && /ne mažiau kaip 3 tiekėjus \(3\.23 p\.\)/.test(ec[0].reason), ec[0].reason);
-    for (const [org, law, pav] of [["amber-grid", "PI", "AB Amber Grid"], ["epso-g", "VPI", "UAB EPSO-G"]]) {
-      const x = r(10000, org, law);
-      lygu([x.recommended, x.category], [null, "Mažos vertės"], org);
-      tiesa(x.reason.includes(pav + " aprašo G-Procure neturi") && /rūšis nesiūloma/.test(x.reason), x.reason);
-    }
+    // Amber Grid (2026-12-01): aprašas 2024-08-30 Nr. 1-56 - neskelbiama apklausa tik kai vertė MAŽESNĖ kaip 15 000 € (griežta riba)
+    const ag = [14999.99, 15000, 20000].map(v => r(v, "amber-grid"));
+    lygu(ag.map(x => x.recommended), ["MV-NZ", "MV-SAB", "MV-SAB"], "Amber Grid: mažiau kaip 15 000 € - neskelbiama, lygiai 15 000 € - jau skelbiama");
+    const ta = ag[0].reason;
+    tiesa(/AB Amber Grid mažos vertės pirkimų tvarkos aprašą \(2024-08-30 įsak\. Nr\. 1-56; naujausia viešai rasta redakcija\)/.test(ta)
+      && /kai vertė mažesnė kaip 15\s000[^;]*neskelbiamos apklausos 21\.1\.2, 21\.2\.1 p\./.test(ta) && /ne mažiau kaip 3 tiekėjus \(21\.1\.1 p\.\)/.test(ta)
+      && /kai vertė 15\s000[^;]* ar didesnė - skelbiama apklausa, neskelbiama tik aprašo nurodytais pagrindais su pagrindimu \(21\.2\.2-21\.2\.22 p\.\)/.test(ta)
+      && /skelbiama apklausa galima visada \(skelbiamos apklausos 21\.2\.1 p\.\)/.test(ta) && !/raštu|viršijus/.test(ta), ta);
+    const x = r(10000, "epso-g", "VPI");
+    lygu([x.recommended, x.category], [null, "Mažos vertės"], "epso-g");
+    tiesa(x.reason.includes("UAB EPSO-G aprašo G-Procure neturi") && /rūšis nesiūloma/.test(x.reason), x.reason);
     lygu(r(200000, "litgrid").recommended, "S-AK", "virš mažos vertės ribos - kaip iki tol");
     // Sąsaja: neplaninio pirkimo skaičiuoklė pasako aprašo taisyklę (EPSO-G - aprašo nėra), sąrašo pastabos - lygį pagal grupę
     svarus(); W.goTab("ribos");
@@ -1267,7 +1273,7 @@ async function testaiSprendimai1106(){
     const src = await (await fetch("EPSO-G_pirkimu_planavimas_MVP.html?cb=" + Date.now())).text();
     tiesa(!/value < 15000 \? "MV-NZ" : value < 30000/.test(src) && /mvApklausa/.test(src), "senų orientyrų kode nebėra");
     const org = await (await fetch("../shared/organizacijos.js?cb=" + Date.now())).text();
-    tiesa(/id: "amber-grid"[\s\S]*?mvApklausa: null/.test(org) && /id: "epso-g"[\s\S]*?mvApklausa: null/.test(org), "Amber Grid ir EPSO-G - be aprašo");
+    tiesa(/id: "epso-g"[\s\S]*?mvApklausa: null/.test(org) && /id: "amber-grid"[\s\S]*?mvApklausa: \{ neskelbiamaIki: 15000, griezta: true/.test(org), "EPSO-G - be aprašo, Amber Grid - su griežta riba");
   });
   await testas("Centralizavimo kandidatai rikiuojami pagal bendrą vertę, tada įmonių skaičių ir datų artumą; santaupų procento ir sumos nebėra ekrane, suvestinėje ir PDF", async () => {
     svarus();

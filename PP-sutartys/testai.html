@@ -2077,6 +2077,113 @@ async function testaiSalis1129(){
   });
 }
 
+/* Juridinių asmenų registras (2026-12-01): tiekėjo pakeitimo šalių teisinis statusas iš Registrų centro atvirųjų duomenų per G-Procure serverį */
+function jarAts(kodas, grupe, o){
+  const ST = { veikia: [0, "Teisinis statusas neįregistruotas"], reorganizavimas: [1, "Reorganizuojamas"], atskyrimas: [8, "Dalyvaujantis atskyrime"], restr: [4, "Restruktūrizuojamas"],
+    bankrotas: [5, "Bankrutuojantis"], likvidavimas: [7, "Likviduojamas"], isregistruotas: [10, "Išregistruotas"] };
+  const s = ST[grupe], g = grupe === "atskyrimas" ? "reorganizavimas" : grupe === "restr" ? "bankrotas" : grupe;
+  return Object.assign({ ok: true, rastas: true, pavadinimas: "UAB Bandymas", pavadinimasPaslepta: false, forma: { lt: "Uždaroji akcinė bendrovė", en: null },
+    statusas: { kodas: s[0], lt: s[1], en: null, grupe: g }, statusoData: "2026-09-01", registruota: "2010-01-01", isregistruota: g === "isregistruotas" ? "2026-09-20" : null, duomenysIki: "2026-10-02", meta: {} }, o || {});
+}
+function jarServeris(atsakymai, zurnalas){
+  return (url, op) => {
+    zurnalas.push({ url: String(url), credentials: op && op.credentials, referrerPolicy: op && op.referrerPolicy, method: op && op.method });
+    const atsakyk = (status, j) => Promise.resolve({ status: status, ok: status === 200, json: () => Promise.resolve(j) });
+    if (/\/busena$/.test(url)) return atsakyk(200, { versija: "test" });
+    const m = /\/juridinis\/(\d+)$/.exec(url);
+    if (!m) return atsakyk(404, {});
+    const r = atsakymai[m[1]];
+    if (r === 503) return atsakyk(503, { klaida: "x" });
+    if (!r) return atsakyk(200, { juridinis: { rastas: false }, duomenysIki: "2026-10-02", meta: {} });
+    return atsakyk(200, { juridinis: { rastas: true, pavadinimas: r.pavadinimas, pavadinimasPaslepta: false, forma: r.forma, statusas: r.statusas, statusoData: r.statusoData, registruota: r.registruota, isregistruota: r.isregistruota },
+      duomenysIki: "2026-10-02", meta: { atnaujinta: "2026-12-01T10:00:00Z" } });
+  };
+}
+async function testaiJar1201(){
+  grupe("Tiekėjo pakeitimas - Juridinių asmenų registras (2026-12-01)");
+  await testas("Kurie kodai tikrinami: dabartinis ir naujasis tiekėjas (a, b) arba subtiekėjas (c); netinkami ir pasikartojantys - ne", () => {
+    let S = sutartis("SR"), b = salisBlokas(S);
+    lygu(G.jarKodai(b, S).map(x => [x.kas, x.kodas, x.vardas]), [["pradinis", "300000001", "Rangovas"], ["naujas", "300000009", "Naujasis Rangovas"]]);
+    b.kodas = "300 000 009"; lygu(G.jarKodai(b, S)[1].kodas, "300000009", "tarpai kode nepaisomi");
+    b.kodas = "12"; lygu(G.jarKodai(b, S).length, 1, "netinkamas kodas - netikrinamas");
+    b.kodas = "300000001"; lygu(G.jarKodai(b, S).length, 1, "tas pats kodas - vieną kartą");
+    b.pagrindas = "keitimas_salies_subtiekejai"; b.subKodas = "300000007"; b.subPav = "UAB Sub";
+    lygu(G.jarKodai(b, S).map(x => [x.kas, x.kodas, x.vardas]), [["pradinis", "300000001", "Rangovas"], ["sub", "300000007", "Subrangovas"]]);
+    b.pagrindas = ""; lygu(G.jarKodai(b, S), [], "be pagrindo - nieko");
+  });
+  await testas("Pastabos: registro statusas prieš pasirinktą priežastį ir pasirašymą; naujasis tiekėjas; neradus; nepatikrinta - be pastabų", () => {
+    const S = sutartis("SR"), b = salisBlokas(S), P1 = "300000001", N = "300000009";
+    const past = (rez) => G.jarPastabos(b, S, rez).map(x => [x.kas, x.pastabos.map(p => p.lygis + ": " + p.tekstas)]);
+    lygu(past({}), [["pradinis", []], ["naujas", []]], "nepatikrinta");
+    b.budas = "atskyrimas";
+    tiesa(/^ok: Registro statusas atitinka pasirinktą priežastį \(atskyrimas\)\.$/.test(past({ [P1]: jarAts(P1, "atskyrimas") })[0][1][0]), "atskyrimas - atitinka");
+    const v = past({ [P1]: jarAts(P1, "veikia"), [N]: jarAts(N, "veikia") });
+    tiesa(/^tikrinti: Registre atskyrimo statuso nėra \(atvirųjų duomenų būklė 2026-10-02\)\. Patikrinkite dabartinę būklę Registrų centro paieškoje/.test(v[0][1][0]), "veikia, o priežastis - atskyrimas: " + v[0][1][0]);
+    lygu(v[1][1], ["ok: Naujasis tiekėjas registre veikia."]);
+    tiesa(/^tikrinti: Registre nurodytas kitas statusas nei pasirinkta priežastis \(atskyrimas\)/.test(past({ [P1]: jarAts(P1, "bankrotas") })[0][1][0]), "kitas statusas");
+    b.budas = "bankrotas"; tiesa(/^ok:/.test(past({ [P1]: jarAts(P1, "bankrotas") })[0][1][0]) && /^ok:/.test(past({ [P1]: jarAts(P1, "isregistruotas") })[0][1][0]), "bankrotas");
+    b.budas = "restrukturizavimas"; tiesa(/^ok:/.test(past({ [P1]: jarAts(P1, "restr") })[0][1][0]) && /^tikrinti:/.test(past({ [P1]: jarAts(P1, "bankrotas") })[0][1][0]), "restruktūrizavimas - tik kodas 4");
+    b.budas = "jungimas"; b.pasiraso = "trys";
+    const isr = past({ [P1]: jarAts(P1, "isregistruotas") })[0][1];
+    tiesa(/^ok:/.test(isr[0]) && /^tikrinti: Pradinis tiekėjas registre išregistruotas - trišalio susitarimo jis pasirašyti negali\. Pasirinkite, kad pasirašo Užsakovas ir Naujasis Rangovas\.$/.test(isr[1]), "išregistruotas ir trišalis: " + isr.join(" | "));
+    b.pasiraso = "naujas";
+    tiesa(past({ [P1]: jarAts(P1, "reorganizavimas") })[0][1].some(x => /^tikrinti: Pasirinkta, kad pradinis tiekėjas išregistruotas, bet registre \(atvirųjų duomenų būklė 2026-10-02\) jis neišregistruotas/.test(x)), "pasirašo tik naujasis, bet neišregistruotas");
+    const n = g => past({ [N]: jarAts(N, g) })[1][1][0];
+    tiesa(/^tikrinti: Naujasis tiekėjas registre išregistruotas/.test(n("isregistruotas")) && /^tikrinti: Naujasis tiekėjas registre turi bankroto, restruktūrizavimo ar likvidavimo statusą/.test(n("likvidavimas"))
+      && /^info: Naujasis tiekėjas registre turi teisinį statusą \(pvz\., dalyvauja reorganizavime\)/.test(n("reorganizavimas")), "naujasis tiekėjas");
+    const ner = past({ [N]: { ok: true, rastas: false, duomenysIki: "2026-10-02" } })[1][1][0];
+    tiesa(/^tikrinti: Registro atviruose duomenyse \(atvirųjų duomenų būklė 2026-10-02\) šio kodo nėra: patikrinkite kodą\. Užsienio ir vėliau įregistruotų įmonių ten nebus\.$/.test(ner), ner);
+    b.pagrindas = "keitimas_salies_salyga"; b.pasiraso = "trys";
+    lygu(past({ [P1]: jarAts(P1, "bankrotas") })[0][1], ["info: Pradinio tiekėjo statusas registre - ne „veikia“: įvertinkite, ar tai turi įtakos pasirinktam pagrindui."], "a papunktis - tik informacija");
+  });
+  await testas("Klientas: tik 7-9 skaitmenų kodas, užklausa be slapukų, atsakymas - nepatikimi duomenys; tekstai žmogui", async () => {
+    await modulis();
+    const V = W.GP_VIESOS_SUTARTYS, z = [];
+    lygu(await V.juridinis("12", { fetch: () => { throw new Error("nekviesti"); } }), { ok: false, rusis: "parametrai" });
+    const r = await V.juridinis("300 000 001", { fetch: jarServeris({ "300000001": Object.assign(jarAts("300000001", "bankrotas"), { statusas: { kodas: 5, lt: "Bankrutuojantis", en: "Going Bankrupt", grupe: "nežinoma<b>" } }) }, z) });
+    lygu([r.ok, r.rastas, r.statusas.grupe, r.statusas.kodas, r.duomenysIki], [true, true, "kita", 5, "2026-10-02"], "nežinoma grupė - „kita“");
+    lygu(z.map(x => x.url), ["https://api.g-procure.com/api/sutartys/busena", "https://api.g-procure.com/api/sutartys/juridinis/300000001"]);
+    tiesa(z.every(x => x.credentials === "omit" && x.referrerPolicy === "no-referrer" && x.method === "GET"), "be slapukų ir nukreipimo informacijos");
+    lygu([V.juridinioTekstas(jarAts("1", "veikia")), V.juridinioTekstas(jarAts("1", "bankrotas")), V.juridinioTekstas(jarAts("1", "isregistruotas")), V.juridinioTekstas({ ok: true, rastas: false }),
+      V.juridinioTekstas(Object.assign(jarAts("1", "bankrotas"), { statusas: { kodas: null, lt: null, en: null, grupe: "kita" } })), V.juridinioTekstas(jarAts("1", "veikia"), "en")],
+      ["Veikia (teisinis statusas neįregistruotas)", "Bankrutuojantis nuo 2026-09-01", "Išregistruotas 2026-09-20", "Registro atviruose duomenyse nerasta", "Statusas nežinomas", "Active (no legal proceedings registered)"]);
+    lygu([V.juridinioSaltinis({ duomenysIki: "2026-10-02" }), V.juridinioSaltinis({})], ["Registrų centro atvirieji duomenys (būklė 2026-10-02)", "Registrų centro atvirieji duomenys (būklės data nežinoma)"]);
+    tiesa(/^Į G-Procure serverį siunčiamas tik juridinio asmens kodas/.test(V.siunciama("juridinis")) && V.JAR_PAIESKA === "https://www.registrucentras.lt/jar/p/", "siunčiama ir nuoroda");
+  });
+  await testas("Sąsaja: mygtukas tik su tiekėjo pakeitimu; tikrinama tik paspaudus; statusai ir pastabos; klaida - be rezultatų; registro nuoroda; telefone neplatėja", async () => {
+    await modulis();
+    await uzpildykSutarti(); spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="salis"]');
+    tiesa(!q('[data-veiksmas="psJar"]'), "be pagrindo - mygtuko nėra");
+    rasyk("b.0.pagrindas", "keitimas_salies_perimimas"); rasyk("b.0.budas", "jungimas"); rasyk("b.0.pav", "UAB „Nauja ranga“"); rasyk("b.0.kodas", "300000009"); rasyk("b.0.pasiraso", "trys");
+    tiesa(q('[data-veiksmas="psJar"]') && /nepatikrinta/.test(q('[data-jar="0"]').textContent) && /siunčiamas tik juridinio asmens kodas/.test(q('[data-blokas="0"]').textContent), "mygtukas, nepatikrinta, kas siunčiama");
+    const z = [];
+    // klaida: šaltinis neatsakė - rezultatų nėra
+    await W.GP_PAKEITIMAI_UI.jarTikrink(0, { fetch: jarServeris({ "300000001": 503 }, z) });
+    tiesa(/Registrų centro atvirųjų duomenų šaltinis neatsakė - statusas nežinomas/.test(q("#psJarBusena0").textContent) && /nepatikrinta/.test(q('[data-jar="0"]').textContent), "klaida - be rezultatų: " + q("#psJarBusena0").textContent);
+    z.length = 0;
+    await W.GP_PAKEITIMAI_UI.jarTikrink(0, { fetch: jarServeris({ "300000001": jarAts("300000001", "isregistruotas"), "300000009": jarAts("300000009", "reorganizavimas") }, z) });
+    lygu(z.filter(x => /juridinis/.test(x.url)).map(x => x.url.replace(/^.*\/juridinis\//, "")), ["300000001", "300000009"], "tik du kodai");
+    const t = q('[data-jar="0"]').textContent;
+    tiesa(/Dabartinis tiekėjas \(Rangovas\) - UAB „Pavyzdinė ranga“, kodas 300000001: Išregistruotas 2026-09-20 \(registre - UAB Bandymas\)/.test(t), "pradinis: " + t);
+    tiesa(/Registro statusas atitinka pasirinktą priežastį \(reorganizavimas jungimo būdu\)/.test(t) && /trišalio susitarimo jis pasirašyti negali/.test(t), "pastabos");
+    tiesa(/Naujasis Rangovas - UAB „Nauja ranga“, kodas 300000009: Reorganizuojamas nuo 2026-09-01/.test(t) && /Registrų centro atvirieji duomenys \(būklė 2026-10-02\)/.test(t), "naujasis ir šaltinis");
+    const a = q('[data-jar="0"] a');
+    lygu([a && a.getAttribute("href"), a && a.target, a && a.rel], ["https://www.registrucentras.lt/jar/p/", "_blank", "noopener"], "Registrų centro paieška");
+    tiesa(/Patikrinta: 2 kodai\. Patikrinkite pastabas žemiau\./.test(q("#psJarBusena0").textContent) && D.activeElement === q('[data-veiksmas="psJar"]'), "būsena ir fokusas");
+    lygu(q('[data-jar="0"] .ps-jar-st--isregistruotas') && q('[data-jar="0"] .ps-jar-st--reorganizavimas') ? 2 : 0, 2, "statuso spalvos klasės");
+    rasyk("b.0.pasiraso", "naujas");
+    tiesa(!/trišalio susitarimo jis pasirašyti negali/.test(q('[data-jar="0"]').textContent), "pakeitus pasirašymą - pastaba dingsta");
+    rasyk("b.0.kodas", "300000008");
+    tiesa(/kodas 300000008: nepatikrinta/.test(q('[data-jar="0"]').textContent), "pakeitus kodą - nepatikrinta (be perpiešimo)");
+    tiesa(!JSON.stringify(ui().S).includes("Išregistruotas"), "rezultatai neišsaugomi");
+    await modulis(375);
+    await uzpildykSutarti(); spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="salis"]'); rasyk("b.0.pagrindas", "keitimas_salies_perimimas"); rasyk("b.0.kodas", "300000009");
+    await W.GP_PAKEITIMAI_UI.jarTikrink(0, { fetch: jarServeris({ "300000001": jarAts("300000001", "veikia"), "300000009": jarAts("300000009", "veikia") }, []) });
+    tiesa(/Naujasis tiekėjas registre veikia/.test(q('[data-jar="0"]').textContent), "telefone patikrinta");
+    tiesa(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, "375 px: " + D.documentElement.scrollWidth);
+  });
+}
+
 /* Vartotojų kainų indeksas parengtame prekių ir paslaugų susitarime (2026-11-29) */
 function vkiSutartis(forma, keisk){
   const S = sutartis(forma || "PREKES", x => { x.sutartis.pavadinimasKilm = "Transformatorių pirkimo sutarties"; });
@@ -3491,6 +3598,7 @@ async function testaiEurostat1130(){
     await testaiEurostat1130();
     await testaiEurostatGen1130();
     await testaiSavininkas1201();
+    await testaiJar1201();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

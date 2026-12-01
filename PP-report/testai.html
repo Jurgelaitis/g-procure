@@ -1810,6 +1810,42 @@ async function testaiApklausa() {
     lygu(kw.GP_TRUMPA.isTeksto('https://urldefense.proofpoint.com/v2/url?u=https-3A__g-2Dprocure.com_k_-237F3K9QX2MZ&d=x'), { id: '7F3K9QX2MZ' }, 'k/ - Proofpoint');
   });
 
+
+  await testas('Tiekėjų statusas registre (2026-12-01): tik paspaudus, tik pasiūlymuose nurodyti kodai, žymos prie pasiūlymų, šaltinio data ir Registrų centro nuoroda; klaida - be žymų; rezultatai neišsaugomi', async () => {
+    U.naudokSaugykla(atm());
+    const a = await kurk({ tk: TK.slice(0, 2) });
+    for (const [i, k] of [[125.5, 80], [119, 150]].entries()) await U.ikelkTeksta((await pasiulymas(a, i, k)).laiskas, '', a.id);
+    lygu(await U.atverkPasiulymus(true, a.id), true, 'atverta');
+    await U.rodyk('apklausa', a.id); await kol(() => q('.ea-pas'));
+    tiesa(q('[data-veiksmas="eaJar"]') && /siunčiamas tik juridinio asmens kodas/.test(q('.ea-jar').textContent), 'mygtukas ir kas siunčiama');
+    tiesa(!/registre/i.test(qa('.ea-pas-meta').map(x => x.textContent).join(' ')), 'iki paspaudimo - žymų nėra');
+    const z = [];
+    const st = { veikia: { kodas: 0, lt: 'Teisinis statusas neįregistruotas', en: null, grupe: 'veikia' }, bankrotas: { kodas: 5, lt: 'Bankrutuojantis', en: null, grupe: 'bankrotas' } };
+    const srv = (ats) => (url, op) => {
+      z.push({ url: String(url), credentials: op && op.credentials });
+      const r = (s, j) => Promise.resolve({ status: s, ok: s === 200, json: () => Promise.resolve(j) });
+      if (/\/busena$/.test(url)) return r(200, {});
+      const m = /\/juridinis\/(\d+)$/.exec(url), x = m && ats[m[1]];
+      if (x === 503) return r(503, {});
+      return r(200, { juridinis: x ? { rastas: true, pavadinimas: 'UAB Bandymas', forma: null, statusas: st[x], statusoData: '2026-09-01', registruota: '2010-01-01', isregistruota: null } : { rastas: false }, duomenysIki: '2026-10-02', meta: {} });
+    };
+    U.naudokJar(srv({ '300000000': 503 }));
+    await U.jarTikrink();
+    tiesa(/šaltinis neatsakė - statusas nežinomas/.test(q('#ea-jar-busena').textContent) && !/Registre:|registre: veikia/.test(qa('.ea-pas-meta').map(x => x.textContent).join(' ')), 'klaida - be žymų: ' + q('#ea-jar-busena').textContent);
+    U.naudokJar(srv({ '300000000': 'bankrotas', '300000001': 'veikia' })); z.length = 0;
+    await U.jarTikrink();
+    lygu(z.filter(x => /juridinis/.test(x.url)).map(x => x.url.replace(/^https:\/\/api\.g-procure\.com\/api\/sutartys\/juridinis\//, '')), ['300000000', '300000001'], 'tik pasiūlymų kodai');
+    tiesa(z.every(x => x.credentials === 'omit'), 'be slapukų');
+    const meta = qa('.ea-pas-meta').map(x => x.textContent).join(' | ');
+    tiesa(/Registre: Bankrutuojantis nuo 2026-09-01/.test(meta) && /registre: veikia/.test(meta), 'žymos: ' + meta);
+    const bl = q('.ea-jar').textContent;
+    tiesa(/Patikrinta: 2 iš 2, pastabų - 1 \(žr\. žymas prie pasiūlymų\)\. Registrų centro atvirieji duomenys \(būklė 2026-10-02\)/.test(bl), 'santrauka: ' + bl);
+    const l = q('.ea-jar a');
+    lygu([l && l.getAttribute('href'), l && l.target, l && l.rel], ['https://www.registrucentras.lt/jar/p/', '_blank', 'noopener'], 'Registrų centro paieška');
+    tiesa(D.activeElement === q('[data-veiksmas="eaJar"]'), 'fokusas - į mygtuką');
+    tiesa(!JSON.stringify(U.gauk(a.id)).includes('Bankrutuojantis'), 'rezultatai neišsaugomi');
+    U.naudokJar(null);
+  });
   tr.remove();
   } finally { W.confirm = buvo.confirm; W.prompt = buvo.prompt; U.naudokSaugykla(null); try { await U.rodyk(''); } catch (e) {} }
 }

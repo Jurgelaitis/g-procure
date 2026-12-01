@@ -6,7 +6,8 @@
  *   /api/sutartys/pirkejas/<kodas>          /api/sutartys/rinka?cpv=...&ted=lt|es
  *   /api/sutartys/pajegumas?cpv=...&apyvarta=...&patirtis=...      /api/sutartys/busena
  *   /api/sutartys/sutartis?nr=...&pirkejas=<kodas>                 /api/sutartys/sarasas/<kodas>
- * atsako iš viešų šaltinių (Valstybės duomenų agentūros viešųjų pirkimų sutartys, Registrų centro finansinės ataskaitos,
+ *   /api/sutartys/juridinis/<kodas>   (nuo 2026-12-01: juridinio asmens teisinis statusas iš Registrų centro atvirųjų JAR duomenų)
+ * atsako iš viešų šaltinių (Valstybės duomenų agentūros viešųjų pirkimų sutartys, Registrų centro finansinės ataskaitos ir teisinis statusas,
  * TED), kurie nepriima naršyklės užklausų. Užklausos šaltiniams - tik iš anksto apibrėžtos (viesos-sutartys-logika.js),
  * rezultatas laikomas atmintyje 24 val.; nepavykus - paskutinis geras (iki 7 d.) su žyma „pasenęs“. Jei darbas trunka
  * ilgiau nei 40 s, atsakoma 202 („ruošiama“), darbas tęsiamas ir kitas kartas atsako iš talpyklos.
@@ -193,6 +194,12 @@ async function vykdykDarba(d) {
   if (d.tipas === "sarasas") return { irasas: await sarasas(d.p.jar) };
   if (d.tipas === "sutartis") return { irasas: await irasas(d.raktas, "sutartis", () => L.vykdykSutartis(d.p, gauk, Object.assign({ dabar: Date.now() }, PARINKTYS))) };
   if (d.tipas === "rinka") return { irasas: await rinka(d.p.cpv, d.p.ted) };
+  if (d.tipas === "juridinis") {
+    // Klasifikatoriai ir rinkinio šviežumas - vienas bendras įrašas (24 val.), statusas - pagal kodą
+    const k = await irasas("k:jar", "jar-klasifikatoriai", () => L.vykdykJarKlasifikatoriai(gauk));
+    const r = await irasas(d.raktas, "juridinis", () => L.vykdykJuridinis(d.p, gauk));
+    return { irasas: r, papildomai: k.duomenys };
+  }
   if (d.tipas === "pajegumas") {
     const r = await rinka(d.p.cpv, "lt");
     let papildomai = null;

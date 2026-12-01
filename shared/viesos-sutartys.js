@@ -15,6 +15,11 @@
  *   sarasas(kodas, o)             -> { ok, sutartys, viso, apribota, meta }   PP-sutartys (nuo 2026-11-28): visos pirkimo vykdytojo paskelbtos
  *                                  rašytinės sutartys (pavadinimas, numeris, kita Šalis, datos, vertė, BVPŽ, paskelbti pakeitimai) - paieškai
  *                                  pagal pavadinimą NARŠYKLĖJE: paieškos žodžiai į serverį nesiunčiami, siunčiamas tik pirkimo vykdytojo kodas
+ *   juridinis(kodas, o)           -> { ok, rastas, pavadinimas, forma, statusas: { kodas, lt, en, grupe }, statusoData, registruota, isregistruota,
+ *                                  duomenysIki, meta }   (nuo 2026-12-01) juridinio asmens teisinis statusas iš Registrų centro atvirųjų JAR
+ *                                  duomenų: grupe - veikia / bankrotas / likvidavimas / reorganizavimas / isregistruotas / kita. Rinkinys vėluoja
+ *                                  (duomenysIki - naujausia statuso data jame), todėl sąsaja rodo datą ir nuorodą JAR_PAIESKA dabartinei būklei.
+ *                                  Asmens vardu pavadintų įmonių pavadinimas negrąžinamas (pavadinimasPaslepta). Tekstas žmogui - juridinioTekstas().
  *   klaida -> { ok: false, rusis }: "neidiegta" (404 - paslauga dar neįdiegta), "parametrai" (400), "uzimta" (429),
  *            "saltinis" (503 - šaltinis neatsakė), "ruosiama" (serveris vis dar ruošia), "rysys", "atsaukta".
  *   Nepavykęs įkėlimas NIEKADA nėra „sutarčių nėra“ - tekstai žmogui: klaida(rusis, kalba).
@@ -37,8 +42,13 @@
            nuoroda: "https://ted.europa.eu/" },
     jar: { lt: "Registrų centras, juridinių asmenų finansinės ataskaitos, licencija CC BY 4.0 (naudojama tik suskaičiuoti)",
            en: "Centre of Registers, financial statements of legal entities, licence CC BY 4.0 (used only for counting)",
+           nuoroda: "https://data.gov.lt/" },
+    jarStatusas: { lt: "Registrų centras, Juridinių asmenų registro atvirieji duomenys (teisinis statusas), licencija CC BY 4.0",
+           en: "Centre of Registers, Register of Legal Entities open data (legal status), licence CC BY 4.0",
            nuoroda: "https://data.gov.lt/" }
   };
+  /* Registrų centro nemokama paieška Juridinių asmenų registre - dabartinei būklei (atvirieji duomenys vėluoja); atveria žmogus */
+  var JAR_PAIESKA = "https://www.registrucentras.lt/jar/p/";
 
   var TEKSTAI = {
     lt: {
@@ -74,6 +84,8 @@
                en: "Only the contracting entity code is sent to the G-Procure server - the list of its published contracts is returned (State Data Agency data). Search words stay in the browser. Nothing is stored." },
     sutartis: { lt: "Į G-Procure serverį siunčiamas tik sutarties numeris ir pirkimo vykdytojo kodas; serveris viešų sutarčių duomenis gauna iš Valstybės duomenų agentūros. Nieko neišsaugoma.",
                 en: "Only the contract number and the contracting entity code are sent to the G-Procure server; the server gets public contract data from the State Data Agency. Nothing is stored." },
+    juridinis: { lt: "Į G-Procure serverį siunčiamas tik juridinio asmens kodas; serveris teisinį statusą gauna iš Registrų centro atvirųjų duomenų. Nieko neišsaugoma.",
+                 en: "Only the company code is sent to the G-Procure server; the server gets the legal status from the Centre of Registers open data. Nothing is stored." },
     pajegumas: { lt: "Į G-Procure serverį siunčiama tik BVPŽ kodo pradžia ir ribos eurais; serveris grąžina tik skaičius (be įmonių pavadinimų). Nieko neišsaugoma.",
                  en: "Only the beginning of the CPV code and the thresholds in euros are sent to the G-Procure server; the server returns counts only (no company names). Nothing is stored." }
   };
@@ -220,9 +232,49 @@
     });
   }
 
+  /* Juridinio asmens teisinis statusas. Atsakymas - nepatikimi duomenys: tik žinomi laukai, tipai ir ilgio ribos. */
+  var GRUPES = ["veikia", "bankrotas", "likvidavimas", "reorganizavimas", "isregistruotas", "kita"];
+  function tekstasIs(x, max) { return typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null; }
+  function dataIs(x) { return typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null; }
+  function juridinis(kodas, o) {
+    kodas = String(kodas == null ? "" : kodas).replace(/\s+/g, "");
+    if (!/^\d{7,9}$/.test(kodas)) return Promise.resolve({ ok: false, rusis: "parametrai" });
+    return kviesk("/juridinis/" + kodas, o, function (j) {
+      var x = j.juridinis;
+      if (!x || typeof x !== "object" || typeof x.rastas !== "boolean") return null;
+      var di = dataIs(j.duomenysIki);
+      if (!x.rastas) return { ok: true, rastas: false, duomenysIki: di, meta: metaIs(j) };
+      var s = x.statusas && typeof x.statusas === "object" ? x.statusas : {};
+      var f = x.forma && typeof x.forma === "object" ? x.forma : null;
+      return { ok: true, rastas: true, pavadinimas: tekstasIs(x.pavadinimas, 200), pavadinimasPaslepta: x.pavadinimasPaslepta === true,
+        forma: f ? { lt: tekstasIs(f.lt, 120), en: tekstasIs(f.en, 120) } : null,
+        statusas: { kodas: typeof s.kodas === "number" && s.kodas >= 0 && s.kodas < 1000 ? s.kodas : null, lt: tekstasIs(s.lt, 120), en: tekstasIs(s.en, 120),
+                    grupe: GRUPES.indexOf(s.grupe) >= 0 ? s.grupe : "kita" },
+        statusoData: dataIs(x.statusoData), registruota: dataIs(x.registruota), isregistruota: dataIs(x.isregistruota), duomenysIki: di, meta: metaIs(j) };
+    });
+  }
+  /* Statusas žmogui: „Veikia (teisinis statusas neįregistruotas)“, „Bankrutuojantis nuo 2026-09-15“, „Išregistruotas 2025-03-01“ */
+  function juridinioTekstas(r, kalba) {
+    var en = kalba === "en";
+    if (!r || !r.ok) return "";
+    if (!r.rastas) return en ? "Not found in the register open data" : "Registro atviruose duomenyse nerasta";
+    var s = r.statusas || {};
+    if (s.grupe === "veikia") return en ? "Active (no legal proceedings registered)" : "Veikia (teisinis statusas neįregistruotas)";
+    if (s.grupe === "isregistruotas") return (en ? "Removed from the register" : "Išregistruotas") + (r.isregistruota ? " " + r.isregistruota : "");
+    var pav = (en ? s.en : s.lt) || s.lt;
+    if (!pav) return en ? "Status unknown" : "Statusas nežinomas";
+    return pav + (r.statusoData ? (en ? " since " : " nuo ") + r.statusoData : "");
+  }
+  /* Šaltinis ir šviežumas: „Registrų centro atvirieji duomenys (būklė 2026-10-02)“ */
+  function juridinioSaltinis(r, kalba) {
+    var en = kalba === "en", d = r && r.duomenysIki;
+    return en ? "Centre of Registers open data" + (d ? " (as of " + d + ")" : " (date unknown)") : "Registrų centro atvirieji duomenys" + (d ? " (būklė " + d + ")" : " (būklės data nežinoma)");
+  }
+
   global.GP_VIESOS_SUTARTYS = {
     API_BAZE: API_BAZE, SALTINIAI: SALTINIAI, TEKSTAI: TEKSTAI,
     pirkejas: pirkejas, rinka: rinka, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, sutartiesNr: sutartiesNr,
+    juridinis: juridinis, juridinioTekstas: juridinioTekstas, juridinioSaltinis: juridinioSaltinis, JAR_PAIESKA: JAR_PAIESKA, GRUPES: GRUPES,
     cpvPradzia: cpvPradzia, klaida: klaida, siunciama: siunciama, saltiniuTekstas: saltiniuTekstas, atnaujinta: atnaujinta
   };
 })(typeof window !== "undefined" ? window : this);

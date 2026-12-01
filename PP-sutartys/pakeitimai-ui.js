@@ -595,7 +595,7 @@
         lauk({ k: K + "tiesioginis", pav: "Pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė", tipas: "bool", v: b.tiesioginis, klase: "ps-lauk--plati", uz: G.cit("tiesioginis_atsiskaitymas_subtiekejams") + ": " + G.apie("tiesioginis_atsiskaitymas_subtiekejams") + "." }) + "</div>";
       h += '<h4 class="ps-h4">Kreipimasis</h4><div class="ps-tink">' + lauk({ k: K + "kreipesi", pav: "Kas kreipėsi", v: b.kreipesi, parinktys: [["tiekejas", Tk], ["sub", Z], ["pirkejas", Pk]] }) +
         lauk({ k: K + "rastoData", pav: "Kreipimosi (rašto) data", tipas: "data", v: b.rastoData }) + lauk({ k: K + "rastoNr", pav: "Rašto numeris", v: b.rastoNr }) + "</div>";
-      return h + '<p class="ps-uz">Susitarimą pasirašo trys šalys: ' + esc(Pk) + ", " + esc(Tk) + " ir " + esc(Z) + ".</p>";
+      return h + jarHtml(b, i) + '<p class="ps-uz">Susitarimą pasirašo trys šalys: ' + esc(Pk) + ", " + esc(Tk) + " ir " + esc(Z) + ".</p>";
     }
     if (pg === "keitimas_salies_perimimas") h += '<h4 class="ps-h4">Kodėl keičiamas tiekėjas</h4><div class="ps-tink">' +
       lauk({ k: K + "budas", pav: "Teises ir pareigas perima dėl", v: b.budas, perpiesk: true, privalomas: true, parinktys: [["", "- pasirinkite -"]].concat(Object.keys(G.BUDAI).map(function (k) { return [k, G.BUDAI[k][0]]; })) }) +
@@ -611,6 +611,7 @@
       lauk({ k: K + "kvalifikacija", pav: pg === "keitimas_salies_perimimas" ? "Naujojo tiekėjo dokumentai įvertinti: jis atitinka anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus" : "Įsitikinta, kad naujasis tiekėjas atitinka Sutarties sąlygoje nustatytus reikalavimus", tipas: "bool", v: b.kvalifikacija, klase: "ps-lauk--plati" }) +
       (pg === "keitimas_salies_perimimas" ? lauk({ k: K + "nekeicia", pav: "Tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų (kaina, įkainiai, terminai ir kitos sąlygos lieka tie patys)", tipas: "bool", v: b.nekeicia, klase: "ps-lauk--plati" }) : "") +
       lauk({ k: K + "ankstesni", pav: NT + " atsako ir už iki perėmimo atsiradusius, bet neįvykdytus įsipareigojimus (sakinys susitarime)", tipas: "bool", v: b.ankstesni, klase: "ps-lauk--plati" }) + "</div>";
+    h += jarHtml(b, i);
     h += '<h4 class="ps-h4">Užtikrinimas ir pasirašymas</h4><div class="ps-tink">' +
       lauk({ k: K + "uztikrinimas", pav: "Sutarties įvykdymo užtikrinimas po tiekėjo pakeitimo", v: b.uztikrinimas, privalomas: true, parinktys: [["", "- pasirinkite -"], ["taip", NT + " pateikia naują užtikrinimą ir draudimą - per 10 darbo dienų"], ["galioja", "Esamas užtikrinimas galioja ir " + G.naujas(s, "k") + " įsipareigojimams"], ["netaikoma", "Netaikoma"]] }) +
       lauk({ k: K + "pasiraso", pav: "Kas pasirašo susitarimą", v: b.pasiraso, perpiesk: true, privalomas: true, parinktys: [["", "- pasirinkite -"], ["trys", Pk + ", " + Tk + " ir " + NT + " (trišalis)"], ["naujas", Pk + " ir " + NT + " (pradinis tiekėjas išregistruotas)"]] }) + "</div>";
@@ -618,6 +619,60 @@
       lauk({ k: K + "rastoData", pav: "Kreipimosi (rašto) data", tipas: "data", v: b.rastoData }) + lauk({ k: K + "rastoNr", pav: "Rašto numeris", v: b.rastoNr }) +
       lauk({ k: K + "rastoPav", pav: "Rašto pavadinimas", v: b.rastoPav, klase: "ps-lauk--plati" }) + "</div>";
     return h;
+  }
+  /* Juridinių asmenų registras (2026-12-01, naudotojo leidimas): tiekėjo pakeitimo šalių teisinis statusas iš Registrų centro atvirųjų duomenų
+     per G-Procure serverį (shared/viesos-sutartys.js juridinis). Tikrinama tik paspaudus; rezultatai - tik šiame puslapyje (JAR), neišsaugomi.
+     Statusas palyginamas su pasirinkta priežastimi ir pasirašymu (G.jarPastabos) - tik pastabos, sprendžia žmogus. */
+  var JAR = {};
+  var JAR_T = { neidiegta: "Registro duomenų paslauga G-Procure serveryje dar neįdiegta - statusą patikrinkite Registrų centro paieškoje.",
+    rysys: "G-Procure serveris nepasiekiamas - statusas nežinomas. Bandykite dar kartą.", saltinis: "Registrų centro atvirųjų duomenų šaltinis neatsakė - statusas nežinomas. Bandykite vėliau.",
+    parametrai: "Juridinio asmens kodas - 7-9 skaitmenys.", uzimta: "Per daug užklausų - palaukite minutę ir bandykite dar kartą.", ruosiama: "Duomenys dar ruošiami - bandykite po kelių sekundžių." };
+  function jarHtml(b, i) {
+    var V = global.GP_VIESOS_SUTARTYS;
+    if (!V || !V.juridinis || !global.GP_BUSENA) return "";
+    return '<h4 class="ps-h4">Juridinių asmenų registras</h4><div class="ps-jar"><button type="button" class="ps-btn" data-veiksmas="psJar" data-b="' + i + '">Tikrinti statusą registre</button>' +
+      '<p class="ps-uz">Tiekėjų teisinis statusas (veikia, reorganizuojamas, bankrutuoja, išregistruotas ir kt.) pagal juridinio asmens kodą. ' + esc(V.siunciama("juridinis")) + '</p>' +
+      '<div id="psJarBusena' + i + '" class="ps-busena" hidden></div><div data-jar="' + i + '">' + jarRezHtml(b) + "</div></div>";
+  }
+  function jarRezHtml(b) {
+    var V = global.GP_VIESOS_SUTARTYS, sar = G.jarPastabos(b, S, JAR), di = null, yra = false;
+    if (!sar.length) return '<p class="ps-uz">Įrašykite tiekėjų juridinio asmens kodus - juos bus galima patikrinti registre.</p>';
+    var h = '<ul class="ps-jar-sar">' + sar.map(function (x) {
+      var r = x.r, kas = x.kas === "pradinis" ? "Dabartinis tiekėjas (" + x.vardas + ")" : x.vardas;
+      if (r) { yra = true; if (r.duomenysIki) di = r.duomenysIki; }
+      return '<li><b>' + esc(kas) + "</b>" + (x.pav ? " - " + esc(x.pav) : "") + ", kodas " + esc(x.kodas) + ": " +
+        (r ? '<span class="ps-jar-st ps-jar-st--' + (r.rastas ? r.statusas.grupe : "nerasta") + '">' + esc(V.juridinioTekstas(r)) + "</span>" + (r.rastas && r.pavadinimas ? " (registre - " + esc(r.pavadinimas) + ")" : "") : '<span class="ps-jar-ne">nepatikrinta</span>') +
+        (x.pastabos.length ? patikruHtml(x.pastabos) : "") + "</li>";
+    }).join("") + "</ul>";
+    if (yra) h += '<p class="ps-uz">' + esc(V.juridinioSaltinis({ duomenysIki: di })) + '. Atvirieji duomenys atnaujinami su vėlavimu - dabartinę būklę patikrinkite <a href="' + V.JAR_PAIESKA + '" target="_blank" rel="noopener">Registrų centro nemokamoje paieškoje</a>.</p>';
+    return h;
+  }
+  function jarTikrink(bi, o) {
+    var V = global.GP_VIESOS_SUTARTYS, b = S && S.rengiamas.blokai[bi], sel = "#psJarBusena" + bi;
+    if (!V || !V.juridinis || !global.GP_BUSENA || !b) return Promise.resolve(null);
+    var kodai = G.jarKodai(b, S), sid = S.id;
+    if (!kodai.length) { busena(sel, "klaida", "Įrašykite juridinio asmens kodą (7-9 skaitmenys)."); return Promise.resolve(null); }
+    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Tikrinama Registrų centro atviruosiuose duomenyse...", atsaukiama: true, kartoti: function () { return jarTikrink(bi, o); },
+      veiksmas: function (signal) {
+        var rez = {};
+        return kodai.reduce(function (p, x) {
+          return p.then(function () {
+            return V.juridinis(x.kodas, { signal: signal, fetch: (o && o.fetch) || P.fetch || undefined }).then(function (r) {
+              if (r && r.rusis === "atsaukta") throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+              if (!r || !r.ok) throw new Error(JAR_T[r && r.rusis] || JAR_T.rysys);
+              rez[x.kodas] = r;
+            });
+          });
+        }, Promise.resolve()).then(function () { return rez; });
+      } }).then(function (res) {
+      if (!res || !res.ok || !S || S.id !== sid) return res;
+      Object.keys(res.reiksme).forEach(function (k) { JAR[k] = res.reiksme[k]; });
+      piesk();
+      var pst = G.jarPastabos(S.rengiamas.blokai[bi], S, JAR).reduce(function (n, x) { return n + x.pastabos.filter(function (p) { return p.lygis === "tikrinti"; }).length; }, 0);
+      busena(sel, pst ? "nezinoma" : "gerai", "Patikrinta: " + kodai.length + (kodai.length === 1 ? " kodas" : " kodai") + "." + (pst ? " Patikrinkite pastabas žemiau." : ""));
+      var m = doc.querySelector('[data-veiksmas="psJar"][data-b="' + bi + '"]'); if (m) m.focus();
+      return res;
+    });
   }
   function pagrindoLaukas(b, i) {
     var tp = G.TIPAI[b.tipas];
@@ -853,6 +908,7 @@
     S.rengiamas.blokai.forEach(function (b, i) {
       var v = doc.querySelector('[data-patikros="' + i + '"]');
       if (v) v.innerHTML = patikruHtml(G.blokoPatikros(b, S, i));
+      if (b.tipas === "salis") { var jv = doc.querySelector('[data-jar="' + i + '"]'), jh = jarRezHtml(b); if (jv && jv.innerHTML !== jh) jv.innerHTML = jh; }
       if (b.tipas === "pap") { var pv = doc.querySelector('[data-pap-viso="' + i + '"]'), pt = papJuosta(b, i); if (pv && pv.innerHTML !== pt) pv.innerHTML = pt; return; }
       if (b.tipas === "ter") { var tv = doc.querySelector('[data-ter-viso="' + i + '"]'), tt = terJuosta(b); if (tv && tv.innerHTML !== tt) tv.innerHTML = tt; return; }
       if (b.tipas !== "ind") return;
@@ -1283,6 +1339,7 @@
       pranesk("Žiniaraštis pašalintas; perskaičiuojamos sumos paliktos.");
     },
     psRask: function () { rask(); },
+    psJar: function (el) { jarTikrink(+el.getAttribute("data-b")); },
     psEik: function (el) {
       var l = el.getAttribute("data-laukas"), m = /^b(\d+)\.(.+)$/.exec(l), k = m ? "b." + m[1] + "." + m[2] : /^a(\d+)$/.test(l) ? "a." + l.slice(1) + ".data" : l;
       var z = /^b/.test(k) ? 2 : /^(s|a)\./.test(k) ? 1 : /^r\.nr/.test(k) ? 2 : 3;
@@ -1320,6 +1377,7 @@
   }
 
   global.GP_PAKEITIMAI_UI = { pradek: pradek, piesk: piesk, busena: function () { return { S: S, zingsnis: ZING, visos: B.visos, nezinoma: B.nezinoma, paieska: P, pasirinkta: PASIRINKTA }; }, atverk: atverk, gaukIndeksus: gaukIndeksus, rask: rask, word: word,
+    jarTikrink: jarTikrink, jarIsvalyk: function () { JAR = {}; },
     gaukSarasa: gaukSarasa, ieskokDabar: ieskokDabar, pasirink: pasirink, naudokFetch: function (f) { P.fetch = f; P.sar = {}; P.rasta = []; P.kraunama = ""; },
     importuok: importuok, issaugokDabar: issaugokDabar, zinSkaityk: zinSkaityk, zinExcel: zinExcel, naudokSaugykla: function (s) { B.saugykla = s; skaityk(); S = null; piesk(); }, veiksmai: VEIKSMAI, isLauko: isLauko };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", pradek); else pradek();

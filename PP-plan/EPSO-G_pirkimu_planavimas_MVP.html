@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rnuKcL6y9S076JvikjIilNnhiZcWEQZeoP27QQwdHxU=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fG/535GWDP5fD3XKnjlfEPcnerU5r6SupV5TVq6CkOA=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1181,14 +1181,16 @@ function recommendMethod(value, type, law, isSpecial, org, cva){
     const o = window.GP_ORG && typeof org === "string" ? GP_ORG.pagalId(org) : null, mv = o && o.mvApklausa;
     const pr = `Vertė ${fmtMoney(value)} mažesnė už mažos vertės ribą (${fmtMoney(mvThreshold)}) - mažos vertės pirkimas.`;
     if(mv){
+      // griezta (Amber Grid, 2026-12-01): aprašas sako „mažesnė kaip“ - lygi riba neskelbiamai apklausai nebetinka
       const P = mv.punktai, iki = fmtMoney(mv.neskelbiamaIki), dalys = [];
+      const tinka = mv.griezta ? value < mv.neskelbiamaIki : value <= mv.neskelbiamaIki;
       if(P.prioritetas) dalys.push(`prioritetinis būdas - skelbiama apklausa (${P.prioritetas})`);
-      dalys.push(`kai vertė neviršija ${iki} be PVM, galima ${P.prioritetas ? "ir " : ""}neskelbiama apklausa, ir žodžiu (${P.neskelbiama})` +
+      dalys.push(`kai vertė ${mv.griezta ? "mažesnė kaip" : "neviršija"} ${iki} be PVM, galima ${P.prioritetas ? "ir " : ""}neskelbiama apklausa, ir žodžiu (${P.neskelbiama})` +
         (mv.tiekejuMin ? `, apklausiant ne mažiau kaip ${mv.tiekejuMin} tiekėjus (${P.tiekejai})` : ""));
       if(mv.rastuNuo) dalys.push(`virš ${fmtMoney(mv.rastuNuo)}, kai tiekėjas gaus prieigą prie reikšmingų įmonės sistemų ar perkama pagal Vyriausybės nacionalinio saugumo BVPŽ kodų sąrašą, - raštu (${P.rastu})`);
-      dalys.push(`viršijus ${iki} - ${P.prioritetas ? "" : "skelbiama apklausa, "}neskelbiama tik aprašo nurodytais pagrindais su pagrindimu (${P.virs})`);
+      dalys.push(`${mv.griezta ? "kai vertė " + iki + " ar didesnė" : "viršijus " + iki} - ${P.prioritetas ? "" : "skelbiama apklausa, "}neskelbiama tik aprašo nurodytais pagrindais su pagrindimu (${P.virs})`);
       if(P.visada) dalys.push(`skelbiama apklausa galima visada (${P.visada})`);
-      recommended = !P.prioritetas && value <= mv.neskelbiamaIki ? "MV-NZ" : "MV-SAB";
+      recommended = !P.prioritetas && tinka ? "MV-NZ" : "MV-SAB";
       reason = `${pr} Pagal ${o.pavadinimas} ${mv.aprasas.lt}: ${dalys.join("; ")}.`;
     } else {
       recommended = null;

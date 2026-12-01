@@ -15,7 +15,7 @@
   var A = global.GP_APKLAUSA, doc = global.document;
   if (!A || !doc) return;
   var RAKTAS = "gprocure.apklausos", SCHEMA = 1, RIBA_CVPIS = 15000, RIBA_PAZYMA = 5000, MIN_TIEKEJU = 3, MAILTO_RIBA = 1900;
-  var S = { vaizdas: "", id: "", darbinis: null, klaidos: [], ikelimas: [], nuorodos: {}, patikra: null, laikmatis: null, kiti: [], nezinoma: "", trumpos: {}, trumposFetch: null };
+  var S = { vaizdas: "", id: "", darbinis: null, klaidos: [], ikelimas: [], nuorodos: {}, patikra: null, laikmatis: null, kiti: [], nezinoma: "", trumpos: {}, trumposFetch: null, jar: {}, jarFetch: null };
   /* Trumpos kvietimų nuorodos (2026-11-27, naudotojo sprendimas): G-Procure serveris saugo kvietimo kodą užšifruotą iki termino + 30 d.
      (serveris/nuorodos-*.js), laiške - „https://g-procure.com/k/#<ID>“. Nepavykus - laiškuose ilgos nuorodos (jos veikia taip pat). */
   var TRUMPOS_API = "https://api.g-procure.com/api/k", TRUMPOS_BAZE = "https://g-procure.com/k/#";
@@ -644,11 +644,60 @@
   /* Tiekėjo nurodytas kitas nei standartinis PVM tarifas (T1) */
   function pvmKitas(e) { var t = tarifas(); return !!(e && e.pvm && e.sumos && typeof e.sumos.tarifas === "number" && (t === null || Math.abs(e.sumos.tarifas - t) > 1e-9)); }
   var PATV_PAV = { atitinka: "atitiktis reikalavimams", kaina: "visos išlaidos kainoje", igaliotas: "teisė teikti pasiūlymą" };
+  /* Tiekėjų teisinis statusas registre (2026-12-01, naudotojo leidimas): pagal pasiūlyme nurodytą įmonės kodą - Registrų centro atvirieji
+     duomenys per G-Procure serverį (shared/viesos-sutartys.js juridinis). Tik paspaudus, tik juridiniai asmenys (ne fiziniai asmenys);
+     rezultatai - tik šiame puslapyje (S.jar), neišsaugomi ir į pažymą neįrašomi. Ar pasiūlymas atitinka, sprendžia žmogus. */
+  function jarKodas(d) { var k = d && d.tiekejas && !d.tiekejas.fizinis ? String(d.tiekejas.kodas || "").replace(/\s+/g, "") : ""; return /^\d{7,9}$/.test(k) ? k : null; }
+  function jarKodai(a) { var k = []; a.pasiulymai.forEach(function (p) { var x = jarKodas(p.duomenys); if (x && k.indexOf(x) < 0) k.push(x); }); return k; }
+  function jarZyma(d) {
+    var V = global.GP_VIESOS_SUTARTYS, k = jarKodas(d), r = k && S.jar[k];
+    if (!V || !r) return "";
+    var g = r.rastas ? r.statusas.grupe : "nerasta", t = V.juridinioTekstas(r);
+    return g === "veikia" ? '<span>registre: veikia</span>' : '<span class="ea-zyma ea-zyma--demesio">Registre: ' + esc(t) + '</span>';
+  }
+  function jarBlokas(a) {
+    var V = global.GP_VIESOS_SUTARTYS, kodai = jarKodai(a);
+    if (!V || !V.juridinis || !global.GP_BUSENA || !kodai.length) return "";
+    var pat = kodai.filter(function (k) { return S.jar[k]; }), di = null, prob = 0;
+    pat.forEach(function (k) { var r = S.jar[k]; if (r.duomenysIki) di = r.duomenysIki; if (!r.rastas || r.statusas.grupe !== "veikia") prob++; });
+    return '<div class="ea-jar"><button type="button" class="ea-btn" data-veiksmas="eaJar">Tikrinti tiekėjų statusą registre</button>' +
+      '<p class="ea-sub">Ar pasiūlymus pateikę tiekėjai nebankrutuoja, nelikviduojami ir neišregistruoti - pagal pasiūlyme nurodytą įmonės kodą. ' + esc(V.siunciama("juridinis")) + '</p>' +
+      '<div id="ea-jar-busena" hidden></div>' +
+      (pat.length ? '<p class="ea-sub">Patikrinta: ' + pat.length + " iš " + kodai.length + (prob ? ", pastabų - " + prob + " (žr. žymas prie pasiūlymų)" : ", visi veikia") + ". " + esc(V.juridinioSaltinis({ duomenysIki: di })) +
+        '; dabartinę būklę patikrinkite <a href="' + V.JAR_PAIESKA + '" target="_blank" rel="noopener">Registrų centro nemokamoje paieškoje</a>.</p>' : "") + "</div>";
+  }
+  var JAR_T = { neidiegta: "Registro duomenų paslauga G-Procure serveryje dar neįdiegta - statusą patikrinkite Registrų centro paieškoje.",
+    rysys: "G-Procure serveris nepasiekiamas - statusas nežinomas. Bandykite dar kartą.", saltinis: "Registrų centro atvirųjų duomenų šaltinis neatsakė - statusas nežinomas. Bandykite vėliau.",
+    parametrai: "Įmonės kodas - 7-9 skaitmenys.", uzimta: "Per daug užklausų - palaukite minutę ir bandykite dar kartą.", ruosiama: "Duomenys dar ruošiami - bandykite po kelių sekundžių." };
+  function jarTikrink() {
+    var V = global.GP_VIESOS_SUTARTYS, a = gauk(S.id), sid = S.id;
+    if (!V || !V.juridinis || !global.GP_BUSENA || !a) return Promise.resolve(null);
+    var kodai = jarKodai(a), el = $("ea-jar-busena");
+    if (!kodai.length || !el) return Promise.resolve(null);
+    return global.GP_BUSENA.vykdyk(el, { tekstas: "Tikrinama Registrų centro atviruosiuose duomenyse...", atsaukiama: true, kartoti: jarTikrink,
+      veiksmas: function (signal) {
+        var rez = {};
+        return kodai.reduce(function (p, k) {
+          return p.then(function () {
+            return V.juridinis(k, { signal: signal, fetch: S.jarFetch || undefined }).then(function (r) {
+              if (r && r.rusis === "atsaukta") throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+              if (!r || !r.ok) throw new Error(JAR_T[r && r.rusis] || JAR_T.rysys);
+              rez[k] = r;
+            });
+          });
+        }, Promise.resolve()).then(function () { return rez; });
+      } }).then(function (res) {
+      if (!res || !res.ok || S.id !== sid) return res;
+      Object.keys(res.reiksme).forEach(function (k) { S.jar[k] = res.reiksme[k]; });
+      return perpiesk().then(function () { var m = doc.querySelector('#ea-vieta [data-veiksmas="eaJar"]'); if (m) m.focus(); return res; });
+    });
+  }
   function vertinimoHtml(a) {
     var v = vertink(a), sp = a.sprendimas || { neatitinka: {}, atitinka: {} }, baigta = !!(a.sprendimas && a.sprendimas.patvirtinta), k = a.kvietimas;
     var rik = v.eilutes.slice().sort(function (x, y) { var r = function (e) { return e.vieta ? e.vieta : e.busena === "neatitinka" ? 100 : e.busena === "nepilnas" ? 200 : e.busena === "pavėluotas" ? 300 : 400; }; return r(x) - r(y); });
     var s = '<section class="ea-card" aria-labelledby="ea-vt-h"><h3 id="ea-vt-h">Pasiūlymų eilė</h3><p class="ea-sub">Eilė sudaryta automatiškai pagal bendrą kainą be PVM (taisyklėmis, be dirbtinio intelekto). Pasiūlymai atverti ' + esc(A.rodykLaika(a.atverta)) +
       (a.atvertaAnksciau ? " - anksčiau termino, nes pasiūlymus buvo pateikę visi kviesti tiekėjai" : "") + '.</p>';
+    s += jarBlokas(a);
     v.lygios.forEach(function (g) {
       s += '<div class="ea-pastaba ea-pastaba--demesio"><strong>Vienodos kainos</strong>Pirmesnis - anksčiau gautas pasiūlymas (Aprašo 30.17 p.): ' + g.map(function (t) {
         var e = v.eilutes.filter(function (x) { return x.t === t; })[0], p = pasiulymas(a, t);
@@ -670,6 +719,7 @@
       if (e.nmk) zymos += '<span class="ea-zyma ea-zyma--demesio">Neįprastai maža kaina</span>';
       if (e.trumpasGaliojimas) zymos += '<span class="ea-zyma ea-zyma--demesio">Galioja trumpiau, nei reikalauta kvietime</span>';
       if (e.kitasTiekejas) zymos += '<span class="ea-zyma ea-zyma--demesio">Kviestas kitas tiekėjas: ' + esc(e.kitasTiekejas) + '</span>';
+      zymos += jarZyma(d);
       if (e.nepatvirtinta && e.nepatvirtinta.length) zymos += '<span class="ea-zyma ea-zyma--demesio">Tiekėjas nepatvirtino: ' + esc(e.nepatvirtinta.map(function (x) { return PATV_PAV[x]; }).join(", ")) + '</span>';
       s += '<div class="ea-pas"' + (pirmas ? ' data-b="pirmas"' : '') + ' data-tiekejas="' + esc(e.t) + '"><div class="ea-vieta"' + (e.vieta ? ' aria-label="' + e.vieta + ' vieta"' : ' aria-hidden="true"') + '>' + (e.vieta || "-") + '</div>' +
         '<div class="ea-pas-pav">' + esc(e.tiekejas) + '</div><div class="ea-pas-kaina"><b>' + esc(eur(e.viso)) + '</b><span>be PVM' + (e.pvm ? " · su PVM" + (pvmKitas(e) ? " (" + esc(fmt(e.sumos.tarifas * 100, 0, 2)) + "\u00a0%)" : "") + " " + esc(eur(e.suPvm)) : " · PVM nepridedamas") + '</span></div>' +
@@ -1053,6 +1103,7 @@
       var n = S.nuorodos[el.getAttribute("data-t")], ka = el.getAttribute("data-ka"); if (!n) return;
       global.GP_KOPIJA.kopijuok(ka === "nuoroda" ? n.rodoma : n.laiskas.tema + "\n\n" + n.laiskas.tekstas, { sekme: ka === "nuoroda" ? "Nuoroda nukopijuota" : "Laiško tema ir tekstas nukopijuoti" });
     },
+    eaJar: function () { jarTikrink(); },
     eaTrumpos: function () { var a = gauk(S.id); if (!a) return; S.trumpos[a.id] = null; S.trumposFokusas = true; piesk().then(function () { var e = doc.querySelector("#ea-vieta .ea-trumpos"); if (e) e.focus(); }); },
     eaSeka: function (el) {
       var a = gauk(S.id); if (!a) return false;
@@ -1164,7 +1215,8 @@
     RAKTAS: RAKTAS, atnaujinkKortele: atnaujinkKortele, rodyk: rodyk, slepk: slepk, busena: busena, vertink: vertink, pazymosDuomenys: pazymosDuomenys, uzpildykPazyma: uzpildykPazyma,
     skaitykVisas: skaitykVisas, gauk: gauk, issaugok: issaugok, nauja: nauja, ikelkTeksta: ikelkTeksta, atverkPasiulymus: atverkPasiulymus, patvirtink: patvirtink, ikelkByla: ikelkByla, csv: csv,
     pozIsTeksto: pozIsTeksto, tikrinkKurima: tikrinkKurima, paruoskNuorodas: paruoskNuorodas, busenaS: function () { return S; }, naudokSaugykla: function (s) { S.saugykla = s; },
-    naudokTrumpas: function (f) { S.trumposFetch = f || null; S.trumpos = {}; }, kurkTrumpas: kurkTrumpas, trinkTrumpas: trinkTrumpas
+    naudokTrumpas: function (f) { S.trumposFetch = f || null; S.trumpos = {}; }, kurkTrumpas: kurkTrumpas, trinkTrumpas: trinkTrumpas,
+    naudokJar: function (f) { S.jarFetch = f || null; S.jar = {}; }, jarTikrink: jarTikrink
   };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", atnaujinkKortele); else atnaujinkKortele();
 })(typeof window !== "undefined" ? window : this);

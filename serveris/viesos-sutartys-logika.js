@@ -43,7 +43,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSIJA = "2026-11-29.1";
+  var VERSIJA = "2026-12-01.1";
   var KILMES = ["https://g-procure.com", "https://www.g-procure.com"];
   var VIETINE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 
@@ -834,6 +834,95 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Juridinio asmens teisinis statusas (nuo 2026-12-01, naudotojo leidimas): Registrų centro atvirieji JAR duomenys
+  // (get.data.gov.lt/datasets/gov/rc/jar - iregistruoti/JuridinisAsmuo ir formos_statusai klasifikatoriai, CC BY 4.0).
+  // Kam: PP-sutartys „Tiekėjo pakeitimas“ (ar pradinis tiekėjas reorganizuojamas, bankrutuoja, išregistruotas; ar naujasis
+  // veikia) ir PP-report apklausa (ar pasiūlymą pateikęs tiekėjas nebankrutuoja, nelikviduojamas). Tik juridiniai asmenys
+  // pagal kodą; asmens vardu pavadintų įmonių (individuali įmonė, mažoji bendrija, ūkinės bendrijos) pavadinimas negrąžinamas.
+  // Šaltinis vėluoja (2026-12-01 išmatuota: naujausi statuso pakeitimai rinkinyje - 2026-10-02, įkelta 2026-10-22), todėl
+  // atsakyme - duomenysIki (naujausia statuso data rinkinyje); sąsaja ją rodo ir siūlo dabartinę būklę patikrinti Registrų
+  // centro nemokamoje paieškoje. Statuso kodai - Registrų centro klasifikatorius (perskaitytas 2026-12-01, 31 reikšmė).
+  // ---------------------------------------------------------------------------
+  var STATUSO_GRUPES = {
+    veikia: [0],
+    bankrotas: [4, 5, 6, 13, 26],
+    likvidavimas: [7, 9],
+    reorganizavimas: [1, 2, 3, 8, 21, 22, 23, 24, 27, 28, 29, 30],
+    isregistruotas: [10, 11]
+  };
+  function statusoGrupe(kodas, isregistruota) {
+    if (isregistruota) return "isregistruotas";
+    for (var g in STATUSO_GRUPES) if (STATUSO_GRUPES[g].indexOf(kodas) >= 0) return g;
+    return "kita";
+  }
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  function uuid(x) { return x && typeof x === "object" && typeof x._id === "string" && UUID.test(x._id) ? x._id : null; }
+  // Senesnės registracijos datos (nuo 1990 m.) - data() jų nepriima, nes sutartims tokios datos klaidingos
+  function jarData(s) {
+    if (typeof s !== "string") return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m || +m[1] < 1900 || +m[1] > 2100) return null;
+    var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return dt.getUTCFullYear() === +m[1] && dt.getUTCMonth() === +m[2] - 1 && dt.getUTCDate() === +m[3] ? s : null;
+  }
+  function uzklausaJuridinis(kodas) {
+    return { saltinis: "jar", kelias: "iregistruoti/JuridinisAsmuo?ja_kodas=" + String(+kodas) + "&select(ja_kodas,ja_pavadinimas,reg_data,isreg_data,forma,statusas,stat_data)&limit(5)" };
+  }
+  function uzklausaStatusai() { return { saltinis: "jar", kelias: "formos_statusai/Statusas?select(_id,kodas,pavadinimas,name)&limit(200)" }; }
+  function uzklausaFormos() { return { saltinis: "jar", kelias: "formos_statusai/Forma?select(_id,kodas,pavadinimas,pav_ilgas,name)&limit(1000)" }; }
+  function uzklausaJarSviezumas() { return { saltinis: "jar", kelias: "iregistruoti/JuridinisAsmuo?select(stat_data)&sort(-stat_data)&limit(1)" }; }
+  function jarKlasifikatoriai(statusai, formos, sviezumas) {
+    var st = {}, fo = {};
+    (statusai || []).forEach(function (x) {
+      var id = x && typeof x._id === "string" && UUID.test(x._id) ? x._id : null, k = x && typeof x.kodas === "number" && x.kodas >= 0 && x.kodas < 1000 ? x.kodas : null;
+      var lt = svarus(x && x.pavadinimas, 120);
+      if (id && k !== null && lt) st[id] = { kodas: k, lt: lt, en: svarus(x.name, 120) };
+    });
+    (formos || []).forEach(function (x) {
+      var id = x && typeof x._id === "string" && UUID.test(x._id) ? x._id : null;
+      var lt = svarus(x && (x.pav_ilgas || x.pavadinimas), 120);
+      if (id && lt) fo[id] = { lt: lt, en: svarus(x.name, 120) };
+    });
+    var iki = jarData(sviezumas && sviezumas[0] && sviezumas[0].stat_data);
+    return { statusai: st, formos: fo, duomenysIki: iki };
+  }
+  /* Eilutės pagal kodą -> { rastas, pavadinimas, forma, statusas: { kodas, lt, en, grupe }, statusoData, registruota, isregistruota }.
+     Kelios eilutės (pasikartojantis kodas) - imama neišregistruota, tada naujausia pagal registracijos datą. Nežinomas statuso
+     identifikatorius (klasifikatorius pasikeitė) - grupė „kita“ be pavadinimo, ne „veikia“. */
+  function juridinioSuvestine(eilutes, klas) {
+    var e = (eilutes || []).filter(function (x) { return x && typeof x === "object"; });
+    if (!e.length) return { rastas: false };
+    e.sort(function (a, b) {
+      var ia = a.isreg_data ? 1 : 0, ib = b.isreg_data ? 1 : 0;
+      if (ia !== ib) return ia - ib;
+      return String(b.reg_data || "") < String(a.reg_data || "") ? -1 : 1;
+    });
+    var x = e[0], st = klas.statusai[uuid(x.statusas)] || null, fo = klas.formos[uuid(x.forma)] || null;
+    var isreg = jarData(x.isreg_data), pav = svarus(x.ja_pavadinimas, 200);
+    var asmens = !pav || (fo && ASMENS_FORMA.test(fo.lt)) || asmensVardoForma(pav);
+    return {
+      rastas: true,
+      pavadinimas: asmens ? null : pav,
+      pavadinimasPaslepta: !!(pav && asmens),
+      forma: fo,
+      statusas: { kodas: st ? st.kodas : null, lt: st ? st.lt : null, en: st ? st.en : null, grupe: st || isreg ? statusoGrupe(st ? st.kodas : -1, isreg) : "kita" },
+      statusoData: jarData(x.stat_data),
+      registruota: jarData(x.reg_data),
+      isregistruota: isreg
+    };
+  }
+  async function vykdykJarKlasifikatoriai(gauk) {
+    var st = tikrasSarasas(await gauk(uzklausaStatusai())), fo = tikrasSarasas(await gauk(uzklausaFormos()));
+    var sv = tikrasSarasas(await gauk(uzklausaJarSviezumas()));
+    var k = jarKlasifikatoriai(st, fo, sv);
+    if (!Object.keys(k.statusai).length) { var er = new Error("netiketa-sandara"); er.rusis = "netiketa-sandara"; throw er; }
+    return k;
+  }
+  async function vykdykJuridinis(p, gauk) {
+    return { eilutes: tikrasSarasas(await gauk(uzklausaJuridinis(p.jar))).slice(0, 5) };
+  }
+
+  // ---------------------------------------------------------------------------
   // HTTP: maršrutai ir atsakymai (grynos funkcijos)
   // ---------------------------------------------------------------------------
   function kilmesAntraste(kilme) {
@@ -850,6 +939,7 @@
 
   var KLAIDOS = {
     jar: "Pirkimo vykdytojo kodas - 7-9 skaitmenys.",
+    kodas: "Juridinio asmens kodas - 7-9 skaitmenys.",
     cpv: "BVPŽ kodo pradžia - 3-8 skaitmenys.",
     nr: "Sutarties numeris - 3-60 ženklų: raidės be diakritikų, skaitmenys ir ženklai - / . _",
     ted: "TED apimtis - lt arba es.",
@@ -899,6 +989,12 @@
       if (sp.toString()) return { atsakymas: json(400, { klaida: KLAIDOS.kelias, parametras: "kelias" }, kilme) };
       return { darbas: { tipas: "sarasas", raktas: "l:" + jar2, p: { jar: jar2 } } };
     }
+    if ((m = /^\/api\/sutartys\/juridinis\/([^\/]+)$/.exec(u.pathname))) {
+      var jk = jarKodas(m[1]);
+      if (!jk) return { atsakymas: json(400, { klaida: KLAIDOS.kodas, parametras: "kodas" }, kilme) };
+      if (sp.toString()) return { atsakymas: json(400, { klaida: KLAIDOS.kelias, parametras: "kelias" }, kilme) };
+      return { darbas: { tipas: "juridinis", raktas: "j:" + jk, p: { jar: jk } } };
+    }
     if (u.pathname === "/api/sutartys/sutartis") {
       var e0 = parametrai(sp, ["nr", "pirkejas"]);
       if (e0) return { atsakymas: json(400, { klaida: KLAIDOS.parametras, parametras: "parametras" }, kilme) };
@@ -947,6 +1043,11 @@
     if (darbas.tipas === "pirkejas") return json(200, { zemelapis: d, meta: mt }, kilme);
     if (darbas.tipas === "sarasas") return json(200, { sarasas: d, meta: mt }, kilme);
     if (darbas.tipas === "sutartis") return json(200, { sutartis: d.sutartis, pakeitimai: d.pakeitimai, keliosSutartys: d.keliosSutartys, meta: mt }, kilme);
+    // Juridinis asmuo: papildomai - JAR klasifikatoriai ir rinkinio šviežumas (atskiras talpyklos įrašas); kodas atsakyme neatkartojamas
+    if (darbas.tipas === "juridinis") {
+      var kl = papildomai || { statusai: {}, formos: {}, duomenysIki: null };
+      return json(200, { juridinis: juridinioSuvestine(d.eilutes, kl), duomenysIki: kl.duomenysIki || null, meta: mt }, kilme);
+    }
     if (darbas.tipas === "rinka") {
       return json(200, { lt: d.lt ? be(d.lt, ["vidus"]) : null, ted: d.ted ? be(d.ted, ["vidus"]) : null,
         klaidos: Object.keys(d.klaidos || {}).reduce(function (o, k) { o[k] = KLAIDU_RUSYS[d.klaidos[k]] || KLAIDU_RUSYS.saltinis; return o; }, {}), meta: mt }, kilme);
@@ -976,6 +1077,9 @@
     sutartiesIrasas: sutartiesIrasas, sutartiesSuvestine: sutartiesSuvestine, vykdykSutartis: vykdykSutartis, MAX_PAKEITIMU: MAX_PAKEITIMU,
     NUOLATINIAI: NUOLATINIAI, uzklausaSarasoSutartys: uzklausaSarasoSutartys, bazine: bazine, sarasoSuvestine: sarasoSuvestine, pakeitimuPriskyrimas: pakeitimuPriskyrimas, numeriaiPavadinime: numeriaiPavadinime, pavKamienai: pavKamienai, vykdykSarasas: vykdykSarasas, MAX_SARASO: MAX_SARASO,
     vykdykPirkejas: vykdykPirkejas, vykdykRinka: vykdykRinka, vykdykFinansai: vykdykFinansai, lygiagreciai: lygiagreciai,
+    STATUSO_GRUPES: STATUSO_GRUPES, statusoGrupe: statusoGrupe, jarData: jarData, uzklausaJuridinis: uzklausaJuridinis, uzklausaStatusai: uzklausaStatusai,
+    uzklausaFormos: uzklausaFormos, uzklausaJarSviezumas: uzklausaJarSviezumas, jarKlasifikatoriai: jarKlasifikatoriai, juridinioSuvestine: juridinioSuvestine,
+    vykdykJarKlasifikatoriai: vykdykJarKlasifikatoriai, vykdykJuridinis: vykdykJuridinis,
     marsrutas: marsrutas, atsakymasDarbo: atsakymasDarbo, kilmesAntraste: kilmesAntraste, jsonAtsakymas: json
   };
 });

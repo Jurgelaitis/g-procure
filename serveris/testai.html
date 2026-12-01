@@ -1222,6 +1222,90 @@ async function testaiViesosSutartys1119(){
   });
 }
 
+/* Juridinio asmens teisinis statusas (2026-12-01): /api/sutartys/juridinis/<kodas> - Registrų centro atvirieji JAR duomenys.
+   Sandara - kaip tikrame get.data.gov.lt atsakyme (iregistruoti/JuridinisAsmuo ir formos_statusai klasifikatoriai, 2026-12-01). */
+async function testaiJuridinis1201(){
+  grupe("Viešų pirkimų sutarčių duomenys (2026-12-01) - juridinio asmens teisinis statusas (Registrų centras)");
+  const ID = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const STATUSAI = [{ _id: ID(1), kodas: 0, pavadinimas: "Teisinis statusas neįregistruotas", name: "No legal proceedings" },
+    { _id: ID(2), kodas: 5, pavadinimas: "Bankrutuojantis", name: "Going Bankrupt" }, { _id: ID(3), kodas: 1, pavadinimas: "Reorganizuojamas", name: "Under Reorganization" },
+    { _id: ID(4), kodas: 10, pavadinimas: "Išregistruotas", name: "Removed" }, { _id: ID(5), kodas: 7, pavadinimas: "Likviduojamas", name: "Under Liquidation" },
+    { _id: "ne-uuid", kodas: 6, pavadinimas: "Bankrutavęs" }, { _id: ID(6), kodas: "x", pavadinimas: "Blogas" }, { _id: ID(7), kodas: 12, pavadinimas: "<b>Nepersiregistravęs</b>", name: "Not Reregistered" }];
+  const FORMOS = [{ _id: ID(20), kodas: 310, pavadinimas: "Uždaroji akcinė bendrovė", pav_ilgas: "Uždaroji akcinė bendrovė", name: "Private Limited Liability Company" },
+    { _id: ID(21), kodas: 810, pavadinimas: "Individuali įmonė", pav_ilgas: "Individuali įmonė", name: "Individual Enterprise" },
+    { _id: ID(22), kodas: 960, pavadinimas: "Mažoji bendrija", pav_ilgas: "Mažoji bendrija", name: "Small Partnership" }];
+  const KL = VS.jarKlasifikatoriai(STATUSAI, FORMOS, [{ stat_data: "2026-10-02" }]);
+  const ja = (o) => Object.assign({ ja_kodas: 302564383, ja_pavadinimas: "LITGRID AB", reg_data: "2010-11-16", isreg_data: null, forma: { _id: ID(20) }, statusas: { _id: ID(1) }, stat_data: "2011-02-07" }, o || {});
+  await testas("Statuso grupės pagal Registrų centro klasifikatorių; klasifikatorius - tik tinkami įrašai; rinkinio šviežumas", () => {
+    lygu([0, 5, 6, 13, 26, 4, 7, 9, 1, 2, 3, 8, 21, 10, 11, 12, 25, 99].map(k => VS.statusoGrupe(k, null)),
+      ["veikia", "bankrotas", "bankrotas", "bankrotas", "bankrotas", "bankrotas", "likvidavimas", "likvidavimas", "reorganizavimas", "reorganizavimas", "reorganizavimas", "reorganizavimas", "reorganizavimas",
+       "isregistruotas", "isregistruotas", "kita", "kita", "kita"]);
+    lygu(VS.statusoGrupe(0, "2020-01-01"), "isregistruotas", "išregistravimo data - išregistruotas, nors statusas 0");
+    lygu(Object.keys(KL.statusai).length, 6, "be netinkamo id ir kodo");
+    lygu([KL.statusai[ID(2)], KL.statusai[ID(7)].lt, KL.formos[ID(21)].lt, KL.duomenysIki], [{ kodas: 5, lt: "Bankrutuojantis", en: "Going Bankrupt" }, "<b>Nepersiregistravęs</b>", "Individuali įmonė", "2026-10-02"]);
+    lygu([VS.jarData("1991-12-11"), VS.jarData("2024-02-29"), VS.jarData("2026-02-30"), VS.jarData("1899-01-01"), VS.jarData("2026-10-02T00:00"), VS.jarData(20261002)], ["1991-12-11", "2024-02-29", null, null, null, null]);
+    lygu(VS.jarKlasifikatoriai(STATUSAI, FORMOS, []).duomenysIki, null, "be šviežumo - nežinoma");
+  });
+  await testas("Suvestinė: veikianti bendrovė, bankrutuojanti, išregistruota; asmens vardu pavadintų įmonių pavadinimas negrąžinamas; kelios eilutės; nežinomas statusas - ne „veikia“; nerasta", () => {
+    lygu(VS.juridinioSuvestine([ja()], KL), { rastas: true, pavadinimas: "LITGRID AB", pavadinimasPaslepta: false, forma: { lt: "Uždaroji akcinė bendrovė", en: "Private Limited Liability Company" },
+      statusas: { kodas: 0, lt: "Teisinis statusas neįregistruotas", en: "No legal proceedings", grupe: "veikia" }, statusoData: "2011-02-07", registruota: "2010-11-16", isregistruota: null });
+    const b = VS.juridinioSuvestine([ja({ ja_pavadinimas: "UAB \"Ardynas\"", statusas: { _id: ID(2) }, stat_data: "2026-09-15" })], KL);
+    lygu([b.statusas.grupe, b.statusas.lt, b.statusoData, b.pavadinimas], ["bankrotas", "Bankrutuojantis", "2026-09-15", "UAB \"Ardynas\""]);
+    const i = VS.juridinioSuvestine([ja({ isreg_data: "2025-03-01", statusas: { _id: ID(4) } })], KL);
+    lygu([i.statusas.grupe, i.isregistruota], ["isregistruotas", "2025-03-01"]);
+    const ii = VS.juridinioSuvestine([ja({ ja_pavadinimas: "Jono Jonaičio individuali įmonė", forma: { _id: ID(21) } })], KL);
+    lygu([ii.pavadinimas, ii.pavadinimasPaslepta, ii.forma.lt], [null, true, "Individuali įmonė"], "IĮ");
+    const mb = VS.juridinioSuvestine([ja({ ja_pavadinimas: "MB \"Kamapa\"", forma: { _id: ID(22) } })], KL);
+    lygu([mb.pavadinimas, mb.pavadinimasPaslepta], [null, true], "mažoji bendrija");
+    const fi = VS.juridinioSuvestine([ja({ ja_pavadinimas: "V. Pavardienės firma", forma: null })], KL);
+    lygu([fi.pavadinimas, fi.forma], [null, null], "asmens vardu pavadinta firma");
+    const kelios = VS.juridinioSuvestine([ja({ isreg_data: "2015-01-01", statusas: { _id: ID(4) }, reg_data: "2012-01-01" }), ja({ reg_data: "2010-11-16" })], KL);
+    lygu(kelios.statusas.grupe, "veikia", "neišregistruota eilutė pirmesnė");
+    const nez = VS.juridinioSuvestine([ja({ statusas: { _id: ID(99) } })], KL);
+    lygu(nez.statusas, { kodas: null, lt: null, en: null, grupe: "kita" }, "nežinomas statuso identifikatorius");
+    lygu([VS.juridinioSuvestine([], KL), VS.juridinioSuvestine(null, KL)], [{ rastas: false }, { rastas: false }]);
+  });
+  await testas("Užklausos šaltiniui: tik kodas skaičiumi, tik reikalingi laukai; klasifikatorių ir šviežumo užklausos; netikėta sandara ir tuščias klasifikatorius - klaida", async () => {
+    const z = [];
+    const gauk = async u => { z.push(u.saltinis + ":" + u.kelias);
+      if (/^iregistruoti\/JuridinisAsmuo\?ja_kodas=/.test(u.kelias)) return { _data: [ja()] };
+      if (/^formos_statusai\/Statusas/.test(u.kelias)) return { _data: STATUSAI };
+      if (/^formos_statusai\/Forma/.test(u.kelias)) return { _data: FORMOS };
+      if (/sort\(-stat_data\)/.test(u.kelias)) return { _data: [{ stat_data: "2026-10-02" }] };
+      throw new Error("netikėta užklausa"); };
+    const r = await VS.vykdykJuridinis({ jar: "302564383" }, gauk);
+    lygu(r.eilutes.length, 1);
+    const k = await VS.vykdykJarKlasifikatoriai(gauk);
+    lygu([Object.keys(k.statusai).length, k.duomenysIki], [6, "2026-10-02"]);
+    lygu(z, ["jar:iregistruoti/JuridinisAsmuo?ja_kodas=302564383&select(ja_kodas,ja_pavadinimas,reg_data,isreg_data,forma,statusas,stat_data)&limit(5)",
+      "jar:formos_statusai/Statusas?select(_id,kodas,pavadinimas,name)&limit(200)", "jar:formos_statusai/Forma?select(_id,kodas,pavadinimas,pav_ilgas,name)&limit(1000)",
+      "jar:iregistruoti/JuridinisAsmuo?select(stat_data)&sort(-stat_data)&limit(1)"]);
+    tiesa(VS.uzklausaJuridinis("0123456").kelias.indexOf("?ja_kodas=123456&") > 0, "pradžios nuliai - skaičiumi, kaip šaltinyje");
+    let e1 = null; try { await VS.vykdykJuridinis({ jar: "302564383" }, async () => ({ klaida: 1 })); } catch (e) { e1 = e.rusis; }
+    let e2 = null; try { await VS.vykdykJarKlasifikatoriai(async u => ({ _data: /Statusas/.test(u.kelias) ? [{ _id: "x" }] : [] })); } catch (e) { e2 = e.rusis; }
+    lygu([e1, e2], ["netiketa-sandara", "netiketa-sandara"], "nepavykęs šaltinis niekada nėra „veikia“ ar „nerasta“");
+  });
+  await testas("Maršrutas ir atsakymas: tik 7-9 skaitmenų kodas, be parametrų; kodas atsakyme neatkartojamas; duomenų data", () => {
+    const m = a => VS.marsrutas("GET", a, "https://g-procure.com", {});
+    lygu(m("/api/sutartys/juridinis/302564383").darbas, { tipas: "juridinis", raktas: "j:302564383", p: { jar: "302564383" } });
+    [["/api/sutartys/juridinis/12", "kodas"], ["/api/sutartys/juridinis/30256438x", "kodas"], ["/api/sutartys/juridinis/1234567890", "kodas"], ["/api/sutartys/juridinis/302564383?x=1", "kelias"]].forEach(([a, p]) => {
+      const r = m(a).atsakymas; lygu([r.status, JSON.parse(r.kunas).parametras], [400, p], a);
+    });
+    lygu(m("/api/sutartys/juridinis/302564383/x").atsakymas.status, 404);
+    const ats = VS.atsakymasDarbo({ tipas: "juridinis", p: { jar: "302564383" } }, { laikas: Date.now(), duomenys: { eilutes: [ja({ ja_pavadinimas: "UAB Bandymas" })] } }, "https://g-procure.com", Date.now(), KL);
+    const k = JSON.parse(ats.kunas);
+    lygu([ats.status, k.juridinis.statusas.grupe, k.juridinis.pavadinimas, k.duomenysIki, !!k.meta.atnaujinta], [200, "veikia", "UAB Bandymas", "2026-10-02", true]);
+    tiesa(!/302564383/.test(ats.kunas), "kodas atsakyme neatkartojamas");
+    const be = JSON.parse(VS.atsakymasDarbo({ tipas: "juridinis", p: { jar: "1234567" } }, { laikas: Date.now(), duomenys: { eilutes: [] } }, null, Date.now(), KL).kunas);
+    lygu(be.juridinis, { rastas: false });
+  });
+  await testas("Serverio failas: statusas - du talpyklos įrašai (klasifikatoriai bendri, statusas pagal kodą); maršrutų sąraše", async () => {
+    const srv = await tekstas("viesos-sutartys-serveris.js");
+    tiesa(/if \(d\.tipas === "juridinis"\) \{\s*\/\/[^\n]*\n\s*const k = await irasas\("k:jar", "jar-klasifikatoriai", \(\) => L\.vykdykJarKlasifikatoriai\(gauk\)\);\s*const r = await irasas\(d\.raktas, "juridinis", \(\) => L\.vykdykJuridinis\(d\.p, gauk\)\);\s*return \{ irasas: r, papildomai: k\.duomenys \};/.test(srv), "juridinis darbas");
+    tiesa(/\/api\/sutartys\/juridinis\/<kodas>/.test(srv), "maršrutų sąraše");
+  });
+}
+
 /* DI serverio systemd vienetas (serveris/g-procure.service, 2026-11-23, saugumo auditas G-05): vietoj pm2 (root) - DynamicUser,
    izoliacija, .env - tik kaip LoadCredential, šablonų grupė, V8 riba žemiau systemd ribos. */
 /* Sutartis pagal numerį ir jos paskelbti pakeitimai (2026-11-28, PP-sutartys). Duomenų sandara - kaip viešuose VDA duomenyse:
@@ -1590,6 +1674,7 @@ async function testaiNuorodos1127(){
     await testaiViesosSutartys1119();
     await testaiSutartisPagalNumeri1128();
     await testaiSutarciuSarasas1128();
+    await testaiJuridinis1201();
     if (!window.GP_DI_KVOTA) throw new Error("di-kvota.js neįsikėlė");
     await testaiDiKvota1123();
     await testaiDiServerioVienetas1123();

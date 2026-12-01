@@ -992,6 +992,55 @@
   }
   /* Tiekėjo pakeitimas (PĮ 97 str. 1 d. 4 p.): a - pagal Sutarties sąlygą, b - perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto,
      c - perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjams (tik kai pirkimo dokumentuose buvo tiesioginio atsiskaitymo galimybė). */
+  /* Juridinių asmenų registras (2026-12-01, naudotojo leidimas): tiekėjo pakeitimo šalių teisinis statusas iš Registrų centro atvirųjų duomenų
+     (shared/viesos-sutartys.js juridinis). jarKodai - kurių šalių kodus tikrinti; jarPastabos - statusas palyginamas su pasirinkta perėmimo
+     priežastimi ir pasirašymu. Tik pastabos žmogui (ne klaidos): atvirieji duomenys vėluoja, dabartinę būklę žmogus patikrina pats.
+     rez: { kodas: atsakymas } (tik patikrinti kodai). Grupės - kaip serveryje: veikia, bankrotas, likvidavimas, reorganizavimas, isregistruotas, kita. */
+  var JAR_PRIEZASTIS = { jungimas: ["reorganizavimas", "isregistruotas"], skaidymas: ["reorganizavimas", "isregistruotas"], reorganizavimas: ["reorganizavimas", "isregistruotas"],
+    atskyrimas: ["reorganizavimas"], restrukturizavimas: [4], bankrotas: [5, 6, 13, 26, "isregistruotas"] };
+  function jarKodas(x) { var k = String(x == null ? "" : x).replace(/\s+/g, ""); return /^\d{7,9}$/.test(k) ? k : null; }
+  function jarKodai(b, S) {
+    var s = S.sutartis, pg = blokoPagrindas(b), out = [], kodai = {};
+    function prid(kas, kodas, pav, vardas) { var k = jarKodas(kodas); if (k && !kodai[k]) { kodai[k] = 1; out.push({ kas: kas, kodas: k, pav: pav || "", vardas: vardas }); } }
+    if (!pg) return out;
+    prid("pradinis", s.tiekejoKodas, s.tiekejoPav, salisT(s));
+    if (pg === "keitimas_salies_subtiekejai") prid("sub", b.subKodas, b.subPav, subVardas(s));
+    else prid("naujas", b.kodas, b.pav, naujas(s));
+    return out;
+  }
+  function jarAtitinka(budas, r) {
+    var lauk = JAR_PRIEZASTIS[budas];
+    if (!lauk || !r || !r.rastas) return null;
+    return lauk.indexOf(r.statusas.grupe) >= 0 || (r.statusas.kodas !== null && lauk.indexOf(r.statusas.kodas) >= 0);
+  }
+  function jarPastabos(b, S, rez) {
+    var pg = blokoPagrindas(b), Pk = salisP(S.sutartis), NT = naujas(S.sutartis);
+    return jarKodai(b, S).map(function (x) {
+      var r = rez && rez[x.kodas], p = [];
+      if (!r) return { kas: x.kas, kodas: x.kodas, pav: x.pav, vardas: x.vardas, r: null, pastabos: p };
+      var di = r.duomenysIki ? " (atvirųjų duomenų būklė " + r.duomenysIki + ")" : "", g = r.rastas ? r.statusas.grupe : null;
+      if (!r.rastas) p.push({ lygis: "tikrinti", tekstas: "Registro atviruose duomenyse" + di + " šio kodo nėra: patikrinkite kodą. Užsienio ir vėliau įregistruotų įmonių ten nebus." });
+      else if (x.kas === "pradinis") {
+        if (pg === "keitimas_salies_perimimas" && b.budas && b.budas !== "kita") {
+          var at = jarAtitinka(b.budas, r);
+          if (at) p.push({ lygis: "ok", tekstas: "Registro statusas atitinka pasirinktą priežastį (" + BUDAI[b.budas][0] + ")." });
+          else if (g === "veikia") p.push({ lygis: "tikrinti", tekstas: "Registre " + BUDAI[b.budas][1] + " statuso nėra" + di + ". Patikrinkite dabartinę būklę Registrų centro paieškoje ir perėmimą grindžiantį dokumentą." });
+          else p.push({ lygis: "tikrinti", tekstas: "Registre nurodytas kitas statusas nei pasirinkta priežastis (" + BUDAI[b.budas][0] + ") - patikrinkite, kuri teisinga." });
+        } else if (g !== "veikia") p.push({ lygis: "info", tekstas: "Pradinio tiekėjo statusas registre - ne „veikia“: įvertinkite, ar tai turi įtakos pasirinktam pagrindui." });
+        if (pg && pg !== "keitimas_salies_subtiekejai") {
+          if (g === "isregistruotas" && b.pasiraso === "trys") p.push({ lygis: "tikrinti", tekstas: "Pradinis tiekėjas registre išregistruotas - trišalio susitarimo jis pasirašyti negali. Pasirinkite, kad pasirašo " + Pk + " ir " + NT + "." });
+          if (g !== "isregistruotas" && b.pasiraso === "naujas") p.push({ lygis: "tikrinti", tekstas: "Pasirinkta, kad pradinis tiekėjas išregistruotas, bet registre" + di + " jis neišregistruotas. Patikrinkite dabartinę būklę." });
+        }
+      } else {
+        var kas = x.kas === "sub" ? "Subtiekėjas" : "Naujasis tiekėjas";
+        if (g === "veikia") p.push({ lygis: "ok", tekstas: kas + " registre veikia." });
+        else if (g === "isregistruotas") p.push({ lygis: "tikrinti", tekstas: kas + " registre išregistruotas - patikrinkite kodą ir ar tikrai šis juridinis asmuo nurodytas." });
+        else if (g === "bankrotas" || g === "likvidavimas") p.push({ lygis: "tikrinti", tekstas: kas + " registre turi bankroto, restruktūrizavimo ar likvidavimo statusą - įvertinkite, ar jis gali vykdyti Sutartį." });
+        else p.push({ lygis: "info", tekstas: kas + " registre turi teisinį statusą (pvz., dalyvauja reorganizavime) - tai gali būti įprasta perimant teises reorganizavimo būdu." });
+      }
+      return { kas: x.kas, kodas: x.kodas, pav: x.pav, vardas: x.vardas, r: r, pastabos: p };
+    });
+  }
   function salisPatikros(b, S, out, L) {
     var s = S.sutartis, pg = blokoPagrindas(b), Tk = salisT(s), Pk = salisP(s), NT = naujas(s), bl = S.rengiamas.blokai;
     if (!pg) out.push(P("klaida", "Pasirinkite pakeitimo pagrindą - dėl ko keičiama Sutarties šalis.", L("pagrindas")));
@@ -2079,6 +2128,7 @@
   kliuciu = suRezimu(kliuciu); rezultatas = suRezimu(rezultatas); susitarimas = suRezimu(susitarimas); skaiciavimoDok = suRezimu(skaiciavimoDok);
   skaiciuokPap = suRezimu(skaiciuokPap); skaiciuokTer = suRezimu(skaiciuokTer); patikslinta = suRezimu(patikslinta); pagrindimoDok = suRezimu(pagrindimoDok);
   terminai = suRezimu(terminai); esme = suRezimu(esme); uzbaik = suRezimu(uzbaik); isViesu = suRezimu(isViesu); isSaraso = suRezimu(isSaraso);
+  jarPastabos = suRezimu(jarPastabos);
   global.GP_PAKEITIMAI = {
     indKat: indKat, eurostatInd: eurostatInd, saltinioIs: saltinioIs,
     VERSIJA: VERSIJA, SCHEMA: SCHEMA, RAKTAS: RAKTAS, RIBOS: RIBOS, FORMOS: FORMOS, IND: IND, SUB: SUB, TIPAI: TIPAI, DOKAI: DOKAI, PRADZIOS: PRADZIOS, PAGRINDAI: PAGRINDAI,
@@ -2090,7 +2140,7 @@
     patikslinta: patikslinta, ribos: ribos, ZIN_KAT: ZIN_KAT, zinForma: zinForma, zinExcel: zinExcel, zinKoefTekstas: zinKoefTekstas, zinIsTekstu: zinIsTekstu, zinSumos: zinSumos, zinPav: zinPav, objektas: objektas, apzvalga: apzvalga, artimiausi: artimiausi, pazymekAtlikta: pazymekAtlikta, PRAKTIKA: PRAKTIKA, LITEKO: LITEKO, blokoPraktika: blokoPraktika, praktikosEilute: praktikosEilute, ESM: ESM, ESM_PAAISK: ESM_PAAISK, OBJ: OBJ, TERMINAI: TERMINAI, SALTINIAI: SALTINIAI, saltiniaiSusitarimui: saltiniaiSusitarimui, pagrindimoDok: pagrindimoDok, terminai: terminai, esme: esme, uzbaik: uzbaik, isViesu: isViesu, paskutinisInd: paskutinisInd,
     lygink: lygink, norm: norm, viesaSutartis: viesaSutartis, viesasSarasas: viesasSarasas, viesosBusena: viesosBusena, paieskosZodziai: paieskosZodziai, ieskok: ieskok, zymiuVietos: zymiuVietos,
     objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, VPT_TIPINES: VPT_TIPINES, vptTipines: vptTipines, vptRedakcija: vptRedakcija, formaAutomatiskai: formaAutomatiskai, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
-    BUDAI: BUDAI, naujas: naujas, subVardas: subVardas,
+    BUDAI: BUDAI, naujas: naujas, subVardas: subVardas, jarKodai: jarKodai, jarPastabos: jarPastabos, JAR_PRIEZASTIS: JAR_PRIEZASTIS,
     rezimas: rezimas, rezimasPagalVykdytoja: rezimasPagalVykdytoja, nustatykRezima: nustatykRezima, santrumpa: santrumpa, istatymoPav: istatymoPav, vykdytojoSav: vykdytojoSav,
     pagrindas: pagrindas, PAGRINDAI_VPI: PAGRINDAI_VPI, sutartiesZodis: sutartiesZodis, cpoSutartis: cpoSutartis, kainaIsViesos: kainaIsViesos, pavadinimasKabutese: pavadinimasKabutese, lietuviskaDalis: lietuviskaDalis,
     pasiulytos: pasiulytos, patvirtinkPasiulytas: patvirtinkPasiulytas
