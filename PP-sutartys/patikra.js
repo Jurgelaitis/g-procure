@@ -148,7 +148,11 @@
         if (pv && (s[j].z === "su" || s[j].z === "kaina")) { su = s[j]; break; }
         if (s[j].z === "be") break;
       }
-      if (pv && su) out.push({ be: s[i].v, pvm: pv.v, su: su.v, poz: s[i].nuo, ilgis: su.iki - s[i].nuo });
+      if (pv && su) { out.push({ be: s[i].v, pvm: pv.v, su: su.v, poz: s[i].nuo, ilgis: su.iki - s[i].nuo }); continue; }
+      /* „473 500,00 Eur be PVM / 572 935,00 Eur su PVM“ - pora be PVM sumos (LITGRID AB susitarimas, 2026-12-01) */
+      var k2 = s[i + 1];
+      if (!pv && k2 && k2.z === "su" && !k2.dalis && /^\s*(be pvm)?\s*[\/,;]?\s*$/.test(T.n.slice(s[i].iki, k2.nuo)))
+        out.push({ be: s[i].v, pvm: r2(k2.v - s[i].v), su: k2.v, poz: s[i].nuo, ilgis: k2.iki - s[i].nuo, pora: true });
     }
     return out;
   }
@@ -512,7 +516,9 @@
     var seg = T.t.slice(i, i + 1600), iki = norm(seg).search(/vardu:|parasai|\n\s*uzsakov/);
     if (iki > 0) seg = seg.slice(0, iki);
     /* numeruotas („8.1.“, „1)“) arba su ženkleliais (Word numeracija perskaičius - „•“): ženklelių k-asis elementas - k-asis priedas */
-    var items = [], re = /(?:^|\n)[^\S\n]*(\d+\.\d+\.?|\d+\)|[\u2022\u25aa\u25e6\u25cf\u00b7]|-(?=[^\S\n]))\s*([^\n]+)/g, m;
+    /* atskira antraštė „Susitarimo priedai:“ - ir paprasti numeriai „1.“ (LITGRID AB susitarimas, 2026-12-01) */
+    var antr = /^susitarimo priedai\s*:?[^\S\n]*\n/.test(n.slice(i, i + 40));
+    var items = [], re = antr ? /(?:^|\n)[^\S\n]*(\d+\.\d+\.?|\d+[.)]|[\u2022\u25aa\u25e6\u25cf\u00b7]|-(?=[^\S\n]))\s*([^\n]+)/g : /(?:^|\n)[^\S\n]*(\d+\.\d+\.?|\d+\)|[\u2022\u25aa\u25e6\u25cf\u00b7]|-(?=[^\S\n]))\s*([^\n]+)/g, m;
     while ((m = re.exec(seg))) items.push({ nr: /^\d/.test(m[1]) ? m[1] : (items.length + 1) + ")", tekstas: m[2].trim(), poz: i + m.index });
     return { sarasas: items, poz: i };
   }
@@ -563,8 +569,9 @@
     a.pavadinimas = mPav ? mPav[1] : "";
     a.tipai = tipai(n);
     /* Šalys: „(toliau - „Užsakovas“)“ ir juridinio asmens kodai - formai pasiūlyti ir pirkimo vykdytojui atpažinti */
-    var reS = /\(toliau\s*[-\u2013\u2014]\s*[\u201e"]([a-z\u0105-\u017e]+)[\u201c"]\)/gi, ms, terminai = [];
-    while ((ms = reS.exec(P.t.slice(0, 4000))) && terminai.length < 2) terminai.push(ms[1]);
+    /* ir be kabučių „(toliau – Užsakovas)“ (LITGRID AB susitarimas, 2026-12-01); „(toliau - Sutartis)“ ir kitos sąvokos - ne Šalys */
+    var reS = /\(toliau\s*[-\u2013\u2014]\s*[\u201e"]?([a-z\u0105-\u017e]+)[\u201c"]?\)/gi, ms, terminai = [];
+    while ((ms = reS.exec(P.t.slice(0, 4000))) && terminai.length < 2) if (!/^(sutartis|susitarimas|pirkimas|projektas|priedas|salys|salimis|darbai|paslaugos|prekes|objektas)$/.test(norm(ms[1]))) terminai.push(ms[1]);
     a.pirkejoTerminas = terminai[0] || ""; a.tiekejoTerminas = terminai[1] || "";
     var reK = /(?:juridinio asmens|imones)\s+kod\w*\s+(\d{9})/g, mk, kodai = [];
     while ((mk = reK.exec(n.slice(0, 4000))) && kodai.length < 2) kodai.push(mk[1]);
@@ -759,7 +766,7 @@
     } else {
       var bus2 = "gerai";
       kitas.forEach(function (p) { bus2 = "radinys"; rad("Pagrindas", "tikrinti", kitoTekstas, P, p.poz, p.ilgis); });
-      var turimi = pg.map(pagrRaktas);
+      var turimi = pg.map(pagrRaktas).filter(function (k, i, v) { return v.indexOf(k) === i; });
       pg.filter(function (p) { return p.atv; }).slice(0, 1).forEach(function (p) {
         bus2 = "radinys";
         rad("Pagrindas", "tikrinti", "Nuoroda parašyta atvirkščia tvarka („" + P.t.substr(p.poz, p.ilgis).replace(/\s+/g, " ") + "“) - turi būti " + SA + " " + STR + " str. " + p.d + " d. " + p.p + " p. (pirmiau dalis, tada punktas).", P, p.poz, p.ilgis);
@@ -783,14 +790,53 @@
 
     /* 3. Sumos: be PVM + PVM = su PVM, PVM - pagal tarifą */
     var tar = ctx.tarifas;
-    if (!a.kainos.length) pt("sumos", "Sumos su PVM", "nepatikrinta", "Susitarime nerasta kainos su PVM išraiška („... Eur be PVM, PVM ... Eur, ... Eur su PVM“).");
+    if (!a.kainos.length) pt("sumos", "Sumos su PVM", "nepatikrinta", "Susitarime nerasta kainos su PVM išraiška („... Eur be PVM, PVM ... Eur, ... Eur su PVM“ arba „... Eur be PVM / ... Eur su PVM“).");
     else {
       var bus3 = "gerai";
       a.kainos.forEach(function (k) {
         if (Math.abs(r2(k.be + k.pvm) - k.su) > 0.005) { bus3 = "radinys"; rad("Sumos", "klaida", "Suma su PVM (" + eur(k.su) + " Eur) nelygi sumai be PVM ir PVM (" + eur(k.be) + " + " + eur(k.pvm) + " = " + eur(r2(k.be + k.pvm)) + " Eur).", P, k.poz, k.ilgis); }
-        if (tar != null && Math.abs(r2(k.be * tar) - k.pvm) > 0.005) { bus3 = "radinys"; rad("Sumos", "tikrinti", "PVM (" + eur(k.pvm) + " Eur) nesutampa su standartiniu " + Math.round(tar * 100) + " % tarifu (" + eur(r2(k.be * tar)) + " Eur) - patikrinkite, ar taikomas kitas tarifas.", P, k.poz, k.ilgis); }
+        if (tar != null && Math.abs(r2(k.be * tar) - k.pvm) > 0.005) { bus3 = "radinys"; rad("Sumos", "tikrinti", k.pora ? "Suma su PVM (" + eur(k.su) + " Eur) nesutampa su suma be PVM ir standartiniu " + Math.round(tar * 100) + " % tarifu (" + eur(k.be) + " + " + eur(r2(k.be * tar)) + " = " + eur(r2(k.be + r2(k.be * tar))) + " Eur) - patikrinkite, ar taikomas kitas tarifas."
+          : "PVM (" + eur(k.pvm) + " Eur) nesutampa su standartiniu " + Math.round(tar * 100) + " % tarifu (" + eur(r2(k.be * tar)) + " Eur) - patikrinkite, ar taikomas kitas tarifas.", P, k.poz, k.ilgis); }
       });
       pt("sumos", "Sumos su PVM", bus3, "Patikrinta sumų: " + a.kainos.length + ".");
+    }
+
+    /* 3b. Naujos Sutarties kainos sudėtis ir nedidelės vertės pakeitimų riba (PĮ 97 str. 2 d. / VPĮ 89 str. 2 d.) - LITGRID AB susitarimas, 2026-12-01 */
+    var etk = a.kainos.map(function (k) { var ln = P.n.lastIndexOf("\n", k.poz) + 1, sk0 = P.n.slice(ln, k.poz), c = Math.max(sk0.lastIndexOf(";"), sk0.lastIndexOf("(")); return { k: k, et: sk0.slice(c + 1) }; });
+    function etik(re, ne) { return etk.filter(function (x) { return re.test(x.et) && !(ne && ne.test(x.et)); })[0] || null; }
+    var kSut = etik(/sutarties\s+kain/, /pradin|papildom|atsisak|sumazin/), kPr = etik(/pradin\w*\s+sutarties\s+(kain|vert)/), kPap = etik(/papildom\w*[a-z\s]{0,60}(kain|vert)/), kAts = etik(/atsisak\w*[a-z\s]{0,60}(kain|vert)/);
+    if (kSut && kPr && (kPap || kAts)) {
+      var tiketina = r2(kPr.k.be + (kPap ? kPap.k.be : 0) - (kAts ? kAts.k.be : 0));
+      if (Math.abs(tiketina - kSut.k.be) > 0.005) rad("Sumos", "tikrinti", "Nauja Sutarties kaina (" + eur(kSut.k.be) + " Eur be PVM) nelygi pradinės kainos" + (kPap ? " ir papildomų" : "") + (kAts ? (kPap ? " bei" : " ir") + " atsisakomų" : "") + " sumai (" + eur(tiketina) + " Eur). Jei kaina keista ankstesniais susitarimais, nurodykite tuos pakeitimus kainos sudėtyje.", P, kSut.k.poz, kSut.k.ilgis);
+    }
+    /* „... kaina - 434 000,00 Eur be PVM / ... (kurią sudaro: X; Y)“ - dalių suma */
+    etk.forEach(function (x) {
+      var po = x.k.poz + x.k.ilgis, mS = /^[^\n(]{0,20}\(kuri\w*\s+sudaro/.exec(P.n.slice(po, po + 60));
+      if (!mS) return;
+      var atv = po + mS[0].indexOf("("), gl = 0, uz = -1;
+      for (var q = atv; q < Math.min(P.n.length, atv + 1500); q++) { var ch = P.n.charAt(q); if (ch === "(") gl++; else if (ch === ")") { gl--; if (!gl) { uz = q; break; } } else if (ch === "\n") break; }
+      if (uz < 0) return;
+      var dal = a.kainos.filter(function (k) { return k.poz > atv && k.poz < uz; });
+      if (dal.length < 2) return;
+      var sumD = r2(dal.reduce(function (s0, k) { return s0 + k.be; }, 0));
+      if (Math.abs(sumD - x.k.be) > 0.005) rad("Sumos", "klaida", "Kainos dalių suma (" + dal.map(function (k) { return eur(k.be); }).join(" + ") + " = " + eur(sumD) + " Eur be PVM) nelygi kainai " + eur(x.k.be) + " Eur be PVM.", P, x.k.poz, uz - x.k.poz);
+    });
+    var pg2 = pg.filter(function (p) { return p.d === 2 && p.p == null; });
+    if (pg2.length) {
+      var pavN = norm(a.pavadinimas || ""), darbai = /(^|\s)(darb|rangos|statybos\s+rang)/.test(pavN) && !/(^|\s)(paslaug|prek)/.test(pavN), objZin = /(^|\s)(paslaug|prek|darb|rangos)/.test(pavN);
+      var lim = darbai ? 15 : 10, THr = global.GP_THRESHOLDS && global.GP_THRESHOLDS[REZ], tarpt = THr ? (darbai ? THr.intl_works : THr.intl_goods) : null;
+      if (!kPap || !kPr) pt("riba2d", "Nedidelės vertės pakeitimų riba", "nepatikrinta", "Susitarime nerasta pradinės Sutarties kainos ir papildomų darbų (paslaugų, prekių) kainos (pavyzdžiui, „Pradinės Sutarties kaina - ...“, „Papildomų ... kaina - ...“) - " + SA + " " + STR + " str. 2 d. ribos nepatikrintos.");
+      else {
+        var pct = kPap.k.be / kPr.k.be * 100, bus7 = "gerai", ribaE = r2(kPr.k.be * lim / 100);
+        if (pct > lim + 1e-9) { bus7 = "radinys"; rad("Pagrindas", "klaida", "Papildomų " + (darbai ? "darbų" : "paslaugų ar prekių") + " vertė (" + eur(kPap.k.be) + " Eur) sudaro " + sk(Math.round(pct * 100) / 100, 2) + " % pradinės Sutarties vertės - daugiau nei " + lim + " % (" + eur(ribaE) + " Eur), todėl " + SA + " " + STR + " str. 2 d. netaikoma (" + cit("keitimas_mazos_vertes") + ").", P, kPap.k.poz, kPap.k.ilgis); }
+        if (tarpt != null && kPap.k.be > tarpt) { bus7 = "radinys"; rad("Pagrindas", "klaida", "Papildomų pakeitimų vertė (" + eur(kPap.k.be) + " Eur) viršija tarptautinio pirkimo vertės ribą (" + eur(tarpt) + " Eur) - " + SA + " " + STR + " str. 2 d. netaikoma.", P, kPap.k.poz, kPap.k.ilgis); }
+        var mPr = /(\d{1,2}[.,]\d{1,3})\s*(?:proc\.?|%)\s*(?:nuo\s+)?pradin/.exec(P.n);
+        if (mPr && Math.abs(+mPr[1].replace(",", ".") - Math.round(pct * 100) / 100) > 0.011) { bus7 = "radinys"; rad("Sumos", "tikrinti", "Tekste nurodyta " + P.t.substr(mPr.index, mPr[1].length) + " proc. pradinės Sutarties vertės, o " + eur(kPap.k.be) + " / " + eur(kPr.k.be) + " = " + sk(Math.round(pct * 100) / 100, 2) + " %.", P, mPr.index, mPr[0].length); }
+        if (!objZin) rad("Pagrindas", "info", "Iš Sutarties pavadinimo neaišku, ar tai darbų pirkimas - pritaikyta prekių ir paslaugų riba (10 %); darbų pirkimo riba - 15 %.", P, kPap.k.poz, kPap.k.ilgis);
+        /* riba - visiems pakeitimams pagal šią dalį kartu; ankstesnių susitarimų pagrindas tekste dažniausiai nenurodytas */
+        if (a.susitarimoNr > 1 && pct <= lim + 1e-9) { bus7 = "radinys"; rad("Pagrindas", "tikrinti", "Ribos pagal " + cit("keitimas_mazos_vertes") + " taikomos visų pakeitimų pagal šią dalį vertei kartu. Tai Susitarimas Nr. " + a.susitarimoNr + ", o susitarime skaičiuojama tik šio pakeitimo vertė - jei ankstesniais susitarimais Sutartis keista tuo pačiu pagrindu, įskaitykite ir jų vertę. Jei ne - liko " + eur(r2(ribaE - kPap.k.be)) + " Eur (" + lim + " % pradinės vertės - " + eur(ribaE) + " Eur).", P, kPap.k.poz, kPap.k.ilgis); }
+        pt("riba2d", "Nedidelės vertės pakeitimų riba", bus7, "Papildomų pakeitimų vertė - " + eur(kPap.k.be) + " Eur, " + sk(Math.round(pct * 100) / 100, 2) + " % pradinės Sutarties vertės (" + eur(kPr.k.be) + " Eur); riba - " + lim + " %" + (tarpt != null ? " ir " + eur(tarpt) + " Eur" : "") + ".");
+      }
     }
 
     /* 4. Kainos perskaičiavimas pagal indeksą */
@@ -1329,6 +1375,72 @@
       pt("priedai", "Priedai", bus6, "Priedų sąraše: " + pr.sarasas.length + "; kartu su susitarimu įkelta failų: " + failu + "." + (kitiF > 0 ? " Neįkeltų priedų turinys nepatikrintas." : ""));
     }
 
+    /* 6a. Susitarimo teksto nuoseklumas (LITGRID AB susitarimas, 2026-12-01): nuorodos į šio Susitarimo punktus, neuždaryti skliaustai, nebaigta nuostata, nauji terminai po sustabdymo */
+    var mSus = /(^|[^a-z])susitare\s*:/.exec(P.n), opNuo = mSus ? mSus.index + mSus[0].length : -1, punktai = [];
+    if (opNuo >= 0) {
+      var rP = /(^|\n)[^\S\n]*(\d{1,2})\.(?!\d)[^\S\n]/g, mP2, galas = P.n.search(/\n\s*susitarimo priedai|\n\s*prie susitarimo pridedama/);
+      rP.lastIndex = opNuo;
+      while ((mP2 = rP.exec(P.n))) { if (galas > 0 && mP2.index > galas) break; punktai.push({ nr: +mP2[2], nuo: mP2.index + mP2[1].length }); }
+      punktai.forEach(function (x, i) { x.iki = i + 1 < punktai.length ? punktai[i + 1].nuo : (galas > 0 ? galas : P.n.length); });
+      if (!(punktai.length >= 3 && punktai.every(function (x, i) { return x.nr === i + 1; }))) punktai = [];
+    }
+    if (punktai.length) {
+      var STOP = /^(sutarties|susitarimo|siame|kitus|kitu|kitas|atitinkamai|visus|visas|budinu|tinkamai)$/, rRef = /sio susitarimo (\d{1,2})\s*punkt\w*\s+(?:numatyt|nustatyt)\w*\s+([a-z ]{3,90})/g, mRef, ref0 = 0;
+      while ((mRef = rRef.exec(P.n)) && ref0 < 3) {
+        var nrR = +mRef[1], tikslas = punktai.filter(function (x) { return x.nr === nrR; })[0];
+        var zod = mRef[2].split(/\s+/).filter(function (w) { return w.length >= 5 && !STOP.test(w); }).slice(0, 3), st = zod.map(function (w) { return w.slice(0, 5); });
+        if (st.length < 2) continue;
+        var be = function (x) { var s0 = P.n.slice(x.nuo, x.iki); var r0 = mRef.index - x.nuo; return r0 >= 0 && r0 < s0.length ? s0.slice(0, r0) + s0.slice(r0 + mRef[0].length) : s0; };
+        var yra = function (x) { var s0 = be(x); return st.every(function (q) { return s0.indexOf(q) >= 0; }); };
+        if (!tikslas) { ref0++; rad("Nuorodos", "tikrinti", "Nuoroda į šio Susitarimo " + nrR + " punktą, bet tokio punkto nėra.", P, mRef.index, mRef[0].length); continue; }
+        if (yra(tikslas)) continue;
+        var kiti = punktai.filter(function (x) { return x.nr !== nrR && yra(x); }).map(function (x) { return x.nr; });
+        ref0++;
+        var origR = P.t.substr(mRef.index, mRef[0].length).replace(/\s+/g, " ").trim();
+        rad("Nuorodos", "tikrinti", "Nuoroda „" + origR + "“: " + nrR + " punkte to nėra" + (kiti.length ? " - tai aprašyta " + kiti.join(" ir ") + (kiti.length > 1 ? " punktuose" : " punkte") : "") + ". Patikrinkite punkto numerį.", P, mRef.index, mRef[0].length);
+      }
+    }
+    var skl = 0;
+    /* Pastraipos sudaromos iš eilučių (PDF eilutė lūžta ir skliaustų viduje): nauja pastraipa - eilutė, prasidedanti numeriu („a)“, „1.“, „3.1.“),
+       o „a)“, „1)“, „6.1.4.f)“ - numeracija, ne uždaromasis skliaustas (50 LITGRID AB susitarimų, 2026-12-01) */
+    var eil9 = P.t.split("\n"), poz9 = 0, past = [];
+    eil9.forEach(function (e) {
+      if (!past.length || /^\s*(\d{1,2}(\.\d{1,2})*\.|[a-z\u0105-\u017e]\)|\d{1,2}\))\s/i.test(e) || past[past.length - 1].n >= 40) past.push({ nuo: poz9, t: "", n: 0 });
+      var pa = past[past.length - 1]; pa.t += (pa.n ? " " : "") + e; pa.n++; if (pa.n === 1) pa.nuo = poz9; pa.poz = pa.poz || []; for (var q = 0; q < e.length; q++) pa.poz.push(poz9 + q); if (pa.n > 1) pa.poz.splice(pa.poz.length - e.length, 0, -1);
+      poz9 += e.length + 1;
+    });
+    /* „Raštas 1)“ uždaro skliaustą; „6.1.4.f)“ - punkto numeris; „1)“, „a)“ be atidaryto skliausto - numeracija */
+    past.forEach(function (pa) {
+      var st0 = [], s9 = pa.t, per = 0;
+      for (var q = 0; q < s9.length; q++) {
+        var ch = s9.charAt(q);
+        if (ch === "(") { st0.push(q); continue; }
+        if (ch !== ")") continue;
+        var pr9 = s9.slice(Math.max(0, q - 4), q), sub = /\.([a-z\u0105-\u017e]|\d{1,2})$/i.test(pr9), tok = /(^|[\s.(])([a-z\u0105-\u017e]|\d{1,2})$/i.test(pr9);
+        if (st0.length && !sub) st0.pop(); else if (!st0.length && !sub && !tok) per++;
+      }
+      pa.atv = st0.length ? st0[0] : -1; pa.per = per;
+    });
+    past.forEach(function (pa, i) {
+      if (skl >= 2 || pa.atv < 0) return;
+      /* tęsinys kitoje pastraipoje (PDF lentelės eilutės): ten uždaromasis skliaustas be atidaromojo */
+      if ((past[i + 1] && past[i + 1].per) || (past[i + 2] && past[i + 2].per)) return;
+      skl++; rad("Tekstas", "tikrinti", "Neuždarytas skliaustas - patikrinkite, kur baigiasi skliaustuose esantis tekstas.", P, pa.poz[pa.atv] >= 0 ? pa.poz[pa.atv] : pa.nuo, 1);
+    });
+    var rNe = /(nebus\s+taikom\w*|netaikom\w*|bus\s+taikom\w*)\s+(sutarties\s+(?:bendruju\s+|specialiuju\s+)?salyg\w*\s+[^;\n]{0,60}?(?:punkt|papunk)\w*\s+pagrindu)/g, mNe;
+    while ((mNe = rNe.exec(P.n))) {
+      var pr8 = P.n.slice(Math.max(0, mNe.index - 120), mNe.index), c8 = Math.max(pr8.lastIndexOf(","), pr8.lastIndexOf(". "), pr8.lastIndexOf("\n"));
+      if (/atsakomyb|netesyb|delspinig|baud|sankcij|isskaitym|palukan|kompensac|sustabdym/.test(pr8.slice(c8 + 1) + mNe[2])) continue;
+      rad("Tekstas", "tikrinti", "Sakinyje nenurodyta, kas " + (/^ne/.test(mNe[1]) ? "nebus taikoma" : "bus taikoma") + " (pavyzdžiui, atsakomybė ar netesybos) - nuostata neaiški.", P, mNe.index, mNe[0].length);
+      break;
+    }
+    if (opNuo >= 0 && /sustabd/.test(P.n) && !a.tipai.ter) {
+      var rD = /(?:ne\s+veliau\s+kaip\s+)?iki\s+(\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\.|\d{4}-\d{2}-\d{2})/g, mD, datos8 = [];
+      rD.lastIndex = opNuo;
+      while ((mD = rD.exec(P.n)) && datos8.length < 3) datos8.push({ poz: mD.index, txt: P.t.substr(mD.index + mD[0].length - mD[1].length, mD[1].length) });
+      if (datos8.length) rad("Terminai", "tikrinti", "Susitarimu atnaujinamas sustabdytas Sutarties vykdymas ir nustatomi terminai (iki " + datos8.map(function (x) { return x.txt; }).join(", iki ") + "). Jei jie vėlesni už Sutartyje nustatytus pagrindinių įsipareigojimų terminus, tai ir Sutarties termino pakeitimas: nurodykite jo pagrindą (" + TIPO_PAGRINDAI.ter.raktai.map(cit).filter(Boolean).join("; ") + ") ir patikrinkite, ar įvykdymo užtikrinimas galios iki naujų terminų pabaigos.", P, datos8[0].poz, 0);
+    }
+
     /* 6b. Word lauko klaidos (neveikianti kryžminė nuoroda ar žymelė) - matomos atspausdintame ir paskelbtame dokumente */
     var LK = a.laukuKlaidos || [];
     if (LK.length) rad("Dokumentas", "klaida", "Dokumente liko Word lauko klaida „" + LK[0].txt + "“ - neveikianti kryžminė nuoroda ar išnaša" + (LK.length > 1 ? " (vietų: " + LK.length + ")" : "") + ". Pataisykite ar pašalinkite prieš pasirašant.", T[LK[0].doc], LK[0].poz, LK[0].ilgis);
@@ -1358,6 +1470,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.8.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.9.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
     koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, vkiTeiginiai: vkiTeiginiai, laukuKlaidos: laukuKlaidos, menesiai: menesiai, ospUzklausa: ospUzklausa, hicpSerija: hicpSerija, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);

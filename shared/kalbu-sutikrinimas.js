@@ -360,7 +360,8 @@
 
   var SK_NUM = "\\d{1,3}(?:[ .,'’]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d+)?";
   var SK_VIENETAS = "(?:\\s*(?:eur[a-z]*|€|proc\\.?|%|dien[a-z]*|menes[a-z]*|metu|metai|metus|days?|months?|years?|percent))?";
-  var SK_PRIES = new RegExp("(^|[^\\d.,])(" + SK_NUM + ")" + SK_VIENETAS + "\\s*\\(([^()\\d]{2,160})\\)", "g");
+  /* „39 500,00 Eur (trisdešimt devyni tūkstančiai penki šimtai eurų 00 ct)“ - centai skaitmenimis žodžių gale (LITGRID AB susitarimai, 2026-12-01) */
+  var SK_PRIES = new RegExp("(^|[^\\d.,])(" + SK_NUM + ")" + SK_VIENETAS + "\\s*\\(([^()\\d]{2,160}?)(?:\\s+(\\d{1,2})\\s*(?:ct|cent[a-z]*)\\.?)?\\s*\\)", "g");
   var SK_PO = new RegExp("\\(\\s*(" + SK_NUM + ")\\s*\\)", "g");
 
   // Skaičiai ir žodžiai viename tekste: [{ skaicius, zodziai, verte, zodziuVerte, i, ilg }]
@@ -370,7 +371,8 @@
     while ((m = SK_PRIES.exec(f))) {
       var w = skaicius_is_zodziu(m[3]);
       if (w === null) continue;
-      var i = m.index + m[1].length, sk = s.substr(i, m[2].length), z = s.substr(m.index + m[0].length - 1 - m[3].length, m[3].length);
+      if (m[4]) w = Math.round(w * 100 + +m[4]) / 100;
+      var i = m.index + m[1].length, sk = s.substr(i, m[2].length), atv = m.index + m[0].lastIndexOf("("), z = s.slice(atv + 1, m.index + m[0].length - 1);
       out.push({ skaicius: sk, zodziai: z.replace(/\s+/g, " ").trim(), verte: global.GP_MONEY.parseEUR(m[2]), zodziuVerte: w, i: i, ilg: m[0].length - m[1].length });
     }
     // „trisdešimt (30) dienų“: prieš skliaustus - tik skaitvardžio žodžiai
