@@ -376,7 +376,7 @@
     var vpiS = G.rezimas(S) === "VPI", fk = Object.keys(G.FORMOS);
     if (vpiS) fk = fk.filter(function (k) { return G.FORMOS[k].vpt; }).concat(fk.filter(function (k) { return !G.FORMOS[k].vpt; }));
     var formos = [["", "- pasirinkite -"]].concat(fk.map(function (k) { return [k, G.FORMOS[k].pav]; }));
-    var d = G.dabartine(S), h = "", tr = G.trukstaSutarciai(S), pas = G.pasiulytos(S), isViesu = !!s.gauta;
+    var d = G.dabartine(S), h = "", isViesu = !!s.gauta;
     var OBJ_T = { darbai: "darbai", prekes: "prekės", paslaugos: "paslaugos" }, rv = G.rezimasPagalVykdytoja(s);
     /* pasiūlymai prie laukų - reikšmę įrašo tik žmogaus paspaudimas */
     var objS = G.objektas(s) || G.objektasIsBvpz(s.bvpz);
@@ -415,12 +415,7 @@
 
     h += '<section class="ps-card" aria-labelledby="psZ1a"><h2 id="psZ1a" tabindex="-1">Sutartis</h2>';
     /* pirmiausia - ką liko įrašyti (telefone kitaip iki pirmo lauko - du ekranai) */
-    h += tr.length ? '<div class="ps-truksta" role="group" aria-labelledby="psTrP"><span class="ps-truksta-p" id="psTrP">Liko įrašyti (' + tr.length + "):</span>" + tr.map(function (x) {
-        return '<button type="button" class="ps-truksta-m" data-veiksmas="psEik" data-laukas="' + esc(x.k) + '">' + esc(x.pav) + "</button>"; }).join("") + "</div>"
-      : pas.length ? "" : '<p class="ps-truksta ps-truksta--ok" role="status">Pagrindiniai sutarties duomenys įrašyti - galite pereiti prie pakeitimų.</p>';
-    if (pas.length) h += '<div class="ps-truksta ps-truksta--siul" role="group" aria-labelledby="psSiulP"><span class="ps-truksta-p" id="psSiulP">Patikrinkite pasiūlytas reikšmes (' + pas.length + "):</span>" + pas.map(function (x) {
-        return '<button type="button" class="ps-truksta-m" data-veiksmas="psEik" data-laukas="' + esc(x.k) + '">' + esc(x.pav) + "</button>"; }).join("") +
-      '<button type="button" class="ps-btn ps-btn--maz ps-btn--pagr" data-veiksmas="psPatvirtinkVisas">Viskas teisinga</button></div>';
+    h += '<div id="psTruk">' + trukstaHtml() + "</div>";
     if (PASIRINKTA) h += '<p class="ps-pastaba ps-pastaba--ok" role="status"><b>Sutarties duomenys užpildyti iš viešų CVP IS duomenų.</b> ' +
       (PASIRINKTA.pildyta.length ? "Užpildyta: " + esc(PASIRINKTA.pildyta.join(", ")) + ". " : "") +
       (PASIRINKTA.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + PASIRINKTA.pakeitimu + ". " : "Paskelbtų pakeitimų nerasta (naujausi pakeitimai viešuose duomenyse atsiranda po kelių savaičių, o dalis jų prie sutarties nepriskiriami) - jei Sutartis jau keista, pridėkite pakeitimus 1 žingsnio sąraše. ") +
@@ -505,6 +500,7 @@
     var serijos = function (id) { var ap = I && I.EUROSTAT && I.EUROSTAT[id], o = [["", "- nepasirinkta -"]]; if (ap) ap.geo.forEach(function (g) { ap.unit.forEach(function (u) { o.push([g + "|" + u, I.serijosPav(g + "|" + u)]); }); }); return o; };
     var esY = b.eilutes.some(function (e) { return G.eurostatInd(e.indeksas); }), ospY = b.eilutes.some(function (e) { return e.indeksas && !G.eurostatInd(e.indeksas); });
     var srcPav = ospY && esY ? "Oficialiosios statistikos portalo ir Eurostat" : esY ? "Eurostat" : "Oficialiosios statistikos portalo";
+    var zinIk = !!(b.zin && b.zin.ikainiai), zinLyg = !!(b.zin && b.zin.eilutes.some(function (x) { return x.J != null; }));
     var h = '<div class="ps-tink">' + lauk({ k: K + "dok", pav: "Kainos peržiūra numatyta Sutarties", v: b.dok, parinktys: dokParinktys() }) + lauk({ k: K + "punktas", pav: "punkte (numeris)", v: b.punktas, pvz: "pvz., 7.3", privalomas: true }) + "</div>";
     h += '<details class="ps-tais"><summary>Peržiūros taisyklė pagal Sutartį: <span data-tais="' + i + '">' + esc(taisyklesSantrauka(t)) + '</span></summary><p class="ps-uz">Taisyklė pasiūlyta pagal Sutarties formą. Jei Sutartyje nustatyta kitaip, pakeiskite - skaičiuojama pagal tai, kas įrašyta čia.' + (G.FORMOS[s.forma] && G.FORMOS[s.forma].vpt ? " VPT tipinėse sąlygose (specialiųjų sąlygų 5.3.3 punktas) riba - „viršija 5 procentus“ (Pirkėjas gali įrašyti kitą), o trumpiausią laikotarpį ir jo pradžią Pirkėjas įrašo Sutartyje - patikrinkite pagal savo Sutartį." : "") + '</p><div class="ps-tink">' +
       lauk({ k: K + "t.slenkstis", pav: "Indekso pokyčio riba, %", tipas: "skaicius", v: t.slenkstis, pvz: "pvz., 5" }) +
@@ -539,11 +535,12 @@
       "galėsite atsisiųsti perskaičiuotą žiniaraštį (Excel) ir pridėti jį prie susitarimo, o susitarimo kaina bus apskaičiuota sudėjus jo eilutes. Failas skaitomas tik šioje naršyklėje ir niekur nesiunčiamas.</p>" +
       '<div class="ps-mygt"><button type="button" class="ps-btn" data-veiksmas="psZinIkelti" data-b="' + i + '">' + (b.zin ? "Įkelti kitą žiniaraštį" : "Įkelti žiniaraštį") + "</button>" +
       '<input type="file" id="psZinF' + i + '" hidden accept="' + ZIN_PRIIMAMI + '" data-veiksmas-change="psZinFailas" data-b="' + i + '">' +
-      (b.zin ? '<button type="button" class="ps-btn" data-veiksmas="psZinExcel" data-b="' + i + '">Atsisiųsti perskaičiuotą žiniaraštį (Excel)</button>' +
+      (b.zin ? '<button type="button" class="ps-btn" data-veiksmas="psZinExcel" data-b="' + i + '">' + (zinIk ? "Atsisiųsti perskaičiuotus įkainius (Excel)" : "Atsisiųsti perskaičiuotą žiniaraštį (Excel)") + "</button>" +
+        (zinLyg ? '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psZinPalyginimas" data-b="' + i + '">Atsisiųsti palyginimą (Excel, vidaus)</button>' : "") +
         '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psZinSalink" data-b="' + i + '">Pašalinti žiniaraštį</button>' : "") + "</div>" +
       '<div class="ps-busena" data-zin-busena="' + i + '" hidden></div><div class="ps-zin" data-zin-rez="' + i + '"></div>' +
-      (b.zin ? '<div class="ps-tink">' + lauk({ k: K + "zinPriedas", pav: "Prie susitarimo pridedamas perskaičiuotas žiniaraštis (priedas)", tipas: "bool", v: b.zinPriedas, klase: "ps-lauk--plati",
-        uz: "Pridedamas atsisiųstas Excel failas (1 lapas) - susitarime atsiras punktas su nuoroda į priedą." }) + "</div>" : "");
+      (b.zin ? '<div class="ps-tink">' + lauk({ k: K + "zinPriedas", pav: zinIk ? "Prie susitarimo pridedami perskaičiuoti įkainiai (priedas)" : "Prie susitarimo pridedamas perskaičiuotas žiniaraštis (priedas)", tipas: "bool", v: b.zinPriedas, klase: "ps-lauk--plati",
+        uz: "Pridedamas atsisiųstas Excel failas (tik perskaičiuotos " + (zinIk ? "kainos" : "eilutės") + ", su priedo numeriu) - susitarime atsiras " + (zinIk ? "priedas" : "punktas su nuoroda į priedą") + ". Palyginimas su kitos Šalies " + (zinIk ? "lentele" : "žiniaraščiu") + " - atskiras vidaus failas, prie susitarimo nepridedamas." }) + "</div>" : "");
     h += '<h4 class="ps-h4">Kreipimasis</h4><div class="ps-tink">' + lauk({ k: K + "iniciatorius", pav: "Perskaičiuoti kainą kreipėsi", v: b.iniciatorius, parinktys: [["tiekejas", Tk], ["pirkejas", Pk]] }) +
       lauk({ k: K + "rastoData", pav: "Kreipimosi (rašto) data", tipas: "data", v: b.rastoData }) + lauk({ k: K + "rastoNr", pav: "Rašto numeris", v: b.rastoNr }) +
       (G.laikotarpioMatas(S) === "akto" ? lauk({ k: K + "darbuAktoData", pav: "Paskutinio atliktų darbų akto (pažymos) data", tipas: "data", v: b.darbuAktoData, uz: "Iki jos Sutartyje skaičiuojamas trumpiausias kainos perskaičiavimo laikotarpis." }) : "") +
@@ -830,6 +827,16 @@
     atnaujink();
     if (fokusas) { var f = typeof fokusas === "string" ? doc.querySelector(fokusas) : null; if (f && f.focus) f.focus(); }
   }
+  /* „Liko įrašyti“ ir pasiūlytos reikšmės - atnaujinami ir rašant (atnaujink), kad sąrašas sektų laukus (2026-12-01, savininko patikra M2) */
+  function trukstaHtml() {
+    var tr = G.trukstaSutarciai(S), pas = G.pasiulytos(S), h = tr.length ? '<div class="ps-truksta" role="group" aria-labelledby="psTrP"><span class="ps-truksta-p" id="psTrP">Liko įrašyti (' + tr.length + "):</span>" + tr.map(function (x) {
+        return '<button type="button" class="ps-truksta-m" data-veiksmas="psEik" data-laukas="' + esc(x.k) + '">' + esc(x.pav) + "</button>"; }).join("") + "</div>"
+      : pas.length ? "" : '<p class="ps-truksta ps-truksta--ok" role="status">Pagrindiniai sutarties duomenys įrašyti - galite pereiti prie pakeitimų.</p>';
+    if (pas.length) h += '<div class="ps-truksta ps-truksta--siul" role="group" aria-labelledby="psSiulP"><span class="ps-truksta-p" id="psSiulP">Patikrinkite pasiūlytas reikšmes (' + pas.length + "):</span>" + pas.map(function (x) {
+        return '<button type="button" class="ps-truksta-m" data-veiksmas="psEik" data-laukas="' + esc(x.k) + '">' + esc(x.pav) + "</button>"; }).join("") +
+      '<button type="button" class="ps-btn ps-btn--maz ps-btn--pagr" data-veiksmas="psPatvirtinkVisas">Viskas teisinga</button></div>';
+    return h;
+  }
   /* Išvestinės vietos (kortelė, patikros, skaičiavimo rezultatai) - be formos perpiešimo, kad rašant nedingtų fokusas. */
   function atnaujink() {
     if (!S) return;
@@ -838,6 +845,7 @@
     if (ZING === 1) {
       var np = $("psNarPast"); if (np) np.outerHTML = narPastaba(S.sutartis);
       var ss = doc.querySelector('[data-dalis="salys"] .ps-dalis-s'); if (ss) ss.textContent = saliuSantrauka(S.sutartis);
+      var tk = $("psTruk"), th = tk ? trukstaHtml() : ""; if (tk && tk.innerHTML !== th) tk.innerHTML = th;
     }
     /* 3 žingsnis: susitarimo data, registracijos numeris ir sudarymo vieta įrašomi čia pat - peržiūra turi rodyti tai, kas bus Word faile. */
     if (ZING === 3) { var pz = $("psPerziura"), ph = DK.html(G.susitarimas(S)); if (pz && pz.innerHTML !== ph) pz.innerHTML = ph; return; }
@@ -889,22 +897,27 @@
     if (!Z) return "";
     if (Z.beKoef) return '<p class="ps-zin-p">Žiniaraštis „' + esc(Z.failas || "") + "“ įkeltas (" + Z.eil.length + " eil.), bet neperskaičiuotas: įrašykite arba gaukite indeksų reikšmes.</p>";
     var zj = Z.viso.J != null, kz = t.formule === "proc" ? "k" : "K";
-    var h = '<p class="ps-zin-p">Žiniaraštis „' + esc(Z.failas || "") + "“" + (Z.ikelta ? ", įkeltas " + esc(Z.ikelta) : "") + ": " + Z.eil.length + " " + forma(Z.eil.length, "eilutė", "eilutės", "eilučių") + ".</p>";
-    h += '<div class="ps-zin-lent" role="group" tabindex="0" aria-label="Žiniaraštis pagal sąnaudų rūšis"><table><thead><tr><th scope="col">Sąnaudų rūšis</th><th scope="col">Eilučių</th><th scope="col">Iki perskaičiavimo, Eur</th><th scope="col">' + kz + " pagal formą</th>" +
+    var h = '<p class="ps-zin-p">' + (Z.ikainiai ? "Įkainių lentelė" : "Žiniaraštis") + " „" + esc(Z.failas || "") + "“" + (Z.ikelta ? (Z.ikainiai ? ", įkelta " : ", įkeltas ") + esc(Z.ikelta) : "") + ": " + Z.eil.length + " " +
+      (Z.ikainiai ? forma(Z.eil.length, "įkainis", "įkainiai", "įkainių") : forma(Z.eil.length, "eilutė", "eilutės", "eilučių")) + ".</p>";
+    /* įkainiai - ne sumos: jų suma nieko nereiškia, todėl sumų lentelės nėra, o Sutarties kaina - nuo perskaičiuojamos sumos prie indekso (2026-12-01, savininko patikra K1) */
+    if (Z.ikainiai) h += '<p class="ps-uz">Įkainiai nėra sumos, todėl Sutarties kaina skaičiuojama nuo perskaičiuojamos sumos, įrašytos prie indekso. Čia tikrinama, ar kiekvienas įkainis perskaičiuotas pagal Sutarties formą (' +
+      esc(Z.kat.map(function (a) { return kz + " = " + G.kTekstas(a.K, t); }).join("; ")) + ").</p>";
+    else h += '<div class="ps-zin-lent" role="group" tabindex="0" aria-label="Žiniaraštis pagal sąnaudų rūšis"><table><thead><tr><th scope="col">Sąnaudų rūšis</th><th scope="col">Eilučių</th><th scope="col">Iki perskaičiavimo, Eur</th><th scope="col">' + kz + " pagal formą</th>" +
       '<th scope="col">Po perskaičiavimo pagal formą, Eur</th>' + (zj ? '<th scope="col">Kitos Šalies žiniaraštyje, Eur</th><th scope="col">Skirtumas, Eur</th>' : "") + "</tr></thead><tbody>" +
       Z.kat.map(function (a) {
         return '<tr><th scope="row">' + esc(a.pav) + "</th><td>" + a.n + "</td><td>" + esc(G.eur(a.H)) + (a.suSuma && a.suma != null && !a.sutampa ? '<span class="ps-zin-ne">perskaičiuojama suma - ' + esc(G.eur(a.suma)) + "</span>" : "") +
           "</td><td>" + esc(G.kTekstas(a.K, t)) + "</td><td>" + esc(G.eur(a.Jf)) + "</td>" + (zj ? "<td>" + esc(G.eur(a.J)) + "</td><td>" + esc(zinSk(a.sk)) + "</td>" : "") + "</tr>";
       }).join("") + '<tr class="ps-zin-viso"><th scope="row">Iš viso</th><td>' + Z.viso.n + "</td><td>" + esc(G.eur(Z.viso.H)) + "</td><td></td><td>" + esc(G.eur(Z.viso.Jf)) + "</td>" +
       (zj ? "<td>" + esc(G.eur(Z.viso.J)) + "</td><td>" + esc(zinSk(Z.viso.sk)) + "</td>" : "") + "</tr></tbody></table></div>";
-    if (Z.kat.some(function (a) { return a.suSuma && a.suma != null && !a.sutampa; })) h += '<div class="ps-mygt ps-zin-v"><span class="ps-uz">Žiniaraščio sumos iki perskaičiavimo nesutampa su perskaičiuojamomis sumomis.</span>' +
+    if (!Z.ikainiai && Z.kat.some(function (a) { return a.suSuma && a.suma != null && !a.sutampa; })) h += '<div class="ps-mygt ps-zin-v"><span class="ps-uz">Žiniaraščio sumos iki perskaičiavimo nesutampa su perskaičiuojamomis sumomis.</span>' +
       '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psZinSumos" data-b="' + i + '">Naudoti žiniaraščio sumas</button></div>';
     var sk = Z.eil.filter(function (r) { return r.sk != null && Math.abs(r.sk) >= 0.005 && !r.apv; }).sort(function (a, c) { return Math.abs(c.sk) - Math.abs(a.sk); });
-    if (sk.length) h += '<p class="ps-zin-h">Eilutės, kurias kita Šalis perskaičiavo kitu koeficientu (' + sk.length + "), didžiausi skirtumai pirmi:</p>" +
+    if (sk.length) h += '<p class="ps-zin-h">' + (Z.ikainiai ? "Įkainiai, kuriuos" : "Eilutės, kurias") + " kita Šalis perskaičiavo kitu koeficientu (" + sk.length + "), didžiausi skirtumai pirmi:</p>" +
       '<ul class="ps-zin-sar">' + sk.slice(0, 10).map(function (r) { return zinEil(r, t); }).join("") + "</ul>" +
       (sk.length > 10 ? "<details><summary>Rodyti kitas (" + (sk.length - 10) + ')</summary><ul class="ps-zin-sar">' + sk.slice(10, 500).map(function (r) { return zinEil(r, t); }).join("") + "</ul></details>" : "");
-    else if (zj && !Z.nepriskirta) h += '<p class="ps-uz">Visos kitos Šalies žiniaraščio eilutės perskaičiuotos pagal Sutarties formos koeficientą.</p>';
-    if (Z.apvalinimo) h += '<p class="ps-uz">' + Z.apvalinimo + " " + forma(Z.apvalinimo, "eilutė skiriasi", "eilutės skiriasi", "eilučių skiriasi") + " tik apvalinimu (1 ct) - perskaičiuotame žiniaraštyje sumos suapvalintos iki cento.</p>";
+    else if (zj && !Z.nepriskirta) h += '<p class="ps-uz">' + (Z.ikainiai ? "Visi kitos Šalies įkainiai perskaičiuoti pagal Sutarties formą." : "Visos kitos Šalies žiniaraščio eilutės perskaičiuotos pagal Sutarties formos koeficientą.") + "</p>";
+    if (Z.apvalinimo) h += '<p class="ps-uz">' + Z.apvalinimo + " " + (Z.ikainiai ? forma(Z.apvalinimo, "įkainis skiriasi", "įkainiai skiriasi", "įkainių skiriasi") + " tik apvalinimu (1 ct) - perskaičiuoti įkainiai suapvalinti iki cento." :
+      forma(Z.apvalinimo, "eilutė skiriasi", "eilutės skiriasi", "eilučių skiriasi") + " tik apvalinimu (1 ct) - perskaičiuotame žiniaraštyje sumos suapvalintos iki cento.") + "</p>";
     var np = Z.eil.filter(function (r) { return !r.kat; });
     if (np.length) h += "<details><summary>Sąnaudų rūšiai nepriskirtos eilutės (" + np.length + ')</summary><ul class="ps-zin-sar">' + np.slice(0, 500).map(function (r) {
       return "<li>" + (r.vieta ? '<span class="ps-zin-vieta">' + esc(r.vieta) + "</span> " : "") + esc(r.pav || "be pavadinimo") + ": " + esc(G.eur(r.H)) + (r.k != null ? ", koeficientas " + esc(String(r.k).replace(".", ",")) : "") + (r.J != null ? ", kitos Šalies - " + esc(G.eur(r.J)) : "") + "</li>";
@@ -932,7 +945,7 @@
       } }).then(function (rez) {
       if (!rez || !rez.ok || !S || S.id !== sid || S.rengiamas.blokai[bi] !== b) return rez;
       var z = rez.reiksme;
-      b.zin = z.zin; b.zinPriedas = true;
+      b.zin = z.zin; b.zinPriedas = false;
       var n = G.zinSumos(b, S, false);
       issaugok(); piesk();
       busena(sel, z.nukirpta ? "nezinoma" : "gerai", "Perskaityta " + z.zin.eilutes.length + " " + forma(z.zin.eilutes.length, "eilutė", "eilutės", "eilučių") + "." +
@@ -941,11 +954,11 @@
       return rez;
     });
   }
-  function zinExcel(bi) {
-    var b = S && S.rengiamas.blokai[bi], sel = '[data-zin-busena="' + bi + '"]';
+  function zinExcel(bi, lyg) {
+    var b = S && S.rengiamas.blokai[bi], sel = '[data-zin-busena="' + bi + '"]', ik = !!(b && b.zin && b.zin.ikainiai);
     if (!b || !b.zin) return Promise.resolve(null);
-    var d = G.zinExcel(b, S);
-    if (!d) { busena(sel, "klaida", "Žiniaraštis neperskaičiuotas: įrašykite arba gaukite indeksų reikšmes."); return Promise.resolve(null); }
+    var d = G.zinExcel(b, S, { palyginimas: !!lyg });
+    if (!d) { busena(sel, "klaida", lyg && b.zin.eilutes.every(function (x) { return x.J == null; }) ? "Kitos Šalies perskaičiuotų sumų lentelėje nerasta - palyginti nėra su kuo." : "Žiniaraštis neperskaičiuotas: įrašykite arba gaukite indeksų reikšmes."); return Promise.resolve(null); }
     return biblioteka(XLSX_SRC, function () { return !!global.XLSX; }).then(function () {
       var X = global.XLSX, wb = X.utils.book_new();
       d.lapai.forEach(function (l) {
@@ -957,11 +970,13 @@
         ws["!cols"] = l.plociai.map(function (w) { return { wch: w }; });
         X.utils.book_append_sheet(wb, ws, l.pav.slice(0, 31));
       });
-      wb.Props = { Title: "Perskaičiuotas žiniaraštis", Author: "G-Procure" };
+      var pav = lyg ? "Kitos Šalies " + (ik ? "įkainių" : "žiniaraščio") + " palyginimas" : ik ? "Perskaičiuoti įkainiai" : "Perskaičiuotas žiniaraštis";
+      wb.Props = { Title: pav, Author: "G-Procure" };
+      var dk = lyg ? (ik ? "Ikainiu-palyginimas" : "Ziniarascio-palyginimas") : ik ? "Perskaiciuoti-ikainiai" : "Perskaiciuotas-ziniarastis";
       var buf = X.write(wb, { bookType: "xlsx", type: "array" }), blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-      var fv = global.GP_EKSPORTAS ? global.GP_EKSPORTAS.failoVardas({ numeris: S.sutartis.nr, dokumentas: "Perskaiciuotas-ziniarastis", data: siandien(), pletinys: "xlsx" }) : "Perskaiciuotas-ziniarastis.xlsx";
+      var fv = global.GP_EKSPORTAS ? global.GP_EKSPORTAS.failoVardas({ numeris: S.sutartis.nr, dokumentas: dk, data: siandien(), pletinys: "xlsx" }) : dk + ".xlsx";
       if (global.saveAs) global.saveAs(blob, fv);
-      busena(sel, "gerai", "Parengta: " + fv + " (" + d.eiluciu + " " + forma(d.eiluciu, "eilutė", "eilutės", "eilučių") + ").");
+      busena(sel, "gerai", "Parengta: " + fv + " (" + d.eiluciu + " " + (ik ? forma(d.eiluciu, "įkainis", "įkainiai", "įkainių") : forma(d.eiluciu, "eilutė", "eilutės", "eilučių")) + ")" + (lyg ? " - vidaus dokumentas derinimui, prie susitarimo nepridedamas." : "."));
       return { blob: blob, vardas: fv, wb: wb };
     }, function (e) { busena(sel, "klaida", (e && e.message) || "Excel failo parengti nepavyko."); return null; });
   }
@@ -1251,6 +1266,7 @@
     psZinIkelti: function (el) { var f = $("psZinF" + el.getAttribute("data-b")); if (f) f.click(); },
     psZinFailas: function (el) { var l = Array.prototype.slice.call(el.files || []); el.value = ""; if (l.length) zinSkaityk(+el.getAttribute("data-b"), l.slice(0, 5)); },
     psZinExcel: function (el) { zinExcel(+el.getAttribute("data-b")); },
+    psZinPalyginimas: function (el) { zinExcel(+el.getAttribute("data-b"), true); },
     psZinSumos: function (el) {
       var bi = +el.getAttribute("data-b"), b = S.rengiamas.blokai[bi];
       if (!b || !G.zinSumos(b, S, true)) return;
@@ -1293,7 +1309,7 @@
       "<b>Pakeitimai.</b> Pridėkite vieną ar kelis pakeitimus ir pasirinkite pagrindą. Įrankis patikrina įstatymo sąlygas ir ribas (pakeitimų vertę, pirkimo rūšies ribą, termino pratęsimo galimybę, esminio pakeitimo požymius); kainos perskaičiavimui indeksų reikšmes gauna iš Oficialiosios statistikos portalo, o įkėlus kitos Šalies žiniaraštį - perskaičiuoja kiekvieną jo eilutę pagal Sutarties formą ir parengia perskaičiuotą žiniaraštį (Excel) susitarimo priedui.",
       "<b>Dokumentai.</b> Peržiūrėkite patikrą ir atsisiųskite susitarimo projektą, skaičiavimą ir pagrindimą derinimui. Pasirašytą susitarimą įrašykite į pakeitimų sąrašą.",
       "<b>Jau parengtas susitarimas.</b> Pradžios puslapyje „Tikrinti susitarimą“: įkelkite susitarimą (Word ar PDF) ir priedus (aktą, žiniaraštį Excel formatu, tiekėjo raštą) - prieš pasirašant bus patikrintos sumos su PVM, indeksų reikšmės ir jų mėnesiai (paspaudus - ir pagal Oficialiosios statistikos portalą, ES suderinto vartotojų kainų indekso - pagal Eurostat), koeficientai pagal indeksų reikšmes ir Sutarties formą, perskaičiuota kaina pagal žiniaraščio eilutes, prekių ir paslaugų sutartyse - vartotojų kainų indekso (ir ES suderinto, Eurostat) pokytis, riba, perskaičiuota kaina ir įkainiai (ir pagal ankstesnių formų formulę Cpn = Sn × (1 + (I − X) / 100)), pakeitimo pagrindas, ankstesni pakeitimai, priedai, neužpildytos vietos ir Word lauko klaidos. Prie kiekvienos pastabos - citata ir vieta faile."],
-    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi (indeksų reikšmėms palyginti - į portalą tik duomenų rinkinio kodas ir laikotarpis); įkelto žiniaraščio eilutės (pavadinimai ir sumos) išsaugomos kartu su rengiamu pakeitimu šioje naršyklėje. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu (perkantiesiems subjektams - LITGRID AB, AB „Amber Grid“, UAB „Energy cells“) arba Viešųjų pirkimų įstatymu (perkančiajai organizacijai - UAB „EPSO-G“), VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Įstatymas parenkamas pagal pirkimo vykdytoją; jį galima pakeisti 1 žingsnyje." } };
+    noteTitle: "Duomenys ir ribos", note: "Sutartys ir pakeitimų sąrašai saugomi <b>tik šioje naršyklėje</b>. Ieškant sutarties į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas (gaunamas jo viešai paskelbtų sutarčių sąrašas; paieškos žodžiai lieka naršyklėje), paspaudus „Rasti CVP IS duomenyse“ ar „Palyginti su viešais CVP IS duomenimis“ - tik sutarties numeris ir pirkimo vykdytojo kodas, o gaunant indeksus į Oficialiosios statistikos portalą - tik duomenų rinkinio kodas ir laikotarpis, į Eurostat duomenų bazę (ES suderintas vartotojų kainų indeksas) - rinkinio kodas, šalių grupės, bazės ir laikotarpis. Tikrinant parengtą susitarimą failai skaitomi šioje naršyklėje ir niekur nesiunčiami ir neišsaugomi (indeksų reikšmėms palyginti - į portalą ir Eurostat tik tie patys užklausos duomenys); įkelto žiniaraščio eilutės (pavadinimai ir sumos) išsaugomos kartu su rengiamu pakeitimu šioje naršyklėje. Dirbtinis intelektas nenaudojamas. Įrankis parodo, kuriuo pagrindu remiamasi ir kokios sąlygos patikrintos, bet tai nėra teisinė išvada: projektas derinamas įprasta organizacijos tvarka. Patikros remiasi Pirkimų įstatymu (perkantiesiems subjektams - LITGRID AB, AB „Amber Grid“, UAB „Energy cells“) arba Viešųjų pirkimų įstatymu (perkančiajai organizacijai - UAB „EPSO-G“), VPT Sutarčių keitimo gairėmis ir teismų praktika - prie kiekvieno pakeitimo nurodyta, kuo. Įstatymas parenkamas pagal pirkimo vykdytoją; jį galima pakeisti 1 žingsnyje." } };
   INFO.en = INFO.lt;
 
   function pradek() {

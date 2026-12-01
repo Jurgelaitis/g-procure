@@ -2616,6 +2616,8 @@ async function testaiZiniarasciai1130(){
   /* susitarimas su nurodytais koeficientais (K.mg, K.mm, K.du - tekstu) ir žiniaraštis iš eilučių */
   const suZin = (K, eil, vardas) => {
     const S = sintDocs({ ziniarastis: false, kTekstas: K.du, keisk: t => t.map(x => x.replace(/0,999,/, K.mg + ",").replace(/1,034,/, K.mm + ",")) });
+    /* koeficientai teste - iliustraciniai: akto sąnaudų rūšių indeksų reikšmės pašalinamos, kad K pagal formą būtų nurodytas suapvalintas (K pagal indeksų santykį - atskirame teste) */
+    S.docs[1].blocks = S.docs[1].blocks.filter(b => !/^(Darbo užmokesčio|Mašinų ir mechanizmų darbo|Medžiagų ir gaminių) indekso reikšmė/.test(b.text));
     S.docs.push({ name: vardas, parseStatus: "parsed", blocks: eil.map((x, i) => ({ text: x, loc: { sheet: "Lapas", row: i + 1 } })) });
     return S.docs;
   };
@@ -2772,9 +2774,11 @@ async function testaiZiniarastisGen1130(){
     z = G.zinIsTekstu([zT(["Perskaičiuoti įkainiai", "Prekė | Mato vnt. | Kiekis | Įkainis | Perskaičiuotas įkainis", "Transformatorius | vnt. | 2 | 100,00 | 105,30", "Kabelis | m | 3 | 33,33 | 35,10"])], pb, p);
     tiesa(z.ok, z.klaida);
     lygu(z.zin.eilutes.map(e => [e.pav, e.kat, e.H, e.J]), [["Transformatorius", "vki", 100, 105.3], ["Kabelis", "vki", 33.33, 35.1]], "įkainiai su k = 5,3 % (mato vienetas - ne pavadinimas)");
-    pb.zin = z.zin; lygu(G.zinSumos(pb, p, false), 1);
+    /* įkainiai - ne sumos (2026-12-01, savininko patikra K1): perskaičiuojamos sumos neįrašo, kaina - nuo sumos prie indekso */
+    pb.zin = z.zin; lygu([z.zin.ikainiai, G.zinSumos(pb, p, false), pb.eilutes[0].suma], [true, 0, null], "įkainiai - sumos neužpildo");
+    pb.eilutes[0].suma = 1000;
     const R = G.skaiciuokInd(pb, p);
-    lygu([pb.eilutes[0].suma, R.eilutes[0].nauja, R.zin.kat[0].f, R.zin.skirtingos], [133.33, 140.4, 1.053, 0], "prekės: suma x (1 + k / 100) pagal eilutes");
+    lygu([R.eilutes[0].nauja, !!R.eilutes[0].isZin, R.zin.ikainiai, R.zin.kat[0].f, R.zin.kat[0].sutampa, R.zin.skirtingos], [1053, false, true, 1.053, null, 0], "prekės: kaina - suma x (1 + k / 100), įkainiai - tik tikrinami");
     lygu(G.zinKoefTekstas(1.053, pb.taisykle), "1,053");
     const k = sutartis("KITA"), kb = indBlokas(k);
     kb.eilutes[0].pav = "Kitas indeksas"; reiksmes(kb, 0, 100, 110, 1000);
@@ -2798,12 +2802,17 @@ async function testaiZiniarastisGen1130(){
     const sk = tekstas(G.skaiciavimoDok(S));
     tiesa(/Žiniaraštis pagal sąnaudų rūšis, Eur be PVM/.test(sk) && /Medžiagos ir gaminiai \(K = 0,969\)\t1\t17 000,00\t16 473,00\t16 468,77\t-4,23/.test(sk) && /Iš viso\t4\t38 234,50\t40 778,72\t40 770,18\t-8,54/.test(sk), sk);
     tiesa(/kitos Šalies žiniaraštyje kitu koeficientu perskaičiuotų eilučių - 2; eilučių, kurios skiriasi tik apvalinimu \(1 ct\), - 1\./.test(sk), "skaičiavimo pastaba");
-    const X = G.zinExcel(b, S), a1 = X.lapai[0].aoa, a2 = X.lapai[1].aoa;
-    lygu([X.lapai.map(l => l.pav), X.eiluciu, X.lapai[0].dec, X.lapai[0].kf], [["Perskaičiuotas žiniaraštis", "Palyginimas"], 4, 3, 5]);
-    lygu(a1[1][0], "Susitarimo Nr. 1 dėl 2024 m. lapkričio 20 d. Elektros perdavimo linijų eksploatavimo darbų pirkimo sutarties Nr. 24VP-SUT-001 pakeitimo priedas");
+    /* Excel priedas - tik pasirašomas lapas su priedo numeriu; palyginimas - atskiras vidaus failas (2026-12-01, savininko patikra V3) */
+    const X = G.zinExcel(b, S), a1 = X.lapai[0].aoa, XP = G.zinExcel(b, S, { palyginimas: true }), a2 = XP.lapai[0].aoa;
+    lygu([X.lapai.map(l => l.pav), X.eiluciu, X.lapai[0].dec, X.lapai[0].kf, XP.lapai.map(l => l.pav), XP.lapai[0].nuo], [["Perskaičiuotas žiniaraštis"], 4, 3, 5, ["Palyginimas"], 5]);
+    lygu(a1[1][0], "Susitarimo Nr. 1 dėl 2024 m. lapkričio 20 d. Elektros perdavimo linijų eksploatavimo darbų pirkimo sutarties Nr. 24VP-SUT-001 pakeitimo " + n + " priedas");
+    lygu([a2[0][0], a2[2][0]], ["Kitos Šalies žiniaraščio palyginimas su Sutarties forma", "Vidaus dokumentas derinimui - ne susitarimo priedas."]);
+    b.zinPriedas = false;
+    lygu(G.zinExcel(b, S).lapai[0].aoa[1][0], "Susitarimo Nr. 1 dėl 2024 m. lapkričio 20 d. Elektros perdavimo linijų eksploatavimo darbų pirkimo sutarties Nr. 24VP-SUT-001 pakeitimo priedas", "nepridedant - be numerio");
+    b.zinPriedas = true;
     lygu(a1[X.lapai[0].nuo], [1, "130010 Keliai ir aikštelės - Medžiagos", "lapas Lapas, eil. 4", "Medžiagos ir gaminiai", 17000, 0.969, 16473]);
     lygu(a1[a1.length - 1], ["", "Iš viso", "", "", 38234.5, "", 40778.72]);
-    lygu(a2[4], [1, "130010 Keliai ir aikštelės - Medžiagos", "lapas Lapas, eil. 4", "Medžiagos ir gaminiai", 17000, 0.969, 16473, 16468.77, -4.23]);
+    lygu(a2[5], [1, "130010 Keliai ir aikštelės - Medžiagos", "lapas Lapas, eil. 4", "Medžiagos ir gaminiai", 17000, 0.969, 16473, 16468.77, -4.23]);
     lygu(a2[a2.length - 1].slice(4), [38234.5, "", 40778.72, 40770.18, -8.54]);
     /* forma: nepatikimi duomenys */
     const zf = G.zinForma({ failas: "x".repeat(300), ikelta: "2026-02-30", eilutes: [{ pav: "A".repeat(400), kat: "xx", H: 10, J: 11, k: 7, vieta: "v", kitas: 1 }, { H: -1 }, { H: "5" }, null, { H: 5, J: -2, kat: "mm" }]
@@ -2827,7 +2836,7 @@ async function testaiZiniarastisGen1130(){
     await kol(() => ui().S.rengiamas.blokai[0].zin, 15000);
     await kol(() => /Perskaityta 4 eilutės\. Neįrašytos perskaičiuojamos sumos užpildytos iš žiniaraščio\./.test(q('[data-zin-busena="0"]').textContent));
     const b = ui().S.rengiamas.blokai[0];
-    lygu([b.zinPriedas, b.eilutes.map(e => e.suma), D.activeElement && D.activeElement.getAttribute("data-veiksmas")], [true, [null, 17000, 10000, 11234.5], "psZinExcel"], "pažymėta pridėti, sumos užpildytos, fokusas");
+    lygu([b.zinPriedas, b.eilutes.map(e => e.suma), D.activeElement && D.activeElement.getAttribute("data-veiksmas")], [false, [null, 17000, 10000, 11234.5], "psZinExcel"], "pridėti - žmogaus sprendimas, sumos užpildytos, fokusas");
     const rez = q('[data-zin-rez="0"]');
     tiesa(/Žiniaraštis „Įkainiai po indeksacijos\.xlsx“/.test(rez.textContent) && rez.querySelectorAll("tbody tr").length === 4 && /Eilutės, kurias kita Šalis perskaičiavo kitu koeficientu \(2\)/.test(rez.textContent) && /1 eilutė skiriasi tik apvalinimu/.test(rez.textContent), rez.textContent);
     tiesa(/Iš žiniaraščio/.test(q("#" + q('[data-kelias="b.0.e.1.suma"]').getAttribute("aria-describedby")).textContent), "prie sumos - kilmė");
@@ -2841,9 +2850,16 @@ async function testaiZiniarastisGen1130(){
     spausk('[data-veiksmas="psZinExcel"]');
     await kol(() => W.__failai.length);
     const f = W.__failai[0], wb2 = XLSX.read(new Uint8Array(await f.blob.arrayBuffer()), { type: "array", cellNF: true });
-    lygu([f.vardas, wb2.SheetNames], ["24VP-SUT-001_Perskaiciuotas-ziniarastis_" + W.GP_WORKDAYS.siandien() + ".xlsx", ["Perskaičiuotas žiniaraštis", "Palyginimas"]]);
+    lygu([f.vardas, wb2.SheetNames], ["24VP-SUT-001_Perskaiciuotas-ziniarastis_" + W.GP_WORKDAYS.siandien() + ".xlsx", ["Perskaičiuotas žiniaraštis"]]);
     const l1 = wb2.Sheets["Perskaičiuotas žiniaraštis"];
     lygu([l1.G7.v, l1.G7.z, l1.F7.z], [16473, "#,##0.00", "0.000"], "sumos ir koeficiento formatai");
+    W.__failai = [];
+    spausk('[data-veiksmas="psZinPalyginimas"]');
+    await kol(() => W.__failai.length);
+    const fp = W.__failai[0], wbp = XLSX.read(new Uint8Array(await fp.blob.arrayBuffer()), { type: "array" });
+    lygu([fp.vardas, wbp.SheetNames], ["24VP-SUT-001_Ziniarascio-palyginimas_" + W.GP_WORKDAYS.siandien() + ".xlsx", ["Palyginimas"]], "palyginimas - atskiras vidaus failas");
+    tiesa(/vidaus dokumentas derinimui, prie susitarimo nepridedamas/.test(q('[data-zin-busena="0"]').textContent), "palyginimo būsena");
+    rasyk("b.0.zinPriedas", true);
     spausk("#psToliau");
     tiesa(/Perskaičiuotos sumos pagal žiniaraščio eilutes nurodytos šio Susitarimo \d priede/.test(q("#psPerziura").textContent), "susitarime - punktas su priedu");
     spausk("#psAtgal");
@@ -3047,7 +3063,8 @@ async function testaiVkiLitgrid1130(){
     tiesa(ptYra(r, "tikrinti", /^Susitarime taikoma formulė Cpn = Sn × \(1 \+ \(I − X\) \/ 100\): pokytis I = 8,98 %, koeficientas 1,0398, todėl X = 5 %\. X reikšmė susitarime nenurodyta.*Pasirinktos Sutarties formos taisyklė \(k = Indnaujausias \/ Indpradžia × 100 − 100\) šiam susitarimui netaikyta/), "X ir forma");
     tiesa(ptYra(r, "klaida", /^Dokumente liko Word lauko klaida „Error! Bookmark not defined\.“ - neveikianti kryžminė nuoroda ar išnaša\. Pataisykite ar pašalinkite prieš pasirašant\.$/), "Word lauko klaida");
     tiesa(!r.radiniai.some(x => /k apvalinamas iki|neviršija|nesiekia|nerastas perskaičiavimui taikomas/.test(x.tekstas)), "pasirinktos formos k tikslumas ir riba netaikomi: " + r.radiniai.map(x => x.tekstas).join(" / "));
-    tiesa(/^Patikrinti pokytis I, koeficientas ir riba \(formulė su X\)\. Perskaičiuota kaina sutampa su apskaičiuota\.$/.test(r.patikros.find(p => p.id === "indeksas").tekstas) && ptBus(r, "ziniarastis") === "nėra", "patikra: " + JSON.stringify(r.patikros));
+    tiesa(/^Patikrinti pokytis I, koeficientas ir riba \(formulė su X\)\. Perskaičiuota kaina skiriasi 0,01 Eur\.$/.test(r.patikros.find(p => p.id === "indeksas").tekstas) && ptBus(r, "ziniarastis") === "nėra", "patikra: " + JSON.stringify(r.patikros));
+    tiesa(ptYra(r, "tikrinti", /^Perskaičiuota kaina \(307 431,37 Eur be PVM\) skiriasi nuo apskaičiuotos \(296 800,00 \+ 267 120,00 × 3,98 \/ 100 = 307 431,38 Eur\) 0,01 Eur - tikėtina, suma nukirsta, o ne suapvalinta iki cento\./), "1 ct - patikrinti: " + r.radiniai.map(x => x.tekstas).join(" / "));
     const be = ptRadiniai(docs, "");
     tiesa(ptYra(be, "info", /^Susitarime taikoma formulė.*X = 5 %\. X reikšmė susitarime nenurodyta - patikrinkite, ar ji tokia, kaip nustatyta Sutartyje\.$/), "be formos - informacija");
     const r9 = ptRadiniai(vkiDocs(VKI_IX.replace("pakinta7,5 %", "pakinta 9 %")), "PASLAUGOS");
@@ -3130,6 +3147,160 @@ function hicpS(pakeisti){ const S = JSON.parse(JSON.stringify(HICP_S)); Object.k
 function hicpSutartis(keisk){
   return vkiSutartis("PREKES", (b, S) => { b.pradzia = "2025-03"; b.pabaiga = "2026-04"; b.taisykle.slenkstis = 3; const e = b.eilutes[0]; Object.assign(e, { indeksas: "hicp", pav: I.EUROSTAT.hicp.pav, serija: "EU27_2020|I15", pr: 132.04, pb: 136.95, prS: "osp", pbS: "osp" }); b.gauta = "2026-06-01"; if (keisk) keisk(b, S); });
 }
+/* Savininko patikra (2026-12-01): įkainių lentelė - ne sumos, K pagal indeksų santykį, kaina - suapvalintų eilučių suma, generatoriaus priedai patikroje,
+   eksploatavimo įkainiai (ROUNDUP), Eurostat ir „Liko įrašyti“. Sumos ir pavadinimai išgalvoti. */
+async function testaiSavininkas1201(){
+  grupe("Savininko patikra: įkainiai, K pagal indeksus, eilučių suma ir priedai (2026-12-01)");
+  /* Excel failas kaip sąsajoje (sumų ir koeficiento formatai), perskaitytas GP_DOK */
+  const xlsx = async (vardas, lapai) => {
+    const wb = XLSX.utils.book_new();
+    lapai.forEach(l => {
+      const ws = XLSX.utils.aoa_to_sheet(l.aoa);
+      for (let ri = l.nuo; ri < l.aoa.length; ri++) {
+        l.sk.forEach(ci => { const c = ws[XLSX.utils.encode_cell({ r: ri, c: ci })]; if (c && c.t === "n") c.z = "#,##0.00"; });
+        const kc = ws[XLSX.utils.encode_cell({ r: ri, c: l.kf })]; if (kc && kc.t === "n") kc.z = l.dec == null ? "0.0000000000" : "0." + "0".repeat(l.dec);
+      }
+      XLSX.utils.book_append_sheet(wb, ws, l.pav.slice(0, 31));
+    });
+    return (await GP_DOK.apdorok([new File([XLSX.write(wb, { bookType: "xlsx", type: "array" })], vardas)], () => {}, "lt", {})).docs[0];
+  };
+  await testas("Įkainių lentelė - ne sumos: sumų ir indeksų eilutės neskaičiuojamos, Excel skaičiai be formato; kaina - nuo sumos prie indekso, priedas „Perskaičiuoti įkainiai“", () => {
+    const IK = ["Perskaičiuoti įkainiai", "Prekė | Mato vnt. | Įkainis | Perskaičiuotas įkainis", "Transformatorius | vnt. | 100,00 | 105,30", "Kabelis | m | 33,33 | 35,10",
+      "Iš viso | | 133,33 | 140,40", "Vartotojų kainų indeksas | 100,6088 | 105,9805 | 5,34 | 5,3"];
+    lygu(PT.ikainiuEilutes(zT(IK), 5.3).map(e => [e.pav, e.x, e.y]), [["Transformatorius", 100, 105.3], ["Kabelis", 33.33, 35.1]], "„Iš viso“ ir indeksų lentelė - ne įkainiai");
+    lygu(PT.ikainiuEilutes(PT.tekstas({ name: "K.pdf", blocks: [{ text: "Aptarnavimas A 100,00 € 105,30 €\nIš viso 100,00 € 105,30 €", loc: { page: 1 } }] }), 5.3).length, 1, "PDF: „Iš viso“ eilutė neskaičiuojama");
+    lygu(PT.ikainiuEilutes(zT(["Įkainiai", "Maitinimo šaltinis centralei | 1 vieneto kaina | 393,09 | 407,71"]), 3.72).map(e => e.pav), ["Maitinimo šaltinis centralei"], "kainos langelio užrašas - ne pavadinimas");
+    const raw = ["Įkainiai", "1 | PI-1 | Jungtuvo remontas | vnt. | 0 | 1 | 2328.6799999999998 | 2736.9 | 2736.9", "2 | PI-2 | Priežiūra | vnt. | 1 | 1 | 1475.51 | 1734.17 | 1734.17", "3 | PI-3 | Kiekis | vnt. | 17 | 20"];
+    lygu(PT.ikainiuEilutes(zT(raw), 17.53).map(e => [e.pav, e.x, e.y, e.dec]), [["Jungtuvo remontas", 2328.68, 2736.9, 2], ["Priežiūra", 1475.51, 1734.17, 2]], "Excel skaičiai be formato; sveiki skaičiai - ne įkainiai");
+    lygu(PT.ikainiuEilutes(PT.tekstas({ name: "K.docx", blocks: [{ text: "A | 2328.6799999999998 | 2736.9", loc: { paragraph: 1 } }] }), 17.53).length, 0, "ne Excel - JS skaičiai neatpažįstami");
+    const p = sutartis("PREKES"), pb = indBlokas(p);
+    reiksmes(pb, 0, 100, 105.3, 313458);
+    const z = G.zinIsTekstu([zT(IK, "Įkainiai.xlsx")], pb, p);
+    tiesa(z.ok, z.klaida);
+    lygu([z.zin.ikainiai, z.zin.eilutes.length], [true, 2], "įkainiai be sumų eilutės");
+    pb.zin = z.zin;
+    lygu([G.zinSumos(pb, p, false), pb.eilutes[0].suma, G.skaiciuokInd(pb, p).eilutes[0].nauja], [0, 313458, 330071.27], "perskaičiuojama suma nekeičiama, kaina - pagal formulę");
+    const pt = G.blokoPatikros(pb, p, 0);
+    tiesa(pt.some(x => x.lygis === "info" && /Įkainiai nėra sumos, todėl Sutarties kaina skaičiuojama nuo perskaičiuojamos sumos/.test(x.tekstas)) && pt.some(x => x.lygis === "ok" && /Kitos Šalies įkainiai perskaičiuoti pagal Sutarties formą/.test(x.tekstas)), "patikros: " + pt.map(x => x.tekstas).join(" / "));
+    tiesa(!pt.some(x => /žiniaraščio sumos iki perskaičiavimo/.test(x.tekstas)), "sumų nesutapimo nėra");
+    pb.zinPriedas = true;
+    const t = tekstas(G.susitarimas(p));
+    tiesa(/Perskaičiuoti įkainiai nurodyti šio Susitarimo \d priede/.test(t) && /\d priedas\. Perskaičiuoti įkainiai\./.test(t) && !/žiniaraštis|žiniaraščio eilutes/i.test(t), "susitarime - įkainių priedas: " + t.slice(-600));
+    const X = G.zinExcel(pb, p), a1 = X.lapai[0].aoa;
+    lygu([X.lapai.map(l => l.pav), a1[X.lapai[0].nuo - 1], a1[a1.length - 1], X.lapai[0].sk, X.lapai[0].kf], [["Perskaičiuoti įkainiai"], ["Eil. Nr.", "Pavadinimas", "Vieta kitos Šalies dokumente", "Įkainis iki perskaičiavimo", "Koeficientas", "Įkainis po perskaičiavimo"], [2, "Kabelis", "lapas Lapas, eil. 4", 33.33, 1.053, 35.1], [3, 5], 4], "įkainių priedas - be sąnaudų rūšies ir sumų");
+    tiesa(/^Susitarimo Nr\. 1 .* pakeitimo \d priedas$/.test(a1[1][0]), a1[1][0]);
+  });
+  await testas("K pagal formą - iš indeksų santykio: susitarime 1,2485, akte 1,24846 -> 1,248, žiniaraštyje 1,249 - klaida su poveikiu; be indeksų - gali būti abu", () => {
+    const zin = { name: "Įkainiai.xlsx", parseStatus: "parsed", blocks: ["Įkainiai po indeksacijos", "Darbo užmokestis ir pridėtinės išlaidos | 100,000.00 | 124,900.00"].map((x, i) => ({ text: x, loc: { sheet: "Lapas", row: i + 1 } })) };
+    const su = sintDocs({ ziniarastis: false, kTekstas: "1,2485", duPb: "175.7325" });
+    const r = ptRadiniai(su.docs.concat([zin]), "PSR");
+    lygu(r.a.ziniarastis.map(x => [x.kat, x.H, x.J]), [["du", 100000, 124900]]);
+    tiesa(ptYra(r, "klaida", /Pritaikius koeficientus pagal Sutarties formą \(3 skaitmenų tikslumu\), žiniaraščio sumos \(1 eil\.\) būtų mažesnės 100,00 Eur be PVM\./) && !r.radiniai.some(x => /todėl sumos atitinka formą/.test(x.tekstas)), "K pagal indeksus: " + r.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+    const be = sintDocs({ ziniarastis: false, kTekstas: "1,2485", duPb: "175.7325" });
+    be.docs[1].blocks = be.docs[1].blocks.filter(b => !/^Darbo užmokesčio indekso reikšmė/.test(b.text));
+    const r2 = ptRadiniai(be.docs.concat([zin]), "PSR");
+    tiesa(ptYra(r2, "tikrinti", /Žiniaraštyje taikytas koeficientas 1,249 \(1 eil\.\)\. Pagal formą \(3 skaitmenų tikslumu\) jis gali būti ir 1,248, ir 1,249: susitarime nurodytas 1,2485 jau suapvalintas.*jei teisingas 1,248, žiniaraščio sumos būtų 100,00 Eur mažesnės\./), "be indeksų: " + r2.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+    const ne = sintDocs({ ziniarastis: false, kTekstas: "1,2484", duPb: "175.7325" });
+    ne.docs[1].blocks = ne.docs[1].blocks.filter(b => !/^Darbo užmokesčio indekso reikšmė/.test(b.text));
+    const r3 = ptRadiniai(ne.docs.concat([{ name: "Įkainiai.xlsx", parseStatus: "parsed", blocks: ["Įkainiai po indeksacijos", "Darbo užmokestis ir pridėtinės išlaidos | 100,000.00 | 124,800.00"].map((x, i) => ({ text: x, loc: { sheet: "Lapas", row: i + 1 } })) }]), "PSR");
+    tiesa(ptYra(r3, "tikrinti", /Žiniaraštyje taikytas pagal formą suapvalintas koeficientas 1,248 \(1 eil\.\), todėl sumos atitinka formą/), "ne pusė - kaip iki tol: " + r3.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+  });
+  await testas("Generatoriaus dokumentai patikroje: kaina - suapvalintų eilučių suma, Excel priedas su „Iš viso“ eilutėmis ir palyginimo lapu, indeksų lentelė ir „Pokytis nuo pradinės kainos“ - be klaidų", async () => {
+    const S = vkiSutartis("PASLAUGOS", (b, S0) => { b.eilutes[0].pr = 100.6088; b.eilutes[0].pb = 105.9805; b.eilutes[0].suma = 313458; S0.sutartis.pradineVerte = 450000; });
+    const b = S.rengiamas.blokai[0];
+    const Z = ["Žiniaraštis", "Eil. | Pavadinimas | Likutis | Koeficientas | Likutis po"].concat(Array.from({ length: 10 }, (x, i) => (i + 1) + " | Paslauga " + (i + 1) + " | 31,345.80 | 1.053 | 33,007.13"));
+    const z = G.zinIsTekstu([zT(Z, "Žiniaraštis.xlsx")], b, S);
+    tiesa(z.ok && !z.zin.ikainiai, z.klaida);
+    b.zin = z.zin; b.zinPriedas = true;
+    const R = G.skaiciuokInd(b, S);
+    lygu([R.eilutes[0].nauja, R.eilutes[0].isZin, R.nauja], [330071.3, true, 466613.3], "kaina - suapvalintų eilučių suma");
+    const sk = tekstas(G.skaiciavimoDok(S));
+    tiesa(/suapvalintų žiniaraščio eilučių suma/.test(sk), "skaičiavimo dokumentas sako, kaip apskaičiuota");
+    const docs = await ptSugeneruotas(S);
+    const blobSk = await DK.docx(G.skaiciavimoDok(S)), blobPg = await DK.docx(G.pagrindimoDok(S));
+    const kiti = (await GP_DOK.apdorok([new File([blobSk], "Skaiciavimas.docx"), new File([blobPg], "Pagrindimas.docx")], () => {}, "lt", {})).docs;
+    const X = G.zinExcel(b, S), XP = G.zinExcel(b, S, { palyginimas: true });
+    const xl = await xlsx("Perskaiciuotas-ziniarastis.xlsx", X.lapai.concat(XP.lapai));
+    const r = ptRadiniai(docs.concat(kiti, [xl]), "PASLAUGOS", { kainaIki: 450000 });
+    lygu(r.a.ziniarastis.length, 10, "priedo eilutės vieną kartą: palyginimo lapas ir „Iš viso“ neskaičiuojami");
+    const kl = r.radiniai.filter(x => x.lygis === "klaida");
+    lygu(kl.map(x => x.tekstas), [], "be klaidų");
+    tiesa(ptYra(r, "info", /^Perskaičiuota kaina \(466 613,30 Eur be PVM\) apskaičiuota sudėjus perskaičiuotas eilučių sumas/) && /sutampa su suapvalintų eilučių suma/.test(r.patikros.find(p => p.id === "indeksas").tekstas), "eilučių suma: " + r.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+    tiesa(!r.a.vkiTeiginiai.some(x => Math.abs(x.v - 3.69) < 0.01) && !r.radiniai.some(x => /Įkainių lentelėje/.test(x.tekstas)), "„Pokytis nuo pradinės kainos“ ir indeksų lentelė - ne perskaičiavimo duomenys");
+    const { S: S2, b: b2 } = zinSutartis();
+    b2.zin = G.zinIsTekstu([zT(ZIN_B, "Įkainiai.xlsx")], b2, S2).zin; G.zinSumos(b2, S2, false); b2.zinPriedas = true;
+    const r2 = ptRadiniai((await ptSugeneruotas(S2)).concat([await xlsx("Ziniarastis.xlsx", G.zinExcel(b2, S2).lapai.concat(G.zinExcel(b2, S2, { palyginimas: true }).lapai))]), "SR");
+    lygu([r2.a.ziniarastis.length, r2.radiniai.filter(x => x.lygis === "klaida" && /Žiniaraštyje|Pritaikius|Su susitarime/.test(x.tekstas)).map(x => x.tekstas)], [4, []], "rangos priedas: 4 eilutės, be klaidų dėl koeficientų");
+  });
+  await testas("Eksploatavimo įkainių lentelė (koeficiento forma): suapvalintas k ir apvalinimas aukštyn - patikroje faktai; generatoriuje - įkainiai pagal artimiausią K", () => {
+    const sus = ["SUSITARIMAS NR. 1 DĖL SUTARTIES NR. 24VP-SUT-001 KAINOS IR ĮKAINIŲ PERSKAIČIAVIMO", "vadovaujantis Lietuvos Respublikos pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymo 97 straipsnio 1 dalies 1 punktu,",
+      "Rangovui mokėtinas sumas perskaičiuoti ... apskaičiuoti šie indeksų pokyčio koeficientai:", "- Darbo užmokesčio ir pridėtinių išlaidų Konkretaus Indekso K = 1,1753300913, taikomas Darbų įkainiams perskaičiuoti;",
+      "- Medžiagų ir gaminių Konkretaus Indekso K = 1,0181594809, taikomas Medžiagų įkainiams perskaičiuoti."];
+    const up = (x, f) => Math.ceil(x * f * 100 - 1e-7) / 100, us = x => x.toFixed(2);
+    const darbai = [2328.68, 1475.51, 312.51, 896.42, 159.11], med = [3780, 318.4, 77.77];
+    const eil = ["Darbų įkainiai", "Nr. | Kodas | Pavadinimas | Mato vnt. | Įkainis | Perskaičiuotas įkainis"].concat(darbai.map((x, i) => (i + 1) + " | PI-" + i + " | Darbas " + i + " | vnt. | " + x + " | " + up(x, 1.1753)),
+      med.map((x, i) => (i + 10) + " | M-" + i + " | Medžiaga " + i + " | vnt. | " + x + " | " + up(x, 1.0182)), ["99 | S-ZAI | Žaibosaugos priežiūra | vnt. | 52.00 | 61.00", "100 | B-1 | Kita eilutė | vnt. | 100.00 | 106.73"]);
+    const docs = [{ name: "Susitarimas.pdf", parseStatus: "parsed", blocks: sus.map((x, i) => ({ text: x, loc: { page: 1 } })) }, { name: "Įkainiai.xlsx", parseStatus: "parsed", blocks: eil.map((x, i) => ({ text: x, loc: { sheet: "1. Darbai", row: i + 1 } })) }];
+    const r = ptRadiniai(docs, "EKS");
+    const z = r.radiniai.find(x => /^Įkainių lentelėje/.test(x.tekstas));
+    tiesa(z && z.lygis === "klaida" && /Įkainių lentelėje \(9 eil\.\) įkainiai perskaičiuoti ne taip, kaip nurodyta susitarime \(K, suapvalinant iki cento\): darbo užmokestis ir pridėtinės išlaidos \(K = 1,1753300913\): 5 iš 6 eil\. atitinka perskaičiavimą su suapvalintu pokyčiu k = 17,53 % \(koeficientas 1,1753\), apvalinant aukštyn iki cento; medžiagos ir gaminiai \(K = 1,0181594809\): 3 iš 3 eil\. atitinka perskaičiavimą su suapvalintu pokyčiu k = 1,82 % \(koeficientas 1,0182\), apvalinant aukštyn iki cento\. Pvz\., „Darbas 0“: 2 328,68 × 1,1753300913 = 2 736,97, o lentelėje - 2 736,90; didžiausias skirtumas įkainiui - \d+,\d\d Eur\. Dar 1 eil\. perskaičiuota kitaip \(pvz\., „S-ZAI Žaibosaugos priežiūra“: 52,00 × 1,1753300913 = 61,12, o lentelėje - 61,00\)\./.test(z.tekstas), z ? z.tekstas : r.radiniai.map(x => x.tekstas).join(" / "));
+    lygu([ptBus(r, "ikainiai"), r.a.koeficientai.map(k => k.kat + ":" + k.v)], ["radinys", ["du:1.1753300913", "mg:1.0181594809"]], "patikra ir koeficientai");
+    const ct = ptRadiniai([docs[0], { name: "Įkainiai.xlsx", parseStatus: "parsed", blocks: docs[1].blocks.map(b => Object.assign({}, b, { text: b.text.replace("52.00 | 61.00", "52.00 | 61.13") })) }], "EKS");
+    tiesa(ptYra(ct, "tikrinti", /^Įkainių lentelėje \(9 eil\.\).*Dar 1 eil\. perskaičiuota kitaip/), "kitaip tik 1 ct - „Patikrinkite“: " + ct.radiniai.map(x => x.lygis + ": " + x.tekstas).join(" / "));
+    const tik = ptRadiniai([docs[0], { name: "Įkainiai.xlsx", parseStatus: "parsed", blocks: ["Darbų įkainiai"].concat(darbai.map((x, i) => (i + 1) + " | Darbas " + i + " | " + us(x) + " | " + us(Math.round(x * 1.1753300913 * 100) / 100))).map((x, i) => ({ text: x, loc: { sheet: "L", row: i + 1 } })) }], "EKS");
+    lygu([ptBus(tik, "ikainiai"), tik.radiniai.filter(x => /Įkainių lentelėje/.test(x.tekstas)).length], ["gerai", 0], "su K ir iki cento - gerai");
+    lygu(PT.koeficientai(PT.tekstas({ name: "K.xlsx", parseStatus: "parsed", blocks: [{ text: "Langas, kai šilumos perdavimo koeficientas U nuo 1,1 iki 1,3 W/(m2*K) | m2 | 0.00 | 1.00 | 1.00", loc: { sheet: "L", row: 1 } }, { text: "Konkretaus Indekso K = 1,0181594809", loc: { sheet: "L", row: 2 } }] })).map(k => k.v), [1.0181594809], "šilumos perdavimo koeficientas ir 1,00 - ne K");
+    const S = sutartis("EKS"), b = indBlokas(S);
+    b.eilutes.forEach(e => { e.pr = null; e.pb = null; });
+    reiksmes(b, 0, 100, 106.73, 5000000); reiksmes(b, 1, 100, 117.53300913); reiksmes(b, 2, 100, 101.81594809);
+    const zz = G.zinIsTekstu([PT.tekstas(docs[1])], b, S);
+    tiesa(zz.ok && zz.zin.ikainiai, zz.klaida);
+    lygu(zz.zin.eilutes.map(e => e.kat), ["du", "du", "du", "du", "du", "mg", "mg", "mg", "du"], "eilutė - prie artimiausio K; bendro K (likusiai kainai) įkainiams netaikoma");
+    b.zin = zz.zin;
+    const R = G.skaiciuokInd(b, S);
+    lygu([R.zin.ikainiai, R.zin.skirtingos > 0, R.eilutes[0].isZin || false], [true, true, false], "įkainiai tikrinami, kaina - nuo sumos");
+  });
+  await testas("Kiti radiniai: termino pratęsimas cituotoje sąlygoje, priedai ženkleliais, Eurostat rūšis ir ribos pastaba, pokytis formos tikslumu", () => {
+    const a = PT.analizuok(vkiDocs("SUSITARIMAS NR. 1\nDĖL 2025 M. SAUSIO 10 D. PASLAUGŲ PIRKIMO SUTARTIES NR. 25VP-SUT-001 PAKEITIMO\nŠalys susitarė dėl Sutarties pakeitimo: kainos perskaičiavimas pagal Pirkimų įstatymo 97 straipsnio 1 dalies 1 punktą ir vartotojų kainų indekso pokytį.\nAktas pateikiamas per 10 dienų. Šis terminas Šalių susitarimu gali būti pratęstas.\nPrie Susitarimo pridedama:\n• Perskaičiavimo aktas;\n• Įkainių lentelė.\nUžsakovo vardu: | Tiekėjo vardu:"));
+    lygu([a.tipai.ter || false, a.priedai.sarasas.map(x => x.nr + " " + x.tekstas.replace(/[;.]$/, ""))], [false, ["1) Perskaičiavimo aktas", "2) Įkainių lentelė"]], "„gali būti pratęstas“ - ne pratęsimas; ženkleliai - priedai");
+    tiesa(PT.tipai(PT.tekstas({ name: "a", blocks: [{ text: "Sutarties įvykdymo terminas pratęsiamas iki 2027-12-31.", loc: {} }] }).n).ter && !PT.tipai(PT.tekstas({ name: "a", blocks: [{ text: "Šis terminas Šalių susitarimu gali būti pratęstas.", loc: {} }] }).n).ter, "tikras pratęsimas atpažįstamas, „gali būti pratęstas“ - ne");
+    const S = hicpSutartis(), b = S.rengiamas.blokai[0];
+    tiesa(G.blokoPatikros(b, S, 0).some(x => x.lygis === "tikrinti" && /parašyta Valstybės duomenų agentūros vartotojų kainų indeksui\. Jei Sutartis remiasi ES suderintu/.test(x.tekstas)), "Eurostat ir formos riba");
+    const k = sutartis("KITA"), kb = indBlokas(k, x => { x.eilutes[0].indeksas = "hicp"; x.eilutes[0].serija = "EU27_2020|I15"; });
+    tiesa(!G.blokoPatikros(kb, k, 0).some(x => /parašyta Valstybės duomenų agentūros/.test(x.tekstas)), "formai „Kita“ - nėra");
+    lygu(G.ZIN_KAT.hicp, "Kaina (ES suderintas vartotojų kainų indeksas)");
+    const { S: S2 } = zinSutartis();
+    const t = tekstas(G.susitarimas(S2));
+    tiesa(/pokytis yra 24,411 %/.test(t) && !/pokytis yra 24,41 %/.test(t), "pokytis formos K tikslumu: " + (t.match(/pokytis yra [^,]*,\d+ %/g) || []).join(" / "));
+  });
+  await testas("Sąsaja: „Liko įrašyti“ atsinaujina rašant; įkainių lentelė - savi užrašai, priedas nepažymimas, palyginimas atskirai", async () => {
+    await modulis();
+    spausk('[data-veiksmas="psNauja"]');
+    const n0 = (q("#psTrP") || {}).textContent, el = q('[data-kelias="s.nr"]');
+    el.value = "24VP-SUT-001"; el.dispatchEvent(new W.Event("input", { bubbles: true }));
+    const n1 = (q("#psTrP") || {}).textContent;
+    tiesa(n0 && n1 && n0 !== n1 && D.activeElement !== q("#psTrP") && q('[data-kelias="s.nr"]') === el, "„Liko įrašyti“: " + n0 + " -> " + n1);
+    await modulis();
+    await uzpildykSutarti(); rasyk("s.forma", "PREKES");
+    spausk("#psToliau"); spausk('[data-veiksmas="psPridekBloka"][data-tipas="ind"]');
+    rasyk("b.0.e.0.pr", "100"); rasyk("b.0.e.0.pb", "105,3"); rasyk("b.0.e.0.suma", "313 458");
+    const ws = XLSX.utils.aoa_to_sheet([["Perskaičiuoti įkainiai"], ["Prekė", "Mato vnt.", "Įkainis", "Perskaičiuotas įkainis"], ["Transformatorius", "vnt.", "100,00", "105,30"], ["Kabelis", "m", "33,33", "35,11"], ["Iš viso", "", "133,33", "140,41"]]), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Lapas");
+    const dt = new W.DataTransfer(); dt.items.add(new W.File([XLSX.write(wb, { bookType: "xlsx", type: "array" })], "Įkainiai.xlsx"));
+    const inp = q("#psZinF0"); inp.files = dt.files; inp.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await kol(() => ui().S.rengiamas.blokai[0].zin, 15000);
+    const b = ui().S.rengiamas.blokai[0], rez = q('[data-zin-rez="0"]').textContent;
+    lygu([b.zin.ikainiai, b.zinPriedas, b.eilutes[0].suma], [true, false, 313458], "įkainiai, priedas nepažymėtas, suma nepakeista");
+    tiesa(/Įkainių lentelė „Įkainiai\.xlsx“, įkelta \d{4}-\d\d-\d\d: 2 įkainiai\./.test(rez) && /Įkainiai nėra sumos/.test(rez) && /Įkainiai, kuriuos kita Šalis perskaičiavo kitu koeficientu \(1\)/.test(rez) && !q(".ps-zin-lent") && !q('[data-veiksmas="psZinSumos"]'), rez);
+    tiesa(/Atsisiųsti perskaičiuotus įkainius \(Excel\)/.test(q('[data-veiksmas="psZinExcel"]').textContent) && q('[data-veiksmas="psZinPalyginimas"]') && /Prie susitarimo pridedami perskaičiuoti įkainiai/.test(q('[data-kelias="b.0.zinPriedas"]').closest(".ps-lauk").textContent), "įkainių užrašai");
+    W.__failai = [];
+    spausk('[data-veiksmas="psZinExcel"]');
+    await kol(() => W.__failai.length);
+    const f = W.__failai[0], wb2 = XLSX.read(new Uint8Array(await f.blob.arrayBuffer()), { type: "array" });
+    lygu([f.vardas, wb2.SheetNames], ["24VP-SUT-001_Perskaiciuoti-ikainiai_" + W.GP_WORKDAYS.siandien() + ".xlsx", ["Perskaičiuoti įkainiai"]]);
+  });
+}
+
 async function testaiEurostatGen1130(){
   grupe("Generatorius: ES suderintas vartotojų kainų indeksas (2026-11-30)");
   await testas("Duomenys: indeksas ir serija; netinkama serija ir kitam indeksui - neišsaugoma; kitas indeksas - be serijos", () => {
@@ -3144,7 +3315,7 @@ async function testaiEurostatGen1130(){
   });
   await testas("Skaičiavimas, patikros, susitarimas ir skaičiavimo dokumentas: Eurostat šaltinis ir serija; be serijos - klaida", () => {
     const S = hicpSutartis(), b = S.rengiamas.blokai[0], R = G.skaiciuokInd(b, S);
-    lygu([R.eilutes[0].kat, R.eilutes[0].K, R.eilutes[0].nauja, R.nauja], ["vki", 3.7, 2074000, 5074000]);
+    lygu([R.eilutes[0].kat, R.eilutes[0].K, R.eilutes[0].nauja, R.nauja], ["hicp", 3.7, 2074000, 5074000]);
     const pt = G.blokoPatikros(b, S, 0);
     tiesa(pt.some(x => x.lygis === "ok" && x.tekstas === "Indeksų reikšmės gautos iš Eurostat (2026-06-01).") && pt.some(x => x.lygis === "info" && /^Eurostat kartais patikslina anksčiau paskelbtas reikšmes/.test(x.tekstas)) && !pt.some(x => x.lygis === "klaida"), "patikros: " + pt.map(x => x.lygis + ": " + x.tekstas).join(" / "));
     const S0 = hicpSutartis(b0 => { b0.eilutes[0].serija = ""; }), pt0 = G.blokoPatikros(S0.rengiamas.blokai[0], S0, 0);
@@ -3319,6 +3490,7 @@ async function testaiEurostat1130(){
     await testaiVkiLitgrid1130();
     await testaiEurostat1130();
     await testaiEurostatGen1130();
+    await testaiSavininkas1201();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

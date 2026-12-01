@@ -180,6 +180,8 @@
       /* „... taikomas VKI pokyčio indeksas – 1,0398“ (LITGRID AB paslaugų sutartys su formule Cpn = Sn × (1 + (I − X) / 100)) - irgi koeficientas */
       if (!/koeficient|\bk\s*=\s*$|pokycio\s+indeks\w*\s*[-:]?\s*$/.test(pries) && !/koeficient/.test(T.n.slice(poz, poz + 90))) continue;
       if (/^\s*(%|proc|eur)/.test(po)) continue;
+      /* įkainių lentelės langeliai („šilumos perdavimo koeficientas U ... | 1.00 | 1.00“) - ne koeficientas (2026-12-01, eksploatavimo įkainių failas) */
+      if (/perdavimo\s+koeficient|w\s*\/\s*\(?\s*m/.test(pries.slice(pries.lastIndexOf("\n") + 1)) || (v === Math.round(v) && /[.,]0+$/.test(m[2]))) continue;
       if (/pokyt\w*\s*(procent|yra)?[^\d\n]{0,12}$/.test(pries.slice(-30)) && !/koeficient/.test(pries.slice(-60))) continue;
       out.push({ v: v, dec: desimtaines(m[2]), kat: katPries(T.n, poz) || katPo(T.n, poz), poz: poz, ilgis: m[2].length });
     }
@@ -303,6 +305,8 @@
       if (/\d|;/.test(pre) || /\n\s*[-\u2022]/.test(pre)) continue;
       /* „taikomas kainų pokytis k = 3,7 %“ - suapvalintas k (tikrinamas kaip a.kProc), ne indekso pokytis */
       if (/(^|[^a-z])k\s*=\s*$/.test(pre)) continue;
+      /* „Pokytis nuo pradinės kainos 3,69 %“ (G-Procure pagrindimas) - Sutarties kainos, ne indekso pokytis */
+      if (/^\s*nuo\s+(pradin\w*|sutarties)\s+(sutarties\s+)?kain/.test(pre)) continue;
       /* ribos teiginiai („pakinta 7,5 % arba daugiau“, „viršija ... minimalią 7,5 proc. ribą“, „pokytis ≥ 7,5 %“) - ne apskaičiuotas pokytis */
       if (/^\s*\.?\s*((arba|ir)\s+daugiau|rib)/.test(po) || /(daugiau|mazesn\w*|maziau)\s+kaip|virsij\w*|[\u2265\u2264<>]|minimal\w*|rib\w*/.test(pre)) continue;
       out.push({ kat: katPries(n, poz, poz - Math.max(0, m.index - 80)), v: +mm[1].replace(",", "."), dec: desimtaines(mm[1]), poz: poz, ilgis: mm[1].length });
@@ -365,12 +369,27 @@
     }
     return true;
   }
+  /* Sumų eilutė („Iš viso“, „Iš viso: Medžiagos ir gaminiai“, „Iš jų“) - ne žiniaraščio ar įkainių eilutė: pirmas langelis su žodžiais (2026-12-01, savininko patikra:
+     G-Procure Excel priedo „Iš viso: rūšis“ eilutės duodavo klaidą „koeficientu 0,998, o susitarime - 0,998“, sintetinė „Iš viso“ - dvigubą sumą) */
+  var SUMOS_EIL_RE = /^(is\s+viso|viso|is\s+ju|tarpine\s+suma|bendra\s+suma|suma\s+is\s+viso|total|subtotal)(?![a-z])/;
+  function sumosEilute(c) {
+    for (var i = 0; i < c.length && i < 4; i++) { var x = norm(c[i]); if (/[a-z]{3,}/.test(x)) return SUMOS_EIL_RE.test(x.replace(/^[\d.\s]+(?=[a-z])/, "")); }
+    return false;
+  }
+  /* G-Procure vidaus palyginimo lapas („Kitos Šalies žiniaraščio palyginimas su Sutarties forma“) - kitos Šalies sumos ir skirtumai, ne perskaičiavimo duomenys */
+  var GP_PALYGINIMAS = "kitos salies ziniarascio palyginimas su sutarties forma";
+  function praleidziamiLapai(T) {
+    var o = {}, viskas = false;
+    T.blokai.forEach(function (b) { if (norm(b.text).indexOf(GP_PALYGINIMAS) === 0) { if (b.loc && b.loc.sheet != null) o[b.loc.sheet] = true; else viskas = true; } });
+    return function (b) { return viskas || (b.loc && b.loc.sheet != null && o[b.loc.sheet] === true); };
+  }
   function ziniarastis(T, kand) {
-    var eil = [], koef = /koeficient/.test(T.n), perskaic = koef || /indeks|perskaiciav/.test(T.n), poros = null;
+    var eil = [], koef = /koeficient/.test(T.n), perskaic = koef || /indeks|perskaiciav/.test(T.n), poros = null, praleisti = praleidziamiLapai(T);
     kand = kand || {};
     T.blokai.forEach(function (b, bi) {
-      if (b.text.indexOf(" | ") < 0) return;
+      if (b.text.indexOf(" | ") < 0 || praleisti(b)) return;
       var c = b.text.split(" | ").map(function (x) { return x.trim(); }), i, j;
+      if (sumosEilute(c)) return;
       /* C: antraštė su stulpelių poromis */
       var tvarka = [];
       for (i = 0; i < c.length - 1; i++) { var k1 = katLangelio(c[i]), k2 = katLangelio(c[i + 1]); if (k1 && k1 === k2 && /indeksuot/.test(norm(c[i + 1])) && !/indeksuot/.test(norm(c[i]))) { tvarka.push(k1); i++; } }
@@ -440,8 +459,9 @@
   /* Perskaičiuotų įkainių lentelė (prekių ir paslaugų sutartys): eilutėje du gretimi sumų langeliai, kurių santykis artimas 1 + k / 100 */
   function ikainiuEilutes(T, k) {
     var out = [], f = 1 + k / 100, SUM = /(\d{1,3}(?:[ .]\d{3})*,\d{2}|\d{1,3}(?:,\d{3})*\.\d{2}|\d+[.,]\d{2})/.source;
-    var rePdf = new RegExp("(^|\\s)" + SUM + "\\s*(?:€|eur)\\s+" + SUM + "\\s*(?:€|eur)\\s*$", "i");
+    var rePdf = new RegExp("(^|\\s)" + SUM + "\\s*(?:€|eur)\\s+" + SUM + "\\s*(?:€|eur)\\s*$", "i"), praleisti = praleidziamiLapai(T);
     T.blokai.forEach(function (b) {
+      if (praleisti(b)) return;
       /* PDF eilutė „... 1 aptarnavimas 105,00 € 110,57 €“ (įkainis ir perskaičiuotas įkainis eilutės gale) */
       if (b.text.indexOf(" | ") < 0) {
         /* PDF blokas - puslapis: tikrinama kiekviena eilutė */
@@ -449,7 +469,7 @@
         b.text.split("\n").forEach(function (eil) {
           var mp = rePdf.exec(eil), pz = b.nuo + nuo0;
           nuo0 += eil.length + 1;
-          if (!mp) return;
+          if (!mp || sumosEilute([eil.slice(0, mp.index)])) return;
           var x0 = suma(mp[2]), y0 = suma(mp[3]);
           if (x0 != null && y0 != null && x0 > 0.005 && Math.abs(y0 / x0 - f) <= 0.004) out.push({ x: x0, y: y0, dec: Math.max(desimtaines(mp[3]), 2), poz: pz, pav: eil.slice(0, mp.index).trim() });
         });
@@ -457,12 +477,25 @@
       }
       /* langeliai su valiuta („8 139,70 Eur“) - be jos */
       var c = b.text.split(" | ").map(function (x) { return x.trim().replace(/\s*(eur|€)$/i, ""); });
+      /* sumų eilutė ir indeksų lentelė („Vartotojų kainų indeksas | 100,6088 | 105,9805 | 5,34 | 5,3“ - G-Procure skaičiavimo dokumentas) - ne įkainiai */
+      if (sumosEilute(c) || /indeks/.test(norm(c[0]))) return;
+      /* Excel langelis be skaičių formato - JS skaičius („2328.6799999999998“, „2736.9“; eksploatavimo įkainių failas, 2026-12-01 savininko patikra) */
+      var xl = b.loc && b.loc.sheet != null;
+      var sk2 = function (t) {
+        if (/\d[.,]\d{2,4}$/.test(t)) return { v: suma(t), dec: desimtaines(t) };
+        if (!xl || !/^\d+(\.\d+)?$/.test(t)) return null;
+        var v = parseFloat(t), c2 = Math.round(v * 100);
+        return Math.abs(v * 100 - c2) < 1e-6 ? { v: c2 / 100, dec: 2, sveikas: t.indexOf(".") < 0 } : null;
+      };
       for (var i = 1; i < c.length - 1; i++) {
-        if (!/\d[.,]\d{2,4}$/.test(c[i]) || !/\d[.,]\d{2,4}$/.test(c[i + 1])) continue;
-        var x = suma(c[i]), y = suma(c[i + 1]);
+        var X = sk2(c[i]), Y = sk2(c[i + 1]);
+        /* du sveiki skaičiai (kiekiai „17 | 20“) - ne įkainių pora */
+        if (!X || !Y || (X.sveikas && Y.sveikas)) continue;
+        var x = X.v, y = Y.v;
         if (x == null || y == null || x <= 0.005) continue;
         if (Math.abs(y / x - f) > 0.004) continue;
-        out.push({ x: x, y: y, dec: Math.max(desimtaines(c[i + 1]), 2), poz: b.nuo, pav: c[0] });
+        var pv = c.filter(function (q, j) { return j < i && /[a-ząčęėįšųūž]{3,}/i.test(q) && !/^(vnt|kompl|kpl|komplektas|val|mėn)\.?$/i.test(q) && !/kain/i.test(q); });
+        out.push({ x: x, y: y, dec: Math.max(Y.dec, 2), poz: b.nuo, pav: pv.length ? pv.slice(0, 3).filter(function (q, j, v) { return v.indexOf(q) === j; }).join(" ") : c[0] });
         break;
       }
     });
@@ -478,8 +511,9 @@
     if (i < 0) return { sarasas: [], poz: -1 };
     var seg = T.t.slice(i, i + 1600), iki = norm(seg).search(/vardu:|parasai|\n\s*uzsakov/);
     if (iki > 0) seg = seg.slice(0, iki);
-    var items = [], re = /(?:^|\n)\s*(\d+\.\d+\.?|\d+\))\s*([^\n]+)/g, m;
-    while ((m = re.exec(seg))) items.push({ nr: m[1], tekstas: m[2].trim(), poz: i + m.index });
+    /* numeruotas („8.1.“, „1)“) arba su ženkleliais (Word numeracija perskaičius - „•“): ženklelių k-asis elementas - k-asis priedas */
+    var items = [], re = /(?:^|\n)[^\S\n]*(\d+\.\d+\.?|\d+\)|[\u2022\u25aa\u25e6\u25cf\u00b7]|-(?=[^\S\n]))\s*([^\n]+)/g, m;
+    while ((m = re.exec(seg))) items.push({ nr: /^\d/.test(m[1]) ? m[1] : (items.length + 1) + ")", tekstas: m[2].trim(), poz: i + m.index });
     return { sarasas: items, poz: i };
   }
   function tipai(n) {
@@ -487,8 +521,12 @@
     if (/indeks/.test(n) && /perskaic/.test(n)) o.ind = true;
     if (/papildom\w* (darb|paslaug|prek)/.test(n)) o.pap = true;
     if (/atsisak\w* (darb|paslaug|prek|dalies)/.test(n)) o.ats = true;
-    /* „pratęsti“, „pratęstas“ ir „pratęsiamas“, „pratęsimas“ */
-    if (/prates[ti]\w*[^.]{0,80}termin|termin\w*[^.]{0,80}prates[ti]/.test(n)) o.ter = true;
+    /* „pratęsti“, „pratęstas“ ir „pratęsiamas“, „pratęsimas“; ne cituojama Sutarties sąlyga „Šis terminas ... gali būti pratęstas“ (2026-12-01, savininko patikra) */
+    var reT = /prates[ti]\w*[^.]{0,80}termin|termin\w*[^.]{0,80}prates[ti]/g, mT;
+    while ((mT = reT.exec(n))) {
+      if (!/gali\s+(buti\s+)?prates|galima\s+prates|gali\s+prates/.test(n.slice(Math.max(0, mT.index - 25), mT.index + mT[0].length + 12))) { o.ter = true; break; }
+      reT.lastIndex = mT.index + 1;
+    }
     /* perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjams (PĮ 97 str. 1 d. 4 p. c papunktis) - Šalies pakeitimas, ne subtiekėjo pasitelkimas */
     var subIsip = /prisiima\w*[^.]{0,120}isipareigojim\w*[^.]{0,80}(subtiekej|subrangov)|(subtiekej|subrangov)\w*\s+atzvilgiu\s+prisiem/.test(n);
     if (!subIsip && /subtiekej|subrangov/.test(n) && /(pakeist|pakeic|itrauk|pasitelk|keiciam|keist)/.test(n)) o.sub = true;
@@ -878,16 +916,31 @@
       if (vki && vki.k != null) {
         var vNe = a.sumos.neatlikta, vAt = a.sumos.atlikta, vNau = a.kainos.length ? a.kainos[a.kainos.length - 1].be : a.sumos.nauja ? a.sumos.nauja.v : null, vNauPoz = a.kainos.length ? a.kainos[a.kainos.length - 1].poz : a.sumos.nauja ? a.sumos.nauja.poz : 0;
         var baze = ctx.kainaIki != null ? ctx.kainaIki : vAt && vNe ? r2(vAt.v + vNe.v) : null;
+        var IE = [], ieT = null, fK = 1 + vki.k / 100;
+        T.forEach(function (x) { var e = ikainiuEilutes(x, vki.k); if (e.length > IE.length) { IE = e; ieT = x; } });
         if (vNe && vNau != null && baze != null) {
-          var lauk = r2(baze + vNe.v * vki.k / 100), alt = r2(baze + vNe.v * vki.pc / 100);
-          if (Math.abs(lauk - vNau) > 0.011) {
+          var lauk = r2(baze + vNe.v * vki.k / 100), alt = r2(baze + vNe.v * vki.pc / 100), dK = Math.abs(lauk - vNau);
+          /* eilučių sumos (žiniaraštis, sumų lentelė), kurios kartu sudaro perskaičiuojamą dalį: kaina gali būti suapvalintų eilučių suma (G-Procure generatorius taip skaičiuoja,
+             kai pridedamas žiniaraštis; 2026-12-01, savininko patikra - generatoriaus susitarimas gaudavo klaidą) */
+          var eilSuma = null;
+          [IE.map(function (e) { return e.x; }), (a.ziniarastis || []).filter(function (z) { return z.k != null && Math.abs(z.k - fK) < 0.0006; }).map(function (z) { return z.H; })].forEach(function (xs) {
+            if (eilSuma != null || !xs.length || Math.abs(xs.reduce(function (q, x) { return q + x; }, 0) - vNe.v) >= 0.005) return;
+            eilSuma = r2(xs.reduce(function (q, x) { return q + r2(x * fK); }, 0));
+          });
+          var laukE = eilSuma != null ? r2(baze + eilSuma - vNe.v) : null;
+          if (dK >= 0.005 && laukE != null && Math.abs(laukE - vNau) < 0.005) {
+            vki.kaina = "eil";
+            rad("Kainos perskaičiavimas", "info", "Perskaičiuota kaina (" + eur(vNau) + " Eur be PVM) apskaičiuota sudėjus perskaičiuotas eilučių sumas (kiekviena × (1 + " + sk(vki.k) + " / 100), suapvalinta iki cento) - nuo " + eur(baze) + " + " + eur(vNe.v) + " × " + sk(vki.k) + " / 100 = " + eur(lauk) + " Eur ji skiriasi " + eur(dK) + " Eur dėl apvalinimo.", P, vNauPoz, 0);
+          } else if (dK > 0.011) {
             bus4 = "radinys";
             rad("Kainos perskaičiavimas", "klaida", "Perskaičiuota kaina (" + eur(vNau) + " Eur be PVM) nesutampa su apskaičiuota: " + eur(baze) + " + " + eur(vNe.v) + " × " + sk(vki.k) + " / 100 = " + eur(lauk) + " Eur." +
               (Math.abs(alt - vNau) <= 0.011 ? " Kaina perskaičiuota pagal neapvalintą pokytį (" + sk(apvalink(vki.pc, 4)) + " %), o taikomas suapvalintas k = " + sk(vki.k) + " %." : "") + (ctx.kainaIki != null ? " Kaina iki pakeitimo - pagal šioje naršyklėje įrašytą Sutartį." : ""), P, vNauPoz, 0);
+          } else if (dK >= 0.005) {
+            /* 1 ct (2026-12-01: 267 120,00 × 1,0398 = 277 751,376, o susitarime 277 751,37 - nukirsta, ne suapvalinta) */
+            vki.kaina = "ct"; bus4 = "radinys";
+            rad("Kainos perskaičiavimas", "tikrinti", "Perskaičiuota kaina (" + eur(vNau) + " Eur be PVM) skiriasi nuo apskaičiuotos (" + eur(baze) + " + " + eur(vNe.v) + " × " + sk(vki.k) + " / 100 = " + eur(lauk) + " Eur) " + eur(dK) + " Eur - tikėtina, suma nukirsta, o ne suapvalinta iki cento. Patikrinkite ir pataisykite kartu su PVM ir suma su PVM.", P, vNauPoz, 0);
           } else vki.kaina = true;
         } else { vki.kaina = false; vki.priezastis = !vNe ? "susitarime nerasta perskaičiuojamos Sutarties dalies vertė" : vNau == null ? "susitarime nerasta perskaičiuota kaina be PVM" : "nežinoma kaina iki pakeitimo - ji tekste nenurodyta, o Sutartis šioje naršyklėje neįrašyta"; }
-        var IE = [], ieT = null;
-        T.forEach(function (x) { var e = ikainiuEilutes(x, vki.k); if (e.length > IE.length) { IE = e; ieT = x; } });
         if (IE.length) {
           var blog = IE.filter(function (e) { return Math.abs(apvalink(e.x * (1 + vki.k / 100), e.dec) - e.y) > Math.pow(10, -e.dec) * 0.51; });
           if (blog.length) {
@@ -900,6 +953,55 @@
           pt("ikainiai", "Perskaičiuoti įkainiai", blog.length ? "radinys" : "gerai", "Patikrinta įkainių eilučių: " + IE.length + ".");
         }
       }
+      /* Koeficiento formų įkainių lentelė: K - bendras (ar vienintelis) koeficientas; tikrinama, ar įkainiai perskaičiuoti su juo ir suapvalinti iki cento.
+         Kitaip - su suapvalintu pokyčiu k (17,53 % vietoje K = 1,1753300913) ar apvalinta aukštyn (ROUNDUP) - faktai, sprendimas pagal Sutartį. */
+      var ikainiaiKoef = function () {
+        if (vki) return false;
+        var kq = Kst.bendras ? ["bendras"] : KstS.slice(), IK = [], ikT = null;
+        if (!kq.length) return false;
+        /* eilutė - prie artimiausio koeficiento (eksploatavimo formoje: darbų įkainiai - darbo užmokesčio K, medžiagų - medžiagų K) */
+        T.forEach(function (x) {
+          var po = {};
+          kq.forEach(function (q) { ikainiuEilutes(x, (Kst[q].v - 1) * 100).forEach(function (e) { var d = Math.abs(e.y / e.x - Kst[q].v); if (!po[e.poz] || d < po[e.poz].d) po[e.poz] = { e: e, q: q, d: d }; }); });
+          var e = Object.keys(po).map(function (k) { var o = po[k]; o.e.q = o.q; return o.e; });
+          if (e.length > IK.length) { IK = e; ikT = x; }
+        });
+        if (IK.length < 3) return false;
+        /* kiekvienai rūšiai - kuris būdas paaiškina daugiausia eilučių: pagal formą (K, iki cento), aukštyn (K), su suapvalintu k, su suapvalintu k ir aukštyn (ROUNDUP) */
+        var aukst = function (v) { return Math.ceil(v * 100 - 1e-7) / 100; }, st = {}, kita = [], pvz = null, dmax = 0;
+        IK.forEach(function (e) {
+          var f = Kst[e.q].v, k2 = apvalink((f - 1) * 100, 2), f2 = 1 + k2 / 100, s0 = st[e.q] = st[e.q] || { n: 0, k2: k2, f2: f2, c: { U: 0, R2: 0, U2: 0 }, eil: [] };
+          var lyg = function (q) { return Math.abs(q - e.y) < 0.005; };
+          e.h = { R: lyg(r2(e.x * f)), U: lyg(aukst(e.x * f)), R2: lyg(r2(e.x * f2)), U2: lyg(aukst(e.x * f2)) };
+          s0.n++; s0.eil.push(e);
+          if (e.h.R) return;
+          if (!pvz) pvz = e;
+          dmax = Math.max(dmax, Math.abs(r2(e.x * f) - e.y));
+          ["U", "R2", "U2"].forEach(function (h) { if (e.h[h]) s0.c[h]++; });
+        });
+        var kat = Object.keys(st);
+        if (!pvz) { pt("ikainiai", "Perskaičiuoti įkainiai", "gerai", "Patikrinta įkainių eilučių: " + IK.length + " - perskaičiuoti su susitarime nurodytais koeficientais (" + kat.map(function (q) { return KAT_PAV[q] + " K = " + sk(Kst[q].v); }).join("; ") + ") ir suapvalinti iki cento."); return true; }
+        bus4 = "radinys";
+        var dal = [];
+        kat.forEach(function (q) {
+          var s0 = st[q], h = ["R2", "U2", "U"].reduce(function (x, y) { return s0.c[y] > s0.c[x] ? y : x; }, "R2");
+          if (!s0.c[h]) { s0.eil.forEach(function (e) { if (!e.h.R) kita.push(e); }); return; }
+          var n = s0.eil.filter(function (e) { return e.h.R || e.h[h]; }).length;
+          s0.eil.forEach(function (e) { if (!e.h.R && !e.h[h]) kita.push(e); });
+          dal.push(KAT_PAV[q] + " (K = " + sk(Kst[q].v) + "): " + n + " iš " + s0.n + " eil. atitinka perskaičiavimą " + (h === "U" ? "su K, apvalinant aukštyn iki cento" :
+            "su suapvalintu pokyčiu k = " + sk(s0.k2) + " % (koeficientas " + sk(s0.f2) + ")" + (h === "U2" ? ", apvalinant aukštyn iki cento" : "")));
+        });
+        var pv0 = IK.filter(function (e) { return !e.h.R && kita.indexOf(e) < 0; })[0] || pvz, f0 = Kst[pv0.q].v, kp = kita[0];
+        var pavT = function (e) { return e.pav ? "„" + String(e.pav).slice(0, 80) + "“: " : ""; };
+        /* klaida - kai kuri nors eilutė neatitinka nė vieno būdo daugiau nei 1 ct; 1 ct - „Patikrinkite“ */
+        var kitaDaug = kita.some(function (e) { return Math.abs(r2(e.x * Kst[e.q].v) - e.y) > 0.011; });
+        rad("Kainos perskaičiavimas", kitaDaug ? "klaida" : "tikrinti", "Įkainių lentelėje (" + IK.length + " eil.) įkainiai perskaičiuoti ne taip, kaip nurodyta susitarime (K, suapvalinant iki cento)" +
+          (dal.length ? ": " + dal.join("; ") : "") + ". Pvz., " + pavT(pv0) + eur(pv0.x) + " × " + sk(f0) + " = " + eur(r2(pv0.x * f0)) + ", o lentelėje - " + eur(pv0.y) + "; didžiausias skirtumas įkainiui - " + eur(dmax) + " Eur." +
+          (kp && kp !== pv0 ? " Dar " + kita.length + " eil. perskaičiuota kitaip (pvz., " + pavT(kp) + eur(kp.x) + " × " + sk(Kst[kp.q].v) + " = " + eur(r2(kp.x * Kst[kp.q].v)) + ", o lentelėje - " + eur(kp.y) + ")." : "") +
+          " Patikrinkite pagal Sutartį, kaip perskaičiuojami ir apvalinami įkainiai; poveikis kainai priklauso nuo kiekių.", ikT, (kp || pv0).poz, 0);
+        pt("ikainiai", "Perskaičiuoti įkainiai", "radinys", "Patikrinta įkainių eilučių: " + IK.length + ".");
+        return true;
+      };
       /* žiniaraštis: faktiškai taikytas koeficientas */
       var Z = a.ziniarastis || [];
       if (Z.length && KstS.length) {
@@ -910,10 +1012,18 @@
           if (!k) return;
           /* koeficientas tikslesnis, nei leidžia Sutarties forma: kiek pasikeistų suma, jį suapvalinus pagal formą */
           var Jt = r2(e.H * k.v), atitinka = Math.abs(Jt - e.J) <= 0.011;
-          if (kDec != null && k.dec > kDec && kat !== "vki") {
-            var kf = apvalink(k.v, kDec), Jf = r2(e.H * kf);
+          if (kDec != null && k.dec > kDec && !vkiKat(kat)) {
+            /* koeficientas pagal formą - iš indeksų santykio, kai reikšmės žinomos; kitaip - suapvalinus susitarime nurodytą (2026-12-01, savininko patikra:
+               susitarime 1,2485, žiniaraštyje 1,249, o pagal indeksų santykį 1,24846 forma duoda 1,248 - dvigubas apvalinimas) */
+            var ixK = a.indeksai[kat], q10 = Math.pow(10, kDec), kf = ixK ? apvalink(ixK.pb / ixK.pr, kDec) : apvalink(k.v, kDec), Jf = r2(e.H * kf);
+            /* be indeksų reikšmių, kai susitarime nurodyto koeficiento skaitmenys po formos tikslumo - lygiai pusė (1,2485), pagal formą gali būti abu (1,248 ir 1,249) */
+            var pusiau = !ixK && Math.abs(k.v * q10 - Math.floor(k.v * q10 + 1e-9) - 0.5) < 1e-6;
             /* žiniaraštyje taikytas jau suapvalintas pagal formą koeficientas - suma teisinga, skiriasi tik susitarimo tekstas (mažai sumai tinka abu - tada laikoma, kad taikytas susitarimo) */
-            if (!atitinka && Math.abs(Jf - e.J) <= 0.011) { var pf = pagalForma[kat] = pagalForma[kat] || { n: 0, kf: kf, poz: e.poz }; pf.n++; return; }
+            if (!atitinka && Math.abs(Jf - e.J) <= 0.011) {
+              var pf = pagalForma[kat] = pagalForma[kat] || { n: 0, kf: kf, poz: e.poz, pusiau: pusiau, kfz: apvalink(kf - 1 / q10, kDec), J: 0, Jz: 0 };
+              pf.n++; pf.J += e.J; pf.Jz += r2(e.H * pf.kfz);
+              return;
+            }
             if (Math.abs(Jf - e.J) > 0.005) { formai += Jf - e.J; formaiN++; formaiKat[kat] = r2((formaiKat[kat] || 0) + Jf - e.J); }
           }
           if (!atitinka) { skirt += Jt - e.J; var b = blogos[kat] = blogos[kat] || { n: 0, r: e.r, rodoma: e.k, poz: e.poz }; b.n++; }
@@ -944,7 +1054,15 @@
           /* visose rūšies eilutėse taikytas formos koeficientas - sumos teisingos, todėl koeficiento tikslumo radinys - „Patikrinkite“, ne klaida */
           var svarus = pfk.filter(function (q) { return !blogos[q] && !formaiKat[q]; }), kiti = pfk.filter(function (q) { return svarus.indexOf(q) < 0; });
           svarus.forEach(function (q) {
-            R.forEach(function (x) { if (x._kDecKat === q) { x.lygis = "tikrinti"; x.tekstas += " Žiniaraštyje taikytas pagal formą suapvalintas koeficientas " + sk(pagalForma[q].kf) + " (" + pagalForma[q].n + " eil.), todėl sumos atitinka formą - susitarime nurodykite taikytą koeficientą."; } });
+            var pq = pagalForma[q];
+            R.forEach(function (x) {
+              if (x._kDecKat !== q) return;
+              x.lygis = "tikrinti";
+              x.tekstas += pq.pusiau ? " Žiniaraštyje taikytas koeficientas " + sk(pq.kf) + " (" + pq.n + " eil.). Pagal formą (" + kDec + " skaitmenų tikslumu) jis gali būti ir " + sk(pq.kfz, kDec) + ", ir " + sk(pq.kf, kDec) +
+                ": susitarime nurodytas " + sk(Kst[q].v) + " jau suapvalintas, o lemia indeksų santykio skaitmenys, kurių tarp įkeltų failų nėra. Įkelkite aktą su indeksų reikšmėmis arba sutikrinkite jas Oficialiosios statistikos portale; jei teisingas " + sk(pq.kfz, kDec) +
+                ", žiniaraščio sumos būtų " + eur(Math.abs(r2(pq.J - pq.Jz))) + " Eur mažesnės."
+                : " Žiniaraštyje taikytas pagal formą suapvalintas koeficientas " + sk(pq.kf) + " (" + pq.n + " eil.), todėl sumos atitinka formą - susitarime nurodykite taikytą koeficientą.";
+            });
           });
           if (kiti.length) rad("Kainos perskaičiavimas", "tikrinti", "Žiniaraštyje dalyje eilučių taikyti pagal Sutarties formą (" + kDec + " skaitmenų tikslumu) suapvalinti koeficientai - " + kiti.map(function (q) { return KAT_PAV[q] + " " + sk(pagalForma[q].kf) + " (" + pagalForma[q].n + " eil.)"; }).join(", ") +
             ", o susitarime nurodyti " + kiti.map(function (q) { return sk(Kst[q].v); }).join(", ") + ". Suvienodinkite: visose eilutėse taikykite tą patį koeficientą.", ZT, pagalForma[kiti[0]].poz, 0);
@@ -953,6 +1071,8 @@
         var ne0 = a.sumos && a.sumos.neatlikta, apr = ne0 && zH <= ne0.v * 1.02 ? " (" + eur(zH) + " iš " + eur(ne0.v) + " Eur perskaičiuojamos vertės)" : "";
         if (ne0 && zH < ne0.v * 0.98) rad("Kainos perskaičiavimas", "info", "Žiniaraštyje perskaitytos eilutės sudaro " + eur(zH) + " Eur iš " + eur(ne0.v) + " Eur perskaičiuojamos vertės - kitų eilučių sumos neatpažintos, todėl žiniaraščio poveikis apskaičiuotas tik perskaitytoms eilutėms.", ZT, Z[0].poz, 0);
         pt("ziniarastis", "Žiniaraštis (kainos perskaičiavimas pagal eilutes)", kats.length || formaiN || pfk.length ? "radinys" : "gerai", "Patikrinta žiniaraščio eilučių: " + Z.length + apr + ".");
+      } else if (!Z.length && ikainiaiKoef()) {
+        /* koeficiento formos (eksploatavimas ir kt.) įkainių lentelė: įkainis | perskaičiuotas įkainis (2026-12-01, savininko patikra D3) */
       } else if (!vki || KstS.length) pt("ziniarastis", "Žiniaraštis (kainos perskaičiavimas pagal eilutes)", "nepatikrinta", Z.length ? "Susitarime nerasti koeficientai pagal sąnaudų rūšis." : "Žiniaraščio su eilučių sumomis ir koeficientais tarp įkeltų failų nerasta - perskaičiuotos kainos tiksliai patikrinti negalima. Įkelkite žiniaraštį (Excel ar Word) kartu su susitarimu.");
       /* bendra kaina: atlikta + perskaičiuota neatlikta dalis turi būti tarp mažiausio ir didžiausio koeficiento */
       var at = a.sumos.atlikta, ne = a.sumos.neatlikta, nau = a.kainos.length ? a.kainos[a.kainos.length - 1].be : null, ks = KstS.map(function (q) { return Kst[q].v; });
@@ -961,7 +1081,7 @@
         if (avg < kmin - 1e-6 || avg > kmax + 1e-6) { bus4 = "radinys"; rad("Kainos perskaičiavimas", "klaida", "Perskaičiuota kaina (" + eur(nau) + " Eur) nesuderinama su koeficientais: atėmus atliktų darbų vertę (" + eur(at.v) + " Eur), perskaičiuojamos dalies (" + eur(ne.v) + " Eur) vidutinis koeficientas būtų " + sk(apvalink(avg, 4)) + ", o koeficientai - nuo " + sk(kmin) + " iki " + sk(kmax) + ".", P, a.kainos[a.kainos.length - 1].poz, 0); }
       }
       if (vki && !KstS.length) pt("indeksas", "Kainos perskaičiavimas pagal indeksą", bus4, (vki.ix ? "Patikrinti pokytis I, koeficientas ir riba (formulė su X)." : "Patikrinti kainų pokytis k, indeksų reikšmės ir riba.") +
-        (vki.kaina === true ? " Perskaičiuota kaina sutampa su apskaičiuota." : vki.kaina === false ? " Perskaičiuota kaina nepatikrinta: " + vki.priezastis + "." : "") +
+        (vki.kaina === true ? " Perskaičiuota kaina sutampa su apskaičiuota." : vki.kaina === "eil" ? " Perskaičiuota kaina sutampa su suapvalintų eilučių suma." : vki.kaina === "ct" ? " Perskaičiuota kaina skiriasi 0,01 Eur." : vki.kaina === false ? " Perskaičiuota kaina nepatikrinta: " + vki.priezastis + "." : "") +
         (vki.ribaNe ? " Riba nepatikrinta: " + vki.ribaNe + "." : "") +
         (!vki.ix && a.indeksai.vki && ctx.formule !== "proc" ? " Sutarties forma nepasirinkta - k apvalinimas pagal formą nepatikrintas." : ""));
       else pt("indeksas", "Kainos perskaičiavimas pagal indeksą", bus4, (Object.keys(a.indeksai).length ? "Patikrinti koeficientai ir indeksų reikšmės." : "Indeksų reikšmių (laikotarpio pradžioje ir pabaigoje) įkeltuose failuose nerasta - koeficientai pagal jas neperskaičiuoti.") +
@@ -1217,6 +1337,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.6.1", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.7.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
     koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, vkiTeiginiai: vkiTeiginiai, laukuKlaidos: laukuKlaidos, menesiai: menesiai, ospUzklausa: ospUzklausa, hicpSerija: hicpSerija, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);
