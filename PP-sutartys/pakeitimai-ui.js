@@ -122,6 +122,8 @@
       if (p[2] === "t") b.taisykle[p[3]] = v;
       else if (p[2] === "esm" && b.esm) b.esm[p[3]] = v;
       else if (p[2] === "kr" && b.kr) b.kr[p[3]] = v;
+      else if (p[2] === "tm" && b.terminai && b.terminai[+p[3]]) b.terminai[+p[3]][p[4]] = v;
+      else if (p[2] === "mk" && b.mokejimai && b.mokejimai[+p[3]]) b.mokejimai[+p[3]][p[4]] = v;
       else if (p[2] === "e" && b.eilutes[+p[3]]) {
         var e = b.eilutes[+p[3]];
         e[p[4]] = v;
@@ -734,6 +736,7 @@
       lauk({ k: K + "galimybe", pav: "Ką numato sąlyga (apimtis ir aplinkybės)", v: b.galimybe, eil: 2, klase: "ps-lauk--plati" }) +
       lauk({ k: K + "ribaEur", pav: "Sutartyje nustatyta didžiausia vertė, Eur be PVM (jei yra)", tipas: "suma", v: b.ribaEur }) + "</div>";
     h += '<div class="ps-viso" data-pap-viso="' + i + '" role="status"></div>';
+    h += papVykdymasHtml(b, i);
     h += kreipimasisHtml(b, i, "Dėl papildomų " + O[0] + " kreipėsi");
     h += '<h4 class="ps-h4">Kaina ir susitarimo tekstas</h4><div class="ps-tink">' +
       lauk({ k: K + "kainosBudas", pav: "Kaina nustatyta", v: b.kainosBudas, perpiesk: true, parinktys: [["", "- pasirinkite -"], ["ikainiai", "pagal Sutarties įkainius"], ["tvarka", "pagal Sutartyje nustatytą kainos nustatymo tvarką"], ["pasiulymas", "pagal kitos Šalies pasiūlymą"]] }) +
@@ -741,8 +744,50 @@
         (b.tipas === "pap" ? lauk({ k: K + "pasiulymoData", pav: "Kitos Šalies pasiūlymo (rašto) data", tipas: "data", v: b.pasiulymoData, uz: "Jei pasiūlymas pateiktas atskiru raštu - jis paminimas preambulėje ir pridedamas prie susitarimo." }) +
           lauk({ k: K + "pasiulymoNr", pav: "Pasiūlymo (rašto) Nr.", v: b.pasiulymoNr }) : "") : "") +
       kainosLaukai(b, i) +
-      lauk({ k: K + "garantija", pav: "Ar perskaičiuojamos užtikrinimo ir draudimo sumos?", v: b.garantija, parinktys: [["", "- nepasirinkta -"], ["taip", "Taip - per 10 darbo dienų"], ["ne", "Ne"], ["netaikoma", "Netaikoma"]] }) +
+      lauk({ k: K + "garantija", pav: "Ar perskaičiuojamos užtikrinimo ir draudimo sumos?", v: b.garantija, perpiesk: true, parinktys: [["", "- nepasirinkta -"], ["taip", "Taip - per 10 darbo dienų"], ["ne", "Ne"], ["netaikoma", "Netaikoma"]] }) +
+      (b.garantija === "taip" ? lauk({ k: K + "uztProc", pav: "Užtikrinimo dydis, % (neprivaloma)", tipas: "skaicius", v: b.uztProc, perpiesk: true, pvz: "pvz., 10", uz: "Įrašius, susitarime bus nurodyta apskaičiuota užtikrinimo suma." }) +
+        (b.uztProc != null ? lauk({ k: K + "uztBaze", pav: "Skaičiuojama nuo", v: b.uztBaze, perpiesk: true, privalomas: true, parinktys: [["", "- pasirinkite -"], ["su", "Sutarties kainos su PVM po susitarimo"], ["be", "Sutarties kainos be PVM po susitarimo"], ["kita", "kitos sumos (pvz. tik dalies paslaugų kainos)"]] }) +
+          (b.uztBaze === "kita" ? lauk({ k: K + "uztBazesPav", pav: "Kokia tai suma (tęsiant „... proc. ...“)", v: b.uztBazesPav, klase: "ps-lauk--plati", privalomas: true, pvz: "pvz., projektavimo ir papildomų projektavimo paslaugų kainos su PVM" }) +
+            lauk({ k: K + "uztBazeSuma", pav: "Suma, Eur", tipas: "suma", v: b.uztBazeSuma, privalomas: true }) : "") +
+          lauk({ k: K + "uztDok", pav: "Užtikrinimo punktas Sutarties", v: b.uztDok, parinktys: [["", "- dalis -"], ["bendrųjų sąlygų", "bendrųjų sąlygų"], ["specialiųjų sąlygų", "specialiųjų sąlygų"]] }) +
+          lauk({ k: K + "uztPunktas", pav: "Punktas (neprivaloma)", v: b.uztPunktas, pvz: "pvz., 7.5.1" }) : "") : "") +
       lauk({ k: K + "samata", pav: "Prie susitarimo pridedamas papildomų " + O[0] + " sąrašas ir kainos apskaičiavimas (priedas)", tipas: "bool", v: b.samata, klase: "ps-lauk--plati" }) + "</div>";
+    return h;
+  }
+  /* Papildomų darbų vykdymas (2026-12-01, LITGRID AB susitarimas): techninės užduoties nauja redakcija, sustabdyto vykdymo atnaujinimas,
+     įvykdymo terminai ir mokėjimo etapai - neprivaloma, pagal poreikį */
+  var PAP_MOK = { darbai: "papildomus darbus", paslaugos: "papildomas paslaugas", prekes: "papildomas prekes", "": "papildomus darbus (paslaugas, prekes)" };
+  function papVykdymasHtml(b, i) {
+    var K = "b." + i + ".", o = G.objektas(S.sutartis), O = G.OBJ[o], h = '<h4 class="ps-h4">Techninė užduotis, terminai ir mokėjimas</h4><div class="ps-tink">' +
+      lauk({ k: K + "tsKeiciama", pav: "Keičiama techninė užduotis (specifikacija) - nauja redakcija pridedama prie susitarimo", tipas: "bool", v: b.tsKeiciama, perpiesk: true, klase: "ps-lauk--plati" });
+    if (b.tsKeiciama) h += lauk({ k: K + "tsPriedoNr", pav: "Sutarties priedo numeris", v: b.tsPriedoNr, privalomas: true, pvz: "pvz., 1" }) +
+      lauk({ k: K + "tsPriedoPav", pav: "Priedo pavadinimas", v: b.tsPriedoPav, pvz: "pvz., Techninė užduotis" });
+    h += lauk({ k: K + "sustabdyta", pav: "Sutarties vykdymas buvo sustabdytas - susitarimu atnaujinamas", tipas: "bool", v: b.sustabdyta, perpiesk: true, klase: "ps-lauk--plati" });
+    if (b.sustabdyta) h += lauk({ k: K + "sustData", pav: "Kada sustabdyta", tipas: "data", v: b.sustData, privalomas: true }) +
+      lauk({ k: K + "sustKaip", pav: "Kuo sustabdyta (tęsiant „... d. ...“)", v: b.sustKaip, pvz: "pvz., projekto vadovo el. laišku" });
+    h += "</div>";
+    var tm = b.terminai || [];
+    h += '<div class="ps-nariai" role="group" aria-labelledby="psTmH' + i + '"><h5 id="psTmH' + i + '" class="ps-h5">Papildomų ' + esc(O[0]) + " įvykdymo terminai (neprivaloma)</h5>";
+    tm.forEach(function (x, j) {
+      h += '<div class="ps-ank ps-ank--tm" role="group" aria-label="Terminas ' + (j + 1) + '">' + lauk({ k: K + "tm." + j + ".pav", pav: "Kas atliekama", v: x.pav, klase: "ps-lauk--plati", pvz: "pvz., pakeistas techninis darbo projektas pateikiamas Užsakovui" }) +
+        lauk({ k: K + "tm." + j + ".data", pav: "Ne vėliau kaip iki", tipas: "data", v: x.data }) +
+        '<div class="ps-ank-v"><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkTermina" data-i="' + i + '" data-j="' + j + '" aria-label="Pašalinti terminą ' + (j + 1) + '">Pašalinti</button></div></div>';
+    });
+    if (tm.length < G.RIBOS.terminu) h += '<button type="button" class="ps-btn" data-veiksmas="psPridekTermina" data-i="' + i + '">Pridėti terminą</button>';
+    h += "</div>";
+    h += '<div class="ps-tink">' + lauk({ k: K + "mokejimas", pav: "Kaip atsiskaitoma už " + PAP_MOK[o], v: b.mokejimas, perpiesk: true,
+      parinktys: [["", "Sutartyje nustatyta tvarka (susitarime nerašoma)"], ["etapais", "Etapais - nurodysiu dalis procentais"]] }) + "</div>";
+    if (b.mokejimas === "etapais") {
+      var mk = b.mokejimai || [];
+      h += '<div class="ps-nariai" role="group" aria-labelledby="psMkH' + i + '"><h5 id="psMkH' + i + '" class="ps-h5">Mokėjimo etapai</h5>';
+      mk.forEach(function (x, j) {
+        h += '<div class="ps-ank ps-ank--mk" role="group" aria-label="Mokėjimo etapas ' + (j + 1) + '">' + lauk({ k: K + "mk." + j + ".proc", pav: "Dalis, %", tipas: "skaicius", v: x.proc, pvz: "pvz., 80" }) +
+          lauk({ k: K + "mk." + j + ".salyga", pav: "Kada mokama", v: x.salyga, klase: "ps-lauk--plati", pvz: "pvz., Užsakovui priėmus pakeistą techninį darbo projektą" }) +
+          '<div class="ps-ank-v"><button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkMok" data-i="' + i + '" data-j="' + j + '" aria-label="Pašalinti mokėjimo etapą ' + (j + 1) + '">Pašalinti</button></div></div>';
+      });
+      if (mk.length < G.RIBOS.mokejimu) h += '<button type="button" class="ps-btn" data-veiksmas="psPridekMok" data-i="' + i + '">Pridėti mokėjimo etapą</button>';
+      h += "</div>";
+    }
     return h;
   }
   function atsHtml(b, i) {
@@ -1114,6 +1159,8 @@
       (R.ribos.proc != null ? "; riba - " + R.ribos.proc + " % ir " + esc(G.eur(R.ribos.intl)) + " Eur" : "") + "</span>";
     else if (pg === "keitimas_papildomi" || pg === "keitimas_nenumatytos") t += '<span class="ps-viso-s">Riba atskiram pakeitimui - 50 % ' + z + " Sutarties vertės (" + esc(G.eur(R.bazes * 0.5)) + " Eur)</span>";
     if (R.suPakeitimais != null) t += '<span class="ps-viso-s">Sutarties vertė su pakeitimais (be kainų peržiūros): ' + esc(G.eur(R.suPakeitimais)) + " Eur" + (R.rusiesRiba != null ? "; pirkimo rūšies riba - " + esc(G.eur(R.rusiesRiba)) + " Eur" : "") + "</span>";
+    if (b.mokejimas === "etapais" && (b.mokejimai || []).length) { var M = G.mokejimuSuma(b); t += '<span class="ps-viso-s">Mokėjimo etapų dalys: ' + esc(G.proc(M.viso, M.viso % 1 ? 2 : 0)) + " %" + (M.visi && Math.abs(M.viso - 100) > 1e-6 ? " (turi būti 100 %)" : "") + "</span>"; }
+    var U = G.skaiciuokUzt(S); if (U && U.b === b && U.suma != null) t += '<span class="ps-viso-s">Užtikrinimo suma - ne mažesnė kaip ' + esc(G.eur(U.suma)) + " Eur</span>";
     return t;
   }
   function terJuosta(b) {
@@ -1374,6 +1421,18 @@
       n.push({ pav: "", kodas: "", adresas: "" });
       issaugok(); piesk("#" + lid("n." + (n.length - 1) + ".pav"));
     },
+    psPridekTermina: function (el) {
+      var i = +el.getAttribute("data-i"), b = S.rengiamas.blokai[i]; if (!b) return;
+      b.terminai = b.terminai || []; if (b.terminai.length >= G.RIBOS.terminu) return;
+      b.terminai.push({ pav: "", data: "" }); issaugok(); piesk(); var n = $(lid("b." + i + ".tm." + (b.terminai.length - 1) + ".pav")); if (n) n.focus();
+    },
+    psSalinkTermina: function (el) { var b = S.rengiamas.blokai[+el.getAttribute("data-i")]; if (!b || !b.terminai) return; b.terminai.splice(+el.getAttribute("data-j"), 1); issaugok(); piesk('[data-veiksmas="psPridekTermina"][data-i="' + el.getAttribute("data-i") + '"]'); },
+    psPridekMok: function (el) {
+      var i = +el.getAttribute("data-i"), b = S.rengiamas.blokai[i]; if (!b) return;
+      b.mokejimai = b.mokejimai || []; if (b.mokejimai.length >= G.RIBOS.mokejimu) return;
+      b.mokejimai.push({ proc: null, salyga: "" }); issaugok(); piesk(); var n = $(lid("b." + i + ".mk." + (b.mokejimai.length - 1) + ".proc")); if (n) n.focus();
+    },
+    psSalinkMok: function (el) { var b = S.rengiamas.blokai[+el.getAttribute("data-i")]; if (!b || !b.mokejimai) return; b.mokejimai.splice(+el.getAttribute("data-j"), 1); issaugok(); piesk('[data-veiksmas="psPridekMok"][data-i="' + el.getAttribute("data-i") + '"]'); },
     psSalinkNari: function (el) { (S.sutartis.nariai || []).splice(+el.getAttribute("data-i"), 1); issaugok(); piesk('[data-veiksmas="psPridekNari"]'); },
     psPridekBloka: function (el) {
       var b = G.naujasBlokas(el.getAttribute("data-tipas"), S);

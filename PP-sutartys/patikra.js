@@ -32,6 +32,8 @@
       /* Word failuose, kuriuos parengė šis įrankis, numeriai ir sumos su nelaužomais ženklais (U+2060, U+00A0) */
       var x = String(b && b.text || "").replace(/\u2060/g, "").replace(/[\u00a0\u202f]/g, " ");
       if (!x) return;
+      /* Word automatinė numeracija (GP_DOK „nr“) - kaip matoma dokumente: „6. Projektuotojas ...“, „a) ...“ (2026-12-01) */
+      if (b.nr && typeof b.nr === "string" && b.nr.length <= 20) x = b.nr + " " + x;
       blokai.push({ nuo: t.length, iki: t.length + x.length, loc: b.loc || null, text: x });
       t += x + "\n";
     });

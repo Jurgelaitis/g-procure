@@ -8437,6 +8437,82 @@ async function testaiDalys(){
   });
 }
 
+/* Word automatinė numeracija dokumentų skaitytuve (2026-12-01; GP_DOK „nr“): numbering.xml ir styles.xml - skaitikliai pagal
+   abstractNum, numId ir lygis iš pastraipos ar stiliaus grandinės, startOverride, isLgl, raidės, romėniški, ženkleliai, „none“. Bloko tekstas
+   nekeičiamas. Patikrinta ir su LITGRID šablonais (65 sutapo su PP-salygos GPNum). */
+const WN_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+function wnLvl(i, fmt, txt, start, kita){ return '<w:lvl w:ilvl="' + i + '"><w:start w:val="' + (start || 1) + '"/><w:numFmt w:val="' + fmt + '"/>' + (kita || "") + '<w:lvlText w:val="' + txt + '"/></w:lvl>'; }
+function wnP(t, o){
+  o = o || {};
+  const np = o.numId != null ? '<w:numPr>' + (o.ilvl != null ? '<w:ilvl w:val="' + o.ilvl + '"/>' : '') + '<w:numId w:val="' + o.numId + '"/></w:numPr>' : '';
+  const ppr = (o.st || np) ? '<w:pPr>' + (o.st ? '<w:pStyle w:val="' + o.st + '"/>' : '') + np + '</w:pPr>' : '';
+  return '<w:p>' + ppr + (t ? '<w:r><w:t xml:space="preserve">' + t + '</w:t></w:r>' : '') + '</w:p>';
+}
+async function wnDocx(w, kunas, o){
+  o = o || {};
+  const z = new w.JSZip();
+  z.file("word/document.xml", '<?xml version="1.0" encoding="UTF-8"?><w:document ' + WN_NS + '><w:body>' + kunas + '</w:body></w:document>');
+  if (o.numbering !== false) z.file("word/numbering.xml", o.numbering || ('<?xml version="1.0" encoding="UTF-8"?><w:numbering ' + WN_NS + '>'
+    + '<w:abstractNum w:abstractNumId="1">' + wnLvl(0, "decimal", "%1.") + wnLvl(1, "decimal", "%1.%2.") + wnLvl(2, "lowerLetter", "%3)") + '</w:abstractNum>'
+    + '<w:abstractNum w:abstractNumId="2">' + wnLvl(0, "upperRoman", "%1.") + wnLvl(1, "decimal", "%1.%2.", 1, '<w:isLgl/>') + wnLvl(2, "decimal", "%1.%2.%3.") + wnLvl(3, "none", "%1.%2.%4") + '</w:abstractNum>'
+    + '<w:abstractNum w:abstractNumId="3">' + wnLvl(0, "bullet", "•") + wnLvl(1, "none", "") + '</w:abstractNum>'
+    + '<w:abstractNum w:abstractNumId="4">' + wnLvl(0, "upperLetter", "%1.", 25) + wnLvl(1, "decimalZero", "%2", 9) + '</w:abstractNum>'
+    + '<w:num w:numId="0"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>'
+    + '<w:num w:numId="2"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride></w:num>'
+    + '<w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num><w:num w:numId="5"><w:abstractNumId w:val="4"/></w:num>'
+    + '</w:numbering>'));
+  if (o.styles !== false) z.file("word/styles.xml", '<?xml version="1.0" encoding="UTF-8"?><w:styles ' + WN_NS + '>'
+    + '<w:style w:type="paragraph" w:styleId="Punktas"><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>'
+    + '<w:style w:type="paragraph" w:styleId="Sub"><w:basedOn w:val="Punktas"/></w:style>'
+    + '<w:style w:type="paragraph" w:styleId="Skyrius"><w:pPr><w:numPr><w:numId w:val="4"/></w:numPr></w:pPr></w:style>'
+    + '</w:styles>');
+  const r = await w.GP_DOK.apdorok([new w.File([await z.generateAsync({ type: "blob" })], o.vardas || "Susitarimas.docx")], null, "lt");
+  return r.docs[0];
+}
+async function testaiWordNumeracija1201(){
+  dabartine = grupe("Word automatinė numeracija dokumentų skaitytuve (dokumentai.js, 2026-12-01)");
+  const FAILAI = '<script src="vendor/jszip-3.10.1/jszip.min.js"><\/script><script src="dokumentai.js"><\/script>';
+  const KUNAS = [
+    wnP("Bendrosios nuostatos", { numId: 1, ilvl: 0 }), wnP("Punktas iš stiliaus", { st: "Punktas" }), wnP("Paveldėtas iš stiliaus grandinės", { st: "Sub" }),
+    wnP("pirmas papunktis", { numId: 1, ilvl: 2 }), wnP("antras papunktis", { numId: 1, ilvl: 2 }),
+    wnP("", { numId: 1, ilvl: 0 }), wnP("Po tuščios numeruotos pastraipos", { numId: 1, ilvl: 1 }),
+    wnP("Numeracija išjungta", { st: "Punktas", numId: 0 }),
+    wnP("Romėniškas skyrius", { numId: 3, ilvl: 0 }), wnP("Teisinė numeracija", { numId: 3, ilvl: 1 }), wnP("Trečias lygis", { numId: 3, ilvl: 2 }), wnP("Ketvirtas lygis be savo numerio", { numId: 3, ilvl: 3 }),
+    wnP("Ženklelis", { numId: 4 }), wnP("Be numerio (none)", { numId: 4, ilvl: 1 }), wnP("Ženklelis iš stiliaus", { st: "Skyrius" }),
+    wnP("Pradžia nuo 5", { numId: 2, ilvl: 0 }), wnP("Jo punktas", { numId: 2, ilvl: 1 }),
+    '<w:tbl><w:tr><w:tc>' + wnP("Langelyje", { numId: 1, ilvl: 0 }) + '</w:tc><w:tc>' + wnP("Antras langelis") + '</w:tc></w:tr></w:tbl>',
+    wnP("Po lentelės", { numId: 1, ilvl: 0 }),
+    wnP("Raidė Y", { numId: 5, ilvl: 0 }), wnP("Raidė Z", { numId: 5, ilvl: 0 }), wnP("Po Z", { numId: 5, ilvl: 0 }), wnP("Nulis priekyje", { numId: 5, ilvl: 1 }), wnP("Be nulio", { numId: 5, ilvl: 1 }),
+    wnP("Paprasta pastraipa"), wnP("Neegzistuojantis numId", { numId: 77, ilvl: 0 })].join("");
+  const SAR = [["Bendrosios nuostatos", "1."], ["Punktas iš stiliaus", "1.1."], ["Paveldėtas iš stiliaus grandinės", "1.2."], ["pirmas papunktis", "a)"], ["antras papunktis", "b)"],
+    ["Po tuščios numeruotos pastraipos", "2.1."], ["Numeracija išjungta", null], ["Romėniškas skyrius", "I."], ["Teisinė numeracija", "1.1."], ["Trečias lygis", "I.1.1."], ["Ketvirtas lygis be savo numerio", "I.1."],
+    ["Ženklelis", "•"], ["Be numerio (none)", null], ["Ženklelis iš stiliaus", "•"], ["Pradžia nuo 5", "5."], ["Jo punktas", "5.1."], ["Langelyje | Antras langelis", null],
+    ["Po lentelės", "7."], ["Raidė Y", "Y."], ["Raidė Z", "Z."], ["Po Z", "AA."], ["Nulis priekyje", "09"], ["Be nulio", "10"], ["Paprasta pastraipa", null], ["Neegzistuojantis numId", null]];
+
+  await testas("Numeriai kaip Word: stiliaus grandinė, tuščia numeruota pastraipa skaičiuojama, numId 0, isLgl (tik tame lygyje), ženkleliai ir „none“ (savo numerio nėra, kitų lygių - lieka), startOverride, lentelės pastraipos skaičiuojamos, raidės po Z, decimalZero; tekstas nepakitęs", async ()=>{
+    const { f, w } = await ramas(FAILAI);
+    try {
+      const d = await wnDocx(w, KUNAS);
+      lygu(d.blocks.map(b => [b.text, b.nr || null]), SAR, "tekstas ir numeriai");
+      tiesa(d.blocks.every(b => !/^(\d+\.|[a-z]\)|•)/.test(b.text)), "numeriai į tekstą neįrašomi");
+    } finally { f.remove(); }
+  });
+
+  await testas("Be numbering.xml, be styles.xml ar su sugadintu numbering.xml - tas pats tekstas be „nr“ (arba tik be stilių numeracijos), skaitymas nenutrūksta", async ()=>{
+    const { f, w } = await ramas(FAILAI);
+    try {
+      const tekstai = SAR.map(x => x[0]);
+      const be = await wnDocx(w, KUNAS, { numbering: false });
+      lygu([be.blocks.map(b => b.text), be.blocks.filter(b => b.nr).length], [tekstai, 0], "be numbering.xml");
+      const sug = await wnDocx(w, KUNAS, { numbering: '<?xml version="1.0"?><w:numbering ' + WN_NS + '><w:abstractNum>' });
+      lygu([sug.blocks.map(b => b.text), sug.blocks.filter(b => b.nr).length, sug.parseStatus], [tekstai, 0, "parsed"], "sugadintas numbering.xml");
+      const beSt = await wnDocx(w, KUNAS, { styles: false });
+      lygu([beSt.blocks.map(b => b.text), beSt.blocks.find(b => b.text === "Bendrosios nuostatos").nr, beSt.blocks.find(b => b.text === "Punktas iš stiliaus").nr || null],
+           [tekstai, "1.", null], "be styles.xml - tik pastraipų numeracija");
+    } finally { f.remove(); }
+  });
+}
+
 /* „Mano pirkimai“ santrauka ir darbo stalas (2026-11-25, naudotojo pastaba: vienu metu vykdant iki dešimties pirkimų portalo pradžia ilgėjo
    su kiekvienu pirkimu). Portale - vienodo aukščio santrauka (skaičiai, iki 3 artimiausių terminų plytelėmis), visi pirkimai - mano-pirkimai.html
    (rodikliai-filtrai, 8 savaičių laiko juosta, grupės, paieška, išsamios eilutės). Datos fiksuotos: šiandien - 2026-11-25 (trečiadienis). */
@@ -14889,7 +14965,7 @@ async function testaiPilotas3Kortele1120(){
      testaiNacsaugBvpz, testaiBusena, testaiSaugykla, testaiKortele, testaiSkelbimasDarbastalis, testaiKortele2, testaiTaisykles, testaiParengtis,
      testaiKalbuSutikrinimas, testaiNuoseklumas, testaiPrivalomi, testaiKvalifikacija, testaiSutartiesElementai, testaiPalyginimas, testaiDi, testaiSutikimas, testaiAnalitika, testaiSaugumas,
      testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128],
-    [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125]
+    [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125, testaiWordNumeracija1201]
   ]);
   await GP_TESTU_DALYS.vykdyk(GRUPES);
   document.getElementById("busena").textContent =

@@ -535,6 +535,78 @@
     return { blocks: blocks, warnings: warnings, pages: pdf.numPages };
   }
 
+  /* Word automatinė numeracija (word/numbering.xml ir word/styles.xml): numeris, kurį pastraipai rodo Word („1.“, „3.1.“, „a)“).
+     Skaitikliai - pagal abstractNum, numId ir lygis - iš pastraipos arba artimiausio juos nurodančio stiliaus, nenaudotas tėvinis lygis
+     rodo savo „start“, startOverride - pirmą kartą naudojant numId, „isLgl“ (teisinė numeracija) - visi lygiai skaitmenimis
+     (ta pati logika kaip PP-salygos GPNum, patikrinta su LITGRID šablonais).
+     Bloko tekstas nekeičiamas - numeris grąžinamas lauke „nr“ (2026-12-01; naudoja susitarimų patikra). */
+  function wordNumeracija(numDoc, styDoc, NS) {
+    function kids(el, n) { return el ? Array.prototype.filter.call(el.childNodes, function (c) { return c.nodeType === 1 && c.localName === n; }) : []; }
+    function kid(el, n) { return kids(el, n)[0] || null; }
+    function at(el, n) { return el ? (el.getAttributeNS(NS, n) || el.getAttribute("w:" + n)) : null; }
+    function val(el, n) { return at(kid(el, n), "val"); }
+    var abst = {}, nums = {}, st = {};
+    if (numDoc) {
+      Array.prototype.forEach.call(numDoc.getElementsByTagNameNS(NS, "abstractNum"), function (a) {
+        var L = {};
+        kids(a, "lvl").forEach(function (l) { var lg = kid(l, "isLgl"), lgv = lg && at(lg, "val"); L[+at(l, "ilvl")] = { start: +(val(l, "start") || 1), fmt: val(l, "numFmt") || "decimal", txt: val(l, "lvlText") || "", lgl: !!lg && lgv !== "0" && lgv !== "false" && lgv !== "off" }; });
+        abst[at(a, "abstractNumId")] = L;
+      });
+      Array.prototype.forEach.call(numDoc.getElementsByTagNameNS(NS, "num"), function (n) {
+        var ov = {};
+        kids(n, "lvlOverride").forEach(function (o) { var s = val(o, "startOverride"); if (s != null) ov[+at(o, "ilvl")] = +s; });
+        nums[at(n, "numId")] = { a: val(n, "abstractNumId"), ov: ov };
+      });
+    }
+    if (styDoc) Array.prototype.forEach.call(styDoc.getElementsByTagNameNS(NS, "style"), function (s) {
+      var ppr = kid(s, "pPr"), np = ppr && kid(ppr, "numPr");
+      st[at(s, "styleId")] = { based: val(s, "basedOn"), numId: np && val(np, "numId"), ilvl: np && val(np, "ilvl") };
+    });
+    function romen(n) {
+      var v = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]], s = "";
+      v.forEach(function (x) { while (n >= x[0]) { s += x[1]; n -= x[0]; } });
+      return s;
+    }
+    function formatas(n, f) {
+      if (f === "none") return "";
+      if (f === "decimalZero") return (n < 10 ? "0" : "") + n;
+      if (f === "lowerLetter" || f === "upperLetter") { var r = String.fromCharCode(97 + (n - 1) % 26); r = new Array(Math.floor((n - 1) / 26) + 2).join(r); return f === "upperLetter" ? r.toUpperCase() : r; }
+      if (f === "lowerRoman") return romen(n);
+      if (f === "upperRoman") return romen(n).toUpperCase();
+      return String(n);
+    }
+    return function (pars) {
+      var cnt = {}, ovNaud = {}, out = new Map();
+      pars.forEach(function (p) {
+        var ppr = kid(p, "pPr"), sid = ppr && val(ppr, "pStyle"), np = ppr && kid(ppr, "numPr"), numId = np && val(np, "numId"), ilvl = np && val(np, "ilvl");
+        for (var k = 0, s = st[sid]; s && k < 12 && (numId == null || ilvl == null); k++, s = st[s.based]) {
+          if (numId == null && s.numId != null) numId = s.numId;
+          if (ilvl == null && s.ilvl != null) ilvl = s.ilvl;
+        }
+        ilvl = +(ilvl || 0);
+        var nn = numId && numId !== "0" && nums[numId], L = nn && abst[nn.a];
+        if (!L || !L[ilvl]) return;
+        var c = cnt[nn.a] || (cnt[nn.a] = {});
+        if (Object.keys(nn.ov).length && !ovNaud[numId]) {
+          ovNaud[numId] = true;
+          Object.keys(c).forEach(function (q) { if (!(q in nn.ov)) delete c[q]; });
+          Object.keys(nn.ov).forEach(function (q) { c[q] = nn.ov[q] - 1; });
+        }
+        c[ilvl] = (ilvl in c) ? c[ilvl] + 1 : L[ilvl].start;
+        Object.keys(c).forEach(function (q) { if (+q > ilvl) delete c[q]; });
+        var lv = L[ilvl];
+        if (lv.fmt === "bullet") { out.set(p, "\u2022"); return; }
+        var label = lv.txt.replace(/%(\d)/g, function (m, d) {
+          var q = +d - 1;
+          if (!(q in c)) c[q] = (L[q] || { start: 1 }).start;
+          return formatas(c[q], lv.lgl ? "decimal" : (L[q] || lv).fmt);
+        }).trim();
+        if (label) out.set(p, label);
+      });
+      return out;
+    };
+  }
+
   async function isDocx(buf, lang) {
     // Struktūra iš word/document.xml (pastraipos + lentelių langeliai) - tikslesnė
     // citata nei mammoth "raw text". mammoth lieka atsarginiu keliu.
@@ -554,13 +626,19 @@
       var NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
       var body = doc.getElementsByTagNameNS(NS, "body")[0];
       if (!body) throw new Error("nėra body");
-      var pi = 0, ti = 0;
+      var pi = 0, ti = 0, Z = null;
+      /* automatinė numeracija - neperskaičius numbering.xml ar styles.xml, tekstas skaitomas kaip iki tol */
+      try {
+        var xd = async function (vardas) { var ff = zip.file(vardas); if (!ff) return null; var bb = await issklekRibotai(ff, MAX_FAILO_B); if (!bb) return null; var dd = new DOMParser().parseFromString(new TextDecoder("utf-8").decode(bb), "application/xml"); return dd.getElementsByTagName("parsererror").length ? null : dd; };
+        var numD = await xd("word/numbering.xml");
+        if (numD) Z = wordNumeracija(numD, await xd("word/styles.xml"), NS)(Array.prototype.slice.call(doc.getElementsByTagNameNS(NS, "p")));
+      } catch (eNum) { Z = null; }
       // Einam per vaikus: pastraipos ir lentelės (lentelėje - eilutės kaip blokai)
       Array.from(body.childNodes).forEach(function (n) {
         if (n.localName === "p") {
           var t = norm(Array.from(n.getElementsByTagNameNS(NS, "t")).map(function (x) { return x.textContent; }).join(""));
           pi++;
-          if (t) blocks.push({ loc: { para: pi }, text: t });
+          if (t) { var bl = { loc: { para: pi }, text: t }, zn = Z && Z.get(n); if (zn) bl.nr = zn; blocks.push(bl); }
         } else if (n.localName === "tbl") {
           ti++;
           var rows = Array.from(n.getElementsByTagNameNS(NS, "tr"));

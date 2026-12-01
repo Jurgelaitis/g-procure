@@ -460,6 +460,7 @@
       ],
       daugiauLt: [
         "Vienas susitarimas gali jungti kelis pakeitimus; susitarimo projektas, skaičiavimas ir pagrindimas derinimui (Word)",
+        "Papildomi darbai su techninės užduoties nauja redakcija, sustabdyto vykdymo atnaujinimu, įvykdymo terminais, mokėjimo etapais procentais ir apskaičiuota užtikrinimo suma",
         "Kitos Šalies žiniaraštis: kiekviena eilutė perskaičiuojama su koeficientu pagal Sutarties formą, parodomi skirtumai, o perskaičiuotas žiniaraštis (Excel) pridedamas prie susitarimo - kaina sutampa su jo eilutėmis",
         "Sutarčių sąrašas: kaina nuo pradinės, nedidelės vertės pakeitimų dalis iš ribos, artimiausi darbai ir priminimai (paskelbimas CVP IS, užtikrinimo perskaičiavimas)",
         "Tiekėjo pakeitimas: perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto, pagal Sutarties sąlygą arba pirkimo vykdytojui prisiimant įsipareigojimus subtiekėjams - trišalis susitarimas su patikromis",
@@ -469,6 +470,7 @@
       ],
       daugiauEn: [
         "One agreement can combine several changes; a draft agreement, the calculation and a justification for internal approval (Word)",
+        "Additional works with a new version of the technical assignment, resumption of suspended performance, completion deadlines, payment stages in percent and a calculated performance security amount",
         "The other party's bill of quantities: each line is recalculated with the coefficient set by the contract form, the differences are shown, and the recalculated bill (Excel) is attached to the agreement - the price matches its lines",
         "A list of contracts: the price against the original, the share of the low-value modification limit used, upcoming tasks and reminders (publication in CVP IS, recalculation of the performance security)",
         "Change of the supplier: takeover following reorganisation, separation, restructuring or bankruptcy, under a contract clause, or the buyer assuming the supplier's obligations towards subcontractors - a tripartite agreement with checks",
