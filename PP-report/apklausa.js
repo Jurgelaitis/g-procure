@@ -294,14 +294,17 @@
      Į eilę patenka tik laiku gauti pasiūlymai su visų pozicijų įkainiais, kurių žmogus nepažymėjo neatitinkančiais poreikio; eilė - pagal kainą
      be PVM, vienodos kainos - anksčiau gautas pirmesnis. Požymiai (viršija lėšas, neįprastai maža kaina) pasiūlymo nepašalina - juos įvertina
      ir sprendimą priima žmogus. Vidurkis neįprastai mažai kainai - iš eilėje esančių, skirtų lėšų neviršijančių pasiūlymų (registro „nmk_riba“). */
+  /* Ar pasiūlymas gautas laiku (naudotojo sprendimas 2026-12-02): iki termino, pačios termino akimirkos neįskaitant - terminas 14:00, tai 13:59:59
+     laiku, o 14:00:00 jau pavėluota (Aprašo 31.2 p. terminas; iki tol termino minutė buvo įskaitoma). */
+  function laiku(gauta, terminas) { return new Date(gauta).getTime() < new Date(terminas).getTime(); }
   function vertink(o) {
-    var k = o.kvietimas, terminas = new Date(k.terminas).getTime(), pagalT = {}, lesos = typeof o.lesos === "number" && o.lesos > 0 ? o.lesos : null;
+    var k = o.kvietimas, pagalT = {}, lesos = typeof o.lesos === "number" && o.lesos > 0 ? o.lesos : null;
     var neat = o.neatitinka || {};
     (o.pasiulymai || []).forEach(function (x) { pagalT[x.t] = x; });
     var eil = (o.tiekejai || []).map(function (tk) {
       var x = pagalT[tk.t];
       if (!x || !x.duomenys) return { t: tk.t, tiekejas: tk.pav, busena: "negautas", pastabos: [] };
-      var s = sumos(k, x.duomenys, o.tarifas), gauta = new Date(x.gauta).getTime(), veluoja = !(gauta <= terminas);
+      var s = sumos(k, x.duomenys, o.tarifas), veluoja = !laiku(x.gauta, k.terminas);
       var busena = veluoja ? "pavėluotas" : s.truksta ? "nepilnas" : Object.prototype.hasOwnProperty.call(neat, tk.t) ? "neatitinka" : "tinkamas";
       return { t: tk.t, tiekejas: x.duomenys.tiekejas.pav || tk.pav, gauta: x.gauta, sumos: s, viso: s.viso, suPvm: s.suPvm, pvm: x.duomenys.pvm,
         busena: busena, truksta: s.truksta, priezastis: busena === "neatitinka" ? String(neat[tk.t] || "") : "",
@@ -361,7 +364,7 @@
       },
       antspaudas: HEX64.test(x.antspaudas) ? x.antspaudas : "",
       vidaus: { verte: suma(vd.verte), lesos: suma(vd.lesos), bvpz: eilute(vd.bvpz, 40), padalinys: eilute(vd.padalinys, 120), pareigos: eilute(vd.pareigos, 120),
-        mazaiTiekeju: tekstas(vd.mazaiTiekeju, 1000) },
+        mazaiTiekeju: tekstas(vd.mazaiTiekeju, 1000), prieiga: vd.prieiga === "taip" || vd.prieiga === "ne" ? vd.prieiga : "" },
       tiekejai: (Array.isArray(x.tiekejai) ? x.tiekejai : []).slice(0, RIBOS.tiekejai).map(function (t) {
         t = objektas(t);
         var tr = objektas(t.trumpa), x = { t: ZETONO_RE.test(t.t) ? t.t : "", pav: eilute(t.pav, RIBOS.pavadinimas), pastas: pastas(t.pastas), kalba: t.kalba === "en" ? "en" : "lt", issiusta: laikas(t.issiusta) };
@@ -560,7 +563,7 @@
     if (en) return {
       tema: "Request for quotation: " + pavadinimas(k, "en") + " (by " + data + ")",
       tekstas: ["Hello,", "", k.pirkejas.pav + " invites you to submit a quotation for the low-value procurement “" + pavadinimas(k, "en") + "”.",
-        "Deadline: " + rodykLaika(k.terminas) + " (Lithuanian time).", "",
+        "Deadline: " + rodykLaika(k.terminas) + " (Lithuanian time). The email must arrive before this time - at that minute it is already late.", "",
         "It only takes a few minutes:", "1. Open the link below - it shows what is being bought and the terms.", "2. Enter your prices and details.",
         "3. Click “Send the quotation” - a prepared email will open in your email program; just send it."]
         .concat(k.dokumentai ? ["", "Please attach to the email: " + k.dokumentai] : [])
@@ -569,7 +572,7 @@
     return {
       tema: "Kvietimas pateikti pasiūlymą: " + k.pavadinimas + " (iki " + data + ")",
       tekstas: ["Laba diena,", "", k.pirkejas.pav + " kviečia Jus pateikti pasiūlymą mažos vertės pirkimui „" + k.pavadinimas + "“.",
-        "Pasiūlymų terminas: " + rodykLaika(k.terminas) + " (Lietuvos laiku).", "",
+        "Pasiūlymų terminas: " + rodykLaika(k.terminas) + " (Lietuvos laiku). Laiškas turi būti gautas anksčiau - tą minutę gautas jau pavėluotas.", "",
         "Pasiūlymą pateiksite per kelias minutes:", "1. Atverkite nuorodą žemiau - joje rasite, kas perkama ir kokios sąlygos.", "2. Įrašykite kainas ir savo duomenis.",
         "3. Paspauskite „Siųsti pasiūlymą“ - jūsų pašto programoje atsivers paruoštas laiškas, kurį tereikės išsiųsti."]
         .concat(k.dokumentai ? ["", "Prie laiško pridėkite: " + k.dokumentai] : [])
@@ -598,7 +601,7 @@
     id: id, zetonas: zetonas, matEn: matEn, pavadinimas: pavadinimas, koduok: koduok, iskoduok: iskoduok, sarvas: sarvas, isSarvo: isSarvo, atkoduok: atkoduok,
     kvietimoForma: kvietimoForma, pasiulymoForma: pasiulymoForma, bendra: bendra, kanonas: kanonas, antspaudas: antspaudas, trumpas: trumpas,
     nuorodosTekstas: nuorodosTekstas,
-    apvalink: apvalink, sumos: sumos, vertink: vertink, zurnaloIrasas: zurnaloIrasas, tikrinkZurnala: tikrinkZurnala,
+    apvalink: apvalink, sumos: sumos, laiku: laiku, vertink: vertink, zurnaloIrasas: zurnaloIrasas, tikrinkZurnala: tikrinkZurnala,
     vilniausIUtc: vilniausIUtc, utcIVilniaus: utcIVilniaus, rodykLaika: rodykLaika, liko: liko, forma: forma,
     laiskas: laiskas, atsakymas: atsakymas, pastas: pastas, eilute: eilute, tekstas: tekstas,
     BUSENOS: BUSENOS, REZULTATAI: REZULTATAI, BYLOS_FORMATAS: BYLOS_FORMATAS, apklausosForma: apklausosForma, byla: byla, isBylos: isBylos, patikra: patikra

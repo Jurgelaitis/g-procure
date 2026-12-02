@@ -18,6 +18,9 @@ window.GP_THRESHOLDS = {
   // Pirkimo sutarties turinio reikalavimų išimtis (PĮ 95 str. 4 d. / VPĮ 87 str. 5 d., GP_TEISE "sut_isimtis"; perskaityta e-tar
   // 2026-10-09): reikalavimai gali būti netaikomi raštu sudaromai sutarčiai, kurios numatoma vertė mažesnė už šią sumą. Įrašyta įstatyme.
   SUTARTIS: { reikalavimaiNuo: 15000 },
+  // Centrinė perkančioji organizacija (PĮ 37 str. 2 d., GP_TEISE "cpo_maza_verte"; perskaityta e-tar 2026-12-02): pareigos pirkti iš jos gali būti
+  // nesilaikoma mažos vertės neskelbiamame pirkime, kurio numatoma sutarties vertė MAŽESNĖ už šią sumą (lygi - pareiga galioja). Įrašyta įstatyme.
+  CPO: { nebutinaIki: 15000 },
   // Pirkimų tik pagal kainą metinės vertės riba, procentais nuo bendros pirkimų vertės (PĮ 64 str. 2 d. / VPĮ 55 str. 2 d.,
   // GP_TEISE "en_tik_kaina_riba"; perskaityta e-tar 2026-10-26). Įrašyta įstatyme; VPĮ riba 50 proc. - 2021-09-30 įstatymo Nr. XIV-545 redakcija.
   TIK_KAINA: { PI: 70, VPI: 50 },

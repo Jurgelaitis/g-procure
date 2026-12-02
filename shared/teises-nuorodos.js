@@ -372,6 +372,8 @@
       PI: { a: "PI", s: 94, d: 8 }, VPI: { a: "VPI", s: 86, d: 8 } },
     pretenzijos_terminai: { apie: "pretenzijos, prašymo ir ieškinio pateikimo terminai",
       PI: { a: "PI", s: 108 } },
+    cpo_maza_verte: { tikrinta: "2026-12-02", apie: "pareigos pirkti iš centrinės perkančiosios organizacijos gali būti nesilaikoma, kai atliekamas mažos vertės neskelbiamas pirkimas, kurio numatoma pirkimo sutarties vertė yra mažesnė kaip 15 000 Eur be PVM",
+      PI: { a: "PI", s: 37, d: 2 } },
     cpo: { tikrinta: "2026-10-03", apie: "jei CPO kataloge siūlomas objektas atitinka poreikius, sprendimą pirkti ne per katalogą privaloma motyvuoti ir argumentus nurodyti pirkimo dokumentuose",
       PI: { a: "PI", s: 90, d: 2, p: 1 }, VPI: { a: "VPI", s: 82, d: 2, p: 1 } },
 

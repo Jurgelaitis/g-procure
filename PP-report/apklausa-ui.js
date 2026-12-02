@@ -292,7 +292,7 @@
     s += '<section class="ea-card" aria-labelledby="ea-h2"><h3 id="ea-h2">2. Numatoma vertė</h3><p class="ea-sub">Tiekėjams nerodoma. Pagal vertę įrankis patikrina, ar apklausą galima vykdyti šiuo būdu.</p><div class="ea-laukai">' +
       lauk("ea-verte", "Numatoma pirkimo vertė be PVM, Eur", typeof vd._verte === "string" ? vd._verte : vd.verte === null ? "" : fmt(vd.verte, 0, 2).replace(/\u00a0/g, " "), { privaloma: true, rezimas: "decimal", pvz: "pvz., 8 500", veiksmas: "eaVerte",
         uzuomina: "Ji laikoma ir pirkimui skirtomis lėšomis: pasiūlymai, viršijantys šią sumą, bus pažymėti, o pažymoje ji įrašoma kaip skirtos lėšos." }) +
-      lauk("ea-bvpz", "BVPŽ kodas", vd.bvpz, { max: 40, pvz: "pvz., 39112000-0" }) + '</div><div id="ea-vertes-pastaba" aria-live="polite"></div></section>';
+      lauk("ea-bvpz", "BVPŽ kodas", vd.bvpz, { max: 40, pvz: "pvz., 39112000-0", veiksmas: "eaBvpz", uzuomina: "Būtinas, kai vertė viršija 5 000 Eur be PVM." }) + '</div><div id="ea-vertes-pastaba" aria-live="polite"></div></section>';
     s += '<section class="ea-card" aria-labelledby="ea-h3"><h3 id="ea-h3">3. Sąlygos tiekėjams</h3><p class="ea-sub">Šią dalį matys tiekėjai.</p><div class="ea-laukai">' +
       lauk("ea-terminas", "Pasiūlymų terminas (Lietuvos laiku)", typeof k._terminas === "string" ? k._terminas : k.terminas ? A.utcIVilniaus(k.terminas) : "", { privaloma: true, tipas: "datetime-local", veiksmas: "eaTerminas", uzuomina: '<span id="ea-termino-pastaba"></span>' }) +
       lauk("ea-vieta-l", "Pristatymo ar atlikimo vieta", k.pristatymoVieta, { max: 300, pvz: "pvz., Vilnius" }) +
@@ -333,16 +333,61 @@
     v.innerHTML = !t ? "" : x === null ? '<div class="ea-pastaba ea-pastaba--klaida">Vertė turi būti skaičius, didesnis už nulį (pvz., 8 500).</div>'
       : x > RIBA_CVPIS ? '<div class="ea-pastaba ea-pastaba--klaida"><strong>Vertė viršija 15 000 Eur be PVM</strong>Tokios vertės mažos vertės pirkimą atlieka Pirkimų skyriaus darbuotojai arba Pirkimų komisija, ne pirkimo iniciatorius (Aprašo 20 p.), todėl šis įrankis jam netaikomas. Pažymai naudojama 2 priedo forma.</div>'
       : x <= RIBA_PAZYMA ? '<div class="ea-pastaba ea-pastaba--info"><strong>Vertė neviršija 5 000 Eur be PVM</strong>Apklausą vykdyti galima. Pirkimo pažyma tokios vertės pirkimui nepildoma (Aprašo 12 p.), o apklausos duomenys lieka sąraše.</div>'
-      : '<div class="ea-pastaba ea-pastaba--gerai"><strong>Apklausą galima vykdyti šiuo būdu</strong>Vertė nuo 5 000 iki 15 000 Eur be PVM: kreipiamasi ne mažiau kaip į 3 tiekėjus arba pažymoje pagrindžiama, kodėl į mažiau (Aprašo 27.2.1 p.). Pabaigoje užpildoma pažyma (1 priedas).</div>';
+      : '<div class="ea-pastaba ea-pastaba--gerai"><strong>Apklausą galima vykdyti šiuo būdu</strong>Vertė nuo 5 000 iki 15 000 Eur be PVM: kreipiamasi ne mažiau kaip į 3 tiekėjus arba pažymoje pagrindžiama, kodėl į mažiau (Aprašo 27.2.1 p.). Pabaigoje užpildoma pažyma (1 priedas). ' + cpoPastaba(x) + '</div>';
     mazaiTiekejuLaukas(); nacsaugPastaba();
+  }
+  /* CPO katalogas (naudotojo sprendimas 2026-12-02: apklausoje neklausiama): Aprašo 3 ir 9 p., PĮ 37 str. 2 d. - pareiga netaikoma, kai vertė mažesnė už ribą. */
+  function cpoPastaba(x) {
+    var r = global.GP_THRESHOLDS && global.GP_THRESHOLDS.CPO ? global.GP_THRESHOLDS.CPO.nebutinaIki : null;
+    if (r === null) return "";
+    return x < r ? "Pirkti per CPO katalogą neprivaloma (Aprašo 9 p.)." : "Vertė ne mažesnė kaip 15 000 Eur, todėl pareiga pirkti per CPO katalogą galioja (Aprašo 9 p.) - pažymoje nurodysite, kodėl perkama ne per jį.";
   }
   /* Nacionalinis saugumas (2026-11-27, naudotojo sprendimas): kai vertė viršija 5 000 Eur be PVM, tiekėjai pasiūlymo formoje patvirtina
      atitiktį Aprašo 27.2.3 ir 31.4 p. reikalavimams - atskiros deklaracijos neprašoma. */
-  function nacsaugReikia(verte) { return verte !== null && verte > RIBA_PAZYMA && verte <= RIBA_CVPIS; }
+  /* Nuo 2026-12-02 (naudotojo sprendimas) - pagal BVPŽ sąrašą, ne vien vertę: Aprašo 3, 27.2.3 ir 31.4 p. (PĮ 37 str. 2 d.) reikalavimai taikomi,
+     kai vertė viršija 5 000 Eur ir BVPŽ kodas yra Vyriausybės sąraše (shared/nacsaugumo-bvpz.js), arba kai tiekėjas gauna prieigą prie reikšmingų
+     ryšių ir informacinių sistemų (tai žino tik iniciatorius - vienas klausimas be numatytojo; kai lemia sąrašas, neklausiama).
+     Rezultatas: { taikoma: true|false|null, kodel, klausti, kodas: "" | "truksta" | "netinka" | "platus", tekstas } */
+  function nacsaugumas(vd) {
+    var verte = vd.verte, N = global.GP_NACSAUG_BVPZ, kodai = N ? N.kodai(vd.bvpz || "") : [], virs = verte !== null && verte > RIBA_PAZYMA, r = { taikoma: null, kodel: "", klausti: true, kodas: "", tekstas: "" };
+    if (verte === null) { r.klausti = false; return r; }
+    if (virs) {
+      if (!String(vd.bvpz || "").trim()) { r.kodas = "truksta"; r.tekstas = "įrašykite BVPŽ kodą - pagal jį patikrinama, ar taikomi nacionalinio saugumo reikalavimai"; }
+      else if (!N || !kodai.length) { r.kodas = "netinka"; r.tekstas = "kodas „" + String(vd.bvpz).trim() + "“ neatpažintas - įrašykite 8 skaitmenis (pvz., 39112000-0)"; }
+      else {
+        var iv = N.ivertink(kodai);
+        if (iv.sarase.length) { r.taikoma = true; r.klausti = false; r.kodel = "sarasas"; r.tekstas = iv.sarase[0].kodas + " yra Vyriausybės sąraše (" + N.eilutesTekstas(iv.sarase[0].eilute) + ")"; return r; }
+        if (iv.netinkami.length) { r.kodas = "netinka"; r.tekstas = "kodas „" + iv.netinkami[0].kodas + "“ neatpažintas - įrašykite 8 skaitmenis (pvz., 39112000-0)"; }
+        else if (iv.platesni.length) { r.kodas = "platus"; r.tekstas = "kodas " + iv.platesni[0].kodas + " per platus: dalis jo prekių ar paslaugų yra Vyriausybės sąraše (" + N.eilutesTekstas(iv.platesni[0].eilutes[0]) + ") - įrašykite tikslesnį kodą"; }
+      }
+    }
+    if (vd.prieiga === "taip") { r.taikoma = true; r.kodel = "prieiga"; }
+    else if (vd.prieiga === "ne" && !r.kodas) { r.taikoma = false; r.kodel = virs ? "nera" : "verte"; }
+    return r;
+  }
   function nacsaugPastaba() {
     var v = $("ea-nacsaug-pastaba"); if (!v) return;
-    var x = suma(($("ea-verte") || {}).value || "");
-    v.innerHTML = nacsaugReikia(x) ? '<div class="ea-pastaba ea-pastaba--info" style="margin-top:12px"><strong>Nacionalinio saugumo reikalavimai</strong>Vertė viršija 5 000 Eur be PVM, todėl tiekėjo pasiūlymo formoje bus papildomas patvirtinimas, kad tiekėjas atitinka Aprašo 27.2.3 ir 31.4 p. nurodytus nacionalinio saugumo reikalavimus. Atskiros atitikties deklaracijos tiekėjui pildyti nereikia.</div>' : "";
+    var pr = doc.querySelector('input[name="ea-prieiga"]:checked');
+    if (pr) S.darbinis.vidaus.prieiga = pr.value;
+    var vd = { verte: suma(($("ea-verte") || {}).value || ""), bvpz: ($("ea-bvpz") || {}).value || "", prieiga: S.darbinis.vidaus.prieiga || "" }, r = nacsaugumas(vd);
+    var kl = S.klaidos.filter(function (k) { return k.id === "ea-prieiga"; })[0];
+    if (vd.verte === null || vd.verte > RIBA_CVPIS) { v.innerHTML = ""; v.setAttribute("data-b", ""); return; }
+    var b = [r.klausti, r.taikoma, r.kodas, r.kodel, r.tekstas, vd.prieiga, kl ? 1 : 0].join("|");
+    if (v.getAttribute("data-b") === b) return;   // rašant neperpiešiama, kad liktų fokusas
+    v.setAttribute("data-b", b);
+    var s = "";
+    if (r.klausti) s += '<fieldset class="ea-grupe" id="ea-prieiga" role="radiogroup" aria-required="true" style="margin-top:12px"' + (kl ? ' aria-invalid="true"' : '') + ' aria-describedby="ea-prieiga-uz ea-prieiga-kl"><legend class="ea-privaloma">Ar tiekėjas gaus prieigą prie LITGRID reikšmingų ryšių ir informacinių sistemų ar jų duomenų?</legend>' +
+      [["ne", "Ne"], ["taip", "Taip"]].map(function (x) { return '<label class="ea-zymimas"><input type="radio" name="ea-prieiga" value="' + x[0] + '"' + (vd.prieiga === x[0] ? " checked" : "") + ' data-veiksmas-change="eaPrieiga"><span>' + x[1] + '</span></label>'; }).join("") +
+      '<span class="ea-uzuomina" id="ea-prieiga-uz">„Taip“ - jei tiekėjas ar jo subtiekėjas aptarnaus sistemą, prisijungs prie jos ar matys jos duomenis. Nuo atsakymo priklauso, ar taikomi nacionalinio saugumo reikalavimai (Aprašo 3 ir 31.4 p.).</span>' +
+      '<span class="ea-klaida" id="ea-prieiga-kl"' + (kl ? "" : " hidden") + '>' + esc(kl ? kl.tekstas : "") + '</span></fieldset>';
+    if (r.kodas) s += '<div class="ea-pastaba ea-pastaba--demesio" style="margin-top:12px"><strong>BVPŽ kodas</strong>' + esc(r.tekstas.charAt(0).toUpperCase() + r.tekstas.slice(1)) + '. <a href="../PP-plan/bvpz-kodai.html" target="_blank" rel="noopener">BVPŽ kodų paieška</a></div>';
+    if (r.taikoma === true) s += '<div class="ea-pastaba ea-pastaba--info" style="margin-top:12px"><strong>Nacionalinio saugumo reikalavimai taikomi</strong>' +
+      esc(r.kodel === "sarasas" ? "BVPŽ kodas " + r.tekstas + ", o vertė viršija 5 000 Eur be PVM" : "Tiekėjas gaus prieigą prie reikšmingų sistemų ar jų duomenų") + ' (Aprašo 27.2.3 ir 31.4 p.). Tiekėjo pasiūlymo formoje bus papildomas patvirtinimas. Atskiros atitikties deklaracijos tiekėjui pildyti nereikia.</div>';
+    else if (r.taikoma === false) s += '<div class="ea-pastaba" style="margin-top:12px"><strong>Nacionalinio saugumo reikalavimai netaikomi</strong>' +
+      (r.kodel === "nera" ? "BVPŽ kodo Vyriausybės sąraše nėra, prieiga prie sistemų nesuteikiama." : "Vertė neviršija 5 000 Eur be PVM, prieiga prie sistemų nesuteikiama.") + ' Papildomo patvirtinimo iš tiekėjų neprašoma.</div>';
+    var buvo = doc.activeElement && doc.activeElement.name === "ea-prieiga" ? doc.activeElement.value : "";
+    v.innerHTML = s;
+    if (buvo) { var f = v.querySelector('input[name="ea-prieiga"][value="' + buvo + '"]'); if (f) f.focus(); }
   }
   function terminoPastaba() {
     var el = $("ea-termino-pastaba"), l = $("ea-terminas"); if (!el || !l) return;
@@ -403,6 +448,7 @@
     });
     vd.verte = suma(val("ea-verte")); vd._verte = val("ea-verte").trim();
     vd.bvpz = val("ea-bvpz");
+    var prEl = doc.querySelector('input[name="ea-prieiga"]:checked'); if (prEl) vd.prieiga = prEl.value;
     k.terminas = A.vilniausIUtc(val("ea-terminas")); k._terminas = val("ea-terminas");
     k.pristatymoVieta = val("ea-vieta-l"); k.pristatymoTerminas = val("ea-ptermin"); k.apmokejimas = val("ea-apmok");
     if (val("ea-dok").trim()) k.dokumentai = val("ea-dok"); else delete k.dokumentai;
@@ -438,7 +484,12 @@
     else if (poz.some(function (p) { return !p.pav.trim() || !(p.kiekis > 0); })) b("ea-poz", "Pozicijos: kiekvienai pozicijai reikia pavadinimo ir kiekio, didesnio už nulį", "ea-poz");
     if (!vd._verte) b("ea-verte", "Numatoma pirkimo vertė: įrašykite sumą be PVM");
     else if (vd.verte === null) b("ea-verte", "Numatoma pirkimo vertė: suma turi būti skaičius, didesnis už nulį");
-    else if (vd.verte > RIBA_CVPIS) b("ea-verte", "Numatoma pirkimo vertė viršija 15 000 Eur be PVM - toks pirkimas vykdomas CVP IS priemonėmis");
+    else if (vd.verte > RIBA_CVPIS) b("ea-verte", "Numatoma pirkimo vertė viršija 15 000 Eur be PVM - tokį pirkimą atlieka Pirkimų skyrius, ne pirkimo iniciatorius (Aprašo 20 p.)");
+    if (vd.verte !== null && vd.verte <= RIBA_CVPIS) {
+      var ns = nacsaugumas(vd);
+      if (ns.kodas) b("ea-bvpz", "BVPŽ kodas: " + ns.tekstas);
+      if (ns.klausti && !vd.prieiga) b("ea-prieiga", "Prieiga prie sistemų: pasirinkite „Taip“ arba „Ne“", "ea-prieiga");
+    }
     if (k._galiojaMin && k.galiojaMin === undefined) b("ea-galmin", "Mažiausias pasiūlymo galiojimas: įrašykite dienų skaičių nuo 1 iki 365 arba palikite tuščią");
     if (!k._terminas) b("ea-terminas", "Pasiūlymų terminas: nurodykite datą ir laiką");
     else if (!k.terminas) b("ea-terminas", "Pasiūlymų terminas: tokio laiko nėra");
@@ -639,7 +690,7 @@
     s += '<div class="ea-laukas" style="margin-top:12px;max-width:420px"><label for="ea-gauta"' + (po ? ' class="ea-privaloma"' : '') + '>Kada laiškas gautas (Lietuvos laiku)' + (po ? '' : ' - neprivaloma') + '</label><input type="datetime-local" step="1" id="ea-gauta" data-darbas-ne aria-describedby="ea-gauta-uz">' +
       '<span class="ea-uzuomina" id="ea-gauta-uz">' + (po ? 'Terminas jau praėjo, todėl nurodykite laiško gavimo laiką iš savo el. pašto - pagal jį nustatoma, ar pasiūlymas pateiktas laiku.'
         : 'Jei laišką gavote anksčiau, nei jį įkeliate, nurodykite gavimo laiką iš savo el. pašto: kai kainos vienodos, pirmesnis - anksčiau gautas pasiūlymas (Aprašo 30.17 p.). Nenurodžius - įkėlimo laikas.')
-        + ' Galima nurodyti ir sekundes (laiško savybėse) - to reikia, kai laiškas gautas termino minutę. Įkeltą laišką su kitu laiku galima įkelti dar kartą - gavimo laikas bus pataisytas.' + '</span></div>';
+        + ' Termino minutę gautas laiškas jau pavėluotas. Įkeltą laišką su kitu laiku galima įkelti dar kartą - gavimo laikas bus pataisytas.' + '</span></div>';
     s += '<div class="ea-eile" style="margin-top:12px"><button type="button" class="ea-btn ea-btn--pagr" data-veiksmas="eaIkelk">Įkelti pasiūlymą</button>' +
       '<button type="button" class="ea-btn" data-veiksmas="eaFailas">Pasirinkti failą</button><input type="file" id="ea-pasiulymo-failas" accept=".txt,.eml,text/plain,message/rfc822" multiple hidden data-veiksmas-change="eaFailasPasirinktas" aria-label="Pasiūlymo failas">' +
       '<span class="ea-uzuomina">Failus galima ir įtempti į šį langelį.</span></div></div>' +
@@ -647,7 +698,7 @@
     if (poAtverimo) return s + '</section>';
     s += '<div class="ea-tiek" style="margin-top:12px">';
     a.tiekejai.forEach(function (t) {
-      var p = pasiulymas(a, t.t), veluoja = p && new Date(p.gauta) > new Date(a.kvietimas.terminas);
+      var p = pasiulymas(a, t.t), veluoja = p && !A.laiku(p.gauta, a.kvietimas.terminas);
       s += '<div class="ea-tk" data-b="' + (p ? (veluoja ? "veluoja" : "gauta") : "laukiama") + '"><div><div class="ea-tk-pav">' + esc(t.pav) + '</div><div class="ea-tk-meta">' +
         (p ? 'gauta ' + esc(A.rodykLaika(p.gauta)) + (p.gautaKaip === "nurodyta" ? " (laiką nurodėte jūs)" : "") + ' · antspaudas <span class="ea-antsp">' + esc(A.trumpas(p.h)) + '</span>' + (p.pakeista ? " · pakeistas " + p.pakeista + " k." : "") : "pasiūlymas dar negautas") + '</div></div>' +
         '<span class="ea-zyma' + (p ? (veluoja ? " ea-zyma--klaida" : " ea-zyma--gerai") : "") + '">' + (p ? (veluoja ? "Gautas po termino" : "Gautas - neatvertas") : "Laukiama") + '</span></div>';
@@ -846,6 +897,10 @@
     /* Tiekėjo nurodytas kitas PVM tarifas (T1, trečia patikra V2) - pažymos patikra šį sakinį atpažįsta ir kainos su PVM nelaiko neatitikimu */
     gauta.forEach(function (e) { if (pvmKitas(e)) info.push(e.tiekejas + " kainą su PVM nurodė taikydamas " + fmt(e.sumos.tarifas * 100, 0, 2) + " % PVM tarifą."); });
     var np = nepriimti(a); if (np.length) info.push("Nepriimti pasiūlymai ar jų pakeitimai (įrašyta apklausos žurnale): " + np.join("; ") + ".");
+    var ns = nacsaugumas(a.vidaus);   // ankstesnėse apklausose prieigos klausimo nebuvo: kai kodas ne sąraše, taikoma === null - atsako žmogus
+    if (ns.kodel === "sarasas") info.push("Nacionalinis saugumas: BVPŽ kodas " + ns.tekstas + ".");
+    else if (ns.kodel === "prieiga") info.push("Nacionalinis saugumas: tiekėjui suteikiama prieiga prie reikšmingų ryšių ir informacinių sistemų ar jų duomenų.");
+    else if (ns.kodel === "nera") info.push("Nacionalinis saugumas: BVPŽ kodo " + a.vidaus.bvpz + " Vyriausybės sąraše nėra, prieiga prie reikšmingų ryšių ir informacinių sistemų nesuteikiama.");
     if (k.nacsaugumas) info.push("Tiekėjai pasiūlymo formoje patvirtino atitiktį Aprašo 27.2.3 ir 31.4 p. nurodytiems nacionalinio saugumo reikalavimams (vietoje atskiros atitikties deklaracijos).");
     v.lygios.forEach(function (g) { info.push("Vienodos kainos: pirmesnis - anksčiau gautas pasiūlymas (Aprašo 30.17 p.): " + g.map(function (t) { var e = v.eilutes.filter(function (x) { return x.t === t; })[0]; return e.tiekejas + " (gautas " + A.rodykLaika(e.gauta) + (e.pakeista ? ", pasiūlymas keistas - pagal paskutinį laišką" : "") + ")"; }).join(", ") + "."); });
     var kit = v.eilutes.filter(function (e) { return e.kitasTiekejas && e.busena !== "negautas"; });
@@ -853,13 +908,22 @@
     if (sp.pastaba) info.push(sp.pastaba);
     var galas = a.zurnalas[a.zurnalas.length - 1];
     if (galas) info.push("Paskutinio apklausos žurnalo įrašo antspaudas (pažymos pildymo metu): " + String(galas.h).toUpperCase().replace(/(.{4})(?=.)/g, "$1-") + ".");
+    /* Nacionalinio saugumo klausimas ir lentelė (iniciatoriaus patikra D1): atsakymas - pagal BVPŽ sąrašą ir iniciatoriaus atsakymą apklausoje,
+       eilutės - laiku pateikę tiekėjai; dokumentus ir registravimo valstybę pažymi žmogus. */
+    function nsRadijas() { var x = { atliekamas: "El. paštu" }; if (ns.taikoma !== null && a.vidaus.verte > RIBA_PAZYMA) x.natSaug = ns.taikoma ? "Taip" : "Ne"; return x; }
+    function nsEilutes() {
+      if (ns.taikoma !== true || !(a.vidaus.verte > RIBA_PAZYMA)) return [];
+      return gauta.filter(function (e) { return e.busena === "tinkamas"; }).map(function (e) {
+        return { natTiekejas: e.tiekejas, natDok: "", natRiziking: "", natPastabos: k.nacsaugumas && e.nepatvirtinta.indexOf(A.NACSAUG) < 0 ? "Atitiktį patvirtino pasiūlymo formoje" : "" };
+      });
+    }
     var tinkamu = v.eile.length, laiku = v.eilutes.filter(function (e) { return e.busena !== "negautas" && e.busena !== "pavėluotas"; }).length;
     return { formNum: 1, timestamp: dabarIso(),
       fields: { pirkimoPavadinimas: k.pavadinimas, verteBePvm: st(a.vidaus.verte), verteSuPvm: a.vidaus.verte !== null && tar ? st(a.vidaus.verte * (1 + tar)) : "", lesosBePvm: st(skirtosLesos(a)), bvpzKodas: a.vidaus.bvpz,
         pirkimoBudas: "Neskelbiama apklausa raštu", vertinimoKriterijus: "Kaina", iniPadalinys: a.vidaus.padalinys, iniPareigos: a.vidaus.pareigos, iniVardas: k.kontaktas.vardas,
         kviestaSkaicius: String(a.tiekejai.length), kviestiTiekejai: a.tiekejai.map(function (t) { return t.pav; }).join(", "), kitaInfo: info.join("\n"),
         sprendimoScenarijus: sp.rezultatas === "negauta" || !laiku ? "negauta" : sp.rezultatas === "atmesta" ? "atmesta" : tinkamu === 1 ? "vienas-tiekejas" : "sutartis" },
-      radios: { atliekamas: "El. paštu" }, rows: { pasiulymai: eil, galutiniai: [], natSaug: [], dalys: [], kvalif: [] }, perDalis: {} };
+      radios: nsRadijas(), rows: { pasiulymai: eil, galutiniai: [], natSaug: nsEilutes(), dalys: [], kvalif: [] }, perDalis: {} };
   }
   function uzpildykPazyma(a) {
     var d = pazymosDuomenys(a);
@@ -930,7 +994,7 @@
     var pt = new Date(p.pateikta).getTime(), g = new Date(gauta).getTime();
     if (!(pt > g)) return "";
     return "nurodytas gavimo laikas (" + A.rodykLaika(gauta, true) + ") ankstesnis už pasiūlymo parengimo laiką (" + A.rodykLaika(p.pateikta, true) + ", pagal tiekėjo kompiuterio laikrodį)" +
-      (pt > terminas.getTime() ? " - pagal jį pasiūlymas parengtas po termino" : "") + ". El. pašto programa dažnai rodo laiką be sekundžių: patikrinkite laiško gavimo laiką jo savybėse ir įrašykite su sekundėmis.";
+      (!A.laiku(p.pateikta, terminas) ? " - pagal jį pasiūlymas parengtas po termino" : "") + ". El. pašto programa dažnai rodo laiką be sekundžių: patikrinkite laiško gavimo laiką jo savybėse ir įrašykite su sekundėmis.";
   }
   function ikelkTeksta(tekstas, gautaIso, id) {
     var a = gauk(id || S.id), rez = [];
@@ -954,21 +1018,21 @@
           if (!tk) { rez.push({ ok: false, tekstas: "Pasiūlymas parengtas iš nuorodos, kuri nebuvo išduota nė vienam šios apklausos tiekėjui." }); return; }
           var gauta = gautaIso || (po ? "" : dabarIso());
           if (!gauta) { rez.push({ ok: false, tekstas: tk.pav + ": terminas jau praėjo - nurodykite, kada laiškas gautas, ir įkelkite dar kartą." }); return; }
-          var velai = new Date(gauta) > terminas;
+          var velai = !A.laiku(gauta, terminas);
           return A.antspaudas(p).then(function (h) {
-            var senas = pasiulymas(a, p.t), senasLaiku = senas && !(new Date(senas.gauta) > terminas);
+            var senas = pasiulymas(a, p.t), senasLaiku = senas && A.laiku(senas.gauta, terminas);
             if (senas && senas.h === h) {
               /* 2026-12-01 (iniciatoriaus patikra K2): tas pats laiškas su kitu nurodytu gavimo laiku - iki atvėrimo laikas pataisomas (su patvirtinimu
                  ir žurnalo įrašu); iki tol klaidingai įrašyto laiko pataisyti nebuvo kaip. */
               if (gautaIso && gautaIso !== senas.gauta && !atverta) {
                 var kf = gavimoKonfliktas(p, gauta, terminas);
                 if (!global.confirm(tk.pav + ": pakeisti šio pasiūlymo gavimo laiką iš " + A.rodykLaika(senas.gauta, true) + " į " + A.rodykLaika(gauta, true) + "?" + (kf ? "\n\n" + kf : "") +
-                  (new Date(gauta) > terminas ? "\n\nPagal naują laiką pasiūlymas gautas po termino ir nebus vertinamas." : "") + "\n\nPakeitimas bus įrašytas į žurnalą.")) {
+                  (!A.laiku(gauta, terminas) ? "\n\nPagal naują laiką pasiūlymas gautas po termino ir nebus vertinamas." : "") + "\n\nPakeitimas bus įrašytas į žurnalą.")) {
                   rez.push({ ok: false, tekstas: tk.pav + ": gavimo laikas nepakeistas." }); return;
                 }
                 var buvoG = senas.gauta;
                 senas.gauta = gauta; senas.gautaKaip = "nurodyta";
-                rez.push({ ok: true, tekstas: tk.pav + ": gavimo laikas pakeistas į " + A.rodykLaika(gauta, true) + (new Date(gauta) > terminas ? " - GAUTAS PO TERMINO, nebus vertinamas. Jei anksčiau buvo įkeltas laiku gautas šio tiekėjo pasiūlymas, įkelkite tą laišką dar kartą." : ".") });
+                rez.push({ ok: true, tekstas: tk.pav + ": gavimo laikas pakeistas į " + A.rodykLaika(gauta, true) + (!A.laiku(gauta, terminas) ? " - GAUTAS PO TERMINO, nebus vertinamas. Jei anksčiau buvo įkeltas laiku gautas šio tiekėjo pasiūlymas, įkelkite tą laišką dar kartą." : ".") });
                 return irasas(a, "pataisyta", tk.pav + ", antspaudas " + A.trumpas(h) + ", gavimo laikas " + A.rodykLaika(buvoG, true) + " -> " + A.rodykLaika(gauta, true) + " (nurodė iniciatorius)" + (kf ? ", ankstesnis už parengimo laiką - patvirtinta" : ""), { t: p.t, h: h, g: gauta })
                   .then(function () { a.__keista = true; });
               }
@@ -1114,6 +1178,8 @@
     },
     eaEik: function (el) { var t = $(el.getAttribute("data-id")); if (t) { t.scrollIntoView({ block: "center" }); var f = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) ? t : t.querySelector("input, textarea, select") || t; f.focus(); } return false; },
     eaVerte: function () { vertesPastaba(); },
+    eaBvpz: function () { nacsaugPastaba(); },
+    eaPrieiga: function () { S.klaidos = S.klaidos.filter(function (k) { return k.id !== "ea-prieiga"; }); nacsaugPastaba(); },
     eaTerminas: function () { terminoPastaba(); },
     eaPozPridek: function () { skaitykKurima(); S.darbinis.kvietimas.pozicijos.push({ pav: "", mat: "", kiekis: null, pastaba: "" }); perpieskKurima('#ea-poz tbody tr:last-child [data-p="pav"]'); },
     eaPozSalink: function (el) { skaitykKurima(); S.darbinis.kvietimas.pozicijos.splice(+el.getAttribute("data-i"), 1); perpieskKurima('[data-veiksmas="eaPozPridek"]'); },
@@ -1145,11 +1211,12 @@
       var a = svarus(S.darbinis); if (!a) return;
       var f = A.kvietimoForma(a.kvietimas);
       if (!f.ok) { S.klaidos = [{ id: "ea-pav", tekstas: "Kvietimo parengti nepavyko - patikrinkite įvestus duomenis" }]; perpieskKurima("#ea-klaidos"); return; }
-      if (nacsaugReikia(a.vidaus.verte)) a.kvietimas.nacsaugumas = true; else delete a.kvietimas.nacsaugumas;
+      var ns = nacsaugumas(a.vidaus);
+      if (ns.taikoma === true) a.kvietimas.nacsaugumas = true; else delete a.kvietimas.nacsaugumas;
       f = A.kvietimoForma(a.kvietimas);
       var trumpas = darboDienuIki(a.kvietimas.terminas) < 3 ? "\n\nDĖMESIO: iki termino lieka mažiau kaip 3 darbo dienos. Patikrinkite, ar tiekėjams pakaks laiko parengti pasiūlymą (Aprašo 31.2 p.)." : "";
       if (!global.confirm("Paskelbti apklausą „" + a.kvietimas.pavadinimas + "“?\n\nKviečiama tiekėjų: " + a.tiekejai.length + "\nPasiūlymų terminas: " + A.rodykLaika(a.kvietimas.terminas) + " (Lietuvos laiku)" +
-        (a.kvietimas.nacsaugumas ? "\nTiekėjai patvirtins atitiktį nacionalinio saugumo reikalavimams (vertė viršija 5 000 Eur)." : "") + trumpas + "\n\nPaskelbus kvietimo keisti nebegalima.")) return;
+        (a.kvietimas.nacsaugumas ? "\nTiekėjai patvirtins atitiktį nacionalinio saugumo reikalavimams (" + (ns.kodel === "sarasas" ? "BVPŽ kodas yra Vyriausybės sąraše" : "tiekėjas gaus prieigą prie sistemų") + ")." : "") + trumpas + "\n\nPaskelbus kvietimo keisti nebegalima.")) return;
       a.kvietimas = f.kvietimas; a.busena = "paskelbta";
       A.antspaudas(A.bendra(a.kvietimas)).then(function (h) {
         a.antspaudas = h;

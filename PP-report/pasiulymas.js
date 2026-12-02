@@ -231,7 +231,8 @@
       '<div class="ea-hero-meta"><span>' + L("Pirkimo vykdytojas", "Buyer") + ': <b>' + esc(K.pirkejas.pav) + '</b></span>' +
       '<span>' + L("Kvietimas skirtas", "Invitation for") + ': <b>' + esc(K.tiekejas.pav || K.tiekejas.pastas) + '</b></span></div></div>' +
       '<div class="ea-laikr"><span>' + L("Pasiūlymų terminas (Lietuvos laiku)", "Deadline (Lithuanian time)") + '</span><b>' + esc(A.rodykLaika(K.terminas)) + '</b>' +
-      (vl ? '<i>' + esc(L("jūsų laiku: ", "your time: ") + vl) + '</i>' : '') + '<i id="pslLiko"' + (lk.skubu ? ' class="ea-skubu"' : '') + '>' + esc(lk.tekstas) + '</i></div></section>' + domenoPastaba();
+      (vl ? '<i>' + esc(L("jūsų laiku: ", "your time: ") + vl) + '</i>' : '') + '<i id="pslLiko"' + (lk.skubu ? ' class="ea-skubu"' : '') + '>' + esc(lk.tekstas) + '</i></div></section>' +
+      '<p class="ea-uzuomina" style="margin:8px 0 0">' + L("Laiškas turi būti gautas anksčiau nei nurodytas laikas - tą minutę gautas jau pavėluotas.", "The email must arrive before the time stated - at that minute it is already late.") + '</p>' + domenoPastaba();
     s += '<section class="ea-card" aria-labelledby="pslKaH"><h3 id="pslKaH">' + L("Ką perkame", "What we are buying") + '</h3>' +
       (ltTekstas ? '<p class="ea-uzuomina" style="margin-bottom:12px">Some of the text below is in Lithuanian, as written by the buyer. If anything is unclear, ask the contact person.</p>' : '');
     if (K.aprasymas) s += '<p style="white-space:pre-line;margin-bottom:16px">' + esc(K.aprasymas) + '</p>';
@@ -399,7 +400,7 @@
     var l = REZ.laiskas, href = laiskoHref(), trumpas = href.length <= MAILTO_RIBA, s = REZ.sumos, terminas = '<b class="ea-nelauz">' + esc(A.rodykLaika(K.terminas)) + '</b> ' + L("(Lietuvos laiku)", "(Lithuanian time)");
     var h, pagr;
     if (REZ.issiusta) {
-      var velai = !REZ.ikiTermino && new Date(REZ.issiusta) > new Date(K.terminas);
+      var velai = !REZ.ikiTermino && !A.laiku(REZ.issiusta, K.terminas);
       h = L("Pasiūlymas išsiųstas", "The quotation has been sent");
       pagr = '<div class="ea-pastaba ' + (velai ? "ea-pastaba--klaida" : "ea-pastaba--gerai") + '"><strong>' + esc(REZ.ikiTermino ? L("Pažymėjote, kad laišką išsiuntėte iki termino", "You marked the email as sent before the deadline")
           : L("Pažymėjote, kad laišką išsiuntėte " + A.rodykLaika(REZ.issiusta), "You marked the email as sent at " + A.rodykLaika(REZ.issiusta))) + '</strong>' +

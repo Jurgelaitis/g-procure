@@ -682,8 +682,10 @@ async function testaiApklausa() {
     const tk = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6'].map(t => ({ t, pav: t }));
     const ps = (t, ik, gauta, o) => ({ t, gauta: gauta || '2026-12-03T10:00:00Z', duomenys: Object.assign({ tiekejas: { pav: t }, pvm: true, patvirtinta: A.PATVIRTINIMAI.slice(), eilutes: ik.map((x, i) => ({ i, ikainis: x, pastaba: '' })) }, o || {}) });
     let v = A.vertink({ kvietimas: k, tiekejai: tk, tarifas: 0.21, lesos: 1100, neatitinka: { T5: 'be garantijos' },
-      pasiulymai: [ps('T1', [100, 100]), ps('T2', [100, 100], '2026-12-03T09:00:00Z'), ps('T3', [50, 0.5], '2026-12-03T12:00:01Z'), ps('T4', [90, null]), ps('T5', [10, 10]), ps('T6', [120, 10], '2026-12-03T12:00:00Z', { pvm: false })] });
-    lygu(v.eile, ['T2', 'T1', 'T6'], 'eilė: vienoda kaina - anksčiau gautas, terminas imtinai');
+      pasiulymai: [ps('T1', [100, 100]), ps('T2', [100, 100], '2026-12-03T09:00:00Z'), ps('T3', [50, 0.5], '2026-12-03T12:00:01Z'), ps('T4', [90, null]), ps('T5', [10, 10]), ps('T6', [120, 10], '2026-12-03T11:59:59Z', { pvm: false })] });
+    lygu(v.eile, ['T2', 'T1', 'T6'], 'eilė: vienoda kaina - anksčiau gautas, sekundė iki termino - laiku');
+    lygu([A.laiku('2026-12-03T11:59:59Z', k.terminas), A.laiku('2026-12-03T12:00:00Z', k.terminas), A.laiku('2026-12-03T12:00:30Z', k.terminas), A.laiku('', k.terminas)], [true, false, false, false], 'termino minutė neįskaitoma (naudotojo sprendimas 2026-12-02)');
+    lygu(A.vertink({ kvietimas: k, tiekejai: tk, pasiulymai: [ps('T1', [1, 1], '2026-12-03T12:00:00Z')] }).eilutes[0].busena, 'pavėluotas', 'lygiai terminas - pavėluotas');
     lygu(v.eilutes.map(e => e.busena), ['tinkamas', 'tinkamas', 'pavėluotas', 'nepilnas', 'neatitinka', 'tinkamas'], 'būsenos');
     lygu([v.siulomas, v.virsLesu, v.eilutes[5].viso, v.eilutes[5].suPvm, v.eilutes[0].suPvm], ['T2', ['T6'], 1210, 1210, 1331], 'lėšos ir PVM (ne PVM mokėtojo suma su PVM = be PVM)');
     lygu(v.eilutes[4].priezastis, 'be garantijos', 'neatitikimo priežastis');
@@ -762,7 +764,8 @@ async function testaiApklausa() {
     lygu(q('#ea-poz [data-p="kiekis"]').value, 'dvylika', 'neteisinga reikšmė perpiešus nedingsta');
     rasyk(q('#ea-poz [data-p="kiekis"]'), '12'); rasyk(qa('#ea-tk tbody tr')[1].querySelector('[data-t="pastas"]'), 'b@b.example');
     q('[data-veiksmas="eaSkelbk"]').click(); await laukti(60);
-    lygu(kl(), ['Tiekėjai: kviečiate mažiau kaip 3 - nurodykite kodėl (Aprašo 27.2.1 p.)'], 'priežastis privaloma');
+    lygu(kl(), ['BVPŽ kodas: įrašykite BVPŽ kodą - pagal jį patikrinama, ar taikomi nacionalinio saugumo reikalavimai', 'Prieiga prie sistemų: pasirinkite „Taip“ arba „Ne“', 'Tiekėjai: kviečiate mažiau kaip 3 - nurodykite kodėl (Aprašo 27.2.1 p.)'], 'priežastis, BVPŽ kodas ir prieiga privalomi');
+    rasyk(q('#ea-bvpz'), '39112000-0'); await laukti(30); q('input[name="ea-prieiga"][value="ne"]').click();
     tiesa(q('#ea-maz') && q('#ea-maz').getAttribute('aria-invalid') === 'true', 'priežasties laukas');
     rasyk(q('#ea-terminas'), A.utcIVilniaus(iso(-36e5))); rasyk(q('#ea-maz'), 'Rinkoje tik du tiekėjai');
     q('[data-veiksmas="eaSkelbk"]').click(); await laukti(60);
@@ -950,7 +953,7 @@ async function testaiApklausa() {
     const gp = q('#gen-patikra');
     tiesa(gp && !gp.hidden, 'sąrašas parodytas');
     turi(gp.textContent, 'Iš apklausos užpildyta. Liko atsakyti ar patikrinti', 'antraštė');
-    turi(gp.textContent, 'CPO kataloge', 'CPO klausimas');
+    neturi(gp.textContent, 'CPO kataloge', 'iki 15 000 Eur CPO neklausiama');
     tiesa(gp.contains(D.activeElement), 'fokusas - sąraše');
     W.goBackToSelector(); await laukti(60);
     turi(q('#ea-kortele').textContent, 'Apklausų šioje naršyklėje: 1', 'grįžus kortelė atnaujinta');
@@ -1008,13 +1011,13 @@ async function testaiApklausa() {
     const velai = await pasiulymas(a, 0, [100, 50], { pateikta: -6e4 });   // parengta po termino
     const buvoC = W.confirm; let klausta = '';
     W.confirm = (m) => { klausta = m; return false; };
-    let r = await U.ikelkTeksta(velai.laiskas, term, a.id);   // „23:40“ - termino minutė be sekundžių
+    let r = await U.ikelkTeksta(velai.laiskas, iso(-13e4), a.id);   // gavimo laikas iki termino, nors pasiūlymas parengtas po jo
     tiesa(!r[0].ok && /neįkelta/.test(r[0].tekstas) && /ankstesnis už pasiūlymo parengimo laiką/.test(r[0].tekstas) && /po termino/.test(r[0].tekstas), 'atsisakius - neįkelta: ' + r[0].tekstas);
     turi(klausta, 'Įkelti su nurodytu gavimo laiku', 'klausimas');
     lygu(U.gauk(a.id).pasiulymai.length, 0, 'neįkelta');
     W.confirm = () => true;
-    r = await U.ikelkTeksta(velai.laiskas, term, a.id);
-    tiesa(r[0].ok, 'patvirtinus - įkelta: ' + r[0].tekstas);
+    r = await U.ikelkTeksta(velai.laiskas, iso(-13e4), a.id);
+    tiesa(r[0].ok && !/PO TERMINO/.test(r[0].tekstas), 'patvirtinus - įkelta: ' + r[0].tekstas);
     turi(U.gauk(a.id).zurnalas.slice(-1)[0].detales, 'ankstesnis už parengimo laiką - patvirtinta', 'žurnale');
     // tas pats laiškas su teisingu laiku - pataisoma
     const teisingas = iso(-3e4);
@@ -1286,12 +1289,12 @@ async function testaiApklausa() {
     W.goBackToSelector && W.goBackToSelector();
   });
 
-  await testas('Nacionalinis saugumas: kai vertė viršija 5 000 Eur, tiekėjo formoje - privalomas patvirtinimas vietoje deklaracijos; iki 5 000 Eur - nėra; pažymoje paminėta', async () => {
+  await testas('Nacionalinis saugumas pagal BVPŽ sąrašą: kodas sąraše ir vertė virš 5 000 Eur - tiekėjo formoje privalomas patvirtinimas vietoje deklaracijos; kodo sąraše nėra ir prieigos nėra - nėra', async () => {
     U.naudokSaugykla(atm());
-    const kurkSu = async (verte) => { const a = U.nauja(); Object.assign(a.kvietimas, { pavadinimas: 'Testas', pozicijos: POZ, terminas: iso(2 * 864e5), kontaktas: { vardas: 'V P', pastas: 'v@litgrid.example', tel: '' } });
-      a.vidaus.verte = verte; a.tiekejai = TK.map(t => ({ t: A.zetonas(), pav: t[0], pastas: t[1], kalba: 'lt' })); U.busenaS().darbinis = a; await U.rodyk('kurimas'); return a; };
-    await kurkSu(8500); await kol(() => q('#ea-nacsaug-pastaba')); W.GP_IVYKIAI && q('#ea-verte').dispatchEvent(new W.Event('input', { bubbles: true })); await laukti(50);
-    turi(q('#ea-nacsaug-pastaba').textContent, 'Atskiros atitikties deklaracijos', 'pastaba kuriant');
+    const kurkSu = async (verte, bvpz, prieiga) => { const a = U.nauja(); Object.assign(a.kvietimas, { pavadinimas: 'Testas', pozicijos: POZ, terminas: iso(2 * 864e5), kontaktas: { vardas: 'V P', pastas: 'v@litgrid.example', tel: '' } });
+      a.vidaus.verte = verte; a.vidaus.bvpz = bvpz || ''; a.vidaus.prieiga = prieiga || ''; a.tiekejai = TK.map(t => ({ t: A.zetonas(), pav: t[0], pastas: t[1], kalba: 'lt' })); U.busenaS().darbinis = a; await U.rodyk('kurimas'); return a; };
+    await kurkSu(8500, '30213100-6'); await kol(() => q('#ea-nacsaug-pastaba')); W.GP_IVYKIAI && q('#ea-verte').dispatchEvent(new W.Event('input', { bubbles: true })); await laukti(50);
+    turi(q('#ea-nacsaug-pastaba').textContent, 'Atskiros atitikties deklaracijos', 'pastaba kuriant'); turi(q('#ea-nacsaug-pastaba').textContent, 'yra Vyriausybės sąraše', 'pagrindas'); lygu(!!q('input[name="ea-prieiga"]'), false, 'kai lemia sąrašas - prieigos neklausiama');
     q('[data-veiksmas="eaSkelbk"]').click(); await kol(() => U.busenaS().vaizdas === 'apklausa');
     const a = U.gauk(U.busenaS().id);
     lygu([a.kvietimas.nacsaugumas, A.reikiaPatvirtinti(a.kvietimas)], [true, ['atitinka', 'kaina', 'igaliotas', 'nacsaugumas']], 'kvietime');
@@ -1305,8 +1308,55 @@ async function testaiApklausa() {
     lygu(await w.GP_PASIULYMAS.parenk(), false, 'be nacionalinio saugumo patvirtinimo - neparengiama');
     d.querySelector('[data-f="nacsaugumas"]').click(); lygu(await w.GP_PASIULYMAS.parenk(), true, 'su patvirtinimu');
     lygu(w.GP_PASIULYMAS.busena().rezultatas.pasiulymas.patvirtinta.indexOf('nacsaugumas') >= 0, true, 'kode');
-    await U.rodyk(''); await kurkSu(4000); q('[data-veiksmas="eaSkelbk"]').click(); await kol(() => U.busenaS().vaizdas === 'apklausa');
-    lygu(U.gauk(U.busenaS().id).kvietimas.nacsaugumas, undefined, 'iki 5 000 Eur - nėra');
+    await U.rodyk(''); await kurkSu(4000, '', 'ne'); q('[data-veiksmas="eaSkelbk"]').click(); await kol(() => U.busenaS().vaizdas === 'apklausa');
+    lygu(U.gauk(U.busenaS().id).kvietimas.nacsaugumas, undefined, 'iki 5 000 Eur be prieigos - nėra');
+    await U.rodyk(''); await kurkSu(8500, '39112000-0', 'ne'); q('[data-veiksmas="eaSkelbk"]').click(); await kol(() => U.busenaS().vaizdas === 'apklausa');
+    lygu(U.gauk(U.busenaS().id).kvietimas.nacsaugumas, undefined, 'kodo sąraše nėra - patvirtinimo neprašoma');
+  });
+
+  await testas('Nacionalinis saugumas kuriant apklausą (2026-12-02): BVPŽ kodas - būtinas, netinkamas, per platus, sąraše, išimtis; prieigos klausimas be numatytojo; prieiga „Taip“ taikoma ir iki 5 000 Eur; juodraštis įsimena', async () => {
+    U.naudokSaugykla(atm());
+    const a = U.nauja(); U.busenaS().klaidos = []; U.busenaS().darbinis = a; await U.rodyk('kurimas');
+    const nst = () => q('#ea-nacsaug-pastaba').textContent;
+    lygu(nst(), '', 'be vertės - tuščia');
+    rasyk(q('#ea-verte'), '4 000'); await laukti(30);
+    tiesa(q('#ea-prieiga') && !q('input[name="ea-prieiga"]:checked'), 'prieigos klausimas be numatytojo');
+    q('input[name="ea-prieiga"][value="ne"]').focus(); q('input[name="ea-prieiga"][value="ne"]').click(); await laukti(30);
+    turi(nst(), 'netaikomi', 'iki 5 000 Eur be prieigos'); lygu(D.activeElement.value, 'ne', 'fokusas lieka');
+    q('input[name="ea-prieiga"][value="taip"]').click(); await laukti(30); turi(nst(), 'Tiekėjas gaus prieigą', 'prieiga - taikoma ir iki 5 000 Eur');
+    rasyk(q('#ea-verte'), '8 000'); await laukti(30); turi(nst(), 'įrašykite BVPŽ kodą'.replace('į', 'Į'), 'virš 5 000 Eur - kodas būtinas');
+    q('input[name="ea-prieiga"][value="ne"]').click();
+    rasyk(q('#ea-bvpz'), 'abc'); await laukti(30); turi(nst(), 'neatpažintas', 'netinkamas'); neturi(nst(), 'netaikomi', 'netinkamam - išvados nėra');
+    const N = W.GP_NACSAUG_BVPZ, platus = ['30200000-1', '30000000-9', '48000000-8', '72000000-5', '32000000-3'].find(k => N.tikrink(k).rusis === 'platesnis');
+    tiesa(platus, 'yra platesnis kodas'); rasyk(q('#ea-bvpz'), platus); await laukti(30); turi(nst(), 'per platus', 'platus kodas'); neturi(nst(), 'netaikomi', 'plačiam - išvados nėra');
+    rasyk(q('#ea-bvpz'), '39112000-0'); await laukti(30); turi(nst(), 'BVPŽ kodo Vyriausybės sąraše nėra', 'nėra sąraše');
+    rasyk(q('#ea-bvpz'), '30213100-6'); await laukti(30); turi(nst(), 'yra Vyriausybės sąraše', 'sąraše'); tiesa(!q('#ea-prieiga'), 'neklausiama');
+    rasyk(q('#ea-verte'), '5 000'); await laukti(30); neturi(nst(), 'Vyriausybės sąraše (', 'lygiai 5 000 Eur - sąrašas nelemia');
+    rasyk(q('#ea-verte'), '15 001'); await laukti(30); lygu(nst(), '', 'virš 15 000 Eur - ne šis įrankis');
+    rasyk(q('#ea-verte'), '8 000'); rasyk(q('#ea-bvpz'), '39112000-0'); await laukti(30);
+    rasyk(q('#ea-pav'), 'Kėdės'); q('[data-veiksmas="eaJuodrastis"]').click(); await laukti(50);
+    lygu(U.gauk(a.id).vidaus.prieiga, 'ne', 'juodraštyje'); lygu(A.apklausosForma({ ...U.gauk(a.id), vidaus: { prieiga: '<b>' } }).vidaus.prieiga, '', 'nepatikima reikšmė');
+    q('[data-veiksmas="eaSkelbk"]').click(); await laukti(50); tiesa(!U.busenaS().klaidos.some(k => k.id === 'ea-bvpz' || k.id === 'ea-prieiga'), 'kodas ir prieiga - be klaidų');
+    rasyk(q('#ea-verte'), '15 000'); await laukti(30); turi(q('#ea-vertes-pastaba').textContent, 'pareiga pirkti per CPO katalogą galioja', 'lygiai 15 000 Eur');
+    rasyk(q('#ea-verte'), '14 999,99'); await laukti(30); turi(q('#ea-vertes-pastaba').textContent, 'Pirkti per CPO katalogą neprivaloma', 'mažiau kaip 15 000 Eur');
+    await U.rodyk('');
+  });
+
+  await testas('Nacionalinis saugumas pažymoje iš apklausos (2026-12-02): atsakymas, lentelė su laiku pateikusiais tiekėjais ir pagrindas; ankstesnė apklausa be atsakymo - lieka žmogui', async () => {
+    U.naudokSaugykla(atm());
+    const daryk = async (bvpz, prieiga, kv) => { const a = await kurk({ kv: kv || {}, tk: TK.slice(0, 2) }); const x = U.gauk(a.id); x.vidaus.bvpz = bvpz; x.vidaus.prieiga = prieiga; U.issaugok(x);
+      for (const i of [0, 1]) await U.ikelkTeksta((await pasiulymas(a, i, [100 + i, 50])).laiskas, '', a.id);
+      await U.atverkPasiulymus(true, a.id); await U.rodyk('apklausa', a.id); await kol(() => q('.ea-pas'));
+      for (const t of a.tiekejai) { const y = q('input[name="ea-at-' + t.t + '"][value="taip"]'); if (y) { y.click(); await laukti(60); } }
+      await U.patvirtink(a.id); return U.pazymosDuomenys(U.gauk(a.id)); };
+    let d = await daryk('30213100-6', '', { nacsaugumas: true });
+    lygu(d.radios.natSaug, 'Taip', 'sąraše - Taip'); lygu(d.rows.natSaug.map(x => [x.natTiekejas, x.natDok, x.natRiziking]).length, 2, 'lentelė'); turi(d.fields.kitaInfo, 'Nacionalinis saugumas: BVPŽ kodas 30213100-6 yra Vyriausybės sąraše', 'pagrindas');
+    lygu([d.rows.natSaug[0].natDok, d.rows.natSaug[0].natRiziking], ['', ''], 'pažymi žmogus');
+    d = await daryk('39112000-0', 'ne');
+    lygu([d.radios.natSaug, d.rows.natSaug], ['Ne', []], 'nėra sąraše ir prieigos nėra'); turi(d.fields.kitaInfo, '39112000-0 Vyriausybės sąraše nėra', 'pagrindas');
+    d = await daryk('39112000-0', 'taip', { nacsaugumas: true }); lygu(d.radios.natSaug, 'Taip', 'prieiga'); turi(d.fields.kitaInfo, 'suteikiama prieiga', 'pagrindas');
+    d = await daryk('39112000-0', ''); lygu([d.radios.natSaug, d.rows.natSaug], [undefined, []], 'ankstesnė apklausa - atsako žmogus');
+    await U.rodyk('');
   });
 
   await testas('Tiekėjas: kaina 0 ir „125,-“ priimamos; kito tiekėjo vardu pateiktas pasiūlymas pažymimas; nuoroda perskaitoma perlaužta, cituota, su tarpu ir užkoduota (Safe Links)', async () => {
@@ -3799,12 +3849,46 @@ async function paleisk() {
     const tb = D.getElementById('natsaug-tbody');
     while (tb.children.length < 2) W.addNatSaugRow();
     ivesk('natTiekejas', 'UAB Kiti', tb.children[0]); ivesk('natDok', 'Ne', tb.children[0]); ivesk('natRiziking', 'Taip', tb.children[0]);
-    tiesa(!ptk().some(x => /^Nacionalinio saugumo lentelėje/.test(x)), 'ne laimėtojas - pastabos nėra');
+    tiesa(ptk().some(x => /^Nacionalinio saugumo lentelėje \(4 skyrius\) nėra laimėtojo UAB Saugūs/.test(x)), 'laimėtojo lentelėje nėra - patikra');
+    tiesa(!ptk().some(x => /^Nacionalinio saugumo lentelėje.*UAB Kiti/.test(x)), 'ne laimėtojas - pastabos nėra');
+    ivesk('natTiekejas', ' uab saugūs ', tb.children[1]);
+    turi(ptk().find(x => /^Nacionalinio saugumo lentelėje/.test(x)), 'nepažymėta: „Pateikė dokumentus“, „Neregistruoti rizikinguose sąrašuose“', 'laimėtojui nepažymėta');
+    ivesk('natDok', 'Taip', tb.children[1]); ivesk('natRiziking', 'Taip', tb.children[1]);
+    tiesa(!ptk().some(x => /^Nacionalinio saugumo lentelėje/.test(x)), 'pažymėta - pastabos nėra');
     ivesk('natTiekejas', ' uab saugūs ', tb.children[1]); ivesk('natDok', 'Taip', tb.children[1]); ivesk('natRiziking', 'Ne', tb.children[1]);
     const t = ptk().find(x => /^Nacionalinio saugumo lentelėje/.test(x));
     tiesa(t, 'patikra: ' + ptk().join(' | '));
     turi(t, '„Neregistruoti rizikinguose sąrašuose“ - Ne', 'kuris stulpelis');
     neturi(t, 'Pateikė dokumentus', 'tik pažymėtas „Ne“');
+  });
+
+  await testas('CPO (2026-12-02): neskelbiamai apklausai, kai vertė mažesnė kaip 15 000 Eur, klausimas nebūtinas ir pažymoje - kodėl; lygiai 15 000 Eur, skelbiama ar be vertės - kaip iki tol; registras ir riba', () => {
+    lygu(W.GP_TEISE.cit('cpo_maza_verte', 'PI'), 'PĮ 37 str. 2 d.', 'registras'); lygu(W.GP_THRESHOLDS.CPO.nebutinaIki, 15000, 'riba'); turi(W.GP_TEISE.apie('cpo_maza_verte', 'PI'), 'mažesnė kaip 15 000', 'registro tekstas');
+    svariForma(1); ivesk('pirkimoBudas', 'Neskelbiama apklausa raštu');
+    const cpo = () => ptk().filter(x => /CPO/.test(x)).length, sak = () => W.cpoSakinys(W.gatherFormData().fields);
+    ivesk('verteBePvm', '14999.99'); lygu(cpo(), 0, 'mažiau - neklausiama'); turi(sak(), 'Pareiga pirkti iš CPO netaikoma', 'sakinys'); turi(sak(), 'mažesnė kaip 15 000 Eur be PVM (Aprašo 9 p.)', 'pagrindas');
+    ivesk('cpoBusena', 'netinka'); lygu(cpo(), 0, 'be pagrindimo - ne klaida'); turi(sak(), 'yra CPO kataloge, tačiau pareiga pirkti iš CPO netaikoma', 'sakinys'); neturi(sak(), '____', 'be tuščios vietos');
+    ivesk('cpoPagrindimas', 'Netinka terminas'); turi(sak(), 'Netinka terminas (Aprašo 9 p.)', 'įrašytas pagrindimas lieka');
+    ivesk('cpoPagrindimas', ''); ivesk('cpoBusena', ''); ivesk('verteBePvm', '15000'); lygu(cpo(), 1, 'lygiai 15 000 Eur - klausiama'); turi(sak(), '____', 'lygiai riba');
+    ivesk('verteBePvm', ''); lygu(cpo(), 1, 'be vertės - klausiama');
+    svariForma(2); ivesk('verteBePvm', '9000'); ivesk('pirkimoBudas', Array.from(D.getElementById('pirkimo-budas').options).find(o => /^skelbiama/i.test(o.value)).value); lygu(cpo(), 1, 'skelbiama - klausiama');
+  });
+
+  await testas('Nacionalinis saugumas pažymoje (2026-12-02): BVPŽ kodas sąraše ir vertė virš 5 000 Eur - užuomina, o atsakius „Ne“ - patikra; mažesnei vertei ar kitam kodui - ne', () => {
+    svariForma(1); const uz = () => D.getElementById('natsaug-bvpz'), yra = () => ptk().some(x => /yra Vyriausybės sąraše/.test(x));
+    ivesk('verteBePvm', '9000'); tiesa(uz().hidden, 'be kodo'); zymek('natSaug', 'Ne');
+    ivesk('bvpzKodas', '30213100-6'); tiesa(!uz().hidden && /atsakymas turėtų būti „Taip“/.test(uz().textContent), 'užuomina: ' + uz().textContent); tiesa(yra(), 'atsakyta Ne - patikra');
+    zymek('natSaug', 'Taip'); tiesa(!yra(), 'atsakyta Taip'); zymek('natSaug', 'Ne');
+    ivesk('bvpzKodas', '39112000-0'); tiesa(uz().hidden && !yra(), 'kito kodo');
+    ivesk('bvpzKodas', '30213100-6'); tiesa(!uz().hidden, 'kodas sąraše'); ivesk('verteBePvm', '5000'); tiesa(uz().hidden, 'pakeitus vertę užuomina dingsta'); tiesa(!yra() && W.nacsaugBvpzEilute({ bvpzKodas: '30213100-6', verteBePvm: '5000' }) === null, 'lygiai 5 000 Eur - ne');
+  });
+
+  await testas('Rašyba (2026-12-02): kviestų tiekėjų skaičius su linksniu, balai su kableliu, lietuviškos kabutės, laukų pavyzdžiai „pvz.“', () => {
+    lygu(['1', '3', '10', '11', '14', '21', '22', '', 'apie 3'].map(W.kviestujuTekstas), ['1 tiekėjas', '3 tiekėjai', '10 tiekėjų', '11 tiekėjų', '14 tiekėjų', '21 tiekėjas', '22 tiekėjai', '__ tiekėjas (-ai)', 'apie 3 tiekėjas (-ai)'], 'linksniai');
+    lygu([W.balasTekstu(92.5), W.balasTekstu(100)], ['92,5', '100'], 'balai');
+    svariForma(1); lygu(Array.from(D.querySelectorAll('[placeholder]')).filter(e => /^Pvz/.test(e.placeholder)).length, 0, 'pavyzdžiai mažąja raide');
+    paruoskBeDaliu([['UAB A', 8000, 'Atitinka'], ['UAB B', 8500, 'Atitinka']]); scenarijus('sutartis');
+    neturi(W.generateSprendimai(W.gatherFormData()).join('\n'), '"', 'tiesių kabučių nėra');
   });
 
   await testas('K6: vertės ribos - 1 priedo forma, apklausa žodžiu ir 29.1 p. pagrindas (pagal organizacijų sąrašą)', () => {
