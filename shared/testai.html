@@ -781,6 +781,12 @@ const TEISE_FAILAI = [
   "../PP-sutartys/patikra.js", "../PP-sutartys/patikra-ui.js",   // parengto susitarimo patikra (2026-11-29)
   "../CLAUDE.md"
 ];
+/* Projekto aprašas (2026-12-02, naudotojo „pradėkite nuo projekto aprašo“): iki tol vienas 1,1 MB CLAUDE.md. Trumpas - CLAUDE.md ir <modulis>/CLAUDE.md,
+   visa istorija žodis žodin - docs/istorija/. Teisės nuorodų sargas tikrina visus. */
+const APRASO_MODULIAI = ["PP-home", "PP-plan", "PP-market-KPI", "PP-ts", "PP-qual", "PP-salygos", "PP-cost-benefit", "PP-graphs", "PP-protocol", "PP-negotiation",
+  "PP-report", "PP-sutartys", "PP-carbon", "PP-esg", "PP-tiekejams", "PP-teise"];
+const APRASO_ISTORIJA = APRASO_MODULIAI.concat(["apie-projekta", "shared", "konvencijos", "di-ir-serveris", "duomenys-ir-privatumas", "darbo-eiga", "teisiniai-saltiniai"]);
+TEISE_FAILAI.push(...APRASO_MODULIAI.map(m => "../" + m + "/CLAUDE.md"), ...APRASO_ISTORIJA.map(m => "../docs/istorija/" + m + ".md"));
 // Moduliai, kurie kviečia registrą, ir režimai, kuriais kviečia.
 const TEISE_MODULIAI = {
   "../PP-qual/PP-QUAL.html": ["PI", "VPI"],
@@ -985,6 +991,25 @@ async function testaiTeise(){
     lygu(["met_dalims", "met_fin_tikslas", "met_fin_trukme_verte", "met_fin_apmokejimas", "met_fin_priklausomybe", "met_fin_sektorius"].map(k => GP_TEISE.cit(k)),
          ["Metodikos 7.2 p.", "Metodikos 10 p.", "Metodikos 11.1 p.", "Metodikos 11.2 p.", "Metodikos 11.3 p.", "Metodikos 11.4 p."], "punktai");
     tiesa(/avans/.test(GP_TEISE.apie("met_fin_apmokejimas")) && /skuba/.test(GP_TEISE.apie("met_fin_priklausomybe")), "11.2 - avansas, 11.3 - ne skuba");
+  });
+
+  await testas("SARGAS: projekto aprašas trumpas - CLAUDE.md iki 45 KB be importų, kiekvienas modulis turi savo CLAUDE.md (iki 12 KB) su nuoroda į istoriją, istorijos failai yra; lentelėje - visi moduliai ir esami bendri failai; ilgojo brūkšnio nėra", async ()=>{
+    const baitai = s => new TextEncoder().encode(s).length, pagr = await saltinis("../CLAUDE.md");
+    tiesa(baitai(pagr) <= 45000, "CLAUDE.md " + baitai(pagr) + " baitų - istoriją dėk į docs/istorija/, trumpą aprašą taisyk, o ne pildyk");
+    tiesa(!/^.*(^|\s)@[~.\/]/m.test(pagr), "importas (@kelias) vėl įkeltų ilgą failą kiekvienai sesijai");
+    const sk = n => pagr.slice(pagr.indexOf("\n## " + n + "."), pagr.indexOf("\n## " + (n + 1) + "."));
+    lygu([...sk(3).matchAll(/^\| `(PP-[\w-]+)` \|/gm)].map(m => m[1]).sort(), APRASO_MODULIAI.slice().sort(), "3 sk. modulių lentelė");
+    lygu([...pagr.matchAll(/^## (\d+)\./gm)].map(m => +m[1]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "skyrių numeriai (kodo komentarai į juos nurodo)");
+    for (const m of APRASO_MODULIAI) {
+      const k = await saltinis("../" + m + "/CLAUDE.md");
+      tiesa(k.startsWith("# " + m) && baitai(k) <= 12000 && k.includes("docs/istorija/" + m + ".md"), m + "/CLAUDE.md: " + baitai(k) + " baitų, antraštė ir nuoroda į istoriją");
+      tiesa(!k.includes("\u2014"), m + "/CLAUDE.md: ilgasis brūkšnys");
+    }
+    for (const m of APRASO_ISTORIJA) tiesa((await saltinis("../docs/istorija/" + m + ".md")).length > 500, "docs/istorija/" + m + ".md");
+    const bendri = [...new Set([...sk(4).matchAll(/`([a-z][\w-]*\.(?:js|css|html))`/g)].map(m => m[1]))];
+    tiesa(bendri.length > 70, "bendrų failų lentelėje: " + bendri.length);
+    for (const b of bendri) tiesa((await fetch(b, { method: "HEAD" })).ok, "4 sk. lentelėje nesamas failas: " + b);
+    tiesa(!pagr.includes("\u2014"), "CLAUDE.md: ilgasis brūkšnys");
   });
 
   await testas("SARGAS: modulių failuose ir CLAUDE.md nėra straipsnio numerio, kurio registre nėra", async ()=>{
@@ -14759,7 +14784,7 @@ async function testaiTestuAplinka1123(){
     const cfg = await tekstas("_config.yml");
     const exc = (/^exclude:\s*\n((?:\s+-\s*.+\n?)+)/m.exec(cfg) || [, ""])[1].split("\n").map(x => x.replace(/^\s*-\s*/, "").replace(/^"|"$/g, "").trim()).filter(Boolean);
     for (const x of ["*/testai.html", "PP-teise/testai-registras.json", "PP-teise/testai-registras-es.json", "PP-teise/es-saltiniai-testai.py",
-                     "shared/testu-apsauga.js", "shared/testu-dalys.js", "PP-salygos/kartografas.html", "PP-salygos/E0-variklis.html"])
+                     "shared/testu-apsauga.js", "shared/testu-dalys.js", "PP-salygos/kartografas.html", "PP-salygos/E0-variklis.html", "*/CLAUDE.md", "docs/istorija"])
       tiesa(exc.includes(x), "exclude: " + x);
     tiesa(!exc.some(x => /testu-aplinka|well-known|admin\.html/.test(x)), "neturi būti neskelbiami: " + exc.join(", "));
     /* Jekyll: File.fnmatch be FNM_PATHNAME - „*“ apima ir „/“, todėl „*\/testai.html“ atitinka kiekvieno katalogo testų puslapį */

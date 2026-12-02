@@ -46,7 +46,7 @@ PRIVALOMI PRINCIPAI (siulymas, kuris juos pazeidzia, neteikiamas):
   konkrecios naudotojo problemos.
 
 KAIP DIRBTI:
-- Pirma perskaityk CLAUDE.md ir naujausias ataskaitas docs/testai/, jei yra.
+- Pirma perskaityk CLAUDE.md, vertinamo modulio <modulis>/CLAUDE.md (istorija - docs/istorija/, ieskok grep) ir naujausias ataskaitas docs/testai/, jei yra.
 - Kiekviena siulyma grisk tuo, ka matei kode ar puslapyje (failas, eilute, adresas).
   Bendro pobudzio patarimu be pagrindo neteik.
 - Jei remiesi isorine praktika ar konkurentu - nurodyk saltini. Ko nepatikrinai,
