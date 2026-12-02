@@ -358,7 +358,7 @@
     return { id: id, pagrindas: pagrindas };
   }
   /* Atvirkščiai: kortelės būdas (GP_METHODS id) -> VPT procedūros ir tarptautinė vertė (rinkos duomenims, 2026-10-18b).
-     MV-NR, MV-NZ, CPO, PS, VS ir KONC - VPT duomenyse aiškaus atitikmens nėra (null; „Simplified“ - mažos vertės, bet apklausos rūšis
+     MV-NR, MV-NZ, CPO, PS, VS, SI ir KONC - VPT duomenyse aiškaus atitikmens nėra (null; „Simplified“ - mažos vertės, bet apklausos rūšis
      nenurodyta). Bazinis būdas (AK, SD, ND) - be tarptautinės vertės (null - abi). */
   var VPT_PAGAL_BUDA = {
     "T-AK": [["Open"], true], "S-AK": [["Open"], false],

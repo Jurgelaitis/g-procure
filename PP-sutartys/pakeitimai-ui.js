@@ -953,7 +953,7 @@
     if (!pat.length) h += '<p class="ps-pastaba ps-pastaba--ok">Pastabų nėra: privalomi duomenys įrašyti, pakeitimų sąlygos patikrintos pagal tai, kas įvesta.</p>';
     else h += '<p class="ps-uz">' + (kl.length ? "Kol yra taisytinų vietų (" + kl.length + "), Word failai nerengiami - peržiūra rodoma." : "Taisytinų vietų nėra. Peržiūrėkite pastabas - jos dokumentų nestabdo.") + "</p>" + patikruHtml(pat);
     h += "</section>";
-    h += '<section class="ps-card" aria-labelledby="psZ3b"><h2 id="psZ3b">' + dokK + ' duomenys</h2><div class="ps-tink">' + lauk({ k: "r.data", pav: dokK + " data", tipas: "data", v: r.data, uz: nb ? "Nuo jos skaičiuojami terminai. Neįrašius paliekama vieta įrašyti registruojant." : "Neįrašius paliekama vieta įrašyti registruojant." }) +
+    h += '<section class="ps-card" aria-labelledby="psZ3b"><h2 id="psZ3b">' + dokK + ' duomenys</h2><div class="ps-tink">' + lauk({ k: "r.data", pav: dokK + " data", tipas: "data", v: r.data, perpiesk: true, uz: nb ? "Nuo jos skaičiuojami terminai. Neįrašius paliekama vieta įrašyti registruojant." : "Neįrašius paliekama vieta įrašyti registruojant." }) +
       lauk({ k: "r.regNr", pav: "Registracijos numeris", v: r.regNr, pvz: "įrašoma registruojant" }) + lauk({ k: "r.vieta", pav: "Sudarymo vieta", v: r.vieta }) + "</div></section>";
     h += '<section class="ps-card" aria-labelledby="psZ3c"><div class="ps-eil"><h2 id="psZ3c">' + dokK + ' projektas</h2><div class="ps-mygt">' +
       '<button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psWord" data-dok="susitarimas"' + (kl.length ? " disabled" : "") + ">Atsisiųsti " + (nb ? (pret ? "pretenziją" : "pranešimą") : "susitarimą") + " (Word)</button>" +
@@ -968,7 +968,7 @@
       '<div class="ps-uzbaik">' + (TVIRTINA === "uzbaik" ? '<span class="ps-tvirt" role="group" aria-label="Patvirtinimas">' + (nb ? (pret ? "Pretenzijos terminas bus įsimintas (priminimas), o rengiamas pranešimas apie nutraukimą - užpildytas pretenzijos duomenimis." : "Sutartis bus pažymėta nutraukta, priminimai įrašyti, o rengiamas pranešimas - išvalytas.")
           : "Susitarimas Nr. " + esc(r.nr || "?") + " bus įrašytas į ankstesnių pakeitimų sąrašą, o rengiamas - išvalytas.") + ' <button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psUzbaikTikrai">' + (nb ? "Patvirtinti" : "Įrašyti į sąrašą") + '</button> <button type="button" class="ps-btn" data-veiksmas="psAtsaukTvirtinima">Atšaukti</button></span>'
         : '<button type="button" class="ps-btn" data-veiksmas="psUzbaik"' + (r.blokai.length && !kl.length ? "" : " disabled") + ">" + (nb ? (pret ? "Pretenzija išsiųsta - įsiminti terminą" : "Pranešimas išsiųstas - pažymėti Sutartį nutraukta") : "Susitarimas pasirašytas - įrašyti į pakeitimų sąrašą") + "</button>" +
-          (r.blokai.length && kl.length ? '<p class="ps-uz" id="psUzbaikKodel">Kol patikroje yra taisytinų vietų, ' + (nb ? (pret ? "pretenzija" : "nutraukimas") + " neįrašomas" : "susitarimas į pakeitimų sąrašą neįrašomas") + ".</p>" : "")) + "</div></section>";
+          (r.blokai.length && kl.length ? '<p class="ps-uz" id="psUzbaikKodel">Kol patikroje yra taisytinų vietų, ' + (nb ? (pret ? "pretenzija neįrašoma" : "nutraukimas neįrašomas") : "susitarimas į pakeitimų sąrašą neįrašomas") + ".</p>" : "")) + "</div></section>";
     return h;
   }
 

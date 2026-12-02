@@ -489,6 +489,12 @@ async function paleisk() {
   await testas("Šaltinių registras: visi su patikrinimo data ir redakcija; PĮ pažymėta kaip vidinės galiojimo ribos", () => {
     Z.SALTINIAI.forEach(s => tiesa(s.patikrinta && s.redakcija && s.url, s.id));
     tiesa(!!Z.saltinis("S2").galiojaIki, "PĮ redakcijos pabaiga");
+    // 2026-12-02: kas keičiasi pasibaigus redakcijai, o praėjus datai lentelė sako „galiojo iki“
+    ["S2", "S9"].forEach(id => tiesa(/vidaus sandorių/.test(Z.saltinis(id).toliau.lt) && /in-house/.test(Z.saltinis(id).toliau.en) && !/reikės patikrinti/.test(Z.saltinis(id).pastaba.lt), id + " toliau"));
+    lygu(["2026-12-31", "2027-01-01"].map(d => W.redakcijosPabaiga(Z.saltinis("S2"), d)), ["galioja iki 2026-12-31", "galiojo iki 2026-12-31"], "pabaigos tekstas");
+    const lent = D.getElementById("srcBody").textContent;
+    tiesa(/Nuo 2027-01-01 keičiasi tik vidaus sandorių straipsnis/.test(lent), "šaltinių lentelė");
+    tiesa(!/numatyti pakeitimai/.test(D.querySelector('[data-i18n="b.sub"]').textContent), "įžanga");
   });
   await testas("Bendrieji atsakymai nemini VPĮ straipsnių kaip normos - tik kaip PĮ 59 str. mutatis mutandis nuorodą", () => {
     Z.TEMOS.forEach(tm => {
@@ -3174,10 +3180,10 @@ async function paleisk() {
   });
   await testas("Žinių bazė (rekomendacijos 2026-11-04): galiojanti redakcija; pretenzijos 2 punktas PĮ ir VPĮ; galutiniai pasiūlymai - 73 ir 75 str., ne 78 str.; neįprastai maža kaina PĮ - kaip įstatyme; LT ir EN", async () => {
     const Z = W.GP_ZINIOS, s2 = Z.saltinis("S2"), s9 = Z.saltinis("S9");
-    lygu([s2.redakcija, s2.patikrinta, /e-tar\.lt.*9116a35030a011e78397ae072f58c508\/asr$/.test(s2.url), s9.redakcija], ["galiojanti suvestinė redakcija 2026-11-01 - 2026-12-31", "2026-11-04", true, "galiojanti suvestinė redakcija 2026-11-01 - 2026-12-31"]);
+    lygu([s2.redakcija, s2.patikrinta, /e-tar\.lt.*9116a35030a011e78397ae072f58c508\/asr$/.test(s2.url), s9.redakcija], ["suvestinė redakcija 2026-11-01 - 2026-12-31", "2026-11-04", true, "suvestinė redakcija 2026-11-01 - 2026-12-31"]);
     const zin = await (await fetch("zinios.js")).text(), mod = await (await fetch("index.html")).text();
     neturi(zin, "2026-07-01", "sena redakcija"); neturi(mod, "2026-07-01 redakcija", "sena redakcija puslapyje"); neturi(mod, "version of 2026-07-01", "sena redakcija EN");
-    turi(mod, "galiojančios redakcijos 2026-11-01 - 2026-12-31, tikrinta 2026-11-04"); turi(mod, "versions in force 2026-11-01 to 2026-12-31, checked on 2026-11-04");
+    turi(mod, "redakcijos 2026-11-01 - 2026-12-31 (tikrinta 2026-11-04; nuo 2027-01-01 keičiasi tik vidaus sandorių straipsniai"); turi(mod, "versions of 2026-11-01 to 2026-12-31 (checked on 2026-11-04; from 2027-01-01 only the articles on in-house transactions change");
     const T = i => Z.TEMOS.find(x => x.id === i), pr = T("pretenzija"), pa = T("paraiska"), ga = T("galiojimas_uztikrinimas");
     turi(pr.a.lt, "nuo paskelbimo apie sprendimą (108 str. 1 d. 2 p.)"); turi(pr.a.en, "from the publication of the decision (Art. 108(1)(2))"); turi(pr.a.lt, "ne elektroninėmis priemonėmis - po 15 dienų");
     turi(pr.vpi.a.lt, "nuo paskelbimo apie sprendimą (102 str. 1 d. 2 p.)"); turi(pr.vpi.a.en, "from the publication of the decision (Art. 102(1)(2))"); turi(pr.vpi.a.lt, "ne elektroninėmis priemonėmis - po 15 dienų");

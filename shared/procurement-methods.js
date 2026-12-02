@@ -16,7 +16,7 @@
  *   bazinis     - proceduros lygmens irasas su rezimas:null (AK/SD/ND/MV).
  *                 Naudojamas migruojant saltinius, kurie rezimo NETURI - kad
  *                 rezimas NEBUTU ISGALVOTAS. UI paprastai nerodomas.
- *   papildomas  - retesnes procedūros / instrumentai (RK/KD/IP/KS/PS/CPO/VS).
+ *   papildomas  - retesnes procedūros / instrumentai (RK/KD/IP/KS/PS/CPO/VS/SI).
  *   legacy      - tik atgaliniam suderinamumui (KONC); UI nerodyti.
  *
  * KODAI suderinti su pp-graphs / pp-plan (T-AK, S-ND, MV-SAD, DPS, DPS-K...).
@@ -79,7 +79,7 @@
     'T-ND':'Negotiated procedure without publication (international procurement)',
     'DPS':'Dynamic purchasing system', 'DPS-K':'Specific contract under a dynamic purchasing system',
     'RK':'Restricted procedure', 'KD':'Competitive dialogue', 'IP':'Innovation partnership', 'KS':'Qualification system',
-    'PS':'Framework agreement', 'CPO':'Purchase from the CPO catalogue', 'VS':'In-house transaction', 'KONC':'Concession',
+    'PS':'Framework agreement', 'CPO':'Purchase from the CPO catalogue', 'VS':'In-house transaction', 'SI':'Purchase from an affiliated undertaking', 'KONC':'Concession',
   };
   var GRUPES_EN = {
     mazos_vertes:'Low-value procurement', supaprastinti:'Simplified procurement', tarptautiniai:'International procurement',
@@ -129,6 +129,8 @@
     // --- Ne-procedūriniai poreikio tenkinimo budai (kanalai; nesukuria salygu). ---
     { id:'CPO',    label:'Pirkimas per CPO katalogą', labelTrumpas:'CPO katalogas',   procedura:'cpo',             rezimas:null, derybos:false, skelbiama:false, salygos_seima:null, grupe:'kanalai', statusas:'papildomas' },
     { id:'VS',     label:'Vidaus sandoris',           labelTrumpas:'Vidaus sandoris', procedura:'vidaus_sandoris', rezimas:null, derybos:false, skelbiama:false, salygos_seima:null, grupe:'kanalai', statusas:'papildomas', tikslinti:['pp-salygos turi vidaus sandorio prieda - patikslinti sasaja'] },
+    // Pirkimas iš susijusios įmonės (2026-12-02, PP-plan ir CVP IS planų suvestinė): tik PĮ, vidaus administravimui (registras susijusi_imone).
+    { id:'SI',     label:'Pirkimas iš susijusios įmonės', labelTrumpas:'Iš susijusios įmonės', procedura:'susijusi_imone', rezimas:null, derybos:false, skelbiama:false, salygos_seima:null, grupe:'kanalai', statusas:'papildomas' },
 
     // --- LEGACY (tik fromLegacy; UI nerodyti). ---
     // DEMESIO: koncesija NERA PI instrumentas - ja valdo atskiras Koncesiju
@@ -256,6 +258,7 @@
     if (/dps|dinamin/.test(n)) return /konkret/.test(n) ? 'DPS-K' : 'DPS';
     if (/cpo|centralizuot/.test(n)) return 'CPO';
     if (/vidaus sandor/.test(n)) return 'VS';
+    if (/susijusi\w* imon/.test(n)) return 'SI';
     if (/koncesij/.test(n)) return 'KONC';
     if (/preliminar/.test(n)) return 'PS';
     if (/ribot/.test(n)) return 'RK';

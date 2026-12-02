@@ -5,8 +5,8 @@
  * (window.GP_ZINIOS). Visi įrašai remiasi 2026-09-02 patikrintais viešais
  * šaltiniais (HTTP būsena, redakcija, puslapis) - žr. docs/tiekejams/
  * cvpis-feasibility.md. Straipsnių numeriai tikrinti PĮ redakcijoje 2026-11-01 - 2026-12-31 (2026-11-04)
- * TEKSTO (e-seimas), ne iš atminties. PĮ redakcija galioja iki 2026-12-31 -
- * nuo 2027-01-01 numatyta nauja: registrą reikia pertikrinti (žr. "galiojaIki").
+ * TEKSTO (e-seimas), ne iš atminties. 2026-12-02 (e-tar) patikrinta, kas keičiasi nuo 2027-01-01: PĮ - tik 19 str.,
+ * VPĮ - tik 10 str. (vidaus sandoriai; XV-1132, XV-1131) - šių atsakymų neliečia (`toliau`). Redakcijos pabaiga - "galiojaIki".
  *
  * Bendras atsakymas NIEKADA neteikiamas kaip konkretaus pirkimo taisyklė -
  * sąsaja prie kiekvieno prideda priminimą, kad pirkimo dokumentai gali nustatyti
@@ -35,7 +35,8 @@
       title: { lt: "VPT: instrukcijos tiekėjams (nauja CVP IS)", en: "PPO: guidance for suppliers (new CVP IS)" },
       url: "https://vpt.lrv.lt/lt/nauja-cvp-is-aktuali-nuo-2024-12-01/metodine-medziaga-instrukcijos/tiekejamsnaujaCVPIS/",
       pastaba: { lt: "PPTX/DOCX/PDF instrukcijos ir vaizdo įrašai: registracija, paieška, pasiūlymo pateikimas, BVPŽ prenumerata, susirašinėjimas.", en: "PPTX/DOCX/PDF guides and videos: registration, search, bid submission, CPV subscription, messaging." } },
-    { id: "S2", tipas: "teises_aktas", kalba: "lt", patikrinta: "2026-11-04", redakcija: "galiojanti suvestinė redakcija 2026-11-01 - 2026-12-31", galiojaIki: "2026-12-31",
+    { id: "S2", tipas: "teises_aktas", kalba: "lt", patikrinta: "2026-11-04", redakcija: "suvestinė redakcija 2026-11-01 - 2026-12-31", galiojaIki: "2026-12-31",
+      toliau: { lt: "Nuo 2027-01-01 keičiasi tik vidaus sandorių straipsnis - šių atsakymų jis neliečia (tikrinta 2026-12-02).", en: "From 1 January 2027 only the article on in-house transactions changes - it does not affect these answers (checked on 2 December 2026)." },
       title: { lt: "PĮ - Pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymas (Nr. XIII-328)", en: "Utilities Procurement Law (PĮ, No. XIII-328)" },
       url: "https://www.e-tar.lt/portal/lt/legalAct/9116a35030a011e78397ae072f58c508/asr",
       pastaba: { lt: "Įstatymas, taikomas perkantiesiems subjektams (energetika, vandentvarka, transportas, paštas; pvz., LITGRID, Amber Grid). Perkančiosioms organizacijoms taikomas VPĮ - žr. S9.", en: "The statute for contracting entities (energy, water, transport, postal services; e.g. LITGRID, Amber Grid). Contracting authorities are governed by the classic law (VPĮ) - see S9." } },
@@ -63,14 +64,16 @@
       title: { lt: "TED (tarptautiniai skelbimai)", en: "TED (EU-level notices)" },
       url: "https://ted.europa.eu/en/",
       pastaba: { lt: "Tik tarptautinės vertės pirkimai; skelbimuose yra tiesioginės nuorodos į CVP IS.", en: "Only above-threshold procurements; the notice XML links directly to CVP IS." } },
-    { id: "S9", tipas: "teises_aktas", kalba: "lt", patikrinta: "2026-11-04", redakcija: "galiojanti suvestinė redakcija 2026-11-01 - 2026-12-31", galiojaIki: "2026-12-31",
+    { id: "S9", tipas: "teises_aktas", kalba: "lt", patikrinta: "2026-11-04", redakcija: "suvestinė redakcija 2026-11-01 - 2026-12-31", galiojaIki: "2026-12-31",
+      toliau: { lt: "Nuo 2027-01-01 keičiasi tik vidaus sandorių straipsnis - šių atsakymų jis neliečia (tikrinta 2026-12-02).", en: "From 1 January 2027 only the article on in-house transactions changes - it does not affect these answers (checked on 2 December 2026)." },
       title: { lt: "VPĮ - Viešųjų pirkimų įstatymas (Nr. I-1491)", en: "Public Procurement Law (VPĮ, No. I-1491)" },
       url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.C54AFFAA7622/asr",
-      pastaba: { lt: "Įstatymas, taikomas perkančiosioms organizacijoms (pvz., UAB EPSO-G). Nuo 2027-01-01 numatyti pakeitimai (vidaus sandoriai) - atsakymus reikės patikrinti iš naujo.", en: "The statute for contracting authorities (e.g. UAB EPSO-G). Amendments are planned from 2027-01-01 (in-house transactions) - the registry must be rechecked." } },
+      pastaba: { lt: "Įstatymas, taikomas perkančiosioms organizacijoms (pvz., UAB EPSO-G).", en: "The statute for contracting authorities (e.g. UAB EPSO-G)." } },
     // 2026-10-21 (trečioji naujo darbuotojo patikra T3-D3; naudotojo sprendimas „Reikia remtis PP-salygos principu“): PĮ 55 str. 1 d. ir VPĮ 42 str. 1 d.
     // reikalauja užtikrinti sutarties įvykdymą CK 6.70 str. būdais - vienas jų yra netesybos sutartyje, todėl atskiro užtikrinimo dokumento
     // (garantijos, laidavimo) reikalavimas nustatomas pirkimo dokumentuose
-    { id: "S10", tipas: "teises_aktas", kalba: "lt", patikrinta: "2026-10-21", redakcija: "aktuali suvestinė redakcija (e-tar), perskaityta 2026-10-21", galiojaIki: "2026-12-31",
+    { id: "S10", tipas: "teises_aktas", kalba: "lt", patikrinta: "2026-10-21", redakcija: "suvestinė redakcija (e-tar), perskaityta 2026-10-21",
+      toliau: { lt: "Priimti pakeitimai (nuo 2026-12-09 - atsakomybė už netinkamos kokybės gaminius) šio straipsnio neliečia (tikrinta 2026-12-02).", en: "Adopted amendments (from 9 December 2026 - liability for defective products) do not affect this article (checked on 2 December 2026)." },
       title: { lt: "Civilinis kodeksas (6.70 straipsnis - prievolių įvykdymo užtikrinimo būdai)", en: "Civil Code (Article 6.70 - means of securing the performance of obligations)" },
       url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.8A39C83848CB/asr",
       pastaba: { lt: "Prievolių įvykdymas gali būti užtikrinamas netesybomis, įkeitimu (hipoteka), laidavimu, garantija, rankpinigiais ar kitais sutartyje numatytais būdais.", en: "Performance of obligations may be secured by liquidated damages, pledge (mortgage), suretyship, guarantee, earnest money or other means provided for in the contract." } },

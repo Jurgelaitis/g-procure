@@ -288,13 +288,13 @@
       galiLt: [
         "Etapų grafikas pagal pirkimo būdą; terminai skaičiuojami darbo dienomis, atsižvelgiant į Lietuvos šventes",
         "Įspėja, kai etapas trumpesnis už įstatymo nustatytą trumpiausią terminą - PĮ arba VPĮ pagal įmonę",
-        "Standartinės pirkimų trukmės 2026 ir 2027 m. ir trukmių skaičiuoklė",
+        "Standartinės pirkimų trukmės pagal metus ir trukmių skaičiuoklė",
         "Grafikas įrašomas į pirkimo kortelę - iš jos jis patenka į specialiąsias pirkimo sąlygas"
       ],
       galiEn: [
         "A stage schedule by procedure; deadlines are counted in working days with Lithuanian public holidays",
         "Warns when a stage is shorter than the statutory minimum - PĮ or VPĮ depending on the company",
-        "Standard procurement durations for 2026 and 2027 and a duration calculator",
+        "Standard procurement durations by year and a duration calculator",
         "The schedule is saved to the procurement card - from there it goes into the special procurement conditions"
       ],
       daugiauLt: [

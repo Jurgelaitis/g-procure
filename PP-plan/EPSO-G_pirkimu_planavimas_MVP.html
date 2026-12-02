@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fG/535GWDP5fD3XKnjlfEPcnerU5r6SupV5TVq6CkOA=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4MHd3mcZQEMBWJsGpqyfc/04nK/w0N0Xmu1wExh2mb4=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1051,8 +1051,21 @@ const METHODS = {
   "T-AK":   {name:"Tarptautinis - atviras konkursas",                 full:"Tarptautinis pirkimas - atviras konkursas",            prep:15, exec:75,  total:90,  cat:"t"},
   "T-SD":   {name:"Tarptautinis - skelbiamos derybos",                full:"Tarptautinis pirkimas - skelbiamos derybos",           prep:25, exec:110, total:135, cat:"t"},
   "DPS":    {name:"DPS pagrindinis",                                  full:"Dinaminė pirkimo sistema - sukūrimas",                 prep:10, exec:50,  total:60,  cat:"dps"},
-  "DPS-K":  {name:"DPS konkretus",                                    full:"Konkretus pirkimas DPS sistemoje",                     prep:7,  exec:45,  total:52,  cat:"dps"}
+  "DPS-K":  {name:"DPS konkretus",                                    full:"Konkretus pirkimas DPS sistemoje",                     prep:7,  exec:45,  total:52,  cat:"dps"},
+  // Įstatymo pirkimo reikalavimai netaikomi (2026-12-02; registras vidaus_sandoriai, susijusi_imone): planuose nurodomi, bet į grupes ir ribas
+  // neįskaičiuojami, standartinės trukmės neturi. cat "ne" - tik šie du.
+  "VS":     {name:"Vidaus sandoris",                                  full:"Vidaus sandoris",                                      prep:0,  exec:0,   total:0,   cat:"ne"},
+  "SI":     {name:"Iš susijusios įmonės",                             full:"Pirkimas iš susijusios įmonės",                        prep:0,  exec:0,   total:0,   cat:"ne"}
 };
+// Būdai su standartine trukme (skaičiuoklė, katalogas, datų perskaičiavimas)
+const TRUKMIU_BUDAI = () => Object.entries(METHODS).filter(([, v]) => v.cat !== "ne");
+/* Pirkimas, kuriam įstatymo pirkimo reikalavimai netaikomi (vidaus sandoris, iš susijusios įmonės), - pagal nurodytą būdą */
+function beProceduros(p){ return budoKategorija(p) === "ne"; }
+function beProcedurosTekstas(kodas, law){
+  const r = kodas === "SI" ? ["susijusi_imone", "susijusi_imone_prieziura"] : ["vidaus_sandoriai", "vidaus_sandoriai_prieziura"];
+  return `${kodas === "SI" ? "Pirkimas iš susijusios įmonės" : "Vidaus sandoris"}: pirkimo procedūros nėra, jei tenkinamos įstatymo sąlygos (${GP_TEISE.cit(r[0], law)}), todėl vertė į to paties tipo grupes ir ribas neįskaičiuojama. `
+    + `Plane jį nurodyti privaloma, sutartis skelbiama CVP IS per 15 dienų, o VPT teikiama metinė ataskaita (${GP_TEISE.cit(r[1], law)}).`;
+}
 /* Standartinės pirkimų trukmės pagal metus (2026-10-27): prep / exec / total - iš ../shared/trukmes.js pagal pasirinktus metus
    (iki 2026-12-31 - 2026 arba 2027 m., nuo 2027-01-01 - tik 2027 m.); be jo - aukščiau įrašytos 2026 m. reikšmės.
    Taikoma terminų skaičiuoklėje, kataloge, pirkimo būdo analizėje ir „Perskaičiuoti datas“. var - kviečiama init metu. */
@@ -1223,6 +1236,12 @@ function fmtMoney(v){
 function budoPatikra(p){
   const company = imonesTeise(p), r = rusisK(p.rusis), kodas = mapMethodNameToCode(p.budas);
   if(!company) return { busena:"nezinoma", kodel: istatymasNenurodytas(p) ? "šiam pirkimui nenurodytas taikomas įstatymas (PĮ ar VPĮ)" : "įmonė nenustatyta - nežinoma, ar taikomas PĮ ar VPĮ" };
+  // Vidaus sandoris ir pirkimas iš susijusios įmonės (2026-12-02): ribos ir vertė nelyginamos, tik ar išimtis yra taikomame įstatyme
+  if(kodas && METHODS[kodas] && METHODS[kodas].cat === "ne"){
+    if(kodas === "SI" && company.law === "VPI") return { busena:"tikrinti", rek:{}, kodas, tekstas:`Pirkimo iš susijusios įmonės išimtį nustato Pirkimų įstatymas (${GP_TEISE.cit("susijusi_imone", "PI")}), o čia taikomas Viešųjų pirkimų įstatymas - jei perkama iš kontroliuojamos ar kontroliuojančios organizacijos, patikrinkite vidaus sandorio sąlygas (${GP_TEISE.cit("vidaus_sandoriai", "VPI")}).` };
+    if(kodas === "VS" && company.law === "PI") return { busena:"tikrinti", rek:{}, kodas, tekstas:`Pagal Pirkimų įstatymą vidaus sandorius sudaro tik perkantysis subjektas, kuris yra perkančioji organizacija (${GP_TEISE.cit("vidaus_sandoriai", "PI")}). Kitam perkančiajam subjektui perkant vidaus administravimui iš grupės įmonės - „Pirkimas iš susijusios įmonės“ (${GP_TEISE.cit("susijusi_imone", "PI")}).` };
+    return { busena:"netaikoma", rek:{}, kodas, tekstas: beProcedurosTekstas(kodas, company.law) };
+  }
   if(!r) return { busena:"nezinoma", kodel: p.rusis ? "pirkimo objekto rūšis neatpažinta" : "pirkimo objekto rūšis nenurodyta" };
   if(!(p.verte > 0)) return { busena:"nezinoma", kodel:"vertė nenurodyta" };
   const rek = recommendMethod(p.verte, r, company.law, specP(p), company.org, company.cva);
@@ -1292,8 +1311,14 @@ function validateProc(p){
   if(bp.busena === "kliutis") issues.push({ sev:"err", sritis:"budas", msg:bp.tekstas, budoVerte:true });
   if(bp.busena === "tikrinti") issues.push({ sev:"warn", sritis:"budas", msg:bp.tekstas, budoVerte:true });
   if(bp.busena === "gerai" && bp.specialiosios) issues.push({ sev:"info", sritis:"budas", msg:bp.tekstas });
+  if(bp.busena === "netaikoma"){
+    issues.push({ sev:"info", sritis:"budas", msg:bp.tekstas });
+    // Nauja vidaus sandorių tvarka - pirkimams, pradedamiems nuo 2027-01-01 (datos nežinant - primenama)
+    const m27 = pirkimoMetai(p);
+    if(bp.kodas === "VS" && (m27 == null || m27 >= 2027)) issues.push({ sev:"info", sritis:"budas", msg:`Vidaus sandorio sąlygos nuo 2027-01-01 griežtesnės: ${GP_TEISE.apie("vidaus_sandoriai_salygos", company.law)} (${GP_TEISE.cit("vidaus_sandoriai_salygos", company.law)}).` });
+  }
   // BVPŽ kodas įstatymo priede (socialinės ir kitos specialiosios paslaugos), o pirkimas nepažymėtas (P2-D5): kai nuo to priklauso rūšis - „Patikrinkite“
-  const sp = rusisK(p.rusis) === "Paslaugos" && !p.specialiosios && window.GP_SPEC_PASLAUGOS && GP_SPEC_PASLAUGOS.tikrink(p.bvpz);
+  const sp = !beProceduros(p) && rusisK(p.rusis) === "Paslaugos" && !p.specialiosios && window.GP_SPEC_PASLAUGOS && GP_SPEC_PASLAUGOS.tikrink(p.bvpz);
   if(sp && company){
     const T = THRESHOLDS[company.law], tp = window.GP_TAISYKLES ? GP_TAISYKLES.ribos(company.law, "paslaugos", company.org) : null, tarpt = tp ? tp.tarptautine : T.intl_goods;
     issues.push({ sev: p.verte >= tarpt && p.verte < T.intl_special ? "warn" : "info", sritis:"budas", msg:`BVPŽ kodas yra įstatymo ${GP_SPEC_PASLAUGOS.priedas(company.law)} priedo ${sp.eilute} eilutėje („${sp.aprasas}“). Jei perkamos socialinės ar kitos specialiosios paslaugos, tarptautinio pirkimo riba - ${fmtMoney(T.intl_special)}; pažymėkite redagavimo lange („Specialiosios paslaugos“).`, teise: GP_TEISE.cit("specialiosios_paslaugos", company.law), trumpai:"Gali būti specialiosios paslaugos - pažymėkite" });
@@ -1695,7 +1720,8 @@ function cvpIrasas(rec){
   const law = /202425|komunalin/.test(d) ? "PI" : /202424|klasikin/.test(d) ? "VPI" : null;
   const c = COMPANIES[rec.imone];
   if(law && c && c.misrus && !rec.istatymas) rec.istatymas = law;
-  const pv = cvpNorm(rec.budas), mv = { skelbiamaapklausa: "MV-SAB", skelbiamaapklausasuderybomis: "MV-SAD", neskelbiamaapklausa: "MV-NR" }[pv];
+  const pv = cvpNorm(rec.budas), mv = { skelbiamaapklausa: "MV-SAB", skelbiamaapklausasuderybomis: "MV-SAD", neskelbiamaapklausa: "MV-NR",
+    vidaussandoriai: "VS", vidaussandoris: "VS", pirkimaiissusijusiuimoniu: "SI", pirkimasissusijusiosimones: "SI" }[pv];
   if(mv){
     rec.budas = METHODS[mv].full;
     if(mv !== "MV-NR") return "";
@@ -2326,7 +2352,7 @@ function pasirinkImone(k, kur){
   if(k !== "ALL" && !COMPANIES[k]) return;
   if(s.value !== k){
     s.value = k; PASIRINKTAS = null;
-    if(SARASO_GRUPE && SARASO_GRUPE !== NEITRAUKTI) SARASO_GRUPE = null;   // kitos įmonės grupė
+    if(SARASO_GRUPE && SARASO_GRUPE !== NEITRAUKTI && SARASO_GRUPE !== BE_PROC) SARASO_GRUPE = null;   // kitos įmonės grupė
     perpieskViska();
   }
   const el = kur === "ribos" ? document.getElementById("rib-" + k) : document.querySelector(`#ijMygtukai [data-imone="${k}"]`);
@@ -2388,8 +2414,10 @@ function analizuokPlana(){
   const PM = planoMetai(), metai = p => pirkimoMetai(p) || PM;
   const imone = p => { const c = imonesTeise(p); return c ? { kodas: p.imone, rezimas: c.law, org: c.org, cva: !!c.cva } : null; };
   const bvpzTinka = p => bvpzBusena(p.bvpz) !== "nera";
-  const procs = DATA.procurements.map(p => Object.assign({}, p, { rusis: rusisK(p.rusis) || p.rusis }));
-  const visiMetai = [...new Set(procs.map(metai))].sort();
+  const visi = DATA.procurements.map(p => Object.assign({}, p, { rusis: rusisK(p.rusis) || p.rusis }));
+  // Vidaus sandoriai ir pirkimai iš susijusių įmonių - ne grupėse (įstatymo pirkimo reikalavimai netaikomi); rodomi atskirai
+  const procs = visi.filter(p => !beProceduros(p)), beProc = visi.filter(beProceduros);
+  const visiMetai = [...new Set(visi.map(metai))].sort();
   const visuMetu = p => { const r = GP_PLANO_GRUPES.raktas(p, GRUPAVIMAS); return !!(r && r.visuMetu); };
   const perMetus = procs.filter(p => !visuMetu(p)), skersai = procs.filter(visuMetu);
   const grupes = [], pagalId = {};
@@ -2403,7 +2431,7 @@ function analizuokPlana(){
   };
   visiMetai.forEach(m => prijunk(GP_PLANO_GRUPES.grupuok(perMetus, { imone, kategorija: grupesKategorija, grupavimas: GRUPAVIMAS, metai, metaiFiltras: m, bvpzTinka }), m));
   if(skersai.length) prijunk(GP_PLANO_GRUPES.grupuok(skersai, { imone, kategorija: grupesKategorija, grupavimas: GRUPAVIMAS, bvpzTinka }), null);
-  return { grupes, pagalId, nepatikrinti, planoMetai: PM, metai: visiMetai, metaiP: metai };
+  return { grupes, pagalId, nepatikrinti, beProc, planoMetai: PM, metai: visiMetai, metaiP: metai };
 }
 // Grupės metai žmogui: „2027 m.“ arba darbų objekto per kelerius metus - „visi metai (2027-2028 m.)“
 function grupesMetai(g){
@@ -2475,6 +2503,7 @@ function pirkimoPastabos(p, A, W){
     if((kat === "t" || kat === "s") && lyg[g.lygis] >= lyg[kat]) iss.forEach(i => { if(i.budoVerte && i.sev === "warn"){ i.sev = "info"; i.msg = `Būdas atitinka grupės vertę (${fmtMoney(g.verte)} - ${LYGIO_PAV[g.lygis].toLowerCase()} lygis). Pagal paties pirkimo vertę: ${i.msg}`; } });
     grupesPastabosPirkimui(g, p).forEach(i => iss.push(Object.assign({ sritis:"grupe" }, i)));
   }
+  else if(beProceduros(p)){ /* į grupes neįskaičiuojama - pasakyta būdo pastaboje */ }
   else if(A && imonesTeise(p) && rusisK(p.rusis) && bvpzBusena(p.bvpz) === "nera") iss.push({ sev:"info", sritis:"grupe", msg:"BVPŽ kodo žodyne nėra - pirkimas neįtrauktas į to paties tipo pirkimų grupę, jo vertė nesumuojama su kitais." });
   else if(A && imonesTeise(p) && rusisK(p.rusis) && !GP_PLANO_GRUPES.raktas(p, { skaitmenys: 3, darbai: "objektas" })) iss.push({ sev:"info", sritis:"grupe", msg:"Be BVPŽ kodo pirkimas neįtrauktas į to paties tipo pirkimų grupę - jo vertė nesumuojama su kitais." });
   // Metai nežinomi - grupuojama plano (dažniausiems) metams, ir tai pasakoma (2026-11-29, audito radinys: įrašas be datos tyliai patekdavo į dažniausius metus)
@@ -2494,7 +2523,7 @@ function pirkimoPastabos(p, A, W){
 let SARASO_BUSENA = "visi";      // visi | klaida | tikrinti | gerai
 let SARASO_SRITIS = null;        // null | duomenys | budas | grupe | datos | dublikatai (iš Apžvalgos „Ką sutvarkyti“)
 let SARASO_GRUPE = null;         // grupės id (iš „Ribos ir grupės“) arba NEITRAUKTI - į grupes neįtraukti pirkimai
-const NEITRAUKTI = "__neitraukti";
+const NEITRAUKTI = "__neitraukti", BE_PROC = "__beproceduros";
 let PASIRINKTAS = null;          // atverto pirkimo id
 let REG_STULPELIAI = 8;          // lentelės stulpelių skaičius (be įmonės - 7) - atvertos eilutės colspan
 let SARASO_TVARKA = "planas";    // planas | rusis (prekės, darbai, paslaugos ir BVPŽ) | verte | busena
@@ -2567,11 +2596,13 @@ function renderRegister(){
   const fj = document.getElementById("registerFiltrai"), juostos = [];
   if(SARASO_SRITIS){ const sp = (SRITYS.find(x => x[0] === SARASO_SRITIS) || [, SARASO_SRITIS])[1]; juostos.push(`Rodomi pirkimai su pastabomis: <strong>${escapeHtml(sp)}</strong>`); }
   if(SARASO_GRUPE === NEITRAUKTI) juostos.push(`Rodomi į to paties tipo grupes <strong>neįtraukti</strong> pirkimai (be įmonės, rūšies ar BVPŽ kodo)`);
+  else if(SARASO_GRUPE === BE_PROC) juostos.push(`Rodomi <strong>vidaus sandoriai ir pirkimai iš susijusių įmonių</strong>`);
   else if(SARASO_GRUPE){ const g = A.grupes.find(x => x.id === SARASO_GRUPE); juostos.push(`Grupė: <strong>${escapeHtml(g ? GRUPES_PAV(g) + " (" + imonesPavadinimas({ imone: g.imone }) + ", " + grupesMetai(g) + ")" : "nebėra")}</strong>`); }
   fj.innerHTML = juostos.length ? `<div class="filtro-juosta">${juostos.join(" · ")} <button type="button" class="btn ghost sm" data-veiksmas="rodytiVisus">✕ Rodyti visus</button></div>` : "";
   let rodomi = eil.filter(e => SARASO_BUSENA === "visi" || e.r.lygis === SARASO_BUSENA);
   if(SARASO_SRITIS) rodomi = rodomi.filter(e => e.r.iss.some(i => i.sritis === SARASO_SRITIS && i.sev !== "info"));
   if(SARASO_GRUPE === NEITRAUKTI){ const n = A.nepatikrinti, ids = new Set(n.imone.concat(n.rusis, n.bvpz).map(p => p.id)); rodomi = rodomi.filter(e => ids.has(e.p.id)); }
+  else if(SARASO_GRUPE === BE_PROC) rodomi = rodomi.filter(e => beProceduros(e.p));
   else if(SARASO_GRUPE) rodomi = rodomi.filter(e => e.r.grupe && e.r.grupe.id === SARASO_GRUPE);
   const grid = document.getElementById("sarasasGrid"), panele = document.getElementById("pirkimoPanele");
   if(!procs.length || !rodomi.length){
@@ -2636,7 +2667,7 @@ function panelesHtml(p, r, A){
   const g = r.grupe, kodas = mapMethodNameToCode(p.budas);
   const faktai = [["Vertė", p.verte > 0 ? fmtMoney(p.verte) + " be PVM" : "nenurodyta"], [orgStulpelis(), imonesPavadinimas(p)], ["Rūšis", rusisK(p.rusis) || p.rusis || "nenurodyta"],
     ["Pirkimo būdas", kodas ? kodas + " - " + METHODS[kodas].name : (p.budas || "nenurodytas")], ["BVPŽ", p.bvpz || "nenurodytas"],
-    ["Grupė", g ? GRUPES_PAV(g) + " · " + grupesMetai(g) + " · " + fmtMoney(g.verte) : "neįtraukta"],
+    ["Grupė", g ? GRUPES_PAV(g) + " · " + grupesMetai(g) + " · " + fmtMoney(g.verte) :  (beProceduros(p) ? "netaikoma - be pirkimo procedūros" : "neįtraukta")],
     ["Lygis pagal grupę", g ? LYGIO_PAV[g.lygis] + " pirkimas" + (g.items.length > 1 ? " (" + g.items.length + " pirk. kartu)" : "") : "-"],
     ["Datos", [p.inicData && "inicijavimas " + fmtIfDateRaw(p.inicData), p.pirkimoData && "pirkimas " + fmtIfDateRaw(p.pirkimoData), p.sutarciesData && "sutartis " + fmtIfDateRaw(p.sutarciesData)].filter(Boolean).join(", ") || "neįrašytos"]];
   const sritys = SRITYS.map(([k, pav]) => {
@@ -3017,7 +3048,7 @@ function perskaiciuokDatas(procs){
   let updated = 0;
   procs.forEach(p=>{
     if(!p.sutarciesData || !p.budas) return;
-    const code=mapMethodNameToCode(p.budas); if(!code) return;
+    const code=mapMethodNameToCode(p.budas); if(!code || METHODS[code].cat === "ne") return;
     const m=METHODS[code]; const dC=parseDate(p.sutarciesData); if(!dC) return;
     p.pirkimoData=fmtDate(addWorkdays(dC, -m.exec));
     p.inicData=fmtDate(addWorkdays(dC, -m.total));
@@ -3026,7 +3057,7 @@ function perskaiciuokDatas(procs){
   return updated;
 }
 function recalcAll(){
-  const tinka = DATA.procurements.filter(p => p.sutarciesData && parseDate(p.sutarciesData) && mapMethodNameToCode(p.budas));
+  const tinka = DATA.procurements.filter(p => p.sutarciesData && parseDate(p.sutarciesData) && mapMethodNameToCode(p.budas) && !beProceduros(p));
   if(!tinka.length){ alert("Nėra pirkimų, kuriems būtų galima apskaičiuoti datas: reikia sutarties datos ir atpažinto pirkimo būdo."); return; }
   const suDatomis = tinka.filter(p => p.inicData || p.pirkimoData).length;
   const kl = `Apskaičiuoti inicijavimo ir pirkimo datas ${tinka.length} pirkimams atgal nuo sutarties datos pagal ${TRUKMIU_METAI} m. standartines pirkimų trukmes (ne teisės aktų terminai)?`
@@ -3230,9 +3261,25 @@ function renderRibos(){
   const n = { bvpz: n0.bvpz.filter(tik), rusis: n0.rusis.filter(tik), imone: n0.imone.filter(tik) }, nN = n.bvpz.length + n.imone.length + n.rusis.length;
   if(nN) html += `<div class="alert warn" style="margin-top:14px"><span class="alert-icon">⚠</span><div class="alert-body"><div class="alert-title">Į grupes neįtraukta: ${pirkSk(nN)}</div>${escapeHtml(nepatikrintuTekstas(n))}. Jų vertė nesumuojama su kitais, todėl ribos gali būti viršytos nepastebimai.
     <div style="margin-top:6px"><button class="btn ghost sm" data-grupe="${NEITRAUKTI}" data-veiksmas="filtras">Rodyti pirkimų sąraše →</button></div></div></div>`;
+  html += beProcedurosBlokas(A.beProc.filter(p => (cf === "ALL" || p.imone === cf) && A.metaiP(p) === metai));
   host.innerHTML = html || `<div class="empty"><div class="icon">📊</div>${metai} m. ${cf === "ALL" ? "" : escapeHtml(COMPANIES[cf].name) + " "}pirkimų nėra.</div>`;
   if(RIBOS_RODYTI){ const el = document.getElementById(RIBOS_RODYTI); RIBOS_RODYTI = null; if(el){ el.scrollIntoView({ block: "center" }); const b = el.querySelector(".grp-btn"); if(b) b.focus({ preventScroll: true }); } }
   ribosKaip();
+}
+/* Vidaus sandoriai ir pirkimai iš susijusių įmonių: kiek ir kokios vertės, ką su jais padaryti (2026-12-02). Teisės nuorodos - pagal pirkimų įstatymą */
+function beProcedurosBlokas(ps){
+  if(!ps.length) return "";
+  const eil = [["SI", "Pirkimai iš susijusių įmonių"], ["VS", "Vidaus sandoriai"]].map(([k, pav]) => {
+    const a = ps.filter(p => mapMethodNameToCode(p.budas) === k);
+    if(!a.length) return "";
+    const laws = [...new Set(a.map(p => { const c = imonesTeise(p); return c ? c.law : null; }).filter(l => l && (k === "VS" || l === "PI")))];
+    const cit = r => laws.map(l => GP_TEISE.cit(r, l)).join(", ");
+    const pr = k === "SI" ? "susijusi_imone_prieziura" : "vidaus_sandoriai_prieziura";
+    return `<li><strong>${pav}: ${pirkSk(a.length)}, ${fmtMoney(GP_PLANO_GRUPES.suma(a))}</strong>${laws.length ? ` (${escapeHtml(cit(k === "SI" ? "susijusi_imone" : "vidaus_sandoriai"))}). Sutartį ir jos pakeitimus skelbti CVP IS per 15 dienų, metinę ataskaitą VPT pateikti per 30 dienų nuo metų pabaigos (${escapeHtml(cit(pr))}).` : ""}</li>`;
+  }).join("");
+  return `<div class="alert info" id="beProcBlokas" style="margin-top:14px"><span class="alert-icon" aria-hidden="true">ℹ</span><div class="alert-body"><div class="alert-title">Be pirkimo procedūros: ${pirkSk(ps.length)}</div>
+    Jie į grupes ir ribas neįskaičiuojami. Ar tenkinamos įstatymo sąlygos, įvertina pirkimo vykdytojas.<ul style="margin:6px 0 0 18px">${eil}</ul>
+    <div style="margin-top:6px"><button class="btn ghost sm" data-grupe="${BE_PROC}" data-veiksmas="filtras">Rodyti pirkimų sąraše →</button></div></div></div>`;
 }
 /* ==================== SUTARČIŲ ŽEMĖLAPIS (2026-11-19, G-Procure ateities perspektyvų 3 žingsnis) ====================
    Viešos CVP IS sutartys (Valstybės duomenų agentūra) per G-Procure serverį (shared/viesos-sutartys.js): įmonės sutartys, kurios
@@ -3390,6 +3437,7 @@ function ribosKaip(){
     <li><strong>Lygis</strong> nustatomas pagal visos grupės vertę, ne pagal atskirą pirkimą (${c("verte_dalims")}).</li>
     <li><strong>Grupei pasiekus mažos vertės ribą</strong> mažos vertės būdu galima pirkti tik dalis, kurių bendra vertė mažesnė už mažos vertės ribą (${c("dalys_mazos_vertes")}).</li>
     <li><strong>Grupei pasiekus tarptautinio pirkimo ribą</strong> supaprastintai galima pirkti tik dalis, kurių kiekviena mažesnė už dalių išimties ribą (${c("dalys_supaprastintai")}), o tokių ir mažos vertės dalių suma - ne daugiau kaip 20 % grupės vertės (${c("dalys_isimtys_kartu")}). Žemiau tarptautinės ribos 20 % riba netaikoma - taip sako įstatymo tekstas.</li>
+    <li><strong>Vidaus sandoriai ir pirkimai iš susijusių įmonių</strong> į grupes ir ribas neįskaičiuojami, kai tenkinamos įstatymo sąlygos (${c("vidaus_sandoriai")}; ${v("susijusi_imone")}). Plane juos nurodyti reikia (${c("vidaus_sandoriai_prieziura")}; ${v("susijusi_imone_prieziura")}) - pasirinkite būdą „VS - Vidaus sandoris“ arba „SI - Iš susijusios įmonės“.</li>
     <li>Kiekviena ${vienosGrupes() ? "grupės įmonė" : "organizacija"} skaičiuojama atskirai. Pirkimų planų suvestinė CVP IS skelbiama iki kovo 15 d. (${c("planu_suvestine")}).</li></ul>
     <p class="muted" style="margin:10px 0 0">Tai pagalba planuojant: ar pirkimai tikrai to paties tipo ir kaip juos skaidyti, sprendžiate jūs.</p>`;
   el.dataset.uzpildyta = "1";
@@ -3506,14 +3554,14 @@ function skaiciuokNeplanini(){
 function populateDurationOptions(){
   const sel=document.getElementById("durMethod"), buvo=sel.value;
   sel.innerHTML="";
-  Object.entries(METHODS).forEach(([k,v])=>{
+  TRUKMIU_BUDAI().forEach(([k,v])=>{
     const o=document.createElement("option");
     o.value=k; o.textContent=`${k} - ${v.name} (${v.total} d.d.)`;
     sel.appendChild(o);
   });
   if(buvo && METHODS[buvo]) sel.value=buvo;
   const tbody=document.querySelector("#methodCatalog tbody");
-  tbody.innerHTML=Object.entries(METHODS).map(([k,v])=>`
+  tbody.innerHTML=TRUKMIU_BUDAI().map(([k,v])=>`
     <tr><td><strong style="color:var(--color-emerald-strong)">${k}</strong></td><td>${v.full}</td>
     <td style="text-align:center">${v.prep}</td><td style="text-align:center">${v.exec}</td>
     <td style="text-align:center"><strong>${v.total}</strong>${kitiMetai(k)}</td></tr>`).join("");
@@ -3640,6 +3688,7 @@ function cpvKey(bvpz){
 function buildCentralizationClusters(){
   const cpvGroups = {};
   DATA.procurements.forEach(p=>{
+    if(beProceduros(p)) return;   // vidaus sandoriai ir pirkimai iš susijusių įmonių - necentralizuojami
     const key = cpvKey(p.bvpz);
     if(!key || key.length < 3) return;
     if(!cpvGroups[key]) cpvGroups[key] = [];
@@ -4073,6 +4122,7 @@ function setTimeDim(d){
 /* ---- Isvestines reiksmes pjuviams (is JAU importuojamu lauku) ---- */
 function procCategory(p){
   const co = imonesTeise(p), r = rusisK(p.rusis);
+  if(beProceduros(p)) return "Be pirkimo procedūros";   // vidaus sandoris, iš susijusios įmonės - ribos netaikomos
   if(!p.verte || !r || !co) return "Nenurodyta";   // be įmonės įstatymas (PĮ / VPĮ) nežinomas - kategorija neskaičiuojama
   return recommendMethod(p.verte, r, co.law, specP(p), co.org, co.cva).category;  // Mazos vertes | Supaprastintas | Tarptautinis
 }
@@ -4082,7 +4132,7 @@ function procQuarter(p){
   return d.getFullYear() + " K" + (Math.floor(d.getMonth()/3)+1);
 }
 function quarterSort(a,b){ if(a==="Be datos") return 1; if(b==="Be datos") return -1; return a<b?-1:1; }
-const CAT_COLORS = {"Mažos vertės":"#85BC28","Supaprastintas":"#00a5c4","Tarptautinis":"#00667d","Nenurodyta":"#c7cdd3"};
+const CAT_COLORS = {"Mažos vertės":"#85BC28","Supaprastintas":"#00a5c4","Tarptautinis":"#00667d","Be pirkimo procedūros":"#5B6470","Nenurodyta":"#c7cdd3"};
 const PALETTE = ["#00a072","#00667d","#fab03b","#00a5c4","#85BC28","#737483","#128a76","#db354a"];
 function metricVal(p){ return DASH_METRIC==="value" ? (p.verte||0) : 1; }
 function fmtMetric(v){ return DASH_METRIC==="value" ? fmtMoney(v) : (v + " vnt."); }
@@ -4268,7 +4318,7 @@ function renderPivot(){
 function methodMismatch(p){ const b = budoPatikra(p); return b.busena === "kliutis" || b.busena === "tikrinti"; }
 function boardPending(p){
   const company = imonesTeise(p), r = rusisK(p.rusis);
-  if(!company || !r) return false;
+  if(!company || !r || beProceduros(p)) return false;
   // Valdybos pritarimas - EPSO-G grupės įmonių įstatų priminimas; kitai organizacijai - tik kai jos plane šis laukas pildomas
   // (2026-11-29, D6: biudžetinė įstaiga ar valstybės institucija valdybos neturi)
   if(!GRUPES_IMONES[p.imone] && String(p.valdyba || "").trim() !== "Ne") return false;
@@ -4402,7 +4452,7 @@ function renderTimeChart(procs){
 }
 
 function renderCategoryBars(procs){
-  const order = ["Mažos vertės","Supaprastintas","Tarptautinis","Nenurodyta"];
+  const order = ["Mažos vertės","Supaprastintas","Tarptautinis","Be pirkimo procedūros","Nenurodyta"];
   const agg={}; procs.forEach(p=>{ const c=procCategory(p); if(!agg[c]) agg[c]={val:0,cnt:0}; agg[c].val+=(p.verte||0); agg[c].cnt++; });
   const totalVal = procs.reduce((s,p)=>s+(p.verte||0),0) || 1;
   const totalCnt = procs.length || 1;
@@ -4522,7 +4572,8 @@ function kurkExcel(){
       "Bendra vertė €":GP_PLANO_GRUPES.suma(ps),
       "Tarptautinių":ps.filter(p=>(mapMethodNameToCode(p.budas)||"").startsWith("T")).length,
       "Mažos vertės":ps.filter(p=>(mapMethodNameToCode(p.budas)||"").startsWith("MV")).length,
-      "Būdas nenurodytas":ps.filter(p=>!mapMethodNameToCode(p.budas)).length});
+      "Būdas nenurodytas":ps.filter(p=>!mapMethodNameToCode(p.budas)).length,
+      ...(ps.some(beProceduros) ? {"Vidaus sandoriai":ps.filter(p=>mapMethodNameToCode(p.budas)==="VS").length, "Iš susijusių įmonių":ps.filter(p=>mapMethodNameToCode(p.budas)==="SI").length} : {})});
   // Suvestinė - tik eksportuojamos apimties (pasirinkus organizaciją - tik jos eilutė)
   const summary=(filter==="ALL" ? Object.keys(COMPANIES) : [filter]).map(co=>suvestine(co, COMPANIES[co].name, DATA.procurements.filter(p=>p.imone===co)));
   const nenust = filter==="ALL" ? DATA.procurements.filter(p=>!COMPANIES[p.imone]) : [];
@@ -4691,6 +4742,7 @@ function cvpProcedura(p){
   const cpo = kodas === "CPO" || /^taip/i.test(String(p.cpo || "").trim());
   const r = { kodas, aprasymas: cpo ? "Planuojama įsigyti iš centrinės perkančiosios organizacijos" : kodas === "DPS-K" ? "Pirkimas pagal dinaminę pirkimo sistemą" : "" };
   const sk = { "MV-NR": "Neskelbiama apklausa", "MV-NZ": "Neskelbiama apklausa", "MV-SAB": "Skelbiama apklausa", "MV-SAD": "Skelbiama apklausa su derybomis" };
+  Object.assign(sk, { VS: "Vidaus sandoriai", SI: "Pirkimai iš susijusių įmonių" });   // VPT instrukcija: direktyva - nacionalinis pagrindas
   if(sk[kodas]) return Object.assign(r, { dir: CVP_DIREKTYVOS.NAC, proc: sk[kodas] });
   const proc = { AK: "Atviras konkursas", SD: law === "PI" ? "Skelbiamos derybos pagal PĮ" : "Skelbiamos derybos pagal VPĮ", ND: law === "PI" ? "Neskelbiamos derybos pagal PĮ/KĮ" : "Neskelbiamos derybos pagal VPĮ/GSPĮ" }[(/^[TS]-(AK|SD|ND)$/.exec(kodas || "") || [])[1]];
   if(proc){

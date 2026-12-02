@@ -1298,7 +1298,7 @@ async function testaiSprendimai1106(){
 
 async function testaiTrukmes1027(){
   grupe("Standartinės trukmės pagal metus (2026 ir 2027 m., 2026-10-27)");
-  const metodai = () => { const M = W.eval("METHODS"); return Object.fromEntries(Object.keys(M).map(k => [k, [M[k].prep, M[k].exec, M[k].total]])); };
+  const metodai = () => { const M = W.eval("METHODS"); return Object.fromEntries(Object.keys(M).filter(k => M[k].cat !== "ne").map(k => [k, [M[k].prep, M[k].exec, M[k].total]])); };   // be vidaus sandorių ir susijusių įmonių - jie trukmių neturi
   const lentele = y => Object.fromEntries(Object.entries(LENTELE[y]).map(([k, [p, e]]) => [k, [p, e, p + e]]));
   const eilute = kodas => [...D.querySelectorAll("#methodCatalog tbody tr")].find(tr => tr.cells[0].textContent.trim() === kodas);
 
@@ -1308,7 +1308,7 @@ async function testaiTrukmes1027(){
     try {
       const fw = f.contentWindow, y = fw.GP_TRUKMES.numatyta().metai, M = fw.eval("METHODS");
       lygu(fw.eval("TRUKMIU_METAI"), y, "metai");
-      lygu(Object.fromEntries(Object.keys(M).map(k => [k, [M[k].prep, M[k].exec, M[k].total]])), lentele(y), "trukmės");
+      lygu(Object.fromEntries(Object.keys(M).filter(k => M[k].cat !== "ne").map(k => [k, [M[k].prep, M[k].exec, M[k].total]])), lentele(y), "trukmės");
     } finally { f.remove(); }
   });
 
@@ -2013,6 +2013,85 @@ async function testaiTestuotojai1129(){
 /* CVP IS planuojamų pirkimų suvestinė (2026-11-29): naudotojo iš CVP IS atsisiųstas šablonas užpildomas plano pirkimais, užpildytas
    (ar CVP IS suvestinė) failas importuojamas atgal. Šablonas sintetinis pagal VPT instrukciją: lapai INFORMACIJA, DUOMENYS, sąrašų lapas,
    B1 - pirkimo vykdytojas, B2 - finansiniai metai, antraštės 7 eilutėje, sąrašai - tekstu, intervalu, pavadintu intervalu ir Excel 2010 plėtiniu. */
+/* Vidaus sandoriai ir pirkimai iš susijusių įmonių (2026-12-02): plane nurodomi, bet ne grupėse ir ne ribose */
+async function testaiBeProceduros1202(){
+  grupe("Vidaus sandoriai ir pirkimai iš susijusių įmonių (2026-12-02)");
+  W.confirm = () => true; W.alert = () => {};
+  const P = (nr, objektas, budas, verte, x) => Object.assign({ id: "bp" + nr, nr, objektas, budas, verte, rusis: "Paslaugos", bvpz: "79411000-8", imone: "LITGRID", iniciatorius: "X", padalinys: "Y", pirkimoData: "2027-03-01", sutarciesData: "2027-06-01" }, x || {});
+  const planas = sar => W.eval("DATA = { procurements: " + JSON.stringify(sar) + " }; DATA.procurements.forEach(p => { if(METHODS[p.budas]) p.budas = METHODS[p.budas].full; normalizuokIrasa(p); }); PLANO_SKAITYMAS = 'yra'; save(); perkraukImones(); perpieskViska();");
+  const C = (k, l) => W.GP_TEISE.cit(k, l);
+  const iss = id => W.eval("(() => { const p = DATA.procurements.find(x => x.id === " + JSON.stringify(id) + "); return pirkimoPastabos(p, analizuokPlana(), computeWarnings()).iss.map(i => ({ sev: i.sev, sritis: i.sritis, msg: i.msg })); })()");
+  const budo = id => iss(id).filter(i => i.sritis === "budas");
+
+  await testas("Teisės registras: vidaus sandoriai - PĮ 19 ir VPĮ 10 str., pirkimas iš susijusios įmonės - tik PĮ 19¹ str.; priežiūros nuorodos - visas straipsnis arba 6 dalis (numeriai nuo 2027-01-01 nesikeičia)", () => {
+    lygu([C("vidaus_sandoriai", "PI"), C("vidaus_sandoriai", "VPI"), C("susijusi_imone", "PI"), C("vidaus_sandoriai_prieziura", "PI"), C("vidaus_sandoriai_prieziura", "VPI"), C("susijusi_imone_prieziura", "PI")],
+      ["PĮ 19 str. 1 d.", "VPĮ 10 str. 1 d.", "PĮ 19¹ str. 1 d.", "PĮ 19 str.", "VPĮ 10 str.", "PĮ 19¹ str. 6 d."], "nuorodos");
+    let klaida = ""; try { C("susijusi_imone", "VPI"); } catch(e){ klaida = e.message; }
+    tiesa(/nėra režimo/.test(klaida), "VPĮ neturi susijusios įmonės išimties: " + klaida);
+  });
+
+  await testas("Būdai: redagavimo lange pasirenkami, tekstas atpažįstamas ir importuojant; trukmių skaičiuoklėje ir kataloge jų nėra, „Perskaičiuoti datas“ jų datų nekeičia", () => {
+    lygu(["Vidaus sandoris", "Vidaus sandoriai", "Pirkimas iš susijusios įmonės", "Pirkimai iš susijusių įmonių", "SI - Iš susijusios įmonės"].map(t => W.mapMethodNameToCode(t)), ["VS", "VS", "SI", "SI", "SI"], "atpažinta");
+    planas([P("1", "Grupės buhalterijos paslaugos", "SI", 300000)]);
+    W.openEditModal ? W.openEditModal("bp1") : W.eval("editProc('bp1')");
+    const sel = D.getElementById("f_budas");
+    tiesa([...sel.options].some(o => o.value === "VS") && sel.value === "SI", "redagavimo lango būdas: " + sel.value);
+    W.eval("closeModal && closeModal()");
+    const tr = [...D.querySelectorAll("#durMethod option")].map(o => o.value);
+    tiesa(tr.includes("CPO") && !tr.includes("VS") && !tr.includes("SI"), "trukmės: " + tr);
+    tiesa(!/susijus|Vidaus sandor/i.test(D.querySelector("#methodCatalog tbody").textContent), "katalogas");
+    lygu([W.eval("perskaiciuokDatas(DATA.procurements)"), W.eval("DATA.procurements[0].pirkimoData")], [0, "2027-03-01"], "datos nekeičiamos");
+  });
+
+  await testas("Ribos ir grupės: į to paties tipo grupę ir ribas neįskaičiuojami (300 000 Eur paslaugų grupė lieka mažos vertės), rodomi atskiru bloku su verte, pareigomis ir nuorodomis; mygtukas rodo tik juos", () => {
+    planas([P("1", "Grupės buhalterijos paslaugos", "SI", 300000), P("2", "Vadybos konsultacijos", "MV-SAB", 40000), P("3", "Grupės teisės paslaugos", "SI", 50000.5),
+      P("4", "Kitų metų grupės paslaugos", "SI", 7000, { pirkimoData: "2028-03-01", sutarciesData: "2028-06-01" }), P("5", "Kitos įmonės grupės paslaugos", "SI", 8000, { imone: "AMBER" })]);
+    W.eval("DATA.procurements[4].imone = Object.keys(COMPANIES).find(k => k !== 'LITGRID' && COMPANIES[k].law === 'PI')");
+    const g = W.eval("analizuokPlana().grupes.map(g => [g.verte, g.lygis, g.items.length])");
+    lygu(g, [[40000, "mv", 1]], "grupė");
+    lygu(W.eval("analizuokPlana().beProc.length"), 4, "atskirai");
+    W.eval("pasirinkImone('LITGRID')"); W.eval("goTab('ribos')"); W.eval("renderRibos()");
+    const b = D.getElementById("beProcBlokas"); tiesa(b, "bloko nėra");
+    const t = b.textContent.replace(/[\s\u00a0\u202f]+/g, " ");
+    tiesa(/Be pirkimo procedūros: 2 pirkimai/.test(t) && /Pirkimai iš susijusių įmonių: 2 pirkimai, 350 000,50 €/.test(t) && t.includes(C("susijusi_imone", "PI")) && t.includes(C("susijusi_imone_prieziura", "PI")) && /per 15 dienų/.test(t) && /per 30 dienų/.test(t), t);
+    tiesa(!/Vidaus sandoriai:/.test(t) && !/19 str\. 1/.test(t.replace(/19¹ str\./g, "")), "kitos rūšies eilutė: " + t);
+    b.querySelector("[data-veiksmas=filtras]").click();
+    const e = [...D.querySelectorAll("#registerWrap tr[data-id]")].map(x => x.dataset.id);
+    lygu(e.sort(), ["bp1", "bp3", "bp4"], "sąraše tik šios įmonės pirkimai be procedūros");
+    tiesa(/vidaus sandoriai ir pirkimai iš susijusių įmonių/.test(D.getElementById("registerFiltrai").textContent), "filtro juosta");
+  });
+
+  await testas("Pirkimo pastabos: SI pagal PĮ - tik informacija (ribos nelyginamos, valdybos priminimo ir specialiųjų paslaugų užuominos nėra); SI pagal VPĮ ir VS pagal PĮ - „Patikrinkite“ su nuoroda; VS pagal VPĮ nuo 2027 m. - nauja tvarka, 2026 m. - ne", () => {
+    planas([P("1", "Grupės buhalterijos paslaugos", "SI", 900000, { bvpz: "79100000-5" }), P("2", "Grupės paslaugos", "VS", 90000), P("3", "EPSO-G vidaus sandoris", "VS", 90000, { imone: "EPSOG" }), P("4", "Iš susijusios", "SI", 90000, { imone: "EPSOG" }),
+      P("5", "EPSO-G 2026 m. sandoris", "VS", 90000, { imone: "EPSOG", pirkimoData: "2026-12-10" })]);
+    const b1 = budo("bp1");
+    lygu(b1.map(i => i.sev), ["info"], "SI pagal PĮ: " + JSON.stringify(b1));
+    tiesa(b1[0].msg.includes(C("susijusi_imone", "PI")) && /ribas neįskaičiuojama/.test(b1[0].msg), b1[0].msg);
+    const b2 = budo("bp2"); lygu(b2.map(i => i.sev), ["warn"], "VS pagal PĮ"); tiesa(/kuris yra perkančioji organizacija/.test(b2[0].msg) && b2[0].msg.includes(C("susijusi_imone", "PI")), b2[0].msg);
+    const im = W.eval("Object.keys(COMPANIES).find(k => COMPANIES[k].law === 'VPI')");
+    if(im !== "EPSOG") W.eval("DATA.procurements.forEach(p => { if(p.id === 'bp3' || p.id === 'bp4' || p.id === 'bp5') p.imone = " + JSON.stringify(im) + "; })");
+    const b3 = budo("bp3"); lygu(b3.map(i => i.sev), ["info", "info"], "VS pagal VPĮ: " + JSON.stringify(b3));
+    tiesa(b3[0].msg.includes(C("vidaus_sandoriai", "VPI")) && /nuo 2027-01-01 griežtesnės/.test(b3[1].msg) && b3[1].msg.includes("VPĮ 10 str."), JSON.stringify(b3));
+    const b4 = budo("bp4"); lygu(b4.map(i => i.sev), ["warn"], "SI pagal VPĮ"); tiesa(b4[0].msg.includes(C("vidaus_sandoriai", "VPI")), b4[0].msg);
+    lygu(budo("bp5").map(i => i.sev), ["info"], "2026 m. - be naujos tvarkos");
+    lygu(W.eval("DATA.procurements.map(p => procCategory(p))"), Array(5).fill("Be pirkimo procedūros"), "apžvalgos kategorija");
+    lygu(W.eval("DATA.procurements.map(boardPending)"), Array(5).fill(false), "valdybos priminimas");
+    lygu(W.eval("buildCentralizationClusters().reduce((s, c) => s + (c.items || c).length, 0)"), 0, "centralizavimas");
+  });
+
+  await testas("CVP IS suvestinė ir Excel: nacionalinis pagrindas ir „Vidaus sandoriai“ / „Pirkimai iš susijusių įmonių“ (VPT instrukcija), importuojant atgal - tie patys būdai; suvestinėje - atskiri stulpeliai", () => {
+    planas([P("1", "Grupės buhalterijos paslaugos", "SI", 300000), P("2", "Vidaus sandoris", "VS", 90000)]);
+    lygu(W.eval("DATA.procurements.map(p => { const r = cvpProcedura(p); return [r.dir, r.proc, r.truksta || '']; })"),
+      [["Nacionalinis pagrindas", "Pirkimai iš susijusių įmonių", ""], ["Nacionalinis pagrindas", "Vidaus sandoriai", ""]], "procedūra");
+    lygu(W.eval("[['Vidaus sandoriai'], ['Pirkimai iš susijusių įmonių']].map(x => { const r = { budas: x[0], direktyva: 'Nacionalinis pagrindas', imone: 'LITGRID', verte: 1000, rusis: 'Paslaugos' }; cvpIrasas(r); return r.budas; })"),
+      ["Vidaus sandoris", "Pirkimas iš susijusios įmonės"], "importas atgal");
+    let wb = null; const w0 = W.XLSX.writeFile; W.XLSX.writeFile = x => { wb = x; };
+    try { D.getElementById("exportCompany").value = "LITGRID"; D.getElementById("exportInclude").value = "full"; W.kurkExcel(); } finally { W.XLSX.writeFile = w0; }
+    const s = W.XLSX.utils.sheet_to_json(wb.Sheets["Suvestinė"])[0];
+    lygu([s["Vidaus sandoriai"], s["Iš susijusių įmonių"], s["Būdas nenurodytas"]], [1, 1, 0], "suvestinė");
+    tiesa(!wb.Sheets["Grupės"], "grupių lape jų neturi būti");
+  });
+}
 async function testaiCvp1129(){
   grupe("CVP IS planuojamų pirkimų suvestinė (2026-11-29)");
   W.confirm = () => true; W.alert = () => {};
@@ -2361,6 +2440,8 @@ async function testaiStulpeliai1129(){
     await testaiStulpeliai1129();
     await modulis();
     await testaiCvp1129();
+    await modulis();
+    await testaiBeProceduros1202();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

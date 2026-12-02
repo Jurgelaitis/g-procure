@@ -233,6 +233,20 @@
     remimosi_subjektu_patikra: { tikrinta: "2026-10-25", apie: "perkantysis subjektas patikrina, ar ūkio subjektai, kurių pajėgumais remiamasi, tenkina jiems keliamus kvalifikacijos reikalavimus ir ar nėra jų pašalinimo pagrindų; netenkinantį - reikalauja pakeisti",
       PI: { a: "PI", s: 62, d: 4 } },
 
+    // ---- Vidaus sandoriai ir pirkimai iš susijusių įmonių (PP-plan; PĮ 19, 19¹ str., VPĮ 10 str. perskaityti e-tar 2026-12-02).
+    // Nuo 2027-01-01 PĮ 19 ir VPĮ 10 str. - nauja redakcija (XV-1132, XV-1131; dalių numeriai kiti), todėl cituojamas visas straipsnis, kurio
+    // numeris nesikeičia; 1 dalis nepakito. PĮ 19¹ str. nesikeičia.
+    vidaus_sandoriai: { tikrinta: "2026-12-02", apie: "įstatymo reikalavimai netaikomi vidaus sandoriams su kontroliuojama perkančiąja organizacija (PĮ - ir perkančiuoju subjektu), kai tenkinamos visos sąlygos: kontrolė kaip savo padalinio, daugiau kaip 80 procentų vidutinių pajamų iš sutarčių - iš kontroliuojančios, nėra tiesioginio privataus kapitalo",
+      PI: { a: "PI", s: 19, d: 1 }, VPI: { a: "VPI", s: 10, d: 1 } },
+    vidaus_sandoriai_salygos: { tikrinta: "2026-12-02", apie: "vidaus sandoris - tik išimtiniu atveju; nuo 2027-01-01 pradedamoms procedūroms dėl paslaugos nepertraukiamumo, kokybės ir prieinamumo reikia motyvuoto sprendimo po rinkos konsultacijos, pirkimo procedūros arba konkrečiais duomenimis pagrįstos analizės pagal Vyriausybės metodiką",
+      PI: { a: "PI", s: 19 }, VPI: { a: "VPI", s: 10 } },
+    vidaus_sandoriai_prieziura: { tikrinta: "2026-12-02", apie: "planuojami vidaus sandoriai nurodomi metiniame pirkimų plane, sutartis ir jos pakeitimai skelbiami CVP IS per 15 dienų (ne vėliau kaip iki pirmojo mokėjimo), ataskaita VPT - per 30 dienų nuo kalendorinių metų pabaigos",
+      PI: { a: "PI", s: 19 }, VPI: { a: "VPI", s: 10 } },
+    susijusi_imone: { tikrinta: "2026-12-02", apie: "įstatymo reikalavimai netaikomi, kai perkantysis subjektas vidaus administravimui perka iš susijusios įmonės, turinčios perkančiojo subjekto ar perkančiosios organizacijos statusą, ir per paskutinius 3 metus bent 80 procentų jos vidutinių pardavimo pajamų iš tos rūšies paslaugų, prekių ar darbų gauta iš perkančiojo subjekto ar kitų su ja susijusių įmonių",
+      PI: { a: "PI", s: "19¹", d: 1 } },
+    susijusi_imone_prieziura: { tikrinta: "2026-12-02", apie: "planuojami pirkimai iš susijusių įmonių nurodomi metiniame pirkimų plane, sutartis ir jos pakeitimai skelbiami CVP IS per 15 dienų (ne vėliau kaip iki pirmojo mokėjimo), ataskaita VPT - per 30 dienų nuo kalendorinių metų pabaigos",
+      PI: { a: "PI", s: "19¹", d: 6 } },
+
     // ---- Pirkimo dokumentai ir techninė specifikacija (PĮ)
     // VPĮ 35 str. 4 d. ir 2 d. 8 p. perskaityti e-tar 2026-10-27 (PP-ts T1).
     dokumentu_aiskumas: { apie: "pirkimo dokumentai turi būti tikslūs, aiškūs, be dviprasmybių",
