@@ -180,6 +180,10 @@
     var d = new Date(v);
     return isNaN(d) ? "" : d.toISOString().replace(/\.\d{3}Z$/, "Z");
   }
+  function diena(v) {
+    var m = typeof v === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    return d && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? v : "";
+  }
   function objektas(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; }
 
   /* Kvietimas (iš nuorodos ar iniciatoriaus formos). Grąžina { ok, kvietimas } arba { ok: false, klaida }. */
@@ -339,7 +343,9 @@
   }
 
   /* ---------- apklausos įrašas (saugykla ir apklausos bylos failas - NEPATIKIMI duomenys) ---------- */
-  var BUSENOS = ["juodrastis", "paskelbta", "atverta", "ivertinta", "uzbaigta", "nutraukta"];
+  /* Po sprendimo (2026-12-02, naudotojo sprendimas): ivertinta -> rengiama (pažyma pildoma) -> teikiama (laukia patvirtinimo) -> patvirtinta
+     (tiekėjai dar neinformuoti) -> uzbaigta. Iki 5 000 Eur pažyma nepildoma: ivertinta -> uzbaigta, kai tiekėjai informuoti. */
+  var BUSENOS = ["juodrastis", "paskelbta", "atverta", "ivertinta", "rengiama", "teikiama", "patvirtinta", "uzbaigta", "nutraukta"];
   var REZULTATAI = ["laimetojas", "atmesta", "negauta", "nutraukta"];
   function suma(v) { return skaicius(v, 0, RIBOS.suma); }
   /* Grąžina sutvarkytą apklausos įrašą arba null. Juodraščio kvietimas gali būti nepilnas (laukai tikrinami skelbiant). */
@@ -408,6 +414,13 @@
     if (kv.nacsaugumas === true) a.kvietimas.nacsaugumas = true;
     var kpEn = eilute(kv.pavadinimasEn, RIBOS.pavadinimas); if (kpEn) a.kvietimas.pavadinimasEn = kpEn;
     if (typeof kv.galiojaMin === "number" && Math.floor(kv.galiojaMin) === kv.galiojaMin && kv.galiojaMin >= 1 && kv.galiojaMin <= 365) a.kvietimas.galiojaMin = kv.galiojaMin;
+    /* Po sprendimo: pažymos patvirtinimo data, kaip bus sudaroma sutartis, ir pažymėti išsiųsti pranešimai apie rezultatus */
+    var pzD = diena(x.pazymosData); if (pzD) a.pazymosData = pzD;
+    var st = objektas(x.sutartis), stIki = diena(st.iki);
+    if (st.forma === "rastu" || st.forma === "zodziu") { a.sutartis = { forma: st.forma }; if (stIki && st.forma === "rastu") a.sutartis.iki = stIki; }
+    var prn = objektas(x.pranesimai), pz2 = {};
+    Object.keys(prn).forEach(function (t) { if (tokenai[t] && laikas(prn[t])) pz2[t] = laikas(prn[t]); });
+    if (Object.keys(pz2).length) a.pranesimai = pz2;
     if (busena !== "juodrastis" && (!a.antspaudas || !kvietimoForma(a.kvietimas).ok)) return null;
     if (!a.sukurta) a.sukurta = a.keista || "";
     return a;
@@ -453,12 +466,13 @@
   /* Apklausos duomenys prieš žurnalą: kvietimo antspaudas, vertė ir lėšos, kiekvienas pasiūlymas (antspaudas ir gavimo laikas), būsena ir
      sprendimas turi sutapti su tuo, kas įrašyta žurnale. Taip randamas pakeistas gavimo laikas, pašalintas pasiūlymas, grąžinta būsena ar
      pakeista vertė. Kartu pakeistus ir žurnalą, ir duomenis rodo tik paskutinio įrašo antspaudas, palygintas su pažyma (rez.galas). */
-  var IVYKIO_BUSENA = { paskelbta: "paskelbta", atverta: "atverta", negauta: "ivertinta", sprendimas: "ivertinta", atsaukta: "atverta", nutraukta: "nutraukta", pazyma: "uzbaigta" };
+  var IVYKIO_BUSENA = { paskelbta: "paskelbta", atverta: "atverta", negauta: "ivertinta", sprendimas: "ivertinta", atsaukta: "atverta", nutraukta: "nutraukta",
+    pildoma: "rengiama", pateikta: "teikiama", grazinta: "rengiama", tvirtinta: "patvirtinta", uzbaigta: "uzbaigta", pazyma: "uzbaigta" };   // pazyma - apklausos iki 2026-12-02
   function duomenysPrieZurnalo(a) {
     var zr = a.zurnalas || [], pr = [], tikrinta = zr.some(function (e) { return e.ref; });
     if (!tikrinta) return { problemos: pr, tikrinta: false };
     var vardas = function (t) { var tk = (a.tiekejai || []).filter(function (x) { return x.t === t; })[0]; return tk ? tk.pav : t; };
-    var exp = {}, busena = "", sp = null, neperskaityti = {};
+    var exp = {}, busena = "", sp = null, neperskaityti = {}, patv = null, inf = {};
     zr.forEach(function (e) {
       var r = e.ref || {};
       if (e.ivykis === "paskelbta" && e.ref) {
@@ -471,6 +485,9 @@
       if (e.ivykis === "atverta" && r.x) r.x.split(",").forEach(function (t) { if (t) neperskaityti[t] = true; });
       if (e.ivykis === "sprendimas") sp = { r: r.r, w: r.w || "" };
       if (e.ivykis === "atsaukta") sp = null;
+      if (e.ivykis === "tvirtinta") patv = r.d || "";
+      if (e.ivykis === "informuota" && r.t) inf[r.t] = true;
+      if (e.ivykis === "neinformuota" && r.t) delete inf[r.t];
       if (IVYKIO_BUSENA[e.ivykis]) busena = IVYKIO_BUSENA[e.ivykis];
     });
     (a.pasiulymai || []).forEach(function (p) {
@@ -482,6 +499,9 @@
       if (!neperskaityti[t] && !(a.pasiulymai || []).some(function (p) { return p.t === t; })) pr.push(vardas(t) + ": žurnale įrašytas gautas pasiūlymas, kurio apklausoje nėra");
     });
     if (busena && busena !== a.busena) pr.push("Apklausos būsena nesutampa su žurnalu");
+    if (patv !== null && patv !== (a.pazymosData || "")) pr.push("Pažymos patvirtinimo data nesutampa su įrašyta žurnale");
+    var pn = a.pranesimai || {};
+    if (Object.keys(pn).some(function (t) { return !inf[t]; }) || Object.keys(inf).some(function (t) { return !pn[t]; })) pr.push("Pranešimų tiekėjams žymos nesutampa su žurnalu");
     if (sp && a.sprendimas && (sp.r !== a.sprendimas.rezultatas || sp.w !== (a.sprendimas.laimetojas || ""))) pr.push("Sprendimas nesutampa su įrašytu žurnale");
     return { problemos: pr, tikrinta: true };
   }
@@ -565,7 +585,7 @@
       tekstas: ["Hello,", "", k.pirkejas.pav + " invites you to submit a quotation for the low-value procurement “" + pavadinimas(k, "en") + "”.",
         "Deadline: " + rodykLaika(k.terminas) + " (Lithuanian time). The email must arrive before this time - at that minute it is already late.", "",
         "It only takes a few minutes:", "1. Open the link below - it shows what is being bought and the terms.", "2. Enter your prices and details.",
-        "3. Click “Send the quotation” - a prepared email will open in your email program; just send it."]
+        "3. Click “Prepare the email” - a prepared email will open in your email program; send it. Using webmail? Copy the address, subject and text with the buttons shown there."]
         .concat(k.dokumentai ? ["", "Please attach to the email: " + k.dokumentai] : [])
         .concat(["", "Submit a quotation:", nuoroda, "", "Questions: " + kas]).join("\n")
     };
@@ -574,7 +594,7 @@
       tekstas: ["Laba diena,", "", k.pirkejas.pav + " kviečia Jus pateikti pasiūlymą mažos vertės pirkimui „" + k.pavadinimas + "“.",
         "Pasiūlymų terminas: " + rodykLaika(k.terminas) + " (Lietuvos laiku). Laiškas turi būti gautas anksčiau - tą minutę gautas jau pavėluotas.", "",
         "Pasiūlymą pateiksite per kelias minutes:", "1. Atverkite nuorodą žemiau - joje rasite, kas perkama ir kokios sąlygos.", "2. Įrašykite kainas ir savo duomenis.",
-        "3. Paspauskite „Siųsti pasiūlymą“ - jūsų pašto programoje atsivers paruoštas laiškas, kurį tereikės išsiųsti."]
+        "3. Paspauskite „Parengti laišką“ - jūsų pašto programoje atsivers paruoštas laiškas; išsiųskite jį. Jei paštą naudojate naršyklėje, adresą, temą ir tekstą nukopijuosite mygtukais."]
         .concat(k.dokumentai ? ["", "Prie laiško pridėkite: " + k.dokumentai] : [])
         .concat(["", "Pateikti pasiūlymą:", nuoroda, "", "Kilus klausimų: " + kas]).join("\n")
     };
@@ -596,6 +616,58 @@
     };
   }
 
+  /* ---------- pranešimai tiekėjams apie rezultatus (2026-12-02, naudotojo sprendimas) ----------
+     Kam: pateikusiems pasiūlymą (ir gautą po termino), o nutraukus apklausą - visiems, kam išsiųstas kvietimas. Laišką siunčia žmogus iš savo pašto.
+     rusis: laimejo | nelaimejo | neatitinka | nepilnas | pavelavo | nutraukta */
+  function gavejai(a, v) {
+    var sp = a.sprendimas || {}, eil = (v && v.eilutes) || [];
+    if (!sp.patvirtinta) return [];
+    return (a.tiekejai || []).map(function (tk) {
+      var e = eil.filter(function (x) { return x.t === tk.t; })[0] || null, p = (a.pasiulymai || []).filter(function (x) { return x.t === tk.t; })[0] || null, d = p && p.duomenys;
+      var g = { t: tk.t, pav: d && d.tiekejas.pav || tk.pav, pastas: d && d.tiekejas.pastas || tk.pastas, kalba: tk.kalba, e: e, rusis: "" };
+      if (a.busena === "nutraukta") g.rusis = tk.issiusta || p ? "nutraukta" : "";
+      else if (e && e.busena !== "negautas") g.rusis = e.busena === "pavėluotas" ? "pavelavo" : e.busena === "nepilnas" ? "nepilnas" : e.busena === "neatitinka" ? "neatitinka" : sp.rezultatas === "laimetojas" && sp.laimetojas === tk.t ? "laimejo" : "nelaimejo";
+      return g;
+    }).filter(function (g) { return g.rusis; });
+  }
+  function sumaTekstu(n, en) {
+    var d = n.toFixed(2).split("."), sk = d[0].replace(/\B(?=(\d{3})+(?!\d))/g, en ? "," : "\u00a0");
+    return en ? "EUR " + sk + "." + d[1] : sk + "," + d[1] + "\u00a0Eur";
+  }
+  /* o: { g (gavėjas), v (vertinimas), teise: { pretenzija, atmesti, nutraukta, negauta } - nuorodos iš registro (LT arba EN), be jų - be skliaustų } */
+  function rezultatoLaiskas(a, o) {
+    var k = a.kvietimas, g = o.g, en = g.kalba === "en", sp = a.sprendimas || {}, st = a.sutartis || {}, t = o.teise || {}, pav = pavadinimas(k, en ? "en" : "lt"), e = g.e, n = [];
+    var sk = function (x) { return x ? " (" + x + ")" : ""; }, pries = function (x) { return String(x || "").trim().replace(/[.\s]+$/, ""); };
+    var eil = (o.v && o.v.eilutes) || [], tink = eil.filter(function (x) { return x.vieta; }).sort(function (x, y) { return x.vieta - y.vieta; });
+    var lm = sp.rezultatas === "laimetojas" ? eil.filter(function (x) { return x.t === sp.laimetojas; })[0] || null : null;
+    var laiku = eil.filter(function (x) { return x.busena !== "negautas" && x.busena !== "pavėluotas"; }).length;
+    var mok = function (x) { return sumaTekstu(x, en) + (en ? " excl. VAT" : " be PVM"); };
+    if (g.rusis === "nutraukta") n.push(en ? "The procurement has been cancelled" + sk(t.nutraukta) + ". Reason: " + (pries(sp.pastaba) || "not stated") + ". No contract will be concluded and quotations will not be evaluated."
+      : "Pirkimas nutrauktas" + sk(t.nutraukta) + ". Priežastis: " + (pries(sp.pastaba) || "nenurodyta") + ". Sutartis nebus sudaroma, pasiūlymai nevertinami.");
+    else if (g.rusis === "laimejo") {
+      n.push(en ? "Your quotation meets the requirements and has been selected as the winning quotation. Price: " + mok(e.viso) + "." : "Jūsų pasiūlymas atitinka reikalavimus ir pripažintas laimėjusiu. Kaina - " + mok(e.viso) + ".");
+      if (st.forma === "zodziu") n.push(en ? "A verbal contract is concluded with you on the terms of your quotation." : "Su Jumis sudaroma žodinė pirkimo sutartis Jūsų pasiūlymo sąlygomis.");
+      else if (st.forma === "rastu") n.push(en ? "Please conclude a written contract by " + st.iki + "." : "Kviečiame sudaryti rašytinę pirkimo sutartį iki " + st.iki + ".");
+    } else {
+      if (g.rusis === "nelaimejo") n.push(en ? "Your quotation meets the requirements but has not been selected." : "Jūsų pasiūlymas atitinka reikalavimus, bet nėra laimėjęs.");
+      else if (g.rusis === "pavelavo") n.push(en ? "Your quotation was received on " + rodykLaika(e.gauta) + ", after the deadline of " + rodykLaika(k.terminas) + " (Lithuanian time), and was therefore not evaluated."
+        : "Jūsų pasiūlymas gautas " + rodykLaika(e.gauta) + ", pasibaigus pasiūlymų terminui (" + rodykLaika(k.terminas) + "), todėl nevertintas.");
+      else {
+        var kodel = g.rusis === "nepilnas" ? (en ? "prices were not given for all items" : "nepateiktos visų pozicijų kainos") : pries(e.priezastis);
+        n.push(en ? "Your quotation does not meet the requirements and has been rejected. Reason: " + kodel + "." : "Jūsų pasiūlymas neatitinka reikalavimų, todėl atmestas. Priežastis: " + kodel + ".");
+      }
+      if (lm) n.push(en ? "The winning quotation was submitted by " + lm.tiekejas + "." : "Laimėjusiu pripažintas " + lm.tiekejas + " pasiūlymas.");
+      else n.push(laiku ? (en ? "All quotations were rejected, so the procurement ended without a contract" + sk(t.atmesti) + "." : "Visi pasiūlymai atmesti, todėl pirkimas baigtas nesudarius sutarties" + sk(t.atmesti) + ".")
+        : (en ? "No quotations were received by the deadline, so the procurement ended without a contract" + sk(t.negauta) + "." : "Per nustatytą terminą pasiūlymų negauta, todėl pirkimas baigtas nesudarius sutarties" + sk(t.negauta) + "."));
+    }
+    if (g.rusis !== "nutraukta" && tink.length > 1) n.push((en ? "Ranking of quotations:" : "Pasiūlymų eilė:") + "\n" + tink.map(function (x) { return x.vieta + ". " + x.tiekejas + " - " + mok(x.viso); }).join("\n"));
+    n.push(en ? "If you wish to dispute the decision, first submit a written claim to " + k.pirkejas.pav + sk(t.pretenzija) + "." : "Norėdami ginčyti sprendimą, pirmiausia raštu pateikite pretenziją " + k.pirkejas.pav + sk(t.pretenzija) + ".");
+    var kt = k.kontaktas, par = [kt.vardas, k.pirkejas.pav, kt.pastas, kt.tel].filter(Boolean).join("\n");
+    var ap = g.rusis === "nutraukta" ? "30.22" : "31.9";
+    return en ? { tema: "Procurement result: " + pav + " (" + k.id + ")", tekstas: ["Hello,", "We inform you about the result of the low-value procurement “" + pav + "” (clause " + ap + " of the " + k.pirkejas.pav + " low-value procurement rules)."].concat(n, [g.rusis === "laimejo" ? "Thank you." : "Thank you for taking part.", par]).join("\n\n") }
+      : { tema: "Pirkimo rezultatas: " + pav + " (" + k.id + ")", tekstas: ["Laba diena,", "pranešame mažos vertės pirkimo „" + pav + "“ rezultatą (" + k.pirkejas.pav + " mažos vertės pirkimų vykdymo tvarkos aprašo " + ap + " p.)."].concat(n, [g.rusis === "laimejo" ? "Ačiū." : "Ačiū, kad dalyvavote.", par]).join("\n\n") };
+  }
+
   global.GP_APKLAUSA = {
     RIBOS: RIBOS, PATVIRTINIMAI: PATVIRTINIMAI, NACSAUG: NACSAUG, reikiaPatvirtinti: reikiaPatvirtinti, kitasPavadinimas: kitasPavadinimas, NMK_DALIS: NMK_DALIS, ID_RE: ID_RE, ZETONO_RE: ZETONO_RE,
     id: id, zetonas: zetonas, matEn: matEn, pavadinimas: pavadinimas, koduok: koduok, iskoduok: iskoduok, sarvas: sarvas, isSarvo: isSarvo, atkoduok: atkoduok,
@@ -603,7 +675,7 @@
     nuorodosTekstas: nuorodosTekstas,
     apvalink: apvalink, sumos: sumos, laiku: laiku, vertink: vertink, zurnaloIrasas: zurnaloIrasas, tikrinkZurnala: tikrinkZurnala,
     vilniausIUtc: vilniausIUtc, utcIVilniaus: utcIVilniaus, rodykLaika: rodykLaika, liko: liko, forma: forma,
-    laiskas: laiskas, atsakymas: atsakymas, pastas: pastas, eilute: eilute, tekstas: tekstas,
+    laiskas: laiskas, atsakymas: atsakymas, gavejai: gavejai, rezultatoLaiskas: rezultatoLaiskas, diena: diena, pastas: pastas, eilute: eilute, tekstas: tekstas,
     BUSENOS: BUSENOS, REZULTATAI: REZULTATAI, BYLOS_FORMATAS: BYLOS_FORMATAS, apklausosForma: apklausosForma, byla: byla, isBylos: isBylos, patikra: patikra
   };
 })(typeof window !== "undefined" ? window : this);

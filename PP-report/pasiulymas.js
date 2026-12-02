@@ -279,7 +279,7 @@
       L("Ar pasiūlymas pateiktas laiku, lemia, kada laišką gauna pirkimo vykdytojas: po termino gautas pasiūlymas nevertinamas. Jei manote, kad terminas dar nepraėjo, siųskite nedelsdami; jei abejojate - susisiekite su kontaktiniu asmeniu.",
         "Whether the quotation is on time depends on when the buyer receives the email: a quotation received after the deadline is not evaluated. If you believe the deadline has not passed yet, send it without delay; if in doubt, contact the contact person.") + '</div>';
     if (ATKURTA) s += '<div class="ea-pastaba ea-pastaba--gerai" role="status"><strong>' + L("Forma užpildyta pagal jūsų pasiūlymą", "The form has been filled in from your quotation") + '</strong>' +
-      esc(L("Parengta " + ATKURTA + " (Lietuvos laiku). Pakeiskite, ką reikia, iš naujo pažymėkite patvirtinimus ir paspauskite „Siųsti pasiūlymą“.", "Prepared " + ATKURTA + " (Lithuanian time). Change what you need, tick the confirmations again and click “Send the quotation”.")) + '</div>';
+      esc(L("Parengta " + ATKURTA + " (Lietuvos laiku). Pakeiskite, ką reikia, iš naujo pažymėkite patvirtinimus ir paspauskite „Parengti laišką“.", "Prepared " + ATKURTA + " (Lithuanian time). Change what you need, tick the confirmations again and click “Prepare the email”.")) + '</div>';
     if (!praejo) s += atkurimoHtml();
     s += '<section class="ea-card" aria-labelledby="pslKnH"><h3 id="pslKnH">' + L("Jūsų kainos", "Your prices") + '</h3>' +
       '<p class="ea-sub">' + L("Įrašykite kiekvienos pozicijos vieneto kainą eurais be PVM. Sumos suskaičiuojamos automatiškai.", "Enter the unit price of each item in euros excluding VAT. Totals are calculated automatically.") + '</p>' +
@@ -347,7 +347,7 @@
       (domenoPastaba() ? '<div class="ea-pastaba ea-pastaba--demesio" id="pslDomenas2" style="margin-top:16px">' + esc(L("Prieš siųsdami: kontaktinio asmens adresas ne " + K.pirkejas.pav + " domeno - žr. įspėjimą puslapio viršuje.", "Before sending: the contact person's address is not on the " + K.pirkejas.pav + " domain - see the warning at the top of the page.")) + '</div>' : '') +
       (K.dokumentai ? '<div class="ea-pastaba ea-pastaba--demesio" id="pslPriedai" style="margin-top:16px"><strong>' + L("Prie laiško pridėkite", "Attach to the email") + '</strong>' + esc(sakinys(K.dokumentai)) + ' ' +
         L("Atsivėrusiame laiške juos pridėkite prieš paspausdami „Siųsti“.", "Attach them in the email that opens before clicking “Send”.") + '</div>' : '') +
-      '<div class="ea-eile" style="margin-top:20px"><button type="button" class="ea-btn ea-btn--pagr" data-veiksmas="pslParenk"' + dis + '>' + L("Siųsti pasiūlymą", "Send the quotation") + '</button>' +
+      '<div class="ea-eile" style="margin-top:20px"><button type="button" class="ea-btn ea-btn--pagr" data-veiksmas="pslParenk"' + dis + '>' + L("Parengti laišką", "Prepare the email") + '</button>' +
       '<span class="ea-uzuomina">' + (praejo ? L("Pagal jūsų kompiuterio laikrodį terminas praėjo - po termino gautas pasiūlymas nevertinamas.", "According to your computer's clock, the deadline has passed - a quotation received after the deadline is not evaluated.")
         : L("Jūsų pašto programoje turėtų atsiverti paruoštas laiškas kontaktiniam asmeniui - pasiūlymas pateiktas, kai jį išsiunčiate.", "A prepared email to the contact person should open in your email program - the quotation is submitted when you send it.")) + '</span></div></section>';
     s += '<p class="ea-uzuomina">' + L("Šis puslapis jūsų įvestų duomenų niekur nesiunčia ir nesaugo: pasiūlymą pirkimo vykdytojas gaus tik tada, kai patys išsiųsite laišką.",
@@ -452,7 +452,7 @@
         '<p class="ea-uzuomina">' + L("Bloko su duomenimis laiške nekeiskite - pakeistas jis nebus perskaitytas. Jame jūsų kainos suspaustos, bet neužšifruotos: pirkimo vykdytojo įrankis kainų nerodo, kol pasiūlymai neatverti, tačiau tai darbo tvarka, ne šifras. Kopijoje savo įrašams kainos matomos atviru tekstu, todėl jos pirkimo vykdytojui nesiųskite.",
           "Do not change the data block in the email - a changed block cannot be read. Your prices in it are compressed but not encrypted: the buyer's tool does not show prices until the quotations are opened, but this is a working procedure, not encryption. Prices are visible in plain text in the copy for your records, so do not send it to the buyer.") + '</p></details>' + spaudaiHtml() + '</section>';
   }
-  /* „Siųsti pasiūlymą“: parengus iškart atveriamas paruoštas laiškas (naudotojo pastaba 2026-11-27 - pateikimas turi būti kelių akimirkų reikalas) */
+  /* „Parengti laišką“: parengus iškart atveriamas paruoštas laiškas (naudotojo pastaba 2026-11-27 - pateikimas turi būti kelių akimirkų reikalas) */
   function atverkLaiska() {
     if (!REZ) return false;
     var href = laiskoHref();
@@ -692,12 +692,12 @@
     lt: { title: "Kas tai ir kaip naudotis", purpose: "Pasiūlymo forma mažos vertės pirkimo apklausai: kvietimą gavote el. paštu, pasiūlymą parengiate čia ir išsiunčiate el. paštu.",
       stepsTitle: "Kaip pateikti pasiūlymą", steps: ["<b>Atverkite nuorodą</b> iš kvietimo laiško - puslapis parodys, kas perkama ir iki kada laukiama pasiūlymų.",
         "<b>Įrašykite vieneto kainas</b> be PVM, pasiūlymo galiojimo terminą ir savo duomenis. Sumos suskaičiuojamos automatiškai.",
-        "<b>Paspauskite „Siųsti pasiūlymą“</b> - jūsų pašto programoje atsivers paruoštas laiškas kontaktiniam asmeniui; <b>išsiųskite jį</b> iki termino. Kol laiško neišsiuntėte, pasiūlymas nepateiktas."],
+        "<b>Paspauskite „Parengti laišką“</b> - jūsų pašto programoje atsivers paruoštas laiškas kontaktiniam asmeniui; <b>išsiųskite jį</b> iki termino. Kol laiško neišsiuntėte, pasiūlymas nepateiktas."],
       noteTitle: "Duomenys", note: "Kvietimas perskaitomas jūsų naršyklėje iš nuorodos (trumpos nuorodos atveju kvietimas gaunamas iš G-Procure serverio). Įvesti duomenys <b>niekur nesiunčiami ir nesaugomi</b> - pasiūlymą pirkimo vykdytojas gauna tik jūsų išsiųstu laišku. Uždarius puslapį įvesti duomenys neišlieka - parengto pasiūlymo kopiją galite atsisiųsti savo įrašams." },
     en: { title: "What this is and how to use it", purpose: "A quotation form for a low-value procurement: you received the invitation by email, you prepare the quotation here and send it by email.",
       stepsTitle: "How to submit a quotation", steps: ["<b>Open the link</b> from the invitation email - the page shows what is being bought and the deadline.",
         "<b>Enter the unit prices</b> excluding VAT, the validity of the quotation and your details. Totals are calculated automatically.",
-        "<b>Click “Send the quotation”</b> - a prepared email to the contact person opens in your email program; <b>send it</b> before the deadline. Until you send the email, the quotation is not submitted."],
+        "<b>Click “Prepare the email”</b> - a prepared email to the contact person opens in your email program; <b>send it</b> before the deadline. Until you send the email, the quotation is not submitted."],
       noteTitle: "Data", note: "The invitation is read in your browser from the link (for a short link, the invitation is fetched from the G-Procure server). The data you enter is <b>not sent or stored anywhere</b> - the buyer receives the quotation only in the email you send. If you close the page, the data you entered is not kept - you can download a copy of the prepared quotation for your records." }
   };
   if (window.GProcureInfoPanel && $("infoPanelMount")) window.GProcureInfoPanel.mount({ target: "#infoPanelMount", moduleId: "pp-report-pasiulymas", getLang: function () { return KALBA; }, content: INFO });

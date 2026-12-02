@@ -390,13 +390,13 @@
         "Elektroninė apklausa iki 15 000 Eur be PVM: kvietimai tiekėjams, pasiūlymai viena forma lietuvių ar anglų kalba, pasiūlymų eilė ir pažyma iš apklausos duomenų",
         "Pasiūlymai atveriami pasibaigus terminui arba visiems kviestiems tiekėjams juos pateikus; pasiūlymų eilę sudaro taisyklės, sprendimą patvirtina žmogus; žurnalas su vientisumo patikra",
         "Dvi pažymos formos - Aprašo 1 ir 2 priedai - su patikra prieš generuojant: neatsakyti klausimai ir prieštaravimai su nuorodomis į laukus",
-        "Raštai tiekėjams apie priimtus sprendimus"
+        "Pranešimai tiekėjams apie rezultatus: paruošti laiškai iš elektroninės apklausos ir Word raštai prie pažymos"
       ],
       galiEn: [
         "An electronic request for quotation up to EUR 15,000 excluding VAT: invitations to suppliers, quotations in one form in Lithuanian or English, a ranking and a report filled in from the request data",
         "Quotations are opened after the deadline or once all invited suppliers have submitted them; the ranking is made by rules, the decision is confirmed by a person; a log with an integrity check",
         "Two report forms - Annexes 1 and 2 of the rules - with a check before generating: unanswered questions and contradictions with links to the fields",
-        "Letters to suppliers about the decisions taken"
+        "Notices to suppliers about the results: prepared emails from the electronic request and Word letters with the report"
       ],
       rezLt: "pažyma ir raštai tiekėjams Word formatu",
       rezEn: "a report and letters to suppliers in Word"
