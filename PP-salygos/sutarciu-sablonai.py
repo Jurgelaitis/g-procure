@@ -910,6 +910,41 @@ def eilutes(t):
 HLINKS_RE = re.compile(r'<HLinks>.*?</HLinks>', re.S)
 
 
+# EPSO-G dokumentų nuorodos (2026-12-03, naudotojo sprendimas): naujoje EPSO-G svetainėje senos - 404. Nauji adresai patikrinti (200): Partnerių
+# etikos kodeksas (2025-08-01; anglų tekste - angliška versija) ir puslapis „Antikorupcinė veikla“, kuriame yra ir politika, ir kodeksas.
+EPSOG_KODEKSAS = 'https://www.epsog.lt/uploads/documents/files/Politikos/EPSO-G%20partneri%C5%B3%20etikos%20kodeksas%2008_01_patvirtintas.pdf'
+EPSOG_KODEKSAS_LT = 'https://epsog.lt/epso-g-partneriu-etikos-kodeksas-08_01_patvirtintas'
+EPSOG_KODEKSAS_EN = 'https://epsog.lt/partner-code-of-etics-of-epso-g-group-of-companies1'
+EPSOG_VEIKLA = 'https://epsog.lt/valdymas/antikorupcine-veikla'
+EPSOG_SENA_RE = re.compile(r'https://www\.epsog\.lt/lt/apie-mus/(?:korupcijos-prevencija|((?:(?!</w:p>).)*?)veikla(?=</w:t>))', re.S)
+
+
+def epsog_nuorodos(dalys, x):
+    """(x, aprašymas arba None). Adresas tekste gali būti padalytas į kelis runus („anti“, „korupci“, „ne“, „-“, „veikla“): naujas adresas
+    įrašomas pirmame, kitų - tekstas ištuštinamas, formatavimas nekeičiamas."""
+    n = [0]
+    def f(m):
+        n[0] += 1
+        return EPSOG_VEIKLA + re.sub(r'(<w:t(?:\s[^>]*)?>)[^<]*', r'\1', m.group(1) or '')
+    x = EPSOG_SENA_RE.sub(f, x)
+    rels = 'word/_rels/document.xml.rels'
+    r = dalys[rels].decode('utf-8')
+    for rid in re.findall(r'<Relationship\b(?=[^>]*%s)[^>]*\bId="(\w+)"' % re.escape(EPSOG_KODEKSAS), r):
+        def h(m):
+            if 'Code of Ethics' not in tekstas(m.group(0)):
+                return m.group(0)
+            n[0] += 1
+            return m.group(0).replace('r:id="%s"' % rid, 'r:id="rIdEpsogEN"', 1)
+        x2 = re.sub(r'<w:hyperlink\b[^>]*r:id="%s"[^>]*>.*?</w:hyperlink>' % rid, h, x, flags=re.S)
+        if x2 != x and 'rIdEpsogEN' not in r:
+            r = r.replace('</Relationships>', '<Relationship Id="rIdEpsogEN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
+                          'Target="%s" TargetMode="External"/></Relationships>' % EPSOG_KODEKSAS_EN)
+        x = x2
+        n[0] += 1
+    dalys[rels] = r.replace(EPSOG_KODEKSAS, EPSOG_KODEKSAS_LT).encode('utf-8')
+    return x, ('EPSO-G nuorodos: %d' % n[0] if n[0] else None)
+
+
 def paruosk(b, kodas=None):
     zi = zipfile.ZipFile(io.BytesIO(b))
     infos = zi.infolist()
@@ -927,6 +962,9 @@ def paruosk(b, kodas=None):
         if kas:
             pk.append(kas)
     kom += vid
+    x, kas = epsog_nuorodos(dalys, x)
+    if kas:
+        pk.append(kas)
     dalys['word/document.xml'] = x.encode('utf-8')
     if 'docProps/app.xml' in dalys:
         dalys['docProps/app.xml'] = HLINKS_RE.sub('', dalys['docProps/app.xml'].decode('utf-8')).encode('utf-8')

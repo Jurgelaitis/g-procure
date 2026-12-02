@@ -1463,6 +1463,50 @@ async function testaiSablonuTaisymai(){
   dabartine = grupe("Šablonų klaidos iš laiško LITGRID (2026-10-03) - generatoriuje ištaisytos");
   const F = await sablonuFailai();
 
+  await testas("EPSO-G dokumentų nuorodos (2026-12-03): senos svetainės adresų nėra nė viename sąlygų ir sutarčių šablone; lietuviškoje išnašoje - lietuviškas dokumentas, angliškoje - angliškas; kodekso ir politikos adresai nesukeisti; EBVPD - tik https", async () => {
+    const KOD = "https://epsog.lt/epso-g-partneriu-etikos-kodeksas-08_01_patvirtintas", KOD_EN = "https://epsog.lt/partner-code-of-etics-of-epso-g-group-of-companies1",
+      POL = "https://epsog.lt/antikorupcines-veiklos-politika", POL_EN = "https://epsog.lt/en/antikorupcines-veiklos-politika-_eng_2023",
+      KLA = "https://epsog.lt/uab-epso-g-imoniu-grupes-veiklos-partneriu-pazinimo-klausimynas", KLA_EN = "https://epsog.lt/en/klausimynas_1-priedas_final_naujas-en",
+      VEIKLA = "https://epsog.lt/valdymas/antikorupcine-veikla", visi = Object.assign({}, F), sut = {};
+    for (const [k, v] of Object.entries((await (await W.fetch("zemelapiai/sutarciu-versijos.json?b=" + Date.now())).json()).sablonai)){
+      if (!/\.docx$/.test(v.failas || "")) continue;
+      const ats = await W.fetch(v.failas, { cache: "no-store" });
+      tiesa(ats.ok, k + ": failas nerastas");
+      const z = await W.JSZip.loadAsync(await ats.arrayBuffer()), d = {};
+      for (const n of Object.keys(z.files)) if (/\.(xml|rels)$/.test(n)) d[n] = await z.file(n).async("string");
+      visi["sutartys/" + k] = sut[k] = d;
+    }
+    const liko = [], rasti = new Set();
+    Object.entries(visi).forEach(([f, d]) => Object.entries(d).forEach(([n, x]) => {
+      ["www.epsog.lt", "epsog.lt/uploads", "epsog.lt/lt/apie-mus", "http://epsog", "http://ebvpd", "metodine-pagalba/pavyzdiniai-dokumentai-3"].forEach(s => { if (x.includes(s)) liko.push(f + " " + n + ": " + s); });
+      const t = /\.rels$/.test(n) ? x : visosPastraipos(x).map(p => p.t).join("\n");
+      (t.match(/https:\/\/epsog\.lt\/[^\s"<]*/g) || []).forEach(u => rasti.add(u.replace(/\.$/, "")));
+    }));
+    lygu(liko, [], "liko senų adresų");
+    lygu([...rasti].sort(), [KOD, KOD_EN, POL, POL_EN, KLA, KLA_EN, VEIKLA].sort(), "visi EPSO-G adresai");
+    // išnašos pagal nuorodos vietą: prieš ją esantis žodis sako, ar tai kodeksas, ar politika, ir kokia kalba
+    const blogi = []; let israsu = 0;
+    Object.entries(F).forEach(([f, d]) => {
+      if (!d["word/footnotes.xml"]) return;
+      const isn = {};
+      [...d["word/footnotes.xml"].matchAll(/<w:footnote\b[^>]*w:id="(\d+)"[^>]*>([\s\S]*?)<\/w:footnote>/g)].forEach(m => { const u = /https:\/\/epsog\.lt\/[^\s"<]*/.exec(m[2].replace(/<[^>]+>/g, "")); if (u) isn[m[1]] = u[0]; });
+      const t = d["word/document.xml"].replace(/<w:footnoteReference\b[^>]*w:id="(\d+)"[^>]*\/>/g, "[[$1]]").replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "");
+      [...t.matchAll(/\[\[(\d+)\]\]/g)].forEach(m => {
+        if (!isn[m[1]]) return;
+        const pries = t.slice(Math.max(0, m.index - 70), m.index), tik = /politika\s*$/.test(pries) ? POL : /Policy\s*$/.test(pries) ? POL_EN : /kodeksu\s*$/.test(pries) ? KOD : /(?:Code of (?:Ethics|Conduct)|Companies)\s*$/.test(pries) ? KOD_EN : null;
+        israsu++; if (isn[m[1]] !== tik) blogi.push(f + " [" + m[1] + "] " + pries.slice(-40) + " -> " + isn[m[1]]);
+      });
+    });
+    lygu(blogi, [], "išnaša ne į savo dokumentą"); tiesa(israsu >= 60, "patikrinta išnašų: " + israsu);
+    // sutartys: prekių ir paslaugų SS - kodekso nuoroda pagal kalbą; rangos ir darbų BS - puslapis „Antikorupcinė veikla“ vientisu tekstu
+    for (const k of ["PREKES_LT_SS", "PASLAUGOS_LT_SS", "PREKES_LTEN_SS", "PASLAUGOS_LTEN_SS"]){
+      const r = sut[k]["word/_rels/document.xml.rels"], kur = {};
+      [...sut[k]["word/document.xml"].matchAll(/<w:hyperlink\b[^>]*r:id="(\w+)"[^>]*>([\s\S]*?)<\/w:hyperlink>/g)].forEach(m => { const u = new RegExp('<Relationship\\b(?=[^>]*\\bId="' + m[1] + '")[^>]*\\bTarget="([^"]*epsog[^"]*)"').exec(r); if (u) kur[/Code of Ethics/.test(m[2].replace(/<[^>]+>/g, "")) ? "EN" : "LT"] = u[1]; });
+      lygu(kur, /LTEN/.test(k) ? { LT: KOD, EN: KOD_EN } : { LT: KOD }, k);
+    }
+    for (const k of ["DARBAI_LT_BS", "PSR_LT_BS", "SR_LT_BS"])
+      tiesa(visosPastraipos(sut[k]["word/document.xml"]).some(p => new RegExp("pa(?:teikiami|siekiami) adresu:? " + VEIKLA.replace(/[.]/g, "\\.") + "\\. Rangovas privalo").test(p.t)), k + ": " + VEIKLA);
+  });
   await testas("Neveikiančių nuorodų nebėra nė viename šablone (užšifravimo instrukcija, EIMIN, LITGRID privatumas, VPT straipsnis, melaginga informacija, „330 kV“ paieška); naujos - savo vietose", () => {
     const SENOS = ["documents/files/uzsifravimo_instrukcija.pdf", "v17.1.2.pt.lrv.lt", "eimin.lrv.lt/lt/veiklos-sritys/verslo-aplinka/reglamentuojamu",
       "litgrid.eu/index.php/apie-litgrid/asmens-duomenu-apsauga", "115005730625", "melaginga-informacija-pateikusiutiekeju", "Query=330+kV"];
@@ -3777,7 +3821,7 @@ async function testaiStatybosRangosSablonai(){
   });
   await testas("Paruošimas: komentarų nėra, vidaus taisyklių riba „//“ nurodymuose pakeista žodžiais (2 vietos), kairysis stulpelis 1814 (pusjuodis pavadinimas nelūžta žodžio viduryje), punktų numerių šriftas suvienodintas, 1.3 p. pratęsimo sakinys - įprastu šriftu (kaip rangos SS, naudotojo sprendimas 2026-10-10); A4; registre - redakcijos aprašas ir paruošimo įrašai; nė viename sutarčių šablone ir žemėlapyje nėra ribos skaičiumi", async () => {
     lygu(REG.SR_LT_SS.paruosimas, ["pašalinta komentarų: 3", "vidinės taisyklės nurodymuose: 2", "stulpeliai 1542+8239 -> 1814+7967", "punktų numerių šriftas suvienodintas: 11", "pusjuodis kursyvas -> įprastas šriftas: 2 pastraipos"], "SS paruošimo įrašai");
-    lygu(REG.SR_LT_BS.paruosimas, ["pašalinta komentarų: 2", "teksto šešėlis pašalintas: 2 vietos"], "BS paruošimo įrašai");
+    lygu(REG.SR_LT_BS.paruosimas, ["pašalinta komentarų: 2", "teksto šešėlis pašalintas: 2 vietos", "EPSO-G nuorodos: 1"], "BS paruošimo įrašai");
     lygu(["SR_LT_BS", "SR_LT_SS"].map(k => [REG[k].seima, REG[k].tipas, REG[k].kalba, /naudotojas 2026-10-12: galutinė redakcija/.test(REG[k].redakcija) && /naudotojo patvirtinti 2026-10-12/.test(REG[k].redakcija), (REG[k].ankstesnes || []).length]),
       [["STATYBOS_RANGOS", "BS", "LT", true, 1], ["STATYBOS_RANGOS", "SS", "LT", true, 0]], "registras (BS - viena ankstesnė redakcija: 2026-10-13 pataisytas 10.14.2 p.; SS - be ankstesnių)");
     // 2026-10-13 (naudotojo sprendimas): 10.14.2 p. - perleidus teises be sutikimo solidariai atsako Rangovas ir teises perėmęs asmuo

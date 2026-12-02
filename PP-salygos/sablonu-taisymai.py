@@ -18,6 +18,7 @@ Tai NE modulio dalis - modulis (PP-SALYGOS.html) veikia naršyklėje be build ž
 Naudojimas:  python3 sablonu-taisymai.py          (parodo, ką darytų)
              python3 sablonu-taisymai.py --taisyk (irašo pakeitimus)
 """
+import re as _re_b
 import shutil, sys, zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -138,6 +139,22 @@ def taisymas_url(taisyk):
                    b'&amp;OrderingType=0&amp;OrderingDirection=0&amp;IncludeExpired=false&amp;Cpvs=&amp;TenderId=&amp;EpsReferenceNr=&amp;DeadlineFromDate='
                    b'&amp;DeadlineToDate=&amp;PublishedFromDate=&amp;PublishedToDate=&amp;IsGreenProcurement=false&amp;PageNumber=1&amp;PageSize=10')
     CVPP_GERAS  = b'https://viesiejipirkimai.lt'
+    # 8) (2026-12-03, naudotojo sprendimas) EPSO-G dokumentai: naujoje EPSO-G svetaineje senos nuorodos (www.epsog.lt/uploads/...) - 404.
+    #    Nauji adresai - is EPSO-G svetaines ir is lapkricio LITGRID pirkimu; visi 200, PDF pavadinimai ir datos (2025-08-01, 2023-06-29)
+    #    sutampa su sablonu tekstu. Angliskoje israsoje - angliska dokumento versija (kaip AK_LTEN_PASIULYMAS); MVP_LTEN_SPS politikos
+    #    isnasoje buvo kodekso nuoroda, o kodekso - 2022 m. kodekso.
+    EG = b'https://www.epsog.lt/uploads/documents/files/'
+    EG_KOD, EG_POL = EG + b'Politikos/EPSO-G%20partneri%C5%B3%20etikos%20kodeksas%2008_01_patvirtintas.pdf', EG + b'Politikos/Antikorupcines%20veiklos%20politika.pdf'
+    EG_KOD_N, EG_POL_N = b'https://epsog.lt/epso-g-partneriu-etikos-kodeksas-08_01_patvirtintas', b'https://epsog.lt/antikorupcines-veiklos-politika'
+    EG_KOD_EN, EG_POL_EN = b'https://epsog.lt/partner-code-of-etics-of-epso-g-group-of-companies1', b'https://epsog.lt/en/antikorupcines-veiklos-politika-_eng_2023'
+    EG_KLA_N = b'https://epsog.lt/uab-epso-g-imoniu-grupes-veiklos-partneriu-pazinimo-klausimynas'
+    EPSOG = [(EG + b'Politikos/Antikorupcines%20veiklos%20politika%20_ENG_2023.pdf', EG_POL_EN), (EG_POL, EG_POL_N),
+             (EG + b'Partner%20code%20of%20etics%20of%20EPSO-G%20group%20of%20companies(1).pdf', EG_KOD_EN),
+             (EG + b'Klausimynas_1%20priedas_final.pdf', b'https://epsog.lt/en/klausimynas_1-priedas_final_naujas-en'),
+             (EG + b'Klausimynas.pdf', EG_KLA_N), (EG + b'Pirkimai/EPSO-G%20veiklos%20partneri%C5%B3%20klausimynas.pdf', EG_KLA_N)]
+    EG_2022 = EG + b'Politikos/2022-11-25%20Tiekeju%20etikos%20kodeksas.pdf'
+    # angliskos isnasos (tekstas „Published on the website ...“), kuriose buvo lietuviskas kodeksas - pakeiciama tik ta israsa
+    EG_EN_TEKSTAS = _re_b.compile(rb'(Published on the website of the Epso-G group of companies at:(?:(?!</w:footnote>).)*?)' + _re_b.escape(EG_KOD), _re_b.S)
     TAISYMAI = [
         ('DPSK_LT_SALYGOS.docx',   [(VPT_BLOGAS, VPT_GERAS), (EBVPD_BLOGAS, EBVPD_GERAS)]),
         ('DPSK_LTEN_SALYGOS.docx', [(EBVPD_BLOGAS, EBVPD_GERAS)]),
@@ -151,7 +168,14 @@ def taisymas_url(taisyk):
       + [(f, [(EIMIN_BLOGAS, EIMIN_GERAS)]) for f in
          ('AK_LT_BPS.docx', 'AK_LTEN_BPS.docx', 'AKV_LT_BPS.docx', 'MVP_LT_BPS.docx', 'MVP_LTEN_BPS.docx', 'ND_LT_BPS.docx',
           'ND_LTEN_BPS.docx', 'SSD_LT_BPS.docx', 'SSD_LTEN_BPS.docx', 'TSD_LT_BPS.docx', 'TSD_LTEN_BPS.docx')]
-    ENTRYS = ('word/document.xml', 'word/_rels/document.xml.rels', 'word/footnotes.xml', 'word/_rels/footnotes.xml.rels')
+    # 9) (2026-12-03) SPS isnasos: EBVPD adresas su http nebeatsidaro (80 prievadas uzdarytas), su https - 200 (kaip DPSK, 2 p.);
+    #    AKV_LT_SPS rengejo komentaro nuoroda i VPT pasalinimo pagrindu lentele - puslapis perkeltas (VPT sitemap, 200).
+    VPTL_BLOGAS = b'https://vpt.lrv.lt/lt/metodine-pagalba/pavyzdiniai-dokumentai-3/pasalinimo-pagrindu-lentele/'
+    VPTL_GERAS  = b'https://vpt.lrv.lt/lt/metodine-pagalba/pirkimu-vykdytojams_3/pavyzdiniai-dokumentai-3/pasalinimo-pagrindu-lentele/'
+    TAISYMAI += [(f.name, [(EBVPD_BLOGAS, EBVPD_GERAS), (VPTL_BLOGAS, VPTL_GERAS)]) for f in sorted(TPL.glob('*_SPS.docx'))]
+    TAISYMAI += [('MVP_LTEN_SPS.docx', [(EG_KOD, EG_POL_N), (EG_2022, EG_KOD_N)])]
+    TAISYMAI += [(f.name, [(EG_EN_TEKSTAS, EG_KOD_EN)] + EPSOG + [(EG_KOD, EG_KOD_N)]) for f in sorted(TPL.glob('*.docx'))]
+    ENTRYS = ('word/document.xml', 'word/_rels/document.xml.rels', 'word/footnotes.xml', 'word/_rels/footnotes.xml.rels', 'word/_rels/comments.xml.rels')
     print("\nTAISYMAS URL - VPT 404, EBVPD http->https, CVP IS uzsifravimo instrukcija (BPS isnasos):")
     total = 0
     for fname, poros in TAISYMAI:
@@ -165,12 +189,14 @@ def taisymas_url(taisyk):
                 continue
             data = items[entry]
             for senas, naujas in poros:
-                c = data.count(senas)
+                if isinstance(senas, bytes):
+                    c = data.count(senas); data = data.replace(senas, naujas)
+                else:
+                    data, c = senas.subn(lambda m, n=naujas: m.group(1) + n, data)
                 if c:
-                    data = data.replace(senas, naujas)
                     pak += c
                     print(f"  {fname} [{entry.split('/')[-1]}]: {c}x")
-                    print(f"    - {senas.decode()}")
+                    print(f"    - {senas.decode() if isinstance(senas, bytes) else 'angliska isnasa: ' + EG_KOD.decode()}")
                     print(f"    + {naujas.decode()}")
             items[entry] = data
         if pak and taisyk:
