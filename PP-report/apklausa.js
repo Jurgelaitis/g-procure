@@ -270,7 +270,8 @@
   function trumpas(h) { return String(h || "").slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, "$1-"); }
 
   /* ---------- sumos ir vertinimas ---------- */
-  function apvalink(x) { return Math.round((x + Number.EPSILON) * 100) / 100; }
+  /* Pusė cento - aukštyn: dvejetainė paklaida (262510,49999...) pašalinama prieš apvalinant (2026-12-02: 12 500,50 Eur PVM buvo centu mažesnis) */
+  function apvalink(x) { return Math.round(Number((x * 100).toPrecision(13))) / 100; }
   function sumos(k, p, tarifas) {
     var pagal = {}, truksta = 0, viso = 0;
     (p.eilutes || []).forEach(function (e) { pagal[e.i] = e; });
