@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-9RA/9cPuYcrMrOeSTT6dfyQgTI1Zs3HbPtxolNUoCps=' 'sha256-FUbQeGn01T6AD0Ye9NsaP5zGtz8vnzSJ6XIMDjl0OmY=' 'sha256-xSWaTCXMXR1qe2EuxbCC+aVbC3PfWGsST9k03gPFd4A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HnqjbN1bOkURbBBCxj/lkY1I/wNz5vTgNsrKA949pG0=' 'sha256-FUbQeGn01T6AD0Ye9NsaP5zGtz8vnzSJ6XIMDjl0OmY=' 'sha256-xSWaTCXMXR1qe2EuxbCC+aVbC3PfWGsST9k03gPFd4A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mažos vertės pirkimo apklausa ir pažyma · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2776,17 +2776,16 @@ function autoFillSprendimai() {
   }
 
   // Pasiūlymų eilė ir laimėtojas (vienas, jei nesusiskaido į dalis).
-  // Į eilę traukiami TIK visus reikalavimus atitinkantys tiekėjai: pasiūlymas
-  // turi atitikti pirkimo dokumentų reikalavimus IR tiekėjas turi būti praėjęs
-  // pašalinimo pagrindų / kvalifikacijos patikrą. Neatitikęs kvalifikacijos
-  // tiekėjas į eilę neįtraukiamas (jo pasiūlymas atmestas, Aprašo 30.18 p.).
+  // Eilė sudaroma iš „Atitinka“ pasiūlymų prieš tikrinant kvalifikaciją, todėl joje lieka ir vėliau
+  // kvalifikacijos neatitikęs tiekėjas (Aprašo 30.17, 30.18 p.; naudotojo sprendimas 2026-12-02 - skaidomame
+  // ir neskaidomame vienodai). Laimėtojas - pirmas eilėje, kurio pasiūlymas nebuvo atmestas.
   const dalys = getCurrentDalys();
   const allItems = _collectOffersForAuto();
   const suBalais = naudojamiBalai();
-  const atitinkantysItems = allItems
+  const eilesItems = allItems
     .filter(it => it.name && it.vert === 'Atitinka' && !isNaN(it.price))
-    .filter(it => !_kvalifKritoVardai(it.dalis || '').includes(it.name))
     .sort(ekonominisRikiuoklis(suBalais));
+  const atitinkantysItems = eilesItems.filter(it => !_kvalifKritoVardai(it.dalis || '').includes(it.name));
 
   if (atitinkantysItems.length === 0) {
     atnaujinkBaluIspejima(null, false);
@@ -2804,8 +2803,8 @@ function autoFillSprendimai() {
     // Grupuojam pagal dalis
     const lines = [];
     dalys.forEach(d => {
-      const partItems = atitinkantysItems.filter(it => it.dalis === d.name);
-      if (partItems.length === 0) return;
+      if (!atitinkantysItems.some(it => it.dalis === d.name)) return;
+      const partItems = eilesItems.filter(it => it.dalis === d.name);
       lines.push(`${d.idx} dalis. ${d.name}:`);
       partItems.forEach((it, i) => {
         lines.push(`  ${i+1}. ${it.name} - ${rodiklioTekstas(suBalais, it.balas)}${formatEurNum(it.price)} Eur be PVM`);
@@ -2813,12 +2812,12 @@ function autoFillSprendimai() {
     });
     eile = lines.join('\n');
   } else {
-    eile = atitinkantysItems.map((it, i) => `${i+1}. ${it.name} - ${rodiklioTekstas(suBalais, it.balas)}${formatEurNum(it.price)} Eur be PVM`).join('\n');
+    eile = eilesItems.map((it, i) => `${i+1}. ${it.name} - ${rodiklioTekstas(suBalais, it.balas)}${formatEurNum(it.price)} Eur be PVM`).join('\n');
   }
   const eileField = document.getElementById('pasiulymu-eile');
   if (eileField) eileField.value = vienas ? '' : eile;
 
-  atnaujinkBaluIspejima(atitinkantysItems, suBalais);
+  atnaujinkBaluIspejima(eilesItems, suBalais);
 
   // Laimėtojas - pirmas eilėje likęs (kvalifikaciją praėjęs) tiekėjas
   const winnerName = kvalifikuotasLaimetojas('') || atitinkantysItems[0].name;
@@ -4720,10 +4719,12 @@ function generateSprendimai(data) {
       // Kvalifikacijos grandinė (Aprašo 30.18 p.): kandidatai, neatitikę
       // kvalifikacijos ar kitų reikalavimų, ir jų pasiūlymų atmetimas.
       const kritoDal = kritoDalVardai;
+      const kvalLaim = kvalifLaimetojasIsData(data, dName);
+      // D5 (2026-10-26): dalies pasiūlymų eilė (Aprašo 30.17 p.) - prieš kvalifikacijos sakinius
+      if (dScen !== 'atmesta' && eileVisa.length > 1 && (kvalLaim || (winners.length > 0 && kritoDal.length === 0))) block += `\n  • ${daliesEilesSakinys(eileVisa, suBalaisSpr)}`;
       if (kritoDal.length > 0) {
         block += `\n  • Pripažinti, kad toliau nurodyti tiekėjai neatitinka pašalinimo pagrindų nebuvimo ir (ar) kvalifikacijos reikalavimų, todėl jų pasiūlymai atmetami (Aprašo 30.18 p.): ${kritoDal.join(', ')}.`;
       }
-      const kvalLaim = kvalifLaimetojasIsData(data, dName);
       // Dalyje, kurioje nėra nė vieno atitinkančio pasiūlymo, sutartis
       // nesudaroma. Anksčiau čia besąlygiškai atsirasdavo eilutė
       // "Pripažinti <nėra laimėtojo> pasiūlymą laimėjusiu ir sudaryti su juo sutartį."
@@ -4732,11 +4733,8 @@ function generateSprendimai(data) {
       } else if (kvalLaim) {
         const sak = kvalifPripazinimoSakinys(f, kvalLaim, kvalifEiluteIsData(data, dName));
         if (sak) block += `\n  • ${sak}`;
-        // D5 (2026-10-26): dalies pasiūlymų eilė (Aprašo 30.17 p.) - kaip neskaidomame pirkime; iki tol pažymoje jos nebuvo
-        if (eileVisa.length > 1) block += `\n  • ${daliesEilesSakinys(eileVisa, suBalaisSpr)}`;
         block += `\n  • Pripažinti ${kvalLaim} pasiūlymą laimėjusiu ir sudaryti su juo sutartį.`;
       } else if (winners.length > 0 && kritoDal.length === 0) {
-        if (eileVisa.length > 1) block += `\n  • ${daliesEilesSakinys(eileVisa, suBalaisSpr)}`;
         block += `\n  • Pripažinti ${winners[0].name} pasiūlymą laimėjusiu ir sudaryti su juo sutartį.`;
       } else if (winners.length > 0) {
         block += `\n  • Reikalavimus atitinkančio tiekėjo neliko, sutartis nesudaroma.`;
@@ -4772,8 +4770,10 @@ function generateSprendimai(data) {
     // 1 punktas: tiekėjai, atitinkantys reikalavimus. Bendrinė formuluotė
     // rašoma tik tada, kai pasiūlymų dar neįvertinta - jei VISI įvertinti
     // "Neatitinka", teigti, kad kažkas atitinka, būtų klaidinga.
-    if (atitinkantys.length > 0) {
-      list.push(`Pripažinti, kad toliau nurodytų tiekėjų pateikti pasiūlymai atitinka nustatytus reikalavimus (jų įvertinimas šios pažymos 4 dalies ${lentNr} lentelėje - „Atitinka“): ${atitinkantys.join(', ')}.`);
+    // (ir vėliau kvalifikacijos neatitikusio tiekėjo: jo pasiūlymas reikalavimus atitiko, todėl yra eilėje)
+    const atitiko = sourceRows.filter(p => p[vertField] === 'Atitinka' && (p.tiekejas || '').trim()).map(p => p.tiekejas.trim());
+    if (atitiko.length > 0) {
+      list.push(`Pripažinti, kad toliau nurodytų tiekėjų pateikti pasiūlymai atitinka nustatytus reikalavimus (jų įvertinimas šios pažymos 4 dalies ${lentNr} lentelėje - „Atitinka“): ${atitiko.join(', ')}.`);
     } else if (neatitinkantys.length === 0) {
       list.push(`Pripažinti tiekėjų pasiūlymus atitinkančiais nustatytus reikalavimus (jų įvertinimas šios pažymos 4 dalies ${lentNr} lentelėje - „Atitinka“).`);
     }
@@ -4803,6 +4803,10 @@ function generateSprendimai(data) {
       list.push(`Remiantis šioje pažymoje nurodytu neatitikimo aprašymu, vadovaujantis ${atmetimoPagrindas(f)}, atmesti toliau nurodyto (-ų) tiekėjo (-ų) pasiūlymą (-us): ${neatitinkantys.join(', ')}.`);
     }
 
+    // Pasiūlymų eilė - prieš kvalifikacijos sakinius (eilė sudaroma prieš ją tikrinant), su NL, kurios pavirs atskiromis paragrafais Word'e
+    if (f.pasiulymuEile) {
+      list.push('Vadovaujantis Aprašo 30.17 punktu, nustatyti šią pasiūlymų eilę ekonominio naudingumo mažėjimo tvarka:\n' + f.pasiulymuEile);
+    }
     // Forma 2: kvalifikacijos grandinė (Aprašo 30.18 p.). Sakiniai derinami su
     // 3 skyriaus žymėjimais - kai niekas netikrinama, jų pažymoje nėra.
     if (formNum === 2) {
@@ -4816,10 +4820,6 @@ function generateSprendimai(data) {
     }
 
     if (formNum === 1) { const x = pasalRezultatoSakinys(f, atitinkantys.length ? laimet : ''); if (x) list.push(x); }
-    // 4 punktas (ar tolesnis): pasiūlymų eilė - su NL, kurios pavirs atskiromis paragrafais Word'e
-    if (f.pasiulymuEile) {
-      list.push('Vadovaujantis Aprašo 30.17 punktu, nustatyti šią pasiūlymų eilę ekonominio naudingumo mažėjimo tvarka:\n' + f.pasiulymuEile);
-    }
     { const nim = nimSakinys(f); if (nim) list.push(nim); }
 
     // Laimėtojo eilutė rašoma tik kai laimėtojas tikrai yra. Kai visi pasiūlymai

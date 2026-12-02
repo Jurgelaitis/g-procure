@@ -2010,15 +2010,17 @@ async function paleisk() {
     lygu((d.perDalis['A'] || {}).sutartiesBePvm, '5200', 'sutarties kaina');
   }, 'anksčiau būtų likę 4700');
 
-  await testas('Kritęs kandidatas IŠBRAUKIAMAS iš pasiūlymų eilės', () => {
+  await testas('Kritęs kandidatas LIEKA pasiūlymų eilėje (2026-12-02, naudotojo sprendimas; iki tol išbraukiamas)', () => {
     grandinesScena();
     const pries = D.getElementById('pasiulymu-eile').value;
     turi(pries, 'Pigus', 'eilė prieš');
     nustatykKvalif('A', 0, 'vertinimas', 'Neatitinka');
     const po = D.getElementById('pasiulymu-eile').value;
-    neturi(po, 'Pigus', 'eilė po kritimo');
+    lygu(po, pries, 'eilė nepasikeitė');
     turi(po, 'Brangus', 'eilė po kritimo');
-  }, 'į eilę traukiami tik pilnai visus reikalavimus atitinkantys');
+    nustatykKvalif('A', 1, 'vertinimas', 'Neatitinka');
+    neturi(D.getElementById('pasiulymu-eile').value, 'Pigus', 'kritus visiems - eilės nėra');
+  }, 'eilė sudaroma prieš tikrinant kvalifikaciją');
 
   await testas('Kritęs kandidatas gauna rejected_kvalif pranešimą', () => {
     grandinesScena();
@@ -2078,6 +2080,43 @@ async function paleisk() {
     nustatykKvalif('', 0, 'vertinimas', 'Neatitinka');
     lygu(grandine('').map(r => r.tiekejas), ['Pigus', 'Brangus'], 'grandinė po');
     lygu(D.getElementById('galimas-laimetojas').value, 'Brangus', 'galimas laimėtojas');
+  });
+
+  await testas('Neskaidomas pirkimas: kvalifikacijos neatitikęs tiekėjas lieka eilėje pažymoje ir raštuose, laimi kitas eilėje; kritus visiems - eilės nėra (2026-12-02, naudotojo sprendimas)', async () => {
+    svariForma();
+    zymek('atliekamas', 'El. paštu');
+    paruoskBeDaliu([['UAB Brangus', 6000, 'Atitinka'], ['UAB Pigus', 5000, 'Atitinka'], ['UAB Netinka', 4000, 'Neatitinka', 'Kita spalva']]);
+    scenarijus('sutartis');
+    nustatykKvalif('', 0, 'vertinimas', 'Neatitinka'); nustatykKvalif('', 0, 'pastabos', 'Nepateikė dokumentų'); nustatykKvalif('', 1, 'vertinimas', 'Atitinka');
+    const nb = x => String(x).replace(/\u00a0/g, ' ');
+    lygu(nb(laukas('pasiulymuEile').value).split('\n'), ['1. UAB Pigus - 5 000,00 Eur be PVM', '2. UAB Brangus - 6 000,00 Eur be PVM'], 'eilės laukas');
+    lygu([laukas('laimetojas').value, laukas('sutartiesBePvm').value], ['UAB Brangus', '6000'], 'laimėtojas ir kaina - kito eilėje');
+    const d = W.gatherFormData(), spr = W.generateSprendimai(d), kur = t => { const i = spr.findIndex(x => x.includes(t)); if (i < 0) throw new Error('nėra: ' + t); return i; };
+    turi(spr[0], 'UAB Brangus, UAB Pigus', 'abu pasiūlymai atitiko reikalavimus'); neturi(spr[0], 'UAB Netinka', 'neatitikęs pasiūlymas - ne');
+    tiesa(kur('nustatyti šią pasiūlymų eilę') < kur('30.18 p.): UAB Pigus') && kur('30.18 p.): UAB Pigus') < kur('Pripažinti UAB Brangus pasiūlymą laimėjusiu'), 'tvarka: eilė, kvalifikacija, laimėtojas');
+    for (const [vardas, tipas] of [['UAB Brangus', 'winner'], ['UAB Pigus', 'rejected_kvalif'], ['UAB Netinka', 'rejected']]) {
+      const l = laiskas(d, vardas, ''); lygu(l.notif.type, tipas, vardas);
+      turi(nb(l.eilutes.join('\n')), '1. UAB Pigus - 5 000,00 Eur be PVM', 'eilė rašte: ' + vardas); turi(nb(l.eilutes.join('\n')), '2. UAB Brangus - 6 000,00 Eur be PVM', 'eilė rašte: ' + vardas);
+    }
+    turi(nb(W.buildPreviewHtml(d)), '1. UAB Pigus - 5 000,00 Eur be PVM', 'peržiūra');
+    nustatykKvalif('', 1, 'vertinimas', 'Neatitinka');
+    lygu([laukas('pasiulymuEile').value, laukas('laimetojas').value], ['', ''], 'kritus visiems - nei eilės, nei laimėtojo');
+    neturi(W.generateSprendimai(W.gatherFormData()).join('\n'), 'pasiūlymų eilę', 'sprendimuose eilės nėra');
+  });
+
+  await testas('Skaidomas pirkimas: dalies, kurioje kvalifikacijos neatitiko visi, ir dalies su vienu pasiūlymu eilė nerašoma, kitos dalies - rašoma (2026-12-02)', () => {
+    svariForma();
+    paruoskDalis([{ pav: 'A', be: 10000, su: 12100 }, { pav: 'B', be: 10000, su: 12100 }, { pav: 'C', be: 10000, su: 12100 }],
+      { 'A': [['Krito1', 4000, 'Atitinka'], ['Krito2', 5000, 'Atitinka']], 'B': [['Pigus', 6000, 'Atitinka'], ['Brangus', 7000, 'Atitinka']], 'C': [['Vienas', 3000, 'Atitinka']] });
+    scenarijus('sutartis');
+    nustatykKvalif('A', 0, 'vertinimas', 'Neatitinka'); nustatykKvalif('A', 1, 'vertinimas', 'Neatitinka');
+    nustatykKvalif('B', 0, 'vertinimas', 'Neatitinka'); nustatykKvalif('B', 1, 'vertinimas', 'Atitinka'); nustatykKvalif('C', 0, 'vertinimas', 'Atitinka');
+    const eile = laukas('pasiulymuEile').value;
+    neturi(eile, 'Krito1', 'A dalies eilės nėra'); turi(eile, '1. Pigus', 'B dalies eilė'); turi(eile, '2. Brangus', 'B dalies eilė');
+    const spr = W.generateSprendimai(W.gatherFormData()), dal = n => spr.find(x => x.startsWith(n + ' dalis.'));
+    neturi(dal(1), '1. Krito1', 'A sprendime eilės nėra'); turi(dal(2), '1. Pigus', 'B sprendime eilė'); neturi(dal(3), '1. Vienas', 'vienas pasiūlymas - eilės nėra');
+    const sel = Array.from(D.querySelectorAll('[data-field^="dalisScenarijus__"]')).find(e => e.dataset.dalis === 'B'); sel.value = 'atmesta'; sel.dispatchEvent(new W.Event('change', { bubbles: true }));
+    neturi(W.generateSprendimai(W.gatherFormData()).find(x => x.startsWith('2 dalis.')), '1. Pigus', 'atmetus visus - eilės nėra');
   });
 
   await testas('"Kiti reikalavimai: Neatitinka" taip pat pratęsia grandinę', () => {
@@ -4012,7 +4051,7 @@ async function paleisk() {
     const kv = D.querySelector('.kvalif-tbody[data-dalis="Tvora A"] [data-kv="vertinimas"]'); kv.value = 'Neatitinka'; kv.dispatchEvent(new W.Event('change', { bubbles: true })); await laukti(80);
     const kv2 = D.querySelectorAll('.kvalif-tbody[data-dalis="Tvora A"] [data-kv="vertinimas"]')[1]; kv2.value = 'Atitinka'; kv2.dispatchEvent(new W.Event('change', { bubbles: true })); await laukti(80);
     const d = W.gatherFormData(), spr = W.generateSprendimai(d).join('\n').replace(/ /g, ' ');
-    turi(spr, '1. UAB Pigi - 9 000,00 Eur be PVM; 2. UAB Brangi - 9 500,00 Eur be PVM.', 'sprendimuose'); turi(spr, 'Pripažinti UAB Brangi pasiūlymą laimėjusiu', 'laimi kitas eilėje');
+    turi(spr, '1. UAB Pigi - 9 000,00 Eur be PVM; 2. UAB Brangi - 9 500,00 Eur be PVM.', 'sprendimuose'); turi(spr, 'Pripažinti UAB Brangi pasiūlymą laimėjusiu', 'laimi kitas eilėje'); tiesa(spr.indexOf('1. UAB Pigi') < spr.indexOf('30.18 p.): UAB Pigi'), 'eilė - prieš kvalifikacijos sakinį');
     const n = W.generateNotificationList(d), tekstas = (t, dl) => laiskoEilutes(d, n.find(x => x.recipient === t && x.dalis === dl)).join('\n').replace(/ /g, ' ');
     turi(tekstas('UAB Brangi', 'Tvora A'), '1. UAB Pigi - 9 000,00 Eur be PVM', 'laimėtojo rašte'); turi(tekstas('UAB Pigi', 'Tvora A'), '2. UAB Brangi - 9 500,00 Eur be PVM', 'atmesto rašte');
     neturi(tekstas('UAB Viena', 'Tvora B'), 'pasiūlymų eilė', 'vienas pasiūlymas - eilės nėra');
