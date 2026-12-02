@@ -372,6 +372,8 @@
       PI: { a: "PI", s: 94, d: 8 }, VPI: { a: "VPI", s: 86, d: 8 } },
     pretenzijos_terminai: { apie: "pretenzijos, prašymo ir ieškinio pateikimo terminai",
       PI: { a: "PI", s: 108 } },
+    nacsaugumo_maza: { tikrinta: "2026-12-02", apie: "kai mažos vertės pirkimo sutarties vertė neviršija 5 000 Eur be PVM ir prieiga prie reikšmingų ryšių ir informacinių sistemų nesuteikiama, nacionalinio saugumo reikalavimai (PĮ 50 str. 9 d., VPĮ 47 str. 9 d.) gali būti netaikomi, bet perkantysis subjektas iš prieinamų šaltinių įsitikina, kad prekių gamintojas ar paslaugų teikėjas nėra registruoti (fizinis asmuo - nuolat gyvenantis ar turintis pilietybę) VPĮ 92 str. 14 d. numatytame sąraše nurodytose valstybėse ar teritorijose",
+      PI: { a: "PI", s: 37, d: 2 } },
     cpo_maza_verte: { tikrinta: "2026-12-02", apie: "pareigos pirkti iš centrinės perkančiosios organizacijos gali būti nesilaikoma, kai atliekamas mažos vertės neskelbiamas pirkimas, kurio numatoma pirkimo sutarties vertė yra mažesnė kaip 15 000 Eur be PVM",
       PI: { a: "PI", s: 37, d: 2 } },
     cpo: { tikrinta: "2026-10-03", apie: "jei CPO kataloge siūlomas objektas atitinka poreikius, sprendimą pirkti ne per katalogą privaloma motyvuoti ir argumentus nurodyti pirkimo dokumentuose",

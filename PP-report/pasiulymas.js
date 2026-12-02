@@ -232,7 +232,7 @@
       '<span>' + L("Kvietimas skirtas", "Invitation for") + ': <b>' + esc(K.tiekejas.pav || K.tiekejas.pastas) + '</b></span></div></div>' +
       '<div class="ea-laikr"><span>' + L("Pasiūlymų terminas (Lietuvos laiku)", "Deadline (Lithuanian time)") + '</span><b>' + esc(A.rodykLaika(K.terminas)) + '</b>' +
       (vl ? '<i>' + esc(L("jūsų laiku: ", "your time: ") + vl) + '</i>' : '') + '<i id="pslLiko"' + (lk.skubu ? ' class="ea-skubu"' : '') + '>' + esc(lk.tekstas) + '</i></div></section>' +
-      '<p class="ea-uzuomina" style="margin:8px 0 0">' + L("Laiškas turi būti gautas anksčiau nei nurodytas laikas - tą minutę gautas jau pavėluotas.", "The email must arrive before the time stated - at that minute it is already late.") + '</p>' + domenoPastaba();
+      '<p class="ea-svarbu" style="margin:8px 0 0">' + L("Laiškas turi būti gautas anksčiau nei nurodytas laikas - tą minutę gautas jau pavėluotas.", "The email must arrive before the time stated - at that minute it is already late.") + '</p>' + domenoPastaba();
     s += '<section class="ea-card" aria-labelledby="pslKaH"><h3 id="pslKaH">' + L("Ką perkame", "What we are buying") + '</h3>' +
       (ltTekstas ? '<p class="ea-uzuomina" style="margin-bottom:12px">Some of the text below is in Lithuanian, as written by the buyer. If anything is unclear, ask the contact person.</p>' : '');
     if (K.aprasymas) s += '<p style="white-space:pre-line;margin-bottom:16px">' + esc(K.aprasymas) + '</p>';
@@ -246,7 +246,7 @@
       (K.dokumentai ? '<dt>' + L("Prie laiško pridėkite", "Attach to the email") + '</dt><dd style="white-space:pre-line">' + esc(K.dokumentai) + '</dd>' : '') +
       '<dt>' + L("Kontaktinis asmuo", "Contact person") + '</dt><dd>' + esc(kt.vardas ? kt.vardas + ", " : "") + '<a href="mailto:' + esc(mailtoAdresas(kt.pastas)) + '">' + esc(kt.pastas) + '</a>' + (kt.tel ? ', <span class="ea-nelauz">' + esc(kt.tel) + '</span>' : "") + '</dd>' +
       '</dl>' +
-      '<p class="ea-uzuomina" style="margin-top:12px">' + L("Kvietimas atvertas iš nuorodos - G-Procure netikrina, kas ją išsiuntė. Jei abejojate, ar kvietimas tikras, susisiekite su pirkimo vykdytoju jums žinomais kontaktais.",
+      '<p class="ea-svarbu ea-svarbu--ramus" style="margin-top:12px">' + L("Kvietimas atvertas iš nuorodos - G-Procure netikrina, kas ją išsiuntė. Jei abejojate, ar kvietimas tikras, susisiekite su pirkimo vykdytoju jums žinomais kontaktais.",
         "The invitation was opened from the link - G-Procure does not verify who sent it. If you doubt whether the invitation is genuine, contact the buyer using contact details you already know.") + '</p>' +
       '<details class="ea-tech"><summary>' + L("Techninė informacija", "Technical information") + '</summary><p class="ea-uzuomina">' +
         L("Kvietimo antspaudas: ", "Invitation fingerprint: ") + '<span class="ea-antsp">' + esc(A.trumpas(H)) + '</span>' +
@@ -350,7 +350,7 @@
       '<div class="ea-eile" style="margin-top:20px"><button type="button" class="ea-btn ea-btn--pagr" data-veiksmas="pslParenk"' + dis + '>' + L("Parengti laišką", "Prepare the email") + '</button>' +
       '<span class="ea-uzuomina">' + (praejo ? L("Pagal jūsų kompiuterio laikrodį terminas praėjo - po termino gautas pasiūlymas nevertinamas.", "According to your computer's clock, the deadline has passed - a quotation received after the deadline is not evaluated.")
         : L("Jūsų pašto programoje turėtų atsiverti paruoštas laiškas kontaktiniam asmeniui - pasiūlymas pateiktas, kai jį išsiunčiate.", "A prepared email to the contact person should open in your email program - the quotation is submitted when you send it.")) + '</span></div></section>';
-    s += '<p class="ea-uzuomina">' + L("Šis puslapis jūsų įvestų duomenų niekur nesiunčia ir nesaugo: pasiūlymą pirkimo vykdytojas gaus tik tada, kai patys išsiųsite laišką.",
+    s += '<p class="ea-svarbu ea-svarbu--ramus">' + L("Šis puslapis jūsų įvestų duomenų niekur nesiunčia ir nesaugo: pasiūlymą pirkimo vykdytojas gaus tik tada, kai patys išsiųsite laišką.",
       "This page does not send or store the data you enter: the buyer will receive the quotation only when you send the email yourself.") + '</p></form>';
     return s;
   }

@@ -6494,7 +6494,19 @@ const EA_BUSENOS = [
     a.sprendimas.atitinka = {}; a.tiekejai.forEach(t => { a.sprendimas.atitinka[t.t] = true; }); U.issaugok(a); await U.patvirtink(r.vertinama);
     const b = U.gauk(r.vertinama); b.busena = "patvirtinta"; b.pazymosData = "2026-01-05"; b.pazyma = new Date().toISOString(); b.sutartis = { forma: "rastu", iki: "2099-01-01" }; U.issaugok(b);
     await U.rodyk("apklausa", r.vertinama); await lauk(100); const m = d.querySelector("#ea-rseka-kitas"); m.addEventListener("click", e => e.preventDefault()); m.click(); await lauk(300);
-    d.querySelectorAll("#ea-vieta details").forEach(x => { x.open = true; }); }]
+    d.querySelectorAll("#ea-vieta details").forEach(x => { x.open = true; }); }],
+  /* 2026-12-02: „Ar lėšos padidintos?“ su atmetimo mygtuku ir nutraukimo forma su klaida; neišsiųsti kvietimai */
+  ["elektroninė apklausa: kaina viršija numatomą vertę ir nutraukimo forma (2026-12-02)", async (w, d) => { const r = await eaSek(w); const U = w.GP_APKLAUSA_UI, a = U.gauk(r.vertinama);
+    a.vidaus.lesos = 1; a.vidaus.bvpz = "30213100-6"; a.sprendimas.atitinka = {}; a.tiekejai.forEach(t => { a.sprendimas.atitinka[t.t] = true; }); a.sprendimas.lesos = "nedidinamos"; U.issaugok(a);
+    await U.rodyk("apklausa", r.vertinama); await lauk(100); if (!d.querySelector("#ea-lesos-atmesti")) throw new Error("nėra lėšų klausimo");
+    d.querySelector('[data-veiksmas="eaNutrauk"]').click(); await lauk(150); d.querySelector('[data-veiksmas="eaNutraukTaip"]').click(); await lauk(100); }],
+  ["elektroninė apklausa: neišsiųsti kvietimai (2026-12-02)", async (w, d) => { const r = await eaSek(w); const U = w.GP_APKLAUSA_UI, a = U.gauk(r.vyksta); a.pasiulymai = []; a.tiekejai.forEach(t => { t.issiusta = ""; }); U.issaugok(a);
+    await U.rodyk("apklausa", r.vyksta); await lauk(150); d.querySelectorAll("#ea-vieta details").forEach(x => { x.open = true; }); }],
+  /* Pažymos forma (2 priedas): neatpažinta suma, sutvarkyta suma, neįprastai maža kaina pagal dalis */
+  ["pažyma: sumų laukai ir neįprastai maža kaina pagal dalis (2026-12-02)", async (w, d) => { await w.GP_APKLAUSA_UI.rodyk(""); w.selectForm(2); const iv = (f, v, rt) => eaIvesk(w, (rt || d).querySelector('[data-field="' + f + '"]'), v), ch = e => e.dispatchEvent(new w.Event("change", { bubbles: true }));
+    iv("verteBePvm", "24 000"); ch(d.querySelector('[data-field="verteBePvm"]')); iv("lesosBePvm", "1.2.50"); ch(d.querySelector('[data-field="lesosBePvm"]')); d.querySelector('input[name="skaidoma"][value="taip"]').click();
+    const tb = d.getElementById("dalys-tbody"); while (tb.children.length < 2) w.addDalis(); iv("dalisPav", "Tvoros remonto darbai", tb.children[0]); iv("dalisPav", "Vartai", tb.children[1]); [...tb.querySelectorAll('[data-field="dalisPav"]')].forEach(ch); await lauk(200);
+    const s = d.querySelector("#nim-dalys select"); if (!s) throw new Error("nėra dalių vertinimo"); s.value = "pagrista"; ch(s); await lauk(80); }]
 ];
 /* Tiekėjo puslapis (pasiulymas.html): kvietimas iš nuorodos, kainų forma su klaidomis ir parengtas pasiūlymas. */
 async function eaTiekejoKvietimas(w, kalba) {
@@ -8954,7 +8966,7 @@ async function testaiFokusas(){
       await tik(150); const d = f.contentDocument;
       await spausk(f, d.querySelector(".form-card"));
       const a = await spausk(f, d.querySelector('[data-veiksmas="goBackToSelector"]'));
-      tiesa(/^H2 Pasirinkite/.test(kur(a)), "PP-report: " + kur(a));
+      tiesa(/^H2 Nuo ko pradėti/.test(kur(a)), "PP-report: " + kur(a));
     } finally { f.remove(); }
   });
   await testas("PP-market-KPI: užimtas mygtukas fokusą praranda, baigus grįžta į tą patį; kitur nuėjus - lieka ten; automatinis atnaujinimas fokuso neliečia", async () => {

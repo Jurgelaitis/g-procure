@@ -347,6 +347,7 @@
      (tiekėjai dar neinformuoti) -> uzbaigta. Iki 5 000 Eur pažyma nepildoma: ivertinta -> uzbaigta, kai tiekėjai informuoti. */
   var BUSENOS = ["juodrastis", "paskelbta", "atverta", "ivertinta", "rengiama", "teikiama", "patvirtinta", "uzbaigta", "nutraukta"];
   var REZULTATAI = ["laimetojas", "atmesta", "negauta", "nutraukta"];
+  var LESU_ATS = ["padidintos", "nedidinamos"];   // atsakymas, kai kaina viršija numatomą vertę (naudotojo sprendimas 2026-12-02)
   function suma(v) { return skaicius(v, 0, RIBOS.suma); }
   /* Grąžina sutvarkytą apklausos įrašą arba null. Juodraščio kvietimas gali būti nepilnas (laukai tikrinami skelbiant). */
   function apklausosForma(x) {
@@ -404,11 +405,13 @@
       Object.keys(o3).forEach(function (t) { if (tokenai[t] && o3[t] === true) ati[t] = true; });
       a.sprendimas = { rezultatas: sp.rezultatas, laimetojas: tokenai[sp.laimetojas] ? sp.laimetojas : "", neatitinka: neat, atitinka: ati,
         pastaba: tekstas(sp.pastaba, 1000), patvirtinta: laikas(sp.patvirtinta) };
+      if (LESU_ATS.indexOf(sp.lesos) >= 0) a.sprendimas.lesos = sp.lesos;
     } else if (sp && (sp.neatitinka || sp.atitinka)) {
       var n2 = {}, a2 = {}, q2 = objektas(sp.neatitinka), q3 = objektas(sp.atitinka);
       Object.keys(q2).forEach(function (t) { if (tokenai[t]) n2[t] = eilute(q2[t], 500); });
       Object.keys(q3).forEach(function (t) { if (tokenai[t] && q3[t] === true) a2[t] = true; });
       a.sprendimas = { rezultatas: "", laimetojas: "", neatitinka: n2, atitinka: a2, pastaba: tekstas(sp.pastaba, 1000), patvirtinta: "" };
+      if (LESU_ATS.indexOf(sp.lesos) >= 0) a.sprendimas.lesos = sp.lesos;
     }
     var kdok = tekstas(kv.dokumentai, 1000); if (kdok) a.kvietimas.dokumentai = kdok;
     if (kv.nacsaugumas === true) a.kvietimas.nacsaugumas = true;
@@ -483,7 +486,7 @@
       }
       if ((e.ivykis === "gauta" || e.ivykis === "pakeista" || e.ivykis === "pataisyta") && r.t) exp[r.t] = { h: r.h, g: r.g };
       if (e.ivykis === "atverta" && r.x) r.x.split(",").forEach(function (t) { if (t) neperskaityti[t] = true; });
-      if (e.ivykis === "sprendimas") sp = { r: r.r, w: r.w || "" };
+      if (e.ivykis === "sprendimas") sp = { r: r.r, w: r.w || "", s: r.s };
       if (e.ivykis === "atsaukta") sp = null;
       if (e.ivykis === "tvirtinta") patv = r.d || "";
       if (e.ivykis === "informuota" && r.t) inf[r.t] = true;
@@ -502,7 +505,7 @@
     if (patv !== null && patv !== (a.pazymosData || "")) pr.push("Pažymos patvirtinimo data nesutampa su įrašyta žurnale");
     var pn = a.pranesimai || {};
     if (Object.keys(pn).some(function (t) { return !inf[t]; }) || Object.keys(inf).some(function (t) { return !pn[t]; })) pr.push("Pranešimų tiekėjams žymos nesutampa su žurnalu");
-    if (sp && a.sprendimas && (sp.r !== a.sprendimas.rezultatas || sp.w !== (a.sprendimas.laimetojas || ""))) pr.push("Sprendimas nesutampa su įrašytu žurnale");
+    if (sp && a.sprendimas && (sp.r !== a.sprendimas.rezultatas || sp.w !== (a.sprendimas.laimetojas || "") || (typeof sp.s === "string" && sp.s !== (a.sprendimas.lesos || "")))) pr.push("Sprendimas nesutampa su įrašytu žurnale");
     return { problemos: pr, tikrinta: true };
   }
 
@@ -584,8 +587,8 @@
       tema: "Request for quotation: " + pavadinimas(k, "en") + " (by " + data + ")",
       tekstas: ["Hello,", "", k.pirkejas.pav + " invites you to submit a quotation for the low-value procurement “" + pavadinimas(k, "en") + "”.",
         "Deadline: " + rodykLaika(k.terminas) + " (Lithuanian time). The email must arrive before this time - at that minute it is already late.", "",
-        "It only takes a few minutes:", "1. Open the link below - it shows what is being bought and the terms.", "2. Enter your prices and details.",
-        "3. Click “Prepare the email” - a prepared email will open in your email program; send it. Using webmail? Copy the address, subject and text with the buttons shown there."]
+        "It only takes a few minutes:", "1. Open the g-procure.com link below - it shows what is being bought and the terms.", "2. Enter your prices and details.",
+        "3. Click “Prepare the email” - a prepared email will open in your email program; the quotation is submitted once you send it. Using webmail? Copy the address, subject and text with the buttons shown there."]
         .concat(k.dokumentai ? ["", "Please attach to the email: " + k.dokumentai] : [])
         .concat(["", "Submit a quotation:", nuoroda, "", "Questions: " + kas]).join("\n")
     };
@@ -593,8 +596,8 @@
       tema: "Kvietimas pateikti pasiūlymą: " + k.pavadinimas + " (iki " + data + ")",
       tekstas: ["Laba diena,", "", k.pirkejas.pav + " kviečia Jus pateikti pasiūlymą mažos vertės pirkimui „" + k.pavadinimas + "“.",
         "Pasiūlymų terminas: " + rodykLaika(k.terminas) + " (Lietuvos laiku). Laiškas turi būti gautas anksčiau - tą minutę gautas jau pavėluotas.", "",
-        "Pasiūlymą pateiksite per kelias minutes:", "1. Atverkite nuorodą žemiau - joje rasite, kas perkama ir kokios sąlygos.", "2. Įrašykite kainas ir savo duomenis.",
-        "3. Paspauskite „Parengti laišką“ - jūsų pašto programoje atsivers paruoštas laiškas; išsiųskite jį. Jei paštą naudojate naršyklėje, adresą, temą ir tekstą nukopijuosite mygtukais."]
+        "Pasiūlymą pateiksite per kelias minutes:", "1. Atverkite g-procure.com nuorodą žemiau - joje rasite, kas perkama ir kokios sąlygos.", "2. Įrašykite kainas ir savo duomenis.",
+        "3. Paspauskite „Parengti laišką“ - Jūsų pašto programoje atsivers paruoštas laiškas; pasiūlymas pateiktas jį išsiuntus. Jei paštą naudojate naršyklėje, adresą, temą ir tekstą nukopijuosite mygtukais."]
         .concat(k.dokumentai ? ["", "Prie laiško pridėkite: " + k.dokumentai] : [])
         .concat(["", "Pateikti pasiūlymą:", nuoroda, "", "Kilus klausimų: " + kas]).join("\n")
     };
@@ -656,7 +659,7 @@
         var kodel = g.rusis === "nepilnas" ? (en ? "prices were not given for all items" : "nepateiktos visų pozicijų kainos") : pries(e.priezastis);
         n.push(en ? "Your quotation does not meet the requirements and has been rejected. Reason: " + kodel + "." : "Jūsų pasiūlymas neatitinka reikalavimų, todėl atmestas. Priežastis: " + kodel + ".");
       }
-      if (lm) n.push(en ? "The winning quotation was submitted by " + lm.tiekejas + "." : "Laimėjusiu pripažintas " + lm.tiekejas + " pasiūlymas.");
+      if (lm) n.push(en ? "The winning quotation was submitted by " + lm.tiekejas + "." : "Laimėjusį pasiūlymą pateikė " + lm.tiekejas + ".");
       else n.push(laiku ? (en ? "All quotations were rejected, so the procurement ended without a contract" + sk(t.atmesti) + "." : "Visi pasiūlymai atmesti, todėl pirkimas baigtas nesudarius sutarties" + sk(t.atmesti) + ".")
         : (en ? "No quotations were received by the deadline, so the procurement ended without a contract" + sk(t.negauta) + "." : "Per nustatytą terminą pasiūlymų negauta, todėl pirkimas baigtas nesudarius sutarties" + sk(t.negauta) + "."));
     }
