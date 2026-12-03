@@ -930,6 +930,25 @@ async function testaiVeiksmai(){
     } finally { f.remove(); }
   });
 
+  await testas("Indekso testo pasirinkimas (2026-12-03) - atskira eilute be būsenos, rinkos veiksmų grupės nenustumia; be veiksmų - tik indeksas", async () => {
+    const { f, W, D } = await modulisSuKortele();
+    try {
+      const K = W.GP_KORTELE, api = W.eval("KORTELE");
+      const ind = { raktas: "pp-market-kpi:indekso-testas:pasirinkta", saltinis: "pp-market-kpi", tekstas: "Pasirinktas kainų indeksas: <img src=x onerror=\"window.__xss2=1\">SSKI", kontekstas: "Indekso testas", atlikta: true };
+      const k = K.issaugok(K.tuscia(KORTELE)).kortele;
+      K.pridekVeiksmus(k.id, [ind]);
+      api.atnaujink(); await api.pasirink(k.id); await W.iStep2();
+      const el = D.getElementById("lkVeiksmai");
+      tiesa(el.querySelector("#lkvH").textContent === "Kainų indeksas šiam pirkimui" && /Indekso testas · įrašyta \d{4}-\d{2}-\d{2}/.test(el.textContent) && !el.querySelector(".lkv-zyma"), el.textContent);
+      tiesa(/<img src=x/.test(el.querySelector(".lkv-indeksas").textContent) && !el.querySelector("img") && !W.__xss2, "ekranuota");
+      K.pridekVeiksmus(k.id, [{ raktas: "pp-market-kpi:statyba:red:0", saltinis: "pp-market-kpi", tekstas: "Veiksmas", kontekstas: "Statyba", atlikta: false }]);
+      await miegok(5); K.pridekVeiksmus(k.id, [ind]);      // indeksas įrašytas vėliau už veiksmus
+      W.veiksmaiPirkimui();
+      lygu(el.querySelector("#lkvH").textContent, "Rinkos apžvalgos veiksmai šiam pirkimui (0 iš 1 atlikta)", "veiksmai lieka pirmi");
+      tiesa(!el.querySelector("details.lkv-kiti") && el.querySelectorAll(".lkv-indeksas").length === 1 && el.querySelectorAll(".lkv-item").length === 1, "indeksas - atskira eilutė");
+    } finally { f.remove(); }
+  });
+
   await testas("Kortelė be veiksmų - viena eilutė su nuoroda; be kortelės ir atsiejus - blokas tuščias (nerodomas)", async () => {
     const { f, W, D } = await modulisSuKortele();
     try {

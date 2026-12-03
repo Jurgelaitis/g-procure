@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wuCPlA0yzo4XE82LdnS+UsXNINThAbRtKbr8d21kg74=' 'sha256-qaMa54YVqo7uU1of0pg6eyDMDFyN3ki6Nur0S0x40hE=' 'sha256-6jkqwTcziI/SKkVONVJK5Ncf0u6AkcaBGxke4e8oDck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-W0doyMGj1jcxeor8NyGOkmMElro6J8QYAaL1TFOrz/U=' 'sha256-Pkoaudpadq4DGufrVCBcZ1XKQpdmewJw5G1mFo2skh4=' 'sha256-6jkqwTcziI/SKkVONVJK5Ncf0u6AkcaBGxke4e8oDck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ekonominio naudingumo skaičiuoklė · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -247,6 +247,14 @@ th .th-zym{display:inline-block;font-size:12px;font-weight:700;color:var(--text)
 .krit .params .eil label,.krit .params .eil span{font-size:12px;color:var(--muted)}
 .krit-pastabos{margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 .krit-pastabos .ispej{color:var(--warn-text)}
+.krit-testas{margin:10px 0 0;font-size:12px;color:var(--text)}
+.krit-pagr-kunas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px;margin-top:10px}
+@media(max-width:800px){.krit-pagr-kunas{grid-template-columns:minmax(0,1fr)}}
+.krit-pagr-kunas label{font-size:12px;font-weight:700}
+.krit-pagr-kunas textarea{min-height:84px}
+.bendras-testas{margin:-4px 0 14px;padding:10px 14px;border-left:4px solid var(--color-graphite);background:var(--color-graphite-5);border-radius:8px;font-size:13px}
+.pagrindimas{margin-top:16px;padding-top:14px;border-top:1px dashed var(--border);font-size:13px}
+.pagrindimas p{margin:6px 0 0;font-size:13px}
 .slankiklis{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .slankiklis label{font-size:12px;font-weight:700}
 .slankiklis input[type=range]{flex:1 1 220px;min-width:140px;padding:0;border:0;accent-color:var(--color-emerald-strong)}
@@ -507,6 +515,7 @@ footer{padding:24px 0 40px;font-size:12px;color:var(--muted)}
     <div class="daliu-vieta" data-daliu-vieta="s2"></div>
     <div id="rekomendacijos"></div>
     <div class="svoriai" id="svoriuJuosta"></div>
+    <p class="bendras-testas" id="bendrasTestas" hidden></p>
 
     <div class="krit kaina-kort" id="kainosKortele">
       <div class="krit-virsus">
@@ -546,6 +555,13 @@ footer{padding:24px 0 40px;font-size:12px;color:var(--muted)}
       <span class="pastaba-eil" data-en="The list contains criteria from LITGRID practice, VPT guidelines, safe organisation of works and environment, with a legal basis.">Sąraše - LITGRID praktikos, VPT gairių, saugaus darbų organizavimo ir aplinkos kriterijai su teisiniu pagrindu.</span>
     </div>
     <div class="bibl" id="biblioteka" hidden></div>
+    <div class="pagrindimas" id="pagrindimoBlokas" hidden>
+      <b data-en="Justification of the criteria">Kriterijų pagrindimas</b>
+      <p><span data-en="Quality criteria must bring a real benefit that the purchaser is prepared to pay for, and the points must be proportionate to it (">Kokybės kriterijai turi duoti realią naudą, už kurią pirkėjas pasirengęs mokėti, o balai - būti jai proporcingi (</span><span data-teise="en_kriteriju_laisve"></span><span data-en="; Supreme Court of Lithuania, case e3K-3-193-378/2025, para. 64). Answer the three questions at each criterion before publishing - the answers stay in the internal document and are not included in the annex.">; LAT nutartis e3K-3-193-378/2025, 64 p.). Į tris klausimus prie kiekvieno kriterijaus atsakykite prieš skelbdami - atsakymai lieka vidaus dokumente ir į priedą nepatenka.</span></p>
+      <p id="pagrindimoBusena" role="status"></p>
+      <div class="mygtukai"><button class="btn" id="btnPagrindimas" type="button" data-en="Justification of the criteria (Word)">Kriterijų pagrindimas (Word)</button></div>
+      <div id="pagrindimoIsvestis" hidden></div>
+    </div>
   </section>
 
   <!-- 3 ŽINGSNIS -->
@@ -1072,7 +1088,8 @@ function naujasKriterijus(sablonas){
     dokumentai: s.dokumentai || "",
     pakopos: s.pakopos || "",
     minVidurkis: (typeof s.minVidurkis === "number" && isFinite(s.minVidurkis)) ? s.minVidurkis : null,   // mažiausias priimtinas ekspertų balų vidurkis (neprivaloma)
-    sablonas: (typeof s.sablonas === "number") ? s.sablonas : null
+    sablonas: (typeof s.sablonas === "number") ? s.sablonas : null,
+    nauda: s.nauda || "", kodel: s.kodel || "", kiek: s.kiek || ""      // pagrindimas (kriterijaus testas, nuo 2026-12-03) - tik vidaus dokumentui, į priedą ir kortelę nepatenka
   };
 }
 function taikykSablona(k, indeksas){
@@ -1308,6 +1325,87 @@ function kainosBalai(P, kaina, ctx, W){
   }
   return null;
 }
+
+/* ---------- Kriterijaus testas (nuo 2026-12-03, naudotojo sprendimas) ----------
+   Kiek pigesnis turi būti pasiūlymas, kad atsvertų kokybės balų skirtumą. Lyginami du pasiūlymai; pigesnysis - pigiausias iš visų
+   (palankiausias jam atvejis), todėl riba - mažiausia: kai yra dar pigesnis pasiūlymas, pagal C_min formulę reikia didesnio skirtumo.
+   - pmin:     W > W × x + T  =>  x < 1 − T / W (dalis kainos); T >= W - laimėti negali;
+   - maxmin:   skirtumas turi viršyti T / W skirtumo tarp brangiausio ir pigiausio (dviejų pasiūlymų - bet koks); T >= W - negali;
+   - telgen:   T × (P_SetMax − P_SetMin) / W eurų (absoliutinė, nuo kitų pasiūlymų nepriklauso);
+   - kok_kaina: kriterijų piniginė vertė eurais. Lygybės atveju lemia pateikimo eilė, todėl visur - „daugiau nei“. */
+const PAGRINDIMO_LAUKAI = ["nauda", "kodel", "kiek"];
+function kainosAtsvara(st, taskai){
+  const P = st.pirkimas, W = kainosSvoris(st);
+  if(P.budas === "fiksuota") return { tipas:"fiksuota" };
+  if(!(taskai > 0)) return { tipas:"nera" };
+  if(P.formule === "kok_kaina") return { tipas:"eur", eur: taskai };
+  if(!(W > 0)) return { tipas:"nera" };
+  if(P.formule === "telgen"){
+    const a = sk(P.pSetMin), b = sk(P.pSetMax);
+    return (a === null || b === null || a >= b) ? { tipas:"nera" } : { tipas:"eur", eur: taskai * (b - a) / W };
+  }
+  if(taskai >= W) return { tipas:"niekada" };
+  return { tipas: P.formule === "maxmin" ? "sklaida" : "dalis", dalis: taskai / W };
+}
+/* Mažiausia kokybė, su kuria pasiūlymas dar vertinamas: mažiausias priimtinas ekspertų vidurkis ir minimalus pereinamasis balas. */
+function kritVerte(st, k){ return (st.pirkimas.formule === "kok_kaina" && st.pirkimas.budas !== "fiksuota") ? (sk(k.verte) || 0) : (sk(k.svoris) || 0); }
+function kritMaziausia(st, k){
+  const mv = ekspertinisTipas(k.taisykle) ? sk(k.minVidurkis) : null, skale = sk(k.skale);
+  return (mv !== null && mv > 0 && skale > 0) ? kritVerte(st, k) * clamp(mv / skale, 0, 1) : 0;
+}
+function kriterijausTestas(st){
+  const P = st.pirkimas, K = st.kriterijai || [];
+  const kokKaina = P.budas !== "fiksuota" && P.formule === "kok_kaina", mk = sk(P.minKokybe);
+  const viso = K.reduce((a, k)=> a + kritVerte(st, k), 0);
+  const maziausia = Math.max(K.reduce((a, k)=> a + kritMaziausia(st, k), 0), (!kokKaina && mk !== null && mk > 0) ? Math.min(mk, viso) : 0);
+  return { kokKaina, viso, maziausia, bendra: K.length ? kainosAtsvara(st, viso - maziausia) : { tipas:"nera" },
+           kriterijai: K.map(k=>({ id:k.id, taskai: kritVerte(st, k) - kritMaziausia(st, k), atsvara: kainosAtsvara(st, kritVerte(st, k) - kritMaziausia(st, k)) })) };
+}
+function atsakyta(k){ return PAGRINDIMO_LAUKAI.filter(f=> (k[f] || "").trim()).length; }
+/* Kiek pigesnis turi būti pasiūlymas: „daugiau nei 25 %“; kai pasakyti nėra ko - tuščia */
+function atsvarosDydis(a){
+  const nuo = L("daugiau nei ", "more than ");
+  if(a.tipas === "dalis") return nuo + fmtSk(a.dalis * 100, 1) + L(" %", "%");
+  if(a.tipas === "eur") return nuo + L(fmtEUR(apvalink(a.eur, 2)) + " EUR", "EUR " + fmtEUR(apvalink(a.eur, 2)));
+  if(a.tipas === "sklaida") return nuo + fmtSk(a.dalis * 100, 1) + L(" % skirtumo tarp brangiausio ir pigiausio pasiūlymo; kai pasiūlymai tik du - bet koks", "% of the difference between the most expensive and the cheapest tender; with only two tenders - any");
+  return "";
+}
+/* be - „Be kokybės balų“, kas - su kuo lyginama („visus kokybės balus surinkęs pasiūlymas“; prieš - galininku), gale - sąlyga skliausteliuose */
+function testoSakinys(a, gcs, be, kas, pries, gale){
+  const dydis = atsvarosDydis(a), G = gale || "";
+  if(a.tipas === "niekada") return L(`${be} laimėti prieš ${pries} negalima, kad ir ${gcs ? "kokios mažos būtų sąnaudos" : "kokia maža būtų kaina"}${G}.`, `${be}, a tender cannot beat ${pries}, however low its ${gcs ? "costs are" : "price is"}${G}.`);
+  if(a.tipas === "sklaida") return L(`${be} laimėti prieš ${pries} galima tik tada, kai ${gcs ? "sąnaudų" : "kainų"} skirtumas yra ${dydis}${G}.`, `${be}, a tender beats ${pries} only if the difference in ${gcs ? "costs" : "price"} is ${dydis}${G}.`);
+  return L(`${be} laimėti galima tik pasiūlius ${dydis} ${gcs ? "mažesnes sąnaudas" : "mažesnę kainą"} nei ${kas}${G}.`, `${be}, a tender can win only with ${gcs ? "costs" : "a price"} ${dydis} lower than ${pries}${G}.`);
+}
+/* Vienas sakinys apie visus kriterijus kartu; pavyzdys eurais - kad procentų nereikėtų skaičiuoti mintinai */
+function bendroTestoTekstas(st){
+  const t = kriterijausTestas(st), a = t.bendra, gcs = gcsIjungta(st);
+  if(a.tipas === "nera") return "";
+  if(a.tipas === "fiksuota") return L("Kaina fiksuota - pasiūlymų eilę lemia tik kokybės balai.", "The price is fixed - the ranking is determined by quality points only.");
+  const be = t.maziausia > 0 ? (t.kokKaina ? L("Pasiekus tik mažiausią priimtiną kokybę", "With only the minimum acceptable quality") : L(`Surinkus tik mažiausią priimtiną kokybės balą (${fmtSk(t.maziausia, 2)})`, `With only the minimum acceptable quality points (${fmtSk(t.maziausia, 2)})`))
+    : (t.kokKaina ? L("Be vertinamų savybių", "Without the evaluated features") : L("Be kokybės balų", "Without quality points"));
+  const kas = t.kokKaina ? L("visas vertinamas savybes turintis pasiūlymas", "") : L("visus kokybės balus surinkęs pasiūlymas", "");
+  const pries = t.kokKaina ? L("visas vertinamas savybes turintį pasiūlymą", "a tender with all the evaluated features") : L("visus kokybės balus surinkusį pasiūlymą", "a tender with all quality points");
+  let s = testoSakinys(a, gcs, be, kas, pries);
+  if(a.tipas === "dalis"){ const riba = fmtSk(apvalink(100000 * (1 - a.dalis), 0), 0), ko = L(gcs ? "sąnaudos" : "kaina", gcs ? "costs are" : "price is"); s += L(` Pvz., jei jo ${ko} 100 000 EUR, reikia pasiūlyti mažiau nei ${riba} EUR.`, ` E.g. if its ${ko} EUR 100,000, the offer must be below EUR ${riba}.`); }
+  return s;
+}
+/* Vienas sakinys apie vieną kriterijų (kitų kriterijų balai vienodi) */
+function kriterijausTestoTekstas(st, k){
+  const t = kriterijausTestas(st), x = t.kriterijai.find(y=> y.id === k.id);
+  if(!x || ["nera", "fiksuota"].indexOf(x.atsvara.tipas) >= 0) return "";
+  const be = kritMaziausia(st, k) > 0 ? L("Pagal šį kriterijų pasiekus tik mažiausią priimtiną vidurkį", "With only the minimum acceptable average for this criterion")
+    : (t.kokKaina ? L("Be šio kriterijaus vertės", "Without the value of this criterion") : L("Be šio kriterijaus balų", "Without points for this criterion"));
+  const kas = t.kokKaina ? L("ją visą gavęs pasiūlymas", "") : L("juos visus surinkęs pasiūlymas", ""), pries = t.kokKaina ? L("ją visą gavusį pasiūlymą", "a tender with all of it") : L("juos visus surinkusį pasiūlymą", "a tender with all of them");
+  return testoSakinys(x.atsvara, gcsIjungta(st), be, kas, pries, t.kokKaina ? L(" (kai kitos savybės vienodos)", " (other features being equal)") : L(" (kai kiti balai vienodi)", " (other points being equal)"));
+}
+/* Klausimai - tokie, į kokius teismas prašė atsakyti ginče dėl kriterijų (LAT e3K-3-193-378/2025, 64 ir 69 p.): nauda, už kurią verta mokėti, ir balų proporcingumas */
+let PAGRINDIMO_KLAUSIMAI;
+zodynas(()=>{ PAGRINDIMO_KLAUSIMAI = {
+  nauda: { kl:L("Kokia nauda?", "What is the benefit?"), pvz:L("pvz., 24 mėn. ilgesnė garantija - tiek laiko gedimai šalinami be papildomo mokesčio", "e.g. a warranty 24 months longer - defects are repaired free of charge for that time") },
+  kodel: { kl:L("Kodėl už ją verta mokėti?", "Why is it worth paying for?"), pvz:L("pvz., per 3 metus remontui išleista apie 30 000 EUR (šaltinis - sutarčių duomenys)", "e.g. about EUR 30,000 was spent on repairs in 3 years (source - contract data)") },
+  kiek: { kl:L("Kodėl tiek balų?", "Why this many points?"), pvz:L("pvz., 15 balų atsveria 25 % kainos - tai artima numatomai naudai eurais", "e.g. 15 points offset 25% of the price - close to the expected benefit in euros") }
+}; });
 
 function istatymas(st){
   const s = SUBJEKTAI[st.pirkimas.subjektas] || SUBJEKTAI.LITGRID, rz = pirkimoRezimas(st.pirkimas), r = REZIMAI[rz];
@@ -2087,6 +2185,68 @@ function sukurkAtaskaita(){
   });
 }
 
+/* ---------- Kriterijų pagrindimas (Word, vidaus dokumentas; nuo 2026-12-03) ----------
+   Trys atsakymai prie kiekvieno kriterijaus ir kainos testas - kad ginčo atveju pagrindimas būtų parengtas iki skelbimo. Skelbiamame
+   priede ir kortelėje jo nėra. Neatsakyti klausimai - „____“ (ne tyliai praleisti). */
+function pagrindimoTurinys(st){ return dokumentui(()=>{
+  if(!st.dalys) return pagrindimoTurinysVienas(st);
+  const V = daliuBusenos(st), t = Object.assign(pagrindimoTurinysVienas(V[0]), { blokai: [] });
+  let ps = null;
+  V.forEach((v, i)=>{
+    t.blokai.push({ t:"d", tekstas: daliuAntraste(st, [i]) });
+    pagrindimoTurinysVienas(v).blokai.forEach(b=>{ if(b.t === "ps") ps = b; else t.blokai.push(b); });
+  });
+  if(ps) t.blokai.push(ps);
+  return t;
+}); }
+function pagrindimoTurinysVienas(st){
+  const r = skaiciuok(st), K = st.kriterijai || [], T = kriterijausTestas(st);
+  const t = { priedas: GP_EKSPORTAS.siandien(), pavadinimas: L("PASIŪLYMŲ VERTINIMO KRITERIJŲ PAGRINDIMAS", "JUSTIFICATION OF THE TENDER EVALUATION CRITERIA"), pirkimas: (st.pirkimas.pavadinimas || "").trim(), blokai: [] };
+  if(KALBA === "en") t.kalba = "en";
+  const B = t.blokai; let n = 0;
+  const p = tekstas => B.push({ t:"p", nr:(++n) + ".", tekstas, r:false });
+  if(st.pavyzdys) B.push({ t:"pp", tekstas:L("MOKOMASIS PAVYZDYS - atsakymai išgalvoti.", "TRAINING EXAMPLE - the answers are invented."), r:false });
+  p(L("Pirkimo vykdytojas - ", "Purchaser - ") + r.ist.pav + " (" + r.ist.statusas + "). " + (r.budas === "fiksuota" ? L("Kaina fiksuota, vertinami tik kokybės kriterijai.", "The price is fixed, only quality criteria are evaluated.")
+    : (r.tikSanaudos ? L("Vertinamos tik gyvavimo ciklo sąnaudos.", "Only life-cycle costs are evaluated.")
+    : L((r.gcs ? "Sąnaudų" : "Kainos") + " balų formulė: ", (r.gcs ? "Cost" : "Price") + " points formula: ") + FORMULES[r.formule].pav + (r.balais ? L("; " + (r.gcs ? "sąnaudų" : "kainos") + " lyginamasis svoris - ", "; " + (r.gcs ? "cost" : "price") + " weight - ") + fmtSk(r.W, 2) + L(", kokybės kriterijų - ", ", quality criteria - ") + fmtSk(r.svoriuSuma, 2) : "") + ".")));
+  const bt = bendroTestoTekstas(st);
+  if(bt) p(bt);
+  if(!K.length){ p(L("Kokybės kriterijų nėra.", "There are no quality criteria.")); }
+  else {
+    p(L("Kriterijų pagrindimas (", "Justification of the criteria (") + teise('en_kriteriju_laisve', st) + L("; LAT nutartis e3K-3-193-378/2025, 64 p.):", "; Supreme Court of Lithuania, case e3K-3-193-378/2025, para. 64):"));
+    const testas = T.bendra.tipas !== "nera" && T.bendra.tipas !== "fiksuota";
+    const langelis = x=> x.atsvara.tipas === "niekada" ? L("laimėti negali", "can never win") : (atsvarosDydis(x.atsvara) || "-");
+    B.push({ t:"l", antrastes:[L("Žymuo", "Symbol"), L("Kriterijus ", "Criterion ") + (r.balais ? L("(svoris)", "(weight)") : L("(vertė, Eur)", "(value, EUR)"))].concat(PAGRINDIMO_LAUKAI.map(f=> PAGRINDIMO_KLAUSIMAI[f].kl)).concat(testas ? [L("Kiek pigesnis turi būti pasiūlymas be šio kriterijaus", "How much cheaper a tender without this criterion must be")] : []),
+      eilutes: K.map((k, i)=> [(r.balais ? "T" : "V") + (i + 1), (k.pavadinimas || "____") + " (" + (r.balais ? fmtSk(sk(k.svoris) || 0, 2) : fmtEUR(sk(k.verte) || 0)) + ")"].concat(PAGRINDIMO_LAUKAI.map(f=> (k[f] || "").trim() || "____")).concat(testas ? [langelis(T.kriterijai[i])] : [])),
+      plociai: testas ? [7, 21, 20, 20, 18, 14] : [7, 24, 23, 23, 23] });
+  }
+  B.push({ t:"ps", eilutes:[L("Parengė (vardas, pavardė, data)  ____________________________________", "Prepared by (name, surname, date)  ____________________________________")] });
+  return t;
+}
+function sukurkPagrindima(){
+  const V = "#pagrindimoIsvestis", kl = visosKlaidos(state);
+  if(kl.length){
+    GP_BUSENA.rodyk(V, { tipas: "klaida", tekstas: L("Kriterijų pagrindimas neparengtas - pirmiausia ištaisykite klaidas (", "The justification of the criteria was not prepared - first correct the errors (") + kl.length + "): " + kl.join(" ") });
+    return;
+  }
+  const t = pagrindimoTurinys(state), vardas = GP_EKSPORTAS.failoVardas({ dokumentas: L("Kriteriju-pagrindimas", "Criteria-justification"), pavadinimas: state.pirkimas.pavadinimas, pletinys: "docx" });
+  const truksta = daliuBusenos(state).reduce((a, v)=> a + v.kriterijai.reduce((x, k)=> x + 3 - atsakyta(k), 0), 0);
+  return GP_BUSENA.vykdyk(V, {
+    tipas: "eiga", tekstas: L("Rengiamas kriterijų pagrindimas...", "Preparing the justification of the criteria..."),
+    klaidosPriesdelis: L("Kriterijų pagrindimo parengti nepavyko", "The justification of the criteria could not be prepared"),
+    kartoti: sukurkPagrindima,
+    sekme: L("Kriterijų pagrindimas parengtas: ", "Justification of the criteria prepared: ") + vardas + (truksta ? L(". Neatsakytų klausimų: ", ". Unanswered questions: ") + truksta + L(" - faile vietoj atsakymų „____“", " - shown as “____” in the file") : ""),
+    veiksmas: ()=> uzkraukDocx()
+      .catch(()=>{ throw new Error(L("Word biblioteka neįsikėlė - nėra interneto ryšio, o biblioteka dar neišsaugota darbui be interneto", "The Word library did not load - there is no internet connection and the library has not yet been saved for offline use")); })
+      .then(()=> GP_VERTINIMO_PRIEDAS.docx(t, { gulscias: true, pastaba: L("Parengta G-Procure ekonominio naudingumo skaičiuokle ", "Prepared with the G-Procure economic advantage calculator on ") + GP_EKSPORTAS.siandien() + L(". Vidaus dokumentas: atsakymus rašo žmogus, kainos testą skaičiuoja skaičiuoklė.", ". Internal document: the answers are written by a person, the price test is calculated by the calculator. The English wording was prepared using AI and has not been reviewed by a translator."), di: KALBA === "en" ? { modulis: "Ekonominio naudingumo skaičiuoklė" } : null }))
+      .then(blob=>{
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+        a.download = vardas; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
+      })
+  });
+}
+
 /* ---------- Formatavimas ---------- */
 function esc(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function fmtSk(v, d){
@@ -2233,6 +2393,7 @@ function renderKriterijai(){
   if(!state.kriterijai.length){
     kunas.innerHTML = `<div class="tusti">${L(`Kokybės kriterijų dar nėra. Pasirinkite iš rekomenduojamų, atverkite visą sąrašą arba pridėkite savo - kiekvienas sąrašo kriterijus turi teisinį pagrindą ir pastabą, ką patikrinti.`, `There are no quality criteria yet. Choose from the recommended ones, open the full list or add your own - every criterion in the list has a legal basis and a note on what to check.`)}</div>`;
   } else {
+    const atverti = Array.from(kunas.querySelectorAll("details.krit-pagr[open]")).map(d=> d.dataset.pagr);      // perpiešus pagrindimas lieka atvertas
     kunas.innerHTML = state.kriterijai.map((k, i)=>{
       const zym = (kokKaina ? "V" : "T") + (i + 1), b = (typeof k.sablonas === "number") ? BIBLIOTEKA[k.sablonas] : null;
       return `<article class="krit" data-krit-kort="${k.id}" aria-label="${L(`Kriterijus ${zym}`, `Criterion ${zym}`)}">
@@ -2252,6 +2413,11 @@ function renderKriterijai(){
         </div>
         <div>${parametruHtml(k)}</div>
       </div>
+      <p class="krit-testas" data-krit-testas="${k.id}"></p>
+      <details class="krit-pagr" data-pagr="${k.id}"${atverti.indexOf(k.id) >= 0 ? " open" : ""}>
+        <summary data-pagr-busena="${k.id}">${esc(pagrindimoSantrauka(k))}</summary>
+        <div class="krit-pagr-kunas">${PAGRINDIMO_LAUKAI.map(f=> `<div class="laukas"><label for="pg_${f}_${k.id}">${esc(PAGRINDIMO_KLAUSIMAI[f].kl)}</label><textarea id="pg_${f}_${k.id}" maxlength="2000" data-krit="${k.id}" data-laukas="${f}" placeholder="${esc(PAGRINDIMO_KLAUSIMAI[f].pvz)}">${esc(k[f])}</textarea></div>`).join("")}</div>
+      </details>
       ${(k.pagrindas || k.pastaba || b) ? `<div class="krit-pastabos">
         ${k.pagrindas ? `<span>${b ? `<span class="zenkl rami">${esc(SALTINIU_ZYMOS[b.grupe] || "")}</span> ` : ""}${L(`Pagrindas: `, `Basis: `)}${esc(pagrindoTekstas(k.pagrindas, state))}</span>` : ""}
         ${k.pastaba ? `<span class="ispej">${esc(k.pastaba)}</span>` : ""}</div>` : ""}
@@ -2263,6 +2429,24 @@ function renderKriterijai(){
   renderSvoriai();
   renderRekomendacijos();
   renderBiblioteka();
+}
+function pagrindimoSantrauka(k){
+  const n = atsakyta(k);
+  return L("Kodėl šis kriterijus? ", "Why this criterion? ") + (n === 3 ? L("Atsakyta į visus 3 klausimus", "All 3 questions answered") : L(`Atsakyta: ${n} iš 3`, `Answered: ${n} of 3`));
+}
+/* Kriterijaus testo eilutės ir pagrindimo būsena atnaujinamos vietoje (rašant fokusas lieka lauke) */
+function renderTestas(){
+  const K = state.kriterijai, t = bendroTestoTekstas(state);
+  const b = document.getElementById("bendrasTestas");
+  b.hidden = !t; b.textContent = t;
+  K.forEach(k=>{
+    const p = document.querySelector('[data-krit-testas="' + k.id + '"]'), s = document.querySelector('[data-pagr-busena="' + k.id + '"]');
+    if(p){ const x = kriterijausTestoTekstas(state, k); p.textContent = x; p.hidden = !x; }
+    if(s) s.textContent = pagrindimoSantrauka(k);
+  });
+  document.getElementById("pagrindimoBlokas").hidden = !K.length;
+  const pilni = K.filter(k=> atsakyta(k) === 3).length;
+  document.getElementById("pagrindimoBusena").textContent = L(`Visi trys atsakymai įrašyti: ${pilni} iš ${K.length} ${K.length % 10 === 1 && K.length % 100 !== 11 ? "kriterijaus" : "kriterijų"}.`, `All three answers entered: ${pilni} of ${K.length} ${K.length === 1 ? "criterion" : "criteria"}.`);
 }
 /* Gyvavimo ciklo sąnaudų dedamosios kainos kortelėje */
 function renderSanaudos(){
@@ -2296,6 +2480,7 @@ function renderSanaudos(){
   document.getElementById("gcsKoefTekstas").textContent = (reikia && kf !== null && sk(S.diskontas) !== null) ? L("Kasmet patiriamų sąnaudų dabartinės vertės koeficientas - ", "Present value factor for costs incurred annually - ") + fmtSk(kf, 4) : "";
 }
 function renderSvoriai(){
+  renderTestas();
   const P = state.pirkimas, el = document.getElementById("svoriuJuosta"), K = state.kriterijai;
   const fiksuota = P.budas === "fiksuota", gcs = gcsIjungta(state), tikSanaudos = gcs && !K.length;
   const kokKaina = !fiksuota && !tikSanaudos && P.formule === "kok_kaina";
@@ -2703,6 +2888,7 @@ function sanitizeBusena(d){
     n.svoris = num(k.svoris) === null ? 0 : num(k.svoris);
     n.verte = num(k.verte) === null ? 0 : num(k.verte);
     n.minVidurkis = num(k.minVidurkis) !== null && num(k.minVidurkis) > 0 ? num(k.minVidurkis) : null;
+    PAGRINDIMO_LAUKAI.forEach(f=>{ n[f] = str(k[f]).slice(0, 2000); });      // nuo 2026-12-03; senuose įrašuose nėra
     return n;
   });
   /* Gyvavimo ciklo sąnaudos (nuo 2026-11-12; senuose įrašuose jų nėra) */
@@ -2777,6 +2963,7 @@ function ikelkPavyzdi(){
   const t = naujasKriterijus(BIBLIOTEKA[1]); t.svoris = 10; t.verte = 30000; t.sablonas = 1;
   const e = naujasKriterijus(BIBLIOTEKA[5]); e.svoris = 15; e.verte = 50000; e.sablonas = 5;
   s.pirkimas.priedoNr = "10";
+  Object.assign(g, PAVYZDZIO_PAGRINDIMAS[KALBA]);
   s.kriterijai = [g, t, e];
   const a = naujasPasiulymas(L("Tiekėjas A", "Supplier A")); a.kaina = 1200000; a.reiksmes[g.id] = 12; a.reiksmes[t.id] = 150; a.reiksmes[e.id] = [4, 4, 5];
   const b = naujasPasiulymas(L("Tiekėjas B", "Supplier B")); b.kaina = 1050000; b.reiksmes[g.id] = 0;  b.reiksmes[t.id] = 180; b.reiksmes[e.id] = [3, 3, 3];
@@ -2886,6 +3073,7 @@ document.getElementById("btnSvorisAuto").addEventListener("click", ()=>{ state.p
 document.getElementById("btnPriedas").addEventListener("click", ()=>{ sukurkPrieda(); });
 document.getElementById("btnPriedoKopija").addEventListener("click", ()=>{ kopijuokPrieda(); });
 document.getElementById("btnIKortele").addEventListener("click", ()=>{ irasykIKortele(); });
+document.getElementById("btnPagrindimas").addEventListener("click", ()=>{ sukurkPagrindima(); });
 document.getElementById("btnAtaskaita").addEventListener("click", ()=>{ sukurkAtaskaita(); });
 document.getElementById("btnPridetiPasiulyma").addEventListener("click", ()=>{ const p = naujasPasiulymas(); state.pasiulymai.push(p); poPakeitimo("struktura"); fokusuok('input[data-pas="' + p.id + '"][data-laukas="tiekejas"]'); });
 document.getElementById("btnPavyzdys").addEventListener("click", ()=>{ if(!state.kriterijai.length && !state.pasiulymai.length || confirm(L("Pakeisti dabartinius duomenis mokomuoju pavyzdžiu?", "Replace the current data with the training example?"))) ikelkPavyzdi(); });
@@ -2912,6 +3100,10 @@ document.getElementById("importoFailas").addEventListener("change", e=>{
 /* ---------- Kalbos perjungimas (LT / EN) ---------- */
 const PUSLAPIO_PAV = { lt: "Ekonominio naudingumo skaičiuoklė · G-Procure", en: "Economic advantage calculator · G-Procure" };
 const PAVYZDZIO_PAV = { lt: "110 kV jungtuvų pirkimas (pavyzdys)", en: "Procurement of 110 kV circuit breakers (example)" };
+const PAVYZDZIO_PAGRINDIMAS = {
+  lt: { nauda:"Ilgesnį laiką gedimai šalinami be papildomo mokesčio.", kodel:"Jungtuvų keitimas po garantijos kainuotų apie 300 000 EUR (suma išgalvota).", kiek:"15 balų atsveria 25 % kainos - apie 300 000 EUR, kai kaina 1 200 000 EUR." },
+  en: { nauda:"Defects are repaired free of charge for a longer time.", kodel:"Replacing the circuit breakers after the warranty would cost about EUR 300,000 (invented amount).", kiek:"15 points offset 25% of the price - about EUR 300,000 when the price is EUR 1,200,000." }
+};
 /* Statinis HTML: elementai su data-en (tik tekstas) ir atributai data-en-placeholder / -aria-label / -title; lietuviškas tekstas įsimenamas data-lt. */
 function kalbaStatiniam(){
   document.documentElement.lang = KALBA;
@@ -2935,7 +3127,7 @@ const LOK_LAUKAI = ["pavadinimas", "vienetas", "lygiai", "pagrindas", "pastaba",
 function bibliotekuTekstai(){
   const is = b => ({ pavadinimas: b.pav || "", vienetas: b.vienetas || "", lygiai: b.lygiai || "", pagrindas: b.pagrindas || "", pastaba: b.pastaba || "", dokumentai: b.dokumentai || "" });
   const S = {}; SANAUDU_BIBLIOTEKA.forEach(b=>{ S[b.kodas] = is(b); });
-  return { K: BIBLIOTEKA.map(is), S, tiekejas: L("Tiekėjas ", "Supplier "), pavyzdys: PAVYZDZIO_PAV[KALBA] };
+  return { K: BIBLIOTEKA.map(is), S, tiekejas: L("Tiekėjas ", "Supplier "), pavyzdys: PAVYZDZIO_PAV[KALBA], pagrindimas: PAVYZDZIO_PAGRINDIMAS[KALBA] };
 }
 /* Naudotojo duomenys neverčiami. Keičiami tik tekstai, kurie tebėra tokie, kokius įrašė skaičiuoklė: bibliotekos kriterijų ir sąnaudų dedamųjų
    laukai, numatytieji pasiūlymų pavadinimai („Tiekėjas A“) ir mokomojo pavyzdžio pirkimo pavadinimas. Grąžina pakeistų reikšmių skaičių. */
@@ -2943,7 +3135,7 @@ function perlokalizuok(st, is, i){
   let n = 0;
   const keisk = (x, a, b)=>{ if(!a || !b) return; LOK_LAUKAI.forEach(f=>{ if(typeof x[f] === "string" && x[f] !== "" && x[f] === a[f] && b[f] !== a[f]){ x[f] = b[f]; n++; } }); };
   const rinkinys = d => {
-    (d.kriterijai || []).forEach(k=>{ if(typeof k.sablonas === "number") keisk(k, is.K[k.sablonas], i.K[k.sablonas]); });
+    (d.kriterijai || []).forEach(k=>{ if(typeof k.sablonas === "number") keisk(k, is.K[k.sablonas], i.K[k.sablonas]); PAGRINDIMO_LAUKAI.forEach(f=>{ if(k[f] && k[f] === is.pagrindimas[f]){ k[f] = i.pagrindimas[f]; n++; } }); });
     ((d.sanaudos && d.sanaudos.dedamosios) || []).forEach(x=>{ if(typeof x.sablonas === "string") keisk(x, is.S[x.sablonas], i.S[x.sablonas]); });
     (d.pasiulymai || []).forEach(p=>{ if(typeof p.tiekejas === "string" && p.tiekejas.indexOf(is.tiekejas) === 0 && /^[A-Z]$/.test(p.tiekejas.slice(is.tiekejas.length))){ p.tiekejas = i.tiekejas + p.tiekejas.slice(is.tiekejas.length); n++; } });
   };
@@ -2971,7 +3163,7 @@ function nustatykKalba(k, isiminti){
   ["f_formule", "pridetiSanaudas"].forEach(id=>{ const e = document.getElementById(id); if(e) e.innerHTML = ""; });      // sąrašai užpildomi vieną kartą - perpildomi nauja kalba
   kalbaStatiniam(); renderAll();
   rodykBusena(_busenosTekstas);
-  ["priedoBusena", "ataskaitosBusena"].forEach(id=>{ const e = document.getElementById(id); if(e) e.textContent = ""; });      // ankstesnio veiksmo pranešimai - senąja kalba
+  ["priedoBusena", "ataskaitosBusena", "pagrindimoIsvestis"].forEach(id=>{ const e = document.getElementById(id); if(e) e.textContent = ""; });      // ankstesnio veiksmo pranešimai - senąja kalba
   if(window.GProcureInfoPanel && GProcureInfoPanel.refresh) GProcureInfoPanel.refresh();
   if(pakeista) issaugok(true);
 }
@@ -2994,7 +3186,7 @@ renderAll();
     stepsTitle: "Kaip naudotis",
     steps: [
       "<b>Pirkimas:</b> įrašykite pirkimo pavadinimą ir pasirinkite objekto rūšį. Jei pirkimas turi <b>pirkimo kortelę</b>, pasirinkite ją viršuje - pavadinimas, pirkimo vykdytojas ir objektas bus užpildyti iš jos (kortelę skaičiuoklė keičia tik paspaudus „Įrašyti į pirkimo kortelę“ 3 žingsnyje). Formulė, apvalinimas ir kiti retai keičiami dalykai - „Papildomi nustatymai“; ten pat - „Atskiri kriterijai pirkimo objekto dalims“, jei pirkimas skaidomas į dalis ir kriterijai jose skiriasi.",
-      "<b>Kriterijai ir svoriai:</b> pridėkite rekomenduojamus kriterijus, pasirinkite iš viso sąrašo (LITGRID praktika, VPT gairės, saugus darbų organizavimas, aplinka) arba įrašykite savo. Kainos svoris apskaičiuojamas pats: 100 − kokybės kriterijų svoriai. Jei svarbios naudojimo išlaidos - pridėkite gyvavimo ciklo sąnaudų dedamąją.",
+      "<b>Kriterijai ir svoriai:</b> pridėkite rekomenduojamus kriterijus, pasirinkite iš viso sąrašo (LITGRID praktika, VPT gairės, saugus darbų organizavimas, aplinka) arba įrašykite savo. Kainos svoris apskaičiuojamas pats: 100 − kokybės kriterijų svoriai. Jei svarbios naudojimo išlaidos - pridėkite gyvavimo ciklo sąnaudų dedamąją. Prie kiekvieno kriterijaus matote, kiek pigesnis turi būti pasiūlymas be jo balų, ir galite įrašyti, kodėl kriterijus reikalingas.",
       "<b>Priedas pirkimo sąlygoms:</b> peržiūrėkite ir atsisiųskite Word priedą „Ekonomiškai naudingiausio pasiūlymo vertinimo metodika“ arba įrašykite metodiką į pirkimo kortelę - tada įrankis „Pirkimo sąlygos ir sutarties projektas“ priedą sudarys pats.",
       "<b>Pasiūlymai ir rezultatai:</b> prieš pirkimą išbandykite kriterijus su tikėtinais pasiūlymais, o gavę pasiūlymus - apskaičiuokite balus ir eilę ir atsisiųskite vertinimo suvestinę komisijai (Word)."
     ],
@@ -3018,6 +3210,7 @@ renderAll();
         { term: "Lyginamasis svoris", def: "Kiek kriterijus lemia bendrą balą; kainos ir visų kokybės kriterijų svorių suma - 100." },
         { term: "Gyvavimo ciklo sąnaudos", def: "Kaina ir pirkimo vykdytojo pasirinktos naudojimo, eksploatavimo, gyvavimo pabaigos ar išorinių aplinkos veiksnių (pvz., ŠESD) išlaidos. Pirkimo dokumentuose nurodoma, kokius duomenis pateikia tiekėjas ir kaip sąnaudos skaičiuojamos." },
         { term: "Saugaus darbų organizavimo kriterijai", def: "Vertinama tai, kas bus daroma vykdant šią sutartį: saugos planas objektui, paskirto saugos specialisto patirtis, darbo laiko apskaitos ir blaivumo kontrolės sistemos. Tiekėjo sertifikatai ir praeities nelaimingų atsitikimų rodikliai - tiekėjo požymiai, ne vertinimo kriterijai." },
+        { term: "Kriterijaus testas", def: "Parodo, kiek pigesnis turi būti pasiūlymas, kad laimėtų be kriterijaus balų (pagal pasirinktą formulę), ir klausia trijų dalykų: kokia nauda, kodėl už ją verta mokėti, kodėl tiek balų. Atsakymai - vidaus dokumentas „Kriterijų pagrindimas“ (Word); į skelbiamą priedą ir pirkimo kortelę jie nepatenka." },
         { term: "Minimalus pereinamasis balas", def: "Neprivaloma riba - kokybės balų suma arba ekspertų balų vidurkis, kurių nesiekiantis pasiūlymas atmetamas. Nustatoma papildomuose nustatymuose ir prie ekspertinio kriterijaus; skaičiuoklė primena įvertinti, ar riba šiam pirkimui pagrįsta, ir įrašo ją į priedą." },
         { term: "Atskiri kriterijai pirkimo objekto dalims", def: "Kai pirkimas skaidomas į dalis, kiekviena dalis gali turėti savo kriterijus, svorius, sąnaudų dedamąsias ir pasiūlymus. Priede dalys su vienodais kriterijais aprašomos kartu, vertinimo suvestinėje - kiekviena dalis atskirai. Kol dalys neįjungtos, skaičiuoklė veikia kaip vienam pirkimo objektui." }
       ],
@@ -3038,7 +3231,7 @@ renderAll();
     stepsTitle: "How to use",
     steps: [
       "<b>Procurement:</b> enter the procurement name and choose the type of subject. If the procurement has a <b>procurement card</b>, select it at the top - the name, purchaser and subject will be filled in from it (the calculator changes the card only when you click “Save to procurement card” in step 3). The formula, rounding and other rarely changed settings are under “Additional settings”; “Separate criteria for lots” is there too, if the procurement is divided into lots and their criteria differ.",
-      "<b>Criteria and weights:</b> add the recommended criteria, choose from the full list (LITGRID practice, VPT guidelines, safe organisation of works, environment) or enter your own. The price weight is calculated automatically: 100 − weights of quality criteria. If operating costs matter, add a life-cycle cost item.",
+      "<b>Criteria and weights:</b> add the recommended criteria, choose from the full list (LITGRID practice, VPT guidelines, safe organisation of works, environment) or enter your own. The price weight is calculated automatically: 100 − weights of quality criteria. If operating costs matter, add a life-cycle cost item. At each criterion you see how much cheaper a tender without its points must be, and you can enter why the criterion is needed.",
       "<b>Annex to the procurement conditions:</b> preview and download the Word annex “Methodology for the evaluation of the most economically advantageous tender”, or save the methodology to the procurement card - the Procurement conditions and draft contract tool will then compile the annex itself.",
       "<b>Tenders and results:</b> before the procurement, try the criteria with expected tenders; once tenders are received, calculate the points and ranking and download the evaluation summary for the commission (Word)."
     ],
@@ -3062,6 +3255,7 @@ renderAll();
         { term: "Relative weight", def: "How much a criterion determines the total score; the weights of price and all quality criteria total 100." },
         { term: "Life-cycle costs", def: "The price and the costs of use, operation, end of life or environmental externalities (e.g. GHG) chosen by the purchaser. The procurement documents state which data the supplier provides and how the costs are calculated." },
         { term: "Criteria for the safe organisation of works", def: "What will be done when performing this contract is evaluated: a safety plan for the site, the experience of the assigned safety specialist, working-time recording and sobriety control systems. The supplier's certificates and past accident rates are characteristics of the supplier, not evaluation criteria." },
+        { term: "Criterion test", def: "Shows how much cheaper a tender must be to win without the points of a criterion (under the selected formula) and asks three questions: what is the benefit, why is it worth paying for, why this many points. The answers are an internal document “Justification of the criteria” (Word); they are not included in the published annex or the procurement card." },
         { term: "Minimum passing score", def: "An optional threshold - a sum of quality points or an average of expert points below which a tender is rejected. It is set in the additional settings and at an expert criterion; the calculator reminds you to assess whether the threshold is justified for this procurement and writes it in the annex." },
         { term: "Separate criteria for lots", def: "When a procurement is divided into lots, each lot can have its own criteria, weights, cost items and tenders. In the annex, lots with identical criteria are described together; in the evaluation summary each lot is shown separately. Until lots are enabled, the calculator works as for a single subject of procurement." }
       ],

@@ -3737,6 +3737,235 @@ testas("Saugumas 2026-11-21", "Įmonė „constructor“ iš failo ar saugyklos:
   lygu(r, [false, false, true, "litgrid", true]);
 });
 
+/* =========================================================================
+   INDEKSO TESTAS (2026-12-03): skaičiavimas, siūlomi indeksai, duomenų gavimas, langas, įrašymas į kortelę. Tinklo nėra - fetch pakeičiamas.
+   ========================================================================= */
+// 25 mėnesių eilutė nuo 2024-10: reikšmės pagal funkciją f(i)
+function itEile(f, nuo = "2024-10", n = 25){ const x = {}; for(let i = 0; i < n; i++) x[ramas.contentWindow.GP_INDEKSO_TESTAS.pridek(nuo, i)] = f(i); return x; }
+function itSk(reiksmes, o){ return ramas.contentWindow.GP_INDEKSO_TESTAS.skaiciuok(reiksmes, Object.assign({ nuo: "2024-10", iki: "2026-10", riba: 5, tarpas: 6, nemaziau: false }, o || {})); }
+const itPer = r => r.perskaiciavimai.map(p => p.menuo + " " + p.k.toFixed(2));
+const apyt = (a, b, ka) => tiesa(Math.abs(a - b) < 1e-6, (ka || "") + ": gauta " + a + ", laukta " + b);
+
+testas("Indekso testas", "Skaičiavimas: kaina keičiama visu k, kai praėjo tarpas ir pokytis viršija ribą; nauja pradžia - to mėnesio indeksas", ()=>{
+  paruosk();
+  // po 1 punktą per mėnesį: 2025-04 praeina 6 mėn. ir +6 % (> 5), tada nuo 106: po 6 mėn. 112 / 106 = +5,66 %, ...
+  const r = itSk(itEile(i => 100 + i));
+  lygu(itPer(r), ["2025-04 6.00", "2025-10 5.66", "2026-04 5.36", "2026-10 5.08"], "perskaičiavimai");
+  apyt(r.kaina, 1.24, "kaina - visas k kiekvieną kartą"); apyt(r.pokytis, 24, "indekso pokytis"); apyt(r.likutis, 0, "neįskaičiuota");
+  // ilgesnis tarpas - tik po 12 mėn.: 112, tada 124 / 112 = +10,71 %
+  lygu(itPer(itSk(itEile(i => 100 + i), { tarpas: 12 })), ["2025-10 12.00", "2026-10 10.71"], "tarpas 12 mėn.");
+  // per didelė riba - nė karto, viskas lieka neįskaičiuota
+  const n = itSk(itEile(i => 100 + i), { riba: 30 });
+  lygu(itPer(n), [], "riba 30 %"); apyt(n.kaina, 1); apyt(n.likutis, 24);
+});
+
+testas("Indekso testas", "Skaičiavimas: riba - „daugiau kaip“ ir „ne mažiau kaip“, kritimas, laikotarpio galai ir tarpas mėnesiais", ()=>{
+  paruosk();
+  // lygiai 5 % po 6 mėnesių ir toliau nebekinta (105 / 100 dvejetainėje sistemoje - 1,05)
+  const lygiai = itEile(i => i >= 6 ? 105 : 100);
+  lygu(itPer(itSk(lygiai)), [], "daugiau kaip 5 % - lygiai 5 % neužtenka");
+  lygu(itPer(itSk(lygiai, { nemaziau: true })), ["2025-04 5.00"], "ne mažiau kaip 5 %");
+  // mažėjant indeksui kaina mažėja
+  const k = itSk(itEile(i => 100 - i), { iki: "2025-06" });
+  lygu(itPer(k), ["2025-04 -6.00"]); apyt(k.kaina, 0.94); apyt(k.likutis, (92 / 94 - 1) * 100, "likutis po kritimo"); lygu(k.iki, "2025-06", "pabaigos mėnuo");
+  // pokytis jau po 2 mėn., bet peržiūra - ne anksčiau kaip po 6
+  lygu(itPer(itSk(itEile(i => i >= 2 ? 110 : 100))), ["2025-04 10.00"], "tarpas nuo pradžios");
+  // šuolis, kurio peržiūros metu nebėra, kainos nekeičia
+  lygu(itPer(itSk(itEile(i => i >= 2 && i <= 4 ? 120 : 101))), [], "trumpas šuolis");
+});
+
+testas("Indekso testas", "Skaičiavimas: LITGRID rangos taisyklė - lemia kitas indeksas, kaina keičiama pagal savo k; be jo reikšmės mėnuo praleidžiamas", ()=>{
+  paruosk();
+  const bendras = itEile(i => i >= 8 ? 106 : 100), du = itEile(i => 100 + i * 2), med = itEile(() => 100);
+  lygu(itPer(itSk(du, { paleidiklis: bendras, nemaziau: true })), ["2025-06 16.00"], "pagal Konkretų Indeksą, kai Bendras pakito 6 %");
+  apyt(itSk(du, { paleidiklis: bendras, nemaziau: true }).perskaiciavimai[0].paleido, 6, "kas lėmė");
+  const m = itSk(med, { paleidiklis: bendras, nemaziau: true });
+  lygu(itPer(m), ["2025-06 0.00"], "nepakitęs Konkretus Indeksas - perskaičiuota 0 %"); apyt(m.kaina, 1);
+  const be = Object.assign({}, bendras); delete be["2025-06"];
+  lygu(itPer(itSk(du, { paleidiklis: be, nemaziau: true })), ["2025-07 18.00"], "mėnuo be lemiančio indekso reikšmės");
+  const beP = Object.assign({}, bendras); delete beP["2024-10"];
+  lygu(itSk(du, { paleidiklis: beP }).kodel, "pradzia", "lemiančio indekso pradžios reikšmės nėra");
+});
+
+testas("Indekso testas", "Skaičiavimas: ketvirtinis indeksas - pradžia prie ketvirčio pabaigos; nėra pradžios ar per mažai reikšmių - priežastis, ne nulis", ()=>{
+  paruosk();
+  const G = ramas.contentWindow.GP_INDEKSO_TESTAS;
+  lygu(["2024-01", "2024-03", "2024-04", "2024-12"].map(G.ketvircioPabaiga), ["2024-03", "2024-03", "2024-06", "2024-12"], "ketvirčio pabaiga");
+  const q = { "2024-12": 100, "2025-03": 103, "2025-06": 107, "2025-09": 108, "2025-12": 115 };
+  const r = itSk(q, { ketvirtinis: true });
+  lygu([r.nuo, r.iki, itPer(r)], ["2024-12", "2025-12", ["2025-06 7.00", "2025-12 7.48"]], "spalis - IV ketvirtis");
+  lygu(itSk(q).kodel, "pradzia", "mėnesinis skaičiavimas be spalio reikšmės");
+  const n = itSk(itEile(i => 100 + i, "2025-01", 10));
+  lygu([n.ok, n.kodel, n.pirmas, n.paskutinis], [false, "pradzia", "2025-01", "2025-10"], "pradžios mėnesio reikšmės nėra");
+  lygu(itSk(itEile(i => 100 + i), { nuo: "2026-10" }).kodel, "pabaiga", "tik viena reikšmė");
+  lygu(itSk({}, {}).kodel, "pradzia", "tuščia eilutė");
+  lygu(["2024-10", "2024-10-15", "2024M10", "2024.1", "2024-13", "spalis", "", null].map(G.menuo), ["2024-10", "2024-10", "2024-10", "2024-01", null, null, null, null], "mėnesio skaitymas");
+  lygu([G.pridek("2026-12", -36), G.pridek("2024-11", 3), G.pridek("2024-01", -1)], ["2023-12", "2025-02", "2023-12"], "mėnesių pridėjimas");
+});
+
+testas("Indekso testas", "Siūlomi indeksai: modelio kandidatai pažymėti, artimi - ne; darbams - „Visos statybos sąnaudos“, VMDU šalia SSKI nėra; žaliavos netikrinamos", ()=>{
+  paruosk();
+  const s = (kat, rusis) => M(`(function(){ const m = indeksavimoModelis("${kat}", "${rusis}"), x = GP_INDEKSO_TESTAS.siulomi(m.kandidatai, "${rusis}");
+    return [x.pazymeti, x.visi.filter(id => x.pazymeti.indexOf(id) < 0), x.zaliavos.map(z => z.metricId)]; })()`);
+  lygu(s("statyba", "darbai"), [["sski_visos", "sski", "sski_med", "sski_mas", "sski_du"], [], []], "statybos darbai");
+  lygu(s("projektavimas", "paslaugos"), [["pki_viso", "vmdu", "vki"], ["pki_inz", "pki_it", "sski_du"], []], "projektavimo paslaugos");
+  lygu(s("kabeliai_ol", "prekes")[2], ["lme_cu", "lme_al"], "žaliavos");
+  M(`DATA.categories.forEach(c => ["prekes", "paslaugos", "darbai"].forEach(r => { const m = indeksavimoModelis(c.id, r); if(!m) return; const x = GP_INDEKSO_TESTAS.siulomi(m.kandidatai, r);
+    x.visi.forEach(id => { if(!GP_OSP.testoAprasas(id)) throw new Error("nėra aprašo: " + id); });
+    if(x.visi.indexOf("vmdu") >= 0 && x.pazymeti.some(id => id.indexOf("sski") === 0)) throw new Error("VMDU šalia SSKI: " + c.id + " " + r); }))`);
+  lygu(s("programine", "darbai").slice(0, 2).map(x => x.filter(id => id.indexOf("sski") === 0)), [[], []], "programinės įrangos darbams statybos indeksų nesiūloma");
+});
+
+/* SDMX atsakymas netikram tinklui: reikšmės kiekvienam pjūviui */
+function itSdmx(laikai, pjuviai){
+  const obs = {}, p = Object.keys(pjuviai);
+  p.forEach((v, i) => laikai.forEach((l, j) => { obs[i + ":0:" + j] = [pjuviai[v][j]]; }));
+  return { dataSets: [{ observations: obs }], structure: { dimensions: { observation: [{ name: "Grupė", values: p.map(n => ({ name: n })) }, { name: "Matavimo vienetai", values: [{ name: "-" }] }, { name: "Laikotarpis", values: laikai.map(n => ({ name: n })) }] } } };
+}
+const IT_LAIKAI = Array.from({ length: 25 }, (v, i) => { const x = 2024 * 12 + 9 + i; return Math.floor(x / 12) + "M" + ("0" + (x % 12 + 1)).slice(-2); });
+const IT_SSKI = () => itSdmx(IT_LAIKAI, { "Visos statybos sąnaudos": IT_LAIKAI.map((v, i) => i >= 8 ? 106 : 100), "Darbo užmokestis ir pridėtinės išlaidos": IT_LAIKAI.map((v, i) => 100 + i),
+  "Medžiagos ir gaminiai": IT_LAIKAI.map(() => 100), "Mašinų ir mechanizmų darbas": IT_LAIKAI.map((v, i) => i === 3 ? null : 100 + i / 4) });
+const itAts = (d, kodas) => ({ ok: !kodas, status: kodas || 200, json: () => Promise.resolve(d) });
+async function suFetch(f, fn){ const w = ramas.contentWindow, o = w.fetch, url = []; w.fetch = (u, p) => { url.push(String(u)); return f(String(u), p); }; try { return await fn(url); } finally { w.fetch = o; } }
+
+testas("Indekso testas", "Duomenys (GP_OSP.istorijos): vienas rinkinys - viena užklausa, visi metai, ne skaičiai praleidžiami, ketvirčiai; be ryšio, klaida ir trūkstamas pjūvis - skirtingos priežastys", async ()=>{
+  paruosk();
+  const w = ramas.contentWindow;
+  await suFetch(() => Promise.resolve(itAts(IT_SSKI())), async url => {
+    const r = await w.GP_OSP.istorijos(["sski_visos", "sski_du", "sski_mas"], "2024-10", "2026-10");
+    lygu(url.length, 1, "viena užklausa"); tiesa(/S7R287_M2020424_2\?startPeriod=2024-01&endPeriod=2026-12$/.test(url[0]), url[0]);
+    lygu([r.sski_du.ok, r.sski_du.pirmas, r.sski_du.paskutinis, r.sski_du.reiksmes["2024-12"], r.sski_du.ketvirtinis], [true, "2024-10", "2026-10", 102, false]);
+    lygu([r.sski_mas.reiksmes["2025-01"], Object.keys(r.sski_mas.reiksmes).length], [undefined, 24], "null reikšmė praleista");
+  });
+  await suFetch(u => /S7R290/.test(u) ? Promise.resolve(itAts(itSdmx(["2025K1", "2025K2"], { "Iš viso pagal ekonomines veiklos rūšis": [110, 112] }))) : Promise.reject(new w.TypeError("Failed to fetch")), async () => {
+    const r = await w.GP_OSP.istorijos(["pki_viso", "pki_inz", "vki", "nera"], "2024-10", "2026-10");
+    lygu([r.pki_viso.reiksmes, r.pki_viso.ketvirtinis], [{ "2025-03": 110, "2025-06": 112 }, true], "ketvirčiai");
+    lygu([r.pki_inz.rusis, r.vki.rusis, r.nera.rusis], ["saltinis", "rysys", "saltinis"], "priežastys");
+  });
+  await suFetch(() => Promise.resolve(itAts({}, 503)), async () => lygu((await w.GP_OSP.istorijos(["vki"], "2024-10", "2026-10")).vki.rusis, "saltinis", "HTTP 503"));
+  // kiekvieno indekso aprašas - iš to paties rinkinio
+  ["sski_visos", "sski", "sski_du", "gki", "vki", "vmdu", "pki_viso", "pki_inz", "pki_it"].forEach(id => tiesa(/^S\dR\d+$/.test(w.GP_OSP.testoAprasas(id).kodas) && w.GP_OSP.testoAprasas(id).pavadinimas, id));
+});
+
+async function itDarbai(){
+  ramas.contentWindow.GP_INDEKSO_TESTAS.isvalyk();     // ankstesnio testo pasirinkimai (tas pats pirkimas juos išlaiko)
+  apzvalga("110 kV linijos rekonstrukcijos darbai", "darbai");
+  const D = ramas.contentWindow.document; D.getElementById("itBlokas").open = true;
+  const n = D.getElementById("itNuo"), i = D.getElementById("itIki"); n.value = "2024-10"; i.value = "2026-10"; n.dispatchEvent(new ramas.contentWindow.Event("input", { bubbles: true }));
+  await lauk(30);                                      // <details> „toggle“ - atskira užduotis
+  return D;
+}
+testas("Indekso testas", "Langas: suskleistas, pradinės sąlygos pagal įmonę ir rūšį su kilme; „Tikrinti“ - lentelė, išvada, kitos sąlygos - „paspauskite Tikrinti“", async ()=>{
+  paruosk();
+  const w = ramas.contentWindow;
+  apzvalga("Pastatų valymo paslaugos projektavimo užduočiai", "paslaugos");
+  M('changeFocusCat("projektavimas"); changeFocusRusi("paslaugos")');
+  const D = w.document, v = id => D.getElementById(id) && D.getElementById(id).value;
+  lygu([D.getElementById("itBlokas").open, v("itNemaziau"), v("itRiba"), v("itTarpas"), v("itBendras")], [false, "", "5", "6", null], "paslaugos, LITGRID");
+  tiesa(/Siūloma 5 % ir 6 mėn\., kaip LITGRID sutarčių formose/.test(D.getElementById("itBlokas").textContent), "kilmė");
+  M('ORG_PASIRINKTA = "amber-grid"; changeFocusRusi("darbai")');
+  lygu([v("itNemaziau"), v("itTarpas"), v("itBendras")], ["", "12", ""], "Amber Grid darbai");
+  M('ORG_PASIRINKTA = null');
+  await itDarbai();
+  lygu([v("itNemaziau"), v("itTarpas"), v("itBendras")], ["1", "6", "1"], "LITGRID darbai");
+  await suFetch(u => /M2020424/.test(u) ? Promise.resolve(itAts(IT_SSKI())) : Promise.resolve(itAts({}, 500)), async () => {
+    lygu(await w.GP_INDEKSO_TESTAS.tikrink(), true);
+    const eil = [...D.querySelectorAll(".it-tbl tbody tr")].map(x => x.innerText.replace(/\s+/g, " ").trim());
+    lygu(eil.length, 5);
+    tiesa(/^Statybos sąnaudos: visos S7R287 \+6,0 % nuo 2024-10 iki 2026-10 1 kartą: 2025-06 \(\+6,0 %\) 106\s000 EUR \+6,0 %/.test(eil[0]), eil[0]);
+    tiesa(/inžineriniai statiniai S7R287 Nepavyko gauti: statistikos portalas reikšmių nepateikė\.$/.test(eil[1]), eil[1]);
+    tiesa(/medžiagos ir gaminiai S7R287 0,0 % .* 1 kartą: 2025-06 \(0,0 %\) 100\s000 EUR/.test(eil[2]), eil[2]);
+    tiesa(/darbo užmokestis ir pridėtinės išlaidos S7R287 \+24,0 % .* 1 kartą: 2025-06 \(\+8,0 %\) dar neįskaičiuota \+14,8 % 108\s000 EUR \+8,0 %/.test(eil[4]), eil[4]);
+    lygu(D.querySelector(".it-isv").textContent, "Labiausiai kaina būtų pasikeitusi pagal „Statybos sąnaudos: darbo užmokestis ir pridėtinės išlaidos“ (+8,0 %), mažiausiai - pagal „Statybos sąnaudos: medžiagos ir gaminiai“ (0,0 %).");
+    tiesa(/Dalies duomenų gauti nepavyko/.test(D.getElementById("itBusena").textContent) && /Bandyti dar kartą/.test(D.getElementById("itBusena").textContent), "dalinis rezultatas - su „Bandyti dar kartą“");
+    lygu([...D.querySelectorAll(".it-svg circle")].length, 4, "linijoje pažymėti perskaičiavimai");
+    // kiekvieno indekso savo riba: medžiagos nekeičiamos, darbo užmokestis - kas 6 mėn. ir ne mažiau kaip 5 %
+    const b = D.getElementById("itBendras"); b.value = ""; b.dispatchEvent(new w.Event("change", { bubbles: true }));
+    tiesa(/Pakeitėte sąlygas/.test(D.querySelector(".it-pasenes").textContent) && D.querySelectorAll(".it-tbl tbody tr").length === 5, "pasakyta, kad rezultatas senesnėmis sąlygomis");
+    await w.GP_INDEKSO_TESTAS.tikrink();
+    const e2 = [...D.querySelectorAll(".it-tbl tbody tr")].map(x => x.innerText.replace(/\s+/g, " "));
+    tiesa(!D.querySelector(".it-pasenes") && /Nė karto/.test(e2[2]) && /4 kartus: 2025-04 \(\+6,0 %\), 2025-10 \(\+5,7 %\), 2026-04 \(\+5,4 %\), 2026-10 \(\+5,1 %\)/.test(e2[4]), e2.join(" | "));
+  });
+  // lemiančio indekso gauti nepavyko - kito indekso eilutė to nenutyli ir skaičiaus nerodo
+  { const b = D.getElementById("itBendras"); b.value = "1"; b.dispatchEvent(new w.Event("change", { bubbles: true })); }
+  await suFetch(u => /M2020423/.test(u) ? Promise.resolve(itAts(itSdmx(IT_LAIKAI, { "Inžineriniai statiniai": IT_LAIKAI.map((v, i) => 100 + i) }))) : Promise.resolve(itAts({}, 500)), async () => {
+    await w.GP_INDEKSO_TESTAS.tikrink();
+    const e3 = [...D.querySelectorAll(".it-tbl tbody tr")].map(x => x.innerText.replace(/\s+/g, " ").trim());
+    tiesa(/inžineriniai statiniai S7R287 Nepavyko gauti indekso „Visos statybos sąnaudos“, kuris lemia perskaičiavimą\.$/.test(e3[1]), e3[1]);
+  });
+  // visiškai nepavyko - klaida, ne „Nė karto“
+  await suFetch(() => Promise.reject(new w.TypeError("Failed to fetch")), async () => {
+    await w.GP_INDEKSO_TESTAS.tikrink();
+    const tx = D.getElementById("itRez").textContent;
+    tiesa(/nėra ryšio su statistikos portalu/.test(tx) && !/Nė karto/.test(tx) && !D.querySelector(".it-isv") && /Duomenų gauti nepavyko/.test(D.getElementById("itBusena").textContent), tx);
+  });
+  paruosk();
+});
+
+testas("Indekso testas", "Langas: netinkamos sąlygos - klaida prie lauko, užklausos nėra; kitas pirkimas ar rūšis - rezultatas ir pasirinkimai iš naujo; perpiešus tą pačią apžvalgą - lieka", async ()=>{
+  paruosk();
+  const w = ramas.contentWindow, D = await itDarbai();
+  await suFetch(() => Promise.resolve(itAts(IT_SSKI())), async url => {
+    for(const [id, v, kl] of [["itNuo", "", /pradžios mėnesį/], ["itIki", "2024-10", /vėlesnis už pradžios/], ["itRiba", "penki", /nuo 0 iki 100/], ["itRiba", "-1", /nuo 0 iki 100/], ["itTarpas", "0", /nuo 1 iki 60/], ["itTarpas", "2,5", /sveikas/]]){
+      const el = D.getElementById(id), buvo = el.value; el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true }));
+      lygu(await w.GP_INDEKSO_TESTAS.tikrink(), false, id);
+      tiesa(kl.test(D.getElementById("itBusena").textContent) && el.getAttribute("aria-invalid") === "true", id + ": " + D.getElementById("itBusena").textContent);
+      el.value = buvo; el.dispatchEvent(new w.Event("input", { bubbles: true }));
+    }
+    const zym = [...D.querySelectorAll(".it-ind input:checked")]; zym.forEach(x => x.click());
+    lygu(await w.GP_INDEKSO_TESTAS.tikrink(), false); tiesa(/bent vieną indeksą/.test(D.getElementById("itBusena").textContent), "nė vieno indekso");
+    lygu(url.length, 0, "užklausų nebuvo");
+    zym[0].click();
+    lygu(await w.GP_INDEKSO_TESTAS.tikrink(), true); lygu(D.querySelectorAll(".it-tbl tbody tr").length, 1, "tik pažymėtas"); lygu(D.querySelector(".it-isv").textContent, "Pagal šį indeksą kaina būtų pasikeitusi +6,0 %.");
+    M('renderFocusCard(FOCUS.last.name, FOCUS.last.catId)');
+    lygu([D.getElementById("itBlokas").open, D.querySelectorAll(".it-tbl tbody tr").length, D.querySelectorAll(".it-ind input:checked").length, D.getElementById("itNuo").value], [true, 1, 1, "2024-10"], "perpiešus lieka");
+    M('setLang("en")');
+    lygu([D.querySelectorAll(".it-tbl tbody tr").length, D.querySelector(".it-isv") && D.querySelector(".it-isv").textContent], [1, "Under this index the price would have changed by +6.0 %."], "EN");
+    tiesa(!/[ąčęėįšųūž]/i.test(D.getElementById("itBlokas").textContent), "EN be lietuviškų raidžių: " + (D.getElementById("itBlokas").textContent.match(/.{0,30}[ąčęėįšųūž].{0,30}/i) || [""])[0]);
+    M('setLang("lt")');
+    M('changeFocusRusi("prekes")');
+    lygu([D.getElementById("itBlokas").open, D.querySelector(".it-tbl"), [...D.querySelectorAll(".it-ind input")].map(x => x.dataset.id)], [false, null, ["gki", "vki"]], "kita rūšis - iš naujo");
+  });
+  // tekstai LT ir EN - tie patys raktai
+  lygu(Object.keys(w.GP_INDEKSO_TESTAS.TEKSTAI.lt).sort(), Object.keys(w.GP_INDEKSO_TESTAS.TEKSTAI.en).sort(), "raktai");
+  paruosk();
+});
+
+testas("Indekso testas", "Į kortelę - tik pažymėtas indeksas ir tik paspaudus, lietuviškai; kito pirkimo kortelei - klausiama; kartojant įrašas pakeičiamas, rinkos veiksmai lieka", async ()=>{
+  paruosk();
+  const w = ramas.contentWindow;
+  try {
+    M(`window.__T = { tikra: KORTELE, saug: (function(){ const d = {}; return { get length(){ return Object.keys(d).length; }, key: i => Object.keys(d)[i] || null,
+      getItem: k => k in d ? d[k] : null, setItem: (k, v) => { d[k] = String(v); }, removeItem: k => { delete d[k]; } }; })() };
+      GP_KORTELE.naudokSaugykla(__T.saug); __T.k = GP_KORTELE.issaugok({ pavadinimas: "Kitas pirkimas", objektas: "darbai" }).kortele;
+      GP_KORTELE.pridekVeiksmus(__T.k.id, [{ raktas: "pp-market-kpi:statyba:red:0", saltinis: "pp-market-kpi", tekstas: "Rinkos veiksmas" }]);
+      KORTELE = { pasirinkta: () => GP_KORTELE.gauk(__T.k.id), atnaujink: () => { __T.n = (__T.n || 0) + 1; }, pasirink: () => Promise.resolve(true), atsiek: () => {}, skirtumai: () => null, pritaikyk: () => null };`);
+    const D = await itDarbai(), kort = () => M("GP_KORTELE.gauk(__T.k.id).veiksmai"), tx = () => D.getElementById("itKorteleTx").textContent;
+    await suFetch(u => /M2020424/.test(u) ? Promise.resolve(itAts(IT_SSKI())) : Promise.resolve(itAts({}, 500)), async () => { M('setLang("en")'); D.getElementById("itBlokas").open = true; await w.GP_INDEKSO_TESTAS.tikrink(); });
+    lygu(D.querySelectorAll('.it-tbl input[type="checkbox"]:checked').length, 0, "iš anksto nepažymėta nieko");
+    // kortelė atsieta - stulpelio ir mygtuko nėra, pasakoma kodėl; pasirinkta - vėl yra
+    M('__T.atsieta = KORTELE.pasirinkta; KORTELE.pasirinkta = () => null; GP_INDEKSO_TESTAS.rodykRez()');
+    tiesa(!D.querySelector(".it-tbl input") && !D.getElementById("itKortele") && D.querySelectorAll(".it-tbl thead th").length === 4 && /No card selected/.test(tx()), "be kortelės: " + tx());
+    M('KORTELE.pasirinkta = __T.atsieta; GP_INDEKSO_TESTAS.rodykRez()');
+    lygu(D.querySelectorAll('.it-tbl input[type="checkbox"]').length, 4, "eilutė be duomenų - be žymėjimo");
+    D.getElementById("itKortele").click(); tiesa(/select the index to save/.test(tx()) && kort().length === 1, tx());
+    D.querySelector('.it-tbl input[data-id="sski_du"]').click();
+    D.getElementById("itKortele").click();
+    tiesa(/110 kV linijos rekonstrukcijos darbai/.test(tx()) && /Kitas pirkimas/.test(tx()) && kort().length === 1, "kitas pirkimas - klausiama: " + tx());
+    D.querySelector('[data-veiksmas="itKitasNe"]').click(); lygu(kort().length, 1, "Neįrašyti");
+    lygu(D.querySelector('.it-tbl input[data-id="sski_du"]').checked, true, "žyma lieka");
+    D.getElementById("itKortele").click(); D.getElementById("itKitasTaip").click();
+    const v = kort()[1];
+    lygu([kort().length, v.raktas, v.saltinis, v.kontekstas, v.atlikta], [2, "pp-market-kpi:indekso-testas:pasirinkta", "pp-market-kpi", "Indekso testas", true]);
+    lygu(v.tekstas, "Pasirinktas kainų indeksas: Statybos sąnaudų elementų kainų indeksai (2021 m. = 100), rodiklis S7R287, pagrindinė statybos sąnaudų grupė „Darbo užmokestis ir pridėtinės išlaidos“. Testas 2024-10 - 2026-10: kaina būtų keista 1 kartą (2025-06: +8,0 %), iš viso +8,0 %, indeksas pakito +24,0 %. Sąlygos: kaina keičiama, kai indeksas pakinta ne mažiau kaip 5 %, ne dažniau kaip kas 6 mėn., lemia statybos sąnaudų indeksas „Visos statybos sąnaudos“.", "lietuviškai ir EN kalba");
+    tiesa(/Kitas pirkimas/.test(tx()) && /saved/.test(tx()) && M("__T.n") === 1, tx());
+    D.querySelector('.it-tbl input[data-id="sski_du"]').click(); D.querySelector('.it-tbl input[data-id="sski_visos"]').click(); D.getElementById("itKortele").click(); D.getElementById("itKitasTaip").click();
+    lygu([kort().length, kort()[0].tekstas, /„Visos statybos sąnaudos“\. Testas/.test(kort()[1].tekstas) && !/Darbo užmokestis/.test(kort()[1].tekstas)], [2, "Rinkos veiksmas", true], "pakeičiamas tas pats įrašas");
+    M('setLang("lt")');
+    tiesa(/Indekso testas: 110 kV linijos/.test(w.GP_INDEKSO_TESTAS.rezultatoTekstas()) && /- Statybos sąnaudos: visos \(S7R287, nuo 2024-10 iki 2026-10\): indeksas pakito \+6,0 %; kaina būtų keista - 1 kartą: 2025-06 \(\+6,0 %\); 100 000 EUR taptų 106\s000 EUR\n/.test(w.GP_INDEKSO_TESTAS.rezultatoTekstas()), w.GP_INDEKSO_TESTAS.rezultatoTekstas());
+  } finally { M('if(window.__T){ KORTELE = __T.tikra; GP_KORTELE.naudokSaugykla(null); delete window.__T; }'); paruosk(); }
+});
+
 async function paleisk(){
   const host = document.getElementById("rezultatai");
   const grupes = [];

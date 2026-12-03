@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VNrsUWlDyl3BKen/Zpbc78+7rXAN8eGvJpjnVlQ4zsE=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-LvES7AzV3x0ZAG3EtWWeVJeS/qdFF1M+LJdrfhk4Wnw=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimo sąlygos ir sutarties projektas · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -708,6 +708,7 @@
   .lkv-zyma--ne{background:var(--color-warning-5);color:var(--color-warning-strong)}
   .lkv-zyma--taip{background:var(--color-green-5);color:var(--color-green-strong)}
   .lkv-item--taip .lkv-t{color:var(--color-graphite-50-strong)}
+  .lkv-indeksas{font-size:14px;margin:0;overflow-wrap:anywhere}
   .lkv-grupe{font-size:13px;color:var(--color-graphite-50-strong);margin:10px 0 6px}
   .lkv-kiti{margin-top:10px;font-size:14px}.lkv-kiti summary{cursor:pointer;color:var(--color-emerald-strong);font-weight:700}
   .lkv-foot{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:baseline;margin-top:10px;font-size:13px;color:var(--color-graphite-50-strong)}
@@ -1554,7 +1555,17 @@ function veiksmaiPirkimui(){
     const S = VEIKSMU_SALTINIAI[src] || VEIKSMU_SALTINIAI['pp-market-kpi'];
     return `<a href="${esc(S.url + '?kortele=' + encodeURIComponent(k.id) + S.inkaras)}" target="_blank" rel="noopener">Atverti ${esc(S.apzvalga)} →</a>`;
   };
-  const visi = (Array.isArray(k.veiksmai) ? k.veiksmai : []).filter(v => v && v.raktas);
+  const irasai = (Array.isArray(k.veiksmai) ? k.veiksmai : []).filter(v => v && v.raktas);
+  /* Indekso testo pasirinkimas (PP-market-KPI, 2026-12-03) - ne veiksmas su būsena: rodomas atskira eilute ir rinkos veiksmų grupės nenustumia */
+  const indeksas = irasai.find(v => v.raktas.indexOf('pp-market-kpi:indekso-testas:') === 0);
+  const visi = irasai.filter(v => v !== indeksas);
+  const indeksoHtml = indeksas ? `<div class="lkv-grupe">${esc('Indekso testas' + (veiksmuData(indeksas.atnaujinta || indeksas.data) ? ' · įrašyta ' + veiksmuData(indeksas.atnaujinta || indeksas.data) : ''))}</div><p class="lkv-indeksas">${esc(indeksas.tekstas)}</p>` : '';
+  if (!visi.length && indeksas) {
+    el.innerHTML = `<section class="lkv" aria-labelledby="lkvH"><div class="lkv-h"><h4 id="lkvH">Kainų indeksas šiam pirkimui</h4>
+      <span class="lkv-meta">Iš pirkimo kortelės „${esc(k.pavadinimas)}“</span></div>${indeksoHtml}
+      <div class="lkv-foot"><span>Indeksas čia tik rodomas; keičiamas ten, kur įrašytas.</span>${nuoroda('pp-market-kpi')}</div></section>`;
+    return;
+  }
   if (!visi.length) {
     el.innerHTML = `<div class="lkv"><div class="lkv-foot" style="margin-top:0"><span>Pirkimo kortelėje „${esc(k.pavadinimas)}“ rinkos apžvalgos veiksmų dar neįrašyta.</span>${nuoroda('pp-market-kpi')}</div></div>`;
     return;
@@ -1580,6 +1591,7 @@ function veiksmaiPirkimui(){
     h += `<details class="lkv-kiti"><summary>Ankstesni įrašai (${grupes.length - 1})</summary>` +
       grupes.slice(1).map(g => `<div class="lkv-grupe">${esc(meta(g))}</div>${sarasas(g)}`).join('') + `</details>`;
   }
+  h += indeksoHtml;
   h += `<div class="lkv-foot"><span>Čia veiksmai tik rodomi; būsena keičiama ten, kur jie įrašyti.</span>${nuoroda(pirma.saltinis)}</div></section>`;
   el.innerHTML = h;
 }

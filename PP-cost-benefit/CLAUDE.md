@@ -9,6 +9,8 @@ EPSO-G politika - ne įstatymas); `index.html` - pasirinkimas. Istorija: `docs/i
 - Pereinamasis balas neprivalomas; atmesto pasiūlymo kokybės balai kitiems neperskaičiuojami. Pirkimo objekto dalys - atskiri rinkiniai tik žmogui įjungus.
 - Priedas (Word, LITGRID forma) ir suvestinė - `shared/vertinimo-priedas.js`; su klaidomis nesudaroma. „Įrašyti į pirkimo kortelę“ - visada lietuviškai
   (PP-salygos skaito 8.1 p. ir priedui). Suvestinėje žodžio „laimėtojas“ nėra.
+- Kriterijaus testas (2 žingsnis): kiek pigesnis turi būti pasiūlymas be kokybės balų (`kainosAtsvara`, `kriterijausTestas`), ir trys neprivalomi klausimai prie
+  kriterijaus (`nauda`, `kodel`, `kiek`) su Word „Kriterijų pagrindimas“. Tai vidaus dokumentas: į priedą, suvestinę ir kortelę nepatenka. Be DI.
 - Naują tekstą rašyk iškart `L(lt, en)`; funkcijose vietinio kintamojo `L` nekurk. Angliškame priede - pilni įstatymų pavadinimai.
 - Saugos kriterijai - tik apie sutarties vykdymą; tiekėjo praeities rodikliai ir sertifikatai - ne kriterijai.
 

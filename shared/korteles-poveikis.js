@@ -137,8 +137,9 @@
       out.push({ id: "vertinimas", rusis: "vertinimas", irankis: "pp-cost-benefit", sudaryta: vi, kada: atskaita("vertinimas", vi), perziureta: perziureta("vertinimas", vi) });
     }
     if (Array.isArray(k.veiksmai) && k.veiksmai.length) {
-      var vv = "";
-      k.veiksmai.forEach(function (v) { [v.atnaujinta, v.data].forEach(function (x) { if (laikoMs(x) !== null && String(x) > vv) vv = String(x); }); });
+      // Indekso testo pasirinkimas (2026-12-03) rinkos veiksmų datos neatnaujina - kitaip pasenę veiksmai atrodytų peržiūrėti
+      var vv = "", rinkos = k.veiksmai.filter(function (v) { return v && String(v.raktas || "").indexOf("pp-market-kpi:indekso-testas:") !== 0; });
+      (rinkos.length ? rinkos : k.veiksmai).forEach(function (v) { [v.atnaujinta, v.data].forEach(function (x) { if (laikoMs(x) !== null && String(x) > vv) vv = String(x); }); });
       out.push({ id: "veiksmai", rusis: "veiksmai", irankis: "pp-market-kpi", sudaryta: vv, kada: atskaita("veiksmai", vv), perziureta: perziureta("veiksmai", vv) });
     }
     ((o.juodrasciai && o.juodrasciai.sarasas) || []).forEach(function (j) {

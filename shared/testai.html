@@ -5465,6 +5465,8 @@ const NEG_BUSENOS = [["tiekėjai ir pasiūlymai su įkainiais", w => { negProjek
 /* Ekonominio naudingumo skaičiuoklė (2026-11-12): darbų pirkimas su rekomendacijomis, atvertu kriterijų sąrašu ir papildomais nustatymais,
    gyvavimo ciklo sąnaudų dedamąja, priedo peržiūra ir pasiūlymais - telefone, planšetėje, prieinamumo ir dydžių skalės patikroje. */
 const EN_BUSENOS = [["mokomasis pavyzdys", w => w.ikelkPavyzdi()],
+  // 2026-12-03: kriterijaus testas - visi pagrindimo laukai atverti
+  ["kriterijų pagrindimas atvertas", (w, d) => { w.ikelkPavyzdi(); d.querySelectorAll("details.krit-pagr").forEach(x => { x.open = true; }); }],
   ["darbų pirkimas: rekomendacijos, kriterijų sąrašas, sąnaudų dedamoji ir priedo peržiūra (2026-11-12)", w => w.eval(`(function(){
     const s = tusciaBusena(); s.pirkimas.pavadinimas = "330 kV oro linijos rekonstrukcijos darbai"; s.pirkimas.objektas = "darbai"; s.pirkimas.priedoNr = "10"; state = s;
     ["sauga_planas", "sauga_specialistas", "sauga_aps", "garantija"].forEach(k=>pridekIsBibliotekos(bibliotekosIndeksas(k)));
@@ -5490,7 +5492,12 @@ const KPI_BUSENOS = [["pirkimo rinkos apžvalga su veiksmais ir sąlygomis", (w,
     w.renderAll(); d.getElementById("focusName").value = "Vidutinės įtampos kabelių ir movų tiekimas (36 mėn.)"; w.runFocus(); }],
   // 2026-11-03: Amber Grid profiliai (plieno rodikliai, dujos) ir rankinis vieno rodiklio įvedimas su juosta
   ["Amber Grid apžvalga ir rodiklio įvedimas", (w, d) => { w.eval('ORG_PASIRINKTA = "amber-grid"; renderAll();'); d.getElementById("focusName").value = "Izoliuoti plieniniai vamzdžiai"; w.runFocus();
-    d.querySelectorAll("#focusResult details.fv-step").forEach(x => { x.open = true; }); w.enterEdit("container"); }]];
+    d.querySelectorAll("#focusResult details.fv-step").forEach(x => { x.open = true; }); w.enterEdit("container"); }],
+  // 2026-12-03: indekso testas su rezultatu (reikšmės pateikiamos iš testo - be tinklo), viena eilutė su klaida, sąlygos pakeistos
+  ["indekso testas su rezultatu", (w, d) => { d.getElementById("focusName").value = "110 kV linijos rekonstrukcijos darbai"; w.runFocus(); w.changeFocusRusi("darbai");
+    const G = w.GP_INDEKSO_TESTAS, b = G.busena(); d.getElementById("itBlokas").open = true; b.atverta = true; const x = {}; for (let i = 0; i < 25; i++) x[G.pridek("2024-10", i)] = 100 + i * 1.3;
+    b.su = { nuo: "2024-10", iki: "2026-10", riba: 5, tarpas: 6, nemaziau: true, bendras: false, ids: b.visi };
+    b.rez = G.rezultatai(Object.assign({}, ...b.visi.map((id, i) => ({ [id]: i === 1 ? { ok: false, rusis: "rysys" } : { ok: true, reiksmes: x } }))), b.su); b.pasenes = true; G.rodykRez(); }]];
 /* PP-salygos „Tikrinti parengtus dokumentus“ su rezultatais (2026-10-06): tikras BPS šablonas su trimis pakeitimais (žodis, pašalinta ir
    pridėta pastraipa) - nukrypimų kortelės su žodžių skirtumu, sprendimo laukas, visi keturi vaizdai. */
 async function tikrinimoBusena(w, d){
@@ -8152,7 +8159,7 @@ function kodoFailai(){
     "organizacijos.js", "paaiskinimas.js", "parengtis.js", "pirkimo-kortele.js", "portal-link.js", "pranesimas.js", "prieinamumas.js", "procurement-methods.js", "saugykla.js",
     "skelbimas.js", "taisykles.js", "teise-stebesena.js", "teises-nuorodos.js", "testu-apsauga.js", "testu-dalys.js", "thresholds.js", "workdays.js",
     "../PP-carbon/carbon-factors.js", "../PP-carbon/epd-extract.js", "../PP-carbon/esg-export.js", "../PP-carbon/evaluation.js", "../PP-carbon/reports.js",
-    "../PP-carbon/taxonomy.js", "../PP-market-KPI/osp.js", "../PP-market-KPI/rinka.js", "../PP-salygos/ai-patarejas.js", "../PP-salygos/paraiska-extract.js",
+    "../PP-carbon/taxonomy.js", "../PP-market-KPI/osp.js", "../PP-market-KPI/indekso-testas.js", "../PP-market-KPI/rinka.js", "../PP-salygos/ai-patarejas.js", "../PP-salygos/paraiska-extract.js",
     "../PP-salygos/variklis.js", "../PP-salygos/laukai.js", "../PP-tiekejams/asistentas.js", "../PP-tiekejams/cvpis.js", "../PP-tiekejams/paieska.js", "../PP-tiekejams/zinios.js",
     "../PP-ts/ts_asistentas_modules.js", "palyginimas.js", "privalomi-elementai.js", "proporcingumas.js", "kvalifikacija.js", "../PP-salygos/tikrinimas.js",
     "../PP-salygos/sutartys.js", "../PP-salygos/sutarties-blokas.js", "../PP-salygos/sutarciu-generatorius.js", "../PP-salygos/sutarties-forma.js",
@@ -12587,6 +12594,9 @@ async function testaiPoveikis1114(){
       r = P.poveikis(K.gauk(id, o), { kalba: "lt" });
       lygu(r.rezultatai.map(x => [x.id, x.pakeitimai.map(p => p.l)]), [["grafikas", ["budas"]], ["vertinimas", ["objektas"]], ["veiksmai", ["objektas"]]], "pagal priklausomybes");
       lygu(r.rezultatai[1].pakeitimai[0].saltinis, "pp-plan", "šaltinis - įrašo");
+      // indekso testo įrašas (2026-12-03) pasenusių rinkos veiksmų nepadaro peržiūrėtų
+      K.pridekVeiksmus(id, [{ raktas: "pp-market-kpi:indekso-testas:pasirinkta", saltinis: "pp-market-kpi", tekstas: "Pasirinktas kainų indeksas", atlikta: true }], o);
+      lygu(P.poveikis(K.gauk(id, o), { kalba: "lt" }).rezultatai.map(x => x.id), ["grafikas", "vertinimas", "veiksmai"], "po indekso įrašo veiksmai lieka paveikti");
       // įrankio paties įrašai poveikiu nelaikomi: grafikas iš naujo -> nepaveiktas (ir paskelbimo data, kurią jis įrašo)
       K.irasykGrafika(id, { sudaryta: new Date().toISOString(), budas: "T-AK", pradzia: "2026-11-02", etapai: [{ pavadinimas: "Skelbimas", nuo: "2026-12-01", iki: "2026-12-05", stadija: "vykdymas" }] }, { paskelbimas: "2026-12-05" }, o);
       r = P.poveikis(K.gauk(id, o), { kalba: "lt" });

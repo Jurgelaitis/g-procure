@@ -147,6 +147,139 @@ testas("Formulės", "Fiksuota kaina: konkuruojama tik kokybe, svorių suma 100, 
 });
 
 /* =========================================================================
+   KRITERIJAUS TESTAS (2026-12-03, naudotojo sprendimas): kiek pigesnis turi būti pasiūlymas be kokybės balų, ir kriterijų pagrindimas
+   ========================================================================= */
+/* Riba pagal testą palyginama su pačiu skaičiavimu: truputį brangesnis už ribą pasiūlymas pralaimi, truputį pigesnis - laimi. */
+testas("Kriterijaus testas", "Riba sutampa su skaičiavimu kiekvienai formulei: šiek tiek virš ribos be balų pralaimima, šiek tiek po riba - laimima", ()=>{
+  paruosk();
+  const A = 100000, K = [{ pavadinimas:"X", taisykle:"taipne", svoris:20, verte:15000 }];
+  const var1 = [
+    { pirkimas:{ budas:"kks", formule:"pmin", kainosSvoris:80 }, riba:75000, tipas:"dalis" },
+    { pirkimas:{ budas:"kks", formule:"pmin", kainosSvoris:60 }, K:[{ pavadinimas:"X", taisykle:"taipne", svoris:40 }], riba:33333.33, tipas:"dalis" },
+    { pirkimas:{ budas:"kks", formule:"telgen", kainosSvoris:80, pSetMin:50000, pSetMax:150000 }, riba:75000, tipas:"eur" },
+    { pirkimas:{ budas:"kks", formule:"kok_kaina", kainosSvoris:80 }, riba:85000, tipas:"eur" }
+  ];
+  var1.forEach(v=>{
+    const laimi = kaina => { const r = busena({ pirkimas:v.pirkimas, kriterijai:v.K || K, pasiulymai:[{ tiekejas:"Visi balai", kaina:A, reiksmes:[true] }, { tiekejas:"Be balų", kaina, reiksmes:[false] }] });
+      lygu(r.klaidos, [], JSON.stringify(v.pirkimas)); return r.laimetojas; };
+    lygu([laimi(v.riba + 60), laimi(v.riba - 60)], ["Visi balai", "Be balų"], JSON.stringify(v.pirkimas));
+    const t = M('kriterijausTestas(state).bendra');
+    lygu(t.tipas, v.tipas);
+    arti(t.tipas === "dalis" ? A * (1 - t.dalis) : A - t.eur, v.riba, 0.01, JSON.stringify(v.pirkimas));
+  });
+});
+testas("Kriterijaus testas", "Kai kokybės svoris ne mažesnis už kainos, be balų laimėti negalima - net už 1 EUR; kai mažesnis - galima", ()=>{
+  paruosk();
+  const laimi = (W, formule) => busena({ pirkimas:{ budas:"kks", formule, kainosSvoris:W }, kriterijai:[{ pavadinimas:"X", taisykle:"taipne", svoris:100 - W }],
+    pasiulymai:[{ tiekejas:"Visi balai", kaina:100000, reiksmes:[true] }, { tiekejas:"Be balų", kaina:1, reiksmes:[false] }] }).laimetojas;
+  lygu([laimi(50, "pmin"), M('kriterijausTestas(state).bendra.tipas')], ["Visi balai", "niekada"]);
+  lygu([laimi(51, "pmin"), M('kriterijausTestas(state).bendra.tipas')], ["Be balų", "dalis"]);
+  lygu([laimi(40, "maxmin"), M('kriterijausTestas(state).bendra.tipas')], ["Visi balai", "niekada"]);
+  lygu([laimi(60, "maxmin"), M('kriterijausTestas(state).bendra.tipas')], ["Be balų", "sklaida"]);
+});
+testas("Kriterijaus testas", "Brangiausio ir pigiausio formulė: skirtumas turi viršyti T / W viso kainų skirtumo, o dviem pasiūlymams užtenka bet kokio", ()=>{
+  paruosk();
+  // brangiausias 200, pigiausias 100: riba 25 % x 100 = 25; „Visi balai“ kaina 160
+  const laimi = kaina => busena({ pirkimas:{ budas:"kks", formule:"maxmin", kainosSvoris:80 }, kriterijai:[{ pavadinimas:"X", taisykle:"taipne", svoris:20 }],
+    pasiulymai:[{ tiekejas:"Visi balai", kaina:160, reiksmes:[true] }, { tiekejas:"Be balų", kaina, reiksmes:[false] }, { tiekejas:"Pigiausias atmestinas", kaina:100, reiksmes:[false] }, { tiekejas:"Brangiausias", kaina:200, reiksmes:[false] }] }).eile;
+  const vieta = (e, t) => e.find(x=>x.t === t).vieta;
+  const e1 = laimi(136), e2 = laimi(134);
+  tiesa(vieta(e1, "Visi balai") < vieta(e1, "Be balų"), "skirtumas 24 - per mažas"); tiesa(vieta(e2, "Be balų") < vieta(e2, "Visi balai"), "skirtumas 26 - pakanka");
+  arti(M('kriterijausTestas(state).bendra.dalis'), 0.25, 1e-9);
+  tiesa(/daugiau nei 25 % skirtumo tarp brangiausio ir pigiausio pasiūlymo; kai pasiūlymai tik du - bet koks\.$/.test(M('bendroTestoTekstas(state)')), M('bendroTestoTekstas(state)'));
+});
+testas("Kriterijaus testas", "Sakiniai: 80 / 20 - daugiau nei 25 % ir pavyzdys eurais, 50 / 50 - negalima, gyvavimo ciklo sąnaudos, fiksuota kaina; be kriterijų ir be P_Set - nieko", ()=>{
+  paruosk();
+  const t = (pirkimas, sv, san) => { busena({ pirkimas, kriterijai:[{ pavadinimas:"X", taisykle:"taipne", svoris:sv }], sanaudos:san }); return M('bendroTestoTekstas(state)'); };
+  lygu(t({ formule:"pmin", kainosSvoris:80 }, 20), "Be kokybės balų laimėti galima tik pasiūlius daugiau nei 25 % mažesnę kainą nei visus kokybės balus surinkęs pasiūlymas. Pvz., jei jo kaina 100 000 EUR, reikia pasiūlyti mažiau nei 75 000 EUR.");
+  lygu(t({ formule:"pmin", kainosSvoris:50 }, 50), "Be kokybės balų laimėti prieš visus kokybės balus surinkusį pasiūlymą negalima, kad ir kokia maža būtų kaina.");
+  lygu(t({ formule:"pmin", kainosSvoris:80 }, 20, { metai:10, diskontas:0, dedamosios:[{ pavadinimas:"Energija", tipas:"kasmet", eurais:true }] }),
+    "Be kokybės balų laimėti galima tik pasiūlius daugiau nei 25 % mažesnes sąnaudas nei visus kokybės balus surinkęs pasiūlymas. Pvz., jei jo sąnaudos 100 000 EUR, reikia pasiūlyti mažiau nei 75 000 EUR.");
+  lygu(t({ budas:"fiksuota" }, 100), "Kaina fiksuota - pasiūlymų eilę lemia tik kokybės balai.");
+  lygu(t({ formule:"telgen", kainosSvoris:80, pSetMin:null, pSetMax:100 }, 20), "", "be P_SetMin riba nežinoma");
+  lygu(t({ formule:"telgen", kainosSvoris:80, pSetMin:100, pSetMax:50 }, 20), "", "apverstos ribos");
+  lygu([t({ formule:"telgen", kainosSvoris:0, pSetMin:50, pSetMax:100 }, 100), t({ formule:"pmin", kainosSvoris:0 }, 100)], ["", ""], "kainos svoris 0 - klaida rodoma kitur, testo nėra");
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:100 }, kriterijai:[] });
+  lygu([M('bendroTestoTekstas(state)'), M('document.getElementById("bendrasTestas").hidden'), M('document.getElementById("pagrindimoBlokas").hidden')], ["", true, true], "be kriterijų nieko nerodoma");
+  lygu(M('suKalba("en", ()=>{ const s = tusciaBusena(); s.pirkimas.kainosSvorisAuto = false; s.pirkimas.kainosSvoris = 80; s.kriterijai = [naujasKriterijus({ pavadinimas:"X", taisykle:"taipne", svoris:20 })]; return bendroTestoTekstas(s); })'),
+    "Without quality points, a tender can win only with a price more than 25% lower than a tender with all quality points. E.g. if its price is EUR 100,000, the offer must be below EUR 75,000.");
+});
+testas("Kriterijaus testas", "Pereinamasis balas ir mažiausias ekspertų vidurkis: lyginama ne nuo 0, o nuo mažiausios dar vertinamos kokybės", ()=>{
+  paruosk();
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:60, minKokybe:30 }, kriterijai:[{ pavadinimas:"X", taisykle:"daugiau", nuo:0, iki:40, svoris:40 }] });
+  arti(M('kriterijausTestas(state).bendra.dalis'), 10 / 60, 1e-9);
+  tiesa(M('bendroTestoTekstas(state)').indexOf("Surinkus tik mažiausią priimtiną kokybės balą (30) laimėti galima tik pasiūlius daugiau nei 16,7 % mažesnę kainą") === 0, M('bendroTestoTekstas(state)'));
+  // tikras skaičiavimas: 30 balų pasiūlymas už 83 000 laimi prieš 40 balų už 100 000, už 84 000 - ne
+  const l = kaina => busena({ pirkimas:{ formule:"pmin", kainosSvoris:60, minKokybe:30 }, kriterijai:[{ pavadinimas:"X", taisykle:"daugiau", nuo:0, iki:40, svoris:40 }],
+    pasiulymai:[{ tiekejas:"40", kaina:100000, reiksmes:[40] }, { tiekejas:"30", kaina, reiksmes:[30] }] }).laimetojas;
+  lygu([l(84000), l(83000)], ["40", "30"]);
+  // ekspertinis su mažiausiu vidurkiu 3 iš 5: 40 x 2/5 = 16 balų skirtumas
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:60 }, kriterijai:[{ pavadinimas:"X", taisykle:"ekspertinis", skale:5, minVidurkis:3, svoris:40 }] });
+  lygu(M('[kriterijausTestas(state).maziausia, kriterijausTestas(state).kriterijai[0].taskai]'), [24, 16]);
+  tiesa(/^Pagal šį kriterijų pasiekus tik mažiausią priimtiną vidurkį laimėti galima tik pasiūlius daugiau nei 26,7 % mažesnę kainą/.test(M('kriterijausTestoTekstas(state, state.kriterijai[0])')), M('kriterijausTestoTekstas(state, state.kriterijai[0])'));
+});
+testas("Kriterijaus testas", "Prie kiekvieno kriterijaus - savo riba; keičiant svorį ji keičiasi vietoje (lauke lieka fokusas)", ()=>{
+  paruosk();
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:60 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:15 }, { pavadinimas:"B", taisykle:"taipne", svoris:25 }] });
+  const eil = () => M('[...document.querySelectorAll(".krit-testas")].map(p=>p.textContent)');
+  lygu(eil(), ["Be šio kriterijaus balų laimėti galima tik pasiūlius daugiau nei 25 % mažesnę kainą nei juos visus surinkęs pasiūlymas (kai kiti balai vienodi).",
+               "Be šio kriterijaus balų laimėti galima tik pasiūlius daugiau nei 41,7 % mažesnę kainą nei juos visus surinkęs pasiūlymas (kai kiti balai vienodi)."]);
+  M('(function(){ const i = document.getElementById("sv_" + state.kriterijai[0].id); i.value = "30"; i.dispatchEvent(new Event("input", { bubbles:true })); })()');
+  tiesa(/daugiau nei 50 % mažesnę/.test(eil()[0]), eil()[0]);
+  busena({ pirkimas:{ formule:"kok_kaina" }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:0, verte:4000 }] });
+  tiesa(/^Be šio kriterijaus vertės laimėti galima tik pasiūlius daugiau nei 4 000 EUR mažesnę kainą/.test(eil()[0]), eil()[0]);
+  busena({ pirkimas:{ budas:"fiksuota" }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:100 }] });
+  lygu(M('document.querySelector(".krit-testas").hidden'), true, "fiksuota kaina - eilutės nėra");
+});
+testas("Kriterijaus testas", "Pagrindimas: trys atsakymai saugomi, suskaičiuojami vietoje, nukopijuojami į naują dalį; seni įrašai be jų įkeliami; per ilgas ir ne tekstas - apribojami", ()=>{
+  paruosk();
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:80 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:20 }] });
+  lygu(M('document.querySelector("[data-pagr-busena]").textContent'), "Kodėl šis kriterijus? Atsakyta: 0 iš 3");
+  const rasyk = (f, v) => M('(function(){ const k = state.kriterijai[0], el = document.getElementById("pg_' + f + '_" + k.id); el.value = ' + JSON.stringify(v) + '; el.dispatchEvent(new Event("input", { bubbles:true })); })()');
+  rasyk("nauda", "Mažiau gedimų"); rasyk("kodel", "   ");
+  lygu(M('document.querySelector("[data-pagr-busena]").textContent'), "Kodėl šis kriterijus? Atsakyta: 1 iš 3", "tarpai - ne atsakymas");
+  rasyk("kodel", "Remontas kainuoja"); rasyk("kiek", "25 % kainos");
+  lygu([M('document.querySelector("[data-pagr-busena]").textContent'), M('document.getElementById("pagrindimoBusena").textContent')], ["Kodėl šis kriterijus? Atsakyta į visus 3 klausimus", "Visi trys atsakymai įrašyti: 1 iš 1 kriterijaus."]);
+  lygu(M('(function(){ const s = sanitizeBusena(JSON.parse(JSON.stringify(state))); const k = s.kriterijai[0]; return [k.nauda, k.kodel, k.kiek]; })()'), ["Mažiau gedimų", "Remontas kainuoja", "25 % kainos"], "įrašas ir kopija");
+  M('ijunkDalis(["I", "II"]); pasirinkDali(1)');
+  lygu(M('state.kriterijai[0].kodel'), "Remontas kainuoja", "naujos dalies rinkinys");
+  lygu(M('(function(){ const s = sanitizeBusena({ pirkimas:{}, kriterijai:[{ pavadinimas:"Senas", svoris:10 }, { pavadinimas:"Blogas", nauda:{ a:1 }, kodel:"x".repeat(5000) }], pasiulymai:[] }); return [s.kriterijai[0].nauda, s.kriterijai[1].nauda, s.kriterijai[1].kodel.length]; })()'), ["", "", 2000]);
+});
+testas("Kriterijaus testas", "Perpiešus korteles atvertas pagrindimas lieka atvertas", ()=>{
+  paruosk();
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:80 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:10 }, { pavadinimas:"B", taisykle:"taipne", svoris:10 }] });
+  M('document.querySelectorAll("details.krit-pagr")[1].open = true; renderKriterijai();');
+  lygu(M('[...document.querySelectorAll("details.krit-pagr")].map(d=>d.open)'), [false, true]);
+});
+testas("Kriterijaus testas", "Pagrindimas į skelbiamą priedą, suvestinę ir pirkimo kortelę nepatenka", ()=>{
+  paruosk();
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:80 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:20, dokumentai:"Forma", nauda:"SLAPTAS-1", kodel:"SLAPTAS-2", kiek:"SLAPTAS-3" }], pasiulymai:[{ tiekejas:"T", kaina:100, reiksmes:[true] }] });
+  tiesa(M('JSON.stringify(state)').indexOf("SLAPTAS-3") > 0, "būsenoje yra");
+  lygu(M('[priedoTurinys(state), ataskaitosTurinys(state), kortelesVertinimas(state)].map(t=> JSON.stringify(t).indexOf("SLAPTAS"))'), [-1, -1, -1]);
+});
+testas("Kriterijaus testas", "Word „Kriterijų pagrindimas“: atsakymai, svoriai, riba; neatsakyta - „____“; dalims - kiekvienai atskirai; su klaidomis nesudaroma", async ()=>{
+  paruosk();
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:80, pavadinimas:"Bandomasis" }, kriterijai:[{ pavadinimas:"Garantija", taisykle:"taipne", svoris:15, nauda:"N1", kodel:"K1", kiek:"B1" }, { pavadinimas:"Terminas", taisykle:"taipne", svoris:5 }] });
+  const t = M('pagrindimoTurinys(state)'), l = t.blokai.find(b=>b.t === "l");
+  lygu([t.pavadinimas, t.pirkimas], ["PASIŪLYMŲ VERTINIMO KRITERIJŲ PAGRINDIMAS", "Bandomasis"]);
+  lygu(l.eilutes, [["T1", "Garantija (15)", "N1", "K1", "B1", "daugiau nei 18,8 %"], ["T2", "Terminas (5)", "____", "____", "____", "daugiau nei 6,3 %"]]);
+  lygu([l.antrastes.length, l.plociai.length, l.plociai.reduce((a, b)=>a + b, 0)], [6, 6, 100]);
+  tiesa(t.blokai.some(b=>b.t === "p" && /^Be kokybės balų laimėti galima tik pasiūlius daugiau nei 25 %/.test(b.tekstas)), "bendras testas");
+  tiesa(t.blokai.some(b=>b.t === "p" && /Kriterijų pagrindimas \(PĮ 64 str\. 5 d\.; LAT nutartis e3K-3-193-378\/2025, 64 p\.\):/.test(b.tekstas)), JSON.stringify(t.blokai.map(b=>b.tekstas)));
+  // fiksuota kaina - be kainos testo stulpelio
+  busena({ pirkimas:{ budas:"fiksuota", fiksuotaKaina:1000 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:100 }] });
+  lygu(M('(function(){ const x = pagrindimoTurinys(state).blokai.find(b=>b.t === "l"); return [x.antrastes.length, x.plociai.length, x.plociai.reduce((a, b)=>a + b, 0)]; })()'), [5, 5, 100]);
+  // dalys
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:80 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:20 }] });
+  M('ijunkDalis(["Pirma", "Antra"])');
+  lygu(M('pagrindimoTurinys(state).blokai.map(b=>b.t).join("")'), "dpppldpppl" + "ps", "kiekvienai daliai antraštė, trys punktai ir lentelė; parašas - vieną kartą");
+  // klaida
+  busena({ pirkimas:{ formule:"pmin", kainosSvoris:50 }, kriterijai:[{ pavadinimas:"A", taisykle:"taipne", svoris:20 }] });
+  M('sukurkPagrindima()');
+  tiesa(/^Kriterijų pagrindimas neparengtas - pirmiausia ištaisykite klaidas \(1\)/.test(M('document.getElementById("pagrindimoIsvestis").textContent').trim()), M('document.getElementById("pagrindimoIsvestis").textContent'));
+});
+
+/* =========================================================================
    2. KOKYBĖS TAISYKLĖS (VPT skaičiuoklės 4 variantai + santykinės)
    ========================================================================= */
 testas("Kokybės taisyklės", "Taip / ne", ()=>{

@@ -65,10 +65,23 @@
   };
   /* Paslaugų kainų indeksai skydelyje NEstebimi (reikšmė nesiunčiama) - aprašas tik sutarties sąlygai.
      Ekonominės veiklos rūšį parenka rengėjas (serijoje 64 rūšys). */
+  var PKI = "Paslaugų kainų indeksai (2021 m. = 100)";
   var NESTEBIMI = {
-    paslaugu_ki: { flow: "S7R290_M2020910_1", ketvirtinis: true,
-                   pavadinimas: "Paslaugų kainų indeksai (2021 m. = 100)",
-                   pjuvisTekstas: null }
+    paslaugu_ki: { flow: "S7R290_M2020910_1", ketvirtinis: true, pavadinimas: PKI, pjuvisTekstas: null }
+  };
+  /* Tik indekso testui (2026-12-03): skydelyje nerodomi ir į indeksavimo sąlygos tekstą nepatenka. „Visos statybos sąnaudos“ - Bendras
+     Indeksas LITGRID rangos formose; paslaugų kainų indeksų - trys pirkimams įprasčiausios veiklos rūšys iš 64. Pjūviai perskaityti
+     prie šaltinio 2026-12-03. */
+  var TESTUI = {
+    sski_visos: { flow: "S7R287_M2020424_2", pjuvis: ["Visos statybos sąnaudos"],
+                  pavadinimas: "Statybos sąnaudų elementų kainų indeksai (2021 m. = 100)",
+                  pjuvisTekstas: "pagrindinė statybos sąnaudų grupė „Visos statybos sąnaudos“" },
+    pki_viso:   { flow: "S7R290_M2020910_1", pjuvis: ["Iš viso pagal ekonomines veiklos rūšis"], ketvirtinis: true, pavadinimas: PKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Iš viso pagal ekonomines veiklos rūšis“" },
+    pki_inz:    { flow: "S7R290_M2020910_1", pjuvis: ["Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė"], ketvirtinis: true, pavadinimas: PKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė“" },
+    pki_it:     { flow: "S7R290_M2020910_1", pjuvis: ["Kompiuterių programavimo, konsultacinė ir susijusi veikla"], ketvirtinis: true, pavadinimas: PKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Kompiuterių programavimo, konsultacinė ir susijusi veikla“" }
   };
   /* Aprašai moduliui: { kodas, flow, pavadinimas, pjuvis, daznis, dedamoji }. */
   var APRASAI = {};
@@ -91,11 +104,15 @@
 
   function metai() { return new Date().getFullYear(); }
 
-  function imkSrauta(flow) {
+  function imkSrauta(flow, o) {
+    o = o || {};
+    var f = o.fetch || fetch;
     var u = BAZE + encodeURIComponent(flow) +
-            "?startPeriod=" + (metai() - 2) + "-01&endPeriod=" + metai() + "-12";
-    return fetch(u, { credentials: "omit" }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
+            "?startPeriod=" + (o.nuo || metai() - 2) + "-01&endPeriod=" + (o.iki || metai()) + "-12";
+    return f(u, { credentials: "omit", signal: o.signal }).catch(function (e) {
+      e.rusis = "rysys"; throw e;      // užklausa šaltinio nepasiekė (kitos klaidos - šaltinis atsakė, bet duomenų nepateikė)
+    }).then(function (r) {
+      if (!r.ok) { var e = new Error("HTTP " + r.status); e.rusis = "saltinis"; throw e; }
       return r.json();
     }).then(function (d) {
       if (d && d.errors && d.errors.length) throw new Error(d.errors[0].message || "OSP klaida");
@@ -174,8 +191,44 @@
     });
   }
 
+  /* Indekso testui (2026-12-03): pasirinktų indeksų reikšmės nuo `nuo` iki `iki` mėnesio ("2024-01"). Ketvirtinio rodiklio reikšmė -
+     prie paskutinio ketvirčio mėnesio; mėnesiai be reikšmės praleidžiami, ne pildomi. Imami visi kalendoriniai metai, kad ketvirtis
+     nebūtų nukirptas. To paties rinkinio kelis pjūvius gauna viena užklausa.
+     Grąžina Promise<{ id: { ok, reiksmes: {"2024-01": 101.2}, ketvirtinis, pirmas, paskutinis } | { ok: false, rusis: "rysys" | "saltinis" | "atsaukta", klaida } }>. */
+  function aprasas(id) { return RODIKLIAI[id] || TESTUI[id] || null; }
+  function istorijos(ids, nuo, iki, o) {
+    o = o || {};
+    var kesas = {}, out = {};
+    function vienas(id) {
+      var r = aprasas(id);
+      if (!r) { out[id] = { ok: false, rusis: "saltinis", klaida: "nėra OSP atitikmens" }; return Promise.resolve(); }
+      if (!kesas[r.flow]) kesas[r.flow] = imkSrauta(r.flow, { nuo: String(nuo).slice(0, 4), iki: String(iki).slice(0, 4), fetch: o.fetch, signal: o.signal });
+      return kesas[r.flow].then(function (d) {
+        var x = {};
+        istraukEilute(d, r.pjuvis).forEach(function (e) {
+          var iso = periodasIIso(e.laikotarpis);
+          if (iso && e.reiksme > 0) x[iso.slice(0, 7)] = e.reiksme;
+        });
+        var men = Object.keys(x).sort();
+        if (!men.length) throw new Error("šaltinis šio rodiklio reikšmių negrąžino");
+        out[id] = { ok: true, reiksmes: x, ketvirtinis: !!r.ketvirtinis, pirmas: men[0], paskutinis: men[men.length - 1] };
+      }).catch(function (e) {
+        var ats = (e && e.name === "AbortError") || (o.signal && o.signal.aborted);
+        out[id] = { ok: false, rusis: ats ? "atsaukta" : (e && e.rusis === "rysys" ? "rysys" : "saltinis"), klaida: (e && e.message) || String(e) };
+      });
+    }
+    return Promise.all(ids.map(vienas)).then(function () { return out; });
+  }
+  /* Indekso aprašas žmogui ir kortelei: { kodas, pavadinimas, pjuvis, daznis } */
+  function testoAprasas(id) {
+    var r = aprasas(id);
+    return r ? { kodas: r.flow.split("_")[0], pavadinimas: r.pavadinimas, pjuvis: r.pjuvisTekstas, daznis: r.ketvirtinis ? "ketvirtinis" : "mėnesinis" } : null;
+  }
+
   global.GP_OSP = {
     atnaujink: atnaujink,
+    istorijos: istorijos,
+    testoAprasas: testoAprasas,
     periodasIIso: periodasIIso,
     istraukEilute: istraukEilute,
     RODIKLIAI: RODIKLIAI,
