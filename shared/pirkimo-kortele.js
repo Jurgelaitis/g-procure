@@ -719,12 +719,17 @@
   /* Įrankio rekomenduoti veiksmai kortelėje (2026-10-06, naudotojo sprendimas: „Priskirti pirkimui“ - į bendrą kortelę, ne į modulio
      saugyklą). Vienintelė vieta, kur modulis keičia esamą kortelę, ir tik šį lauką: veiksmas atpažįstamas pagal `raktas`
      (pvz., „pp-market-kpi:programine:red:0“) - esamas atnaujinamas (būsena, tekstas), naujas pridedamas; kiti laukai neliečiami.
-     Kviečiama tik žmogui paspaudus „Įrašyti į kortelę“. */
+     Kviečiama tik žmogui paspaudus „Įrašyti į kortelę“. o.salink (2026-12-03) - to paties įrankio veiksmų raktai, kuriuos naujieji pakeičia
+     (pvz., kitos rinkos apžvalga); kito įrankio įrašai nešalinami. */
   function pridekVeiksmus(id, veiksmai, o) {
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     var esami = Array.isArray(k.veiksmai) ? k.veiksmai.slice() : [];
     var dabar = new Date().toISOString(), prideta = 0, atnaujinta = 0;
+    var vs = (veiksmai || []).map(function (v) { return v && tekstas(v.saltinis); }).filter(Boolean)[0] || "";
+    var salink = o && Array.isArray(o.salink) ? o.salink : [], pries = esami.length;
+    if (salink.length && vs) esami = esami.filter(function (e) { return !(e && salink.indexOf(e.raktas) >= 0 && e.saltinis === vs); });
+    var salinta = pries - esami.length;
     (veiksmai || []).forEach(function (v) {
       if (!v || !tekstas(v.raktas)) return;
       var n = { raktas: tekstas(v.raktas), saltinis: tekstas(v.saltinis), tekstas: tekstas(v.tekstas), kontekstas: tekstas(v.kontekstas),
@@ -735,9 +740,9 @@
       else { esami.push(n); prideta++; }
     });
     k.veiksmai = esami;
-    var vs = (veiksmai || []).map(function (v) { return v && tekstas(v.saltinis); }).filter(Boolean)[0] || "";
-    var r = issaugok(k, su(o, { saltinis: SALTINIAI[saltinioId(vs)] ? saltinioId(vs) : "modulis", modulis: SALTINIAI[saltinioId(vs)] ? "" : vs }));
-    if (r.ok) { r.prideta = prideta; r.atnaujinta = atnaujinta; }
+    var beSalink = su(o); delete beSalink.salink;
+    var r = issaugok(k, su(beSalink, { saltinis: SALTINIAI[saltinioId(vs)] ? saltinioId(vs) : "modulis", modulis: SALTINIAI[saltinioId(vs)] ? "" : vs }));
+    if (r.ok) { r.prideta = prideta; r.atnaujinta = atnaujinta; r.salinta = salinta; }
     return r;
   }
 

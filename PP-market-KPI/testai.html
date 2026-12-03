@@ -86,10 +86,10 @@ function paruosk(){
   }catch(e){}
   // Kalba TAIP PAT gyvena localStorage, tad ji reikia grąžinti kaip ir duomenis -
   // kitaip testai priklausytų nuo to, kurią kalbą paskutinį kartą buvai pasirinkęs.
-  M('LANG = "lt"; ORG_PASIRINKTA = null; applyI18n(); DATA = loadData(); renderAll();');
+  M('LANG = "lt"; ORG_PASIRINKTA = null; ORG_RANKA = false; applyI18n(); DATA = loadData(); renderAll();');
   // Pirkimo kortele gyvena uz renderAll ribu (FOCUS + #focusResult), o pavadinimas
   // atsikartoja ir profiliu tinklelyje - be sito jis persikeltu i kita testa.
-  M('FOCUS.name = ""; FOCUS.last = null; FOCUS.rusis = null; FOCUS.rusisKilme = null; FOCUS.catRanka = false; FOCUS.veiksmai = {}; FOCUS.veiksmaiIs = null; document.getElementById("focusName").value = ""; document.getElementById("focusResult").innerHTML = ""; renderAll();');
+  M('FOCUS.name = ""; FOCUS.last = null; FOCUS.rusis = null; FOCUS.rusisKilme = null; FOCUS.catRanka = false; FOCUS.catKilme = "pav"; FOCUS.trukme = null; FOCUS.trukmeKilme = null; FOCUS.be = null; FOCUS.veiksmai = {}; FOCUS.veiksmaiIs = null; document.getElementById("focusName").value = ""; document.getElementById("focusResult").innerHTML = ""; renderAll();');
   return w;
 }
 
@@ -97,6 +97,8 @@ function lygu(gauta, laukta, ka){
   const a = JSON.stringify(gauta), b = JSON.stringify(laukta);
   if(a !== b) throw new Error((ka ? ka + ": " : "") + "gauta " + a + ", laukta " + b);
 }
+// Kita perkanti įmonė (ne LITGRID) - jos pirkimams taikomos VPT tipinės sąlygos (2026-12-03)
+function imone(id){ M('ORG_PASIRINKTA = ' + JSON.stringify(id) + '; renderAll();'); }
 function tiesa(salyga, ka){ if(!salyga) throw new Error(ka || "sąlyga neteisinga"); }
 
 /* =========================================================================
@@ -314,12 +316,12 @@ testas("Indeksavimo modelis", "Visos 24 kombinacijos duoda kandidatų ir tekstą
 });
 
 testas("Indeksavimo modelis", "Tas pats profilis darbams ir prekėms duoda skirtingus indeksus", ()=>{
-  paruosk();
+  paruosk(); imone("energy-cells");
   const d = M('indeksavimoModelis("raa_scada","darbai").kandidatai.map(k=>k.metricId||"paslaugu_ki")');
   const p = M('indeksavimoModelis("raa_scada","prekes").kandidatai.map(k=>k.metricId||"paslaugu_ki")');
   tiesa(d.some(x=>String(x).indexOf("sski") === 0), "darbams turi būti SSKI");
-  tiesa(d.indexOf("gki") >= 0, "keičiamos įrangos daliai turi būti GKI");
-  lygu(p, ["gki", "vki"], "prekėms");
+  tiesa(d.indexOf("gki_elektros") >= 0, "keičiamos įrangos daliai - elektros įrangos gamintojų kainos");
+  lygu(p, ["gki_elektros", "vki"], "prekėms");
 });
 
 testas("Indeksavimo modelis", "Žaliavos siūlomos tik prekėms ir darbams, ne paslaugoms", ()=>{
@@ -588,10 +590,10 @@ testas("Sąžiningumas", "Demonstracinių duomenų juosta rodoma, kol duomenys n
    Anksčiau iliustracinių duomenų žyma buvo VIENA bendra, tad atnaujinus 1 rodiklį
    iš 17 juosta dingdavo visiems.
    ========================================================================= */
-testas("Duomenų būsena", "Pradžioje visi 17 rodiklių pažymėti kaip iliustraciniai", ()=>{
+testas("Duomenų būsena", "Pradžioje visi 20 rodiklių pažymėti kaip iliustraciniai", ()=>{
   paruosk();
-  lygu(M("demoRodikliai().length"), 17);
-  lygu(M("document.querySelectorAll('.kpi-zyma.demo').length"), 17, "žymos kortelėse");
+  lygu(M("demoRodikliai().length"), 20);
+  lygu(M("document.querySelectorAll('.kpi-zyma.demo').length"), 20, "žymos kortelėse");
 });
 
 testas("Duomenų būsena", "Atnaujinus vieną rodiklį juosta NEDINGSTA, o parodo tikslų skaičių", ()=>{
@@ -600,12 +602,12 @@ testas("Duomenų būsena", "Atnaujinus vieną rodiklį juosta NEDINGSTA, o parod
      document.querySelector('select[data-edit-per="sski"]').value = "naujas";
      document.querySelector('input[data-edit="sski"]').value = "130";
      document.getElementById('btnSave').click();`);
-  lygu(M("demoRodikliai().length"), 16, "likę iliustraciniai");
+  lygu(M("demoRodikliai().length"), 19, "likę iliustraciniai");
   lygu(M('metricById("sski").demo'), false, "atnaujintas rodiklis");
   lygu(M('metricById("brent").demo'), true, "neliestas rodiklis");
   lygu(M("getComputedStyle(document.getElementById('demoBanner')).display"), "flex", "juosta turi likti");
   const t = M("document.getElementById('demoTekstas').textContent");
-  tiesa(t.indexOf("1 rodiklis iš 17") >= 0, "juostoje turi būti tikslus skaičius, gauta: " + t.slice(0, 90));
+  tiesa(t.indexOf("1 rodiklis iš 20") >= 0, "juostoje turi būti tikslus skaičius, gauta: " + t.slice(0, 90));
 });
 
 testas("Duomenų būsena", "Juosta dingsta tik atnaujinus visus rodiklius", ()=>{
@@ -638,7 +640,7 @@ testas("Duomenų būsena", "Pasenę duomenys turi savo įspėjimą, net kai iliu
   paruosk();
   pasenkVisus(8);
   lygu(M("demoRodikliai().length"), 0, "iliustracinių neturi likti");
-  lygu(M("aktyvusRodikliai().filter(arPasenes).length"), 17, "visi pasenę");
+  lygu(M("aktyvusRodikliai().filter(arPasenes).length"), 20, "visi pasenę");
   tiesa(M("getComputedStyle(document.getElementById('demoBanner')).display") !== "none",
         "juosta turi matytis ir be iliustracinių reikšmių");
   const t = M("document.getElementById('demoTekstas').textContent");
@@ -722,6 +724,7 @@ testas("Duomenų būsena", "Juosta įvardija tą mygtuką, kuris šiuo atveju pa
   lygu(paslėptas(), false, "visi ankstesni - jungties mygtukas rodomas");
   // Keturiems rodikliams jungties nėra (pvz. neįsikėlė failas) - tada ir rankinis kelias
   M(`window.__RS = {}; ["polymers","gscpi","container","aircargo"].forEach(id => { __RS[id] = GP_RINKA.RODIKLIAI[id]; delete GP_RINKA.RODIKLIAI[id]; })`);
+  try {
   pasenkVisus(8);
   t = tekstas();
   tiesa(t.indexOf("Atnaujinti duomenis iš šaltinių") >= 0 && t.indexOf("Įvesti reikšmę") >= 0, "dalis be jungties - abu keliai, gauta: " + t.slice(-130));
@@ -736,8 +739,8 @@ testas("Duomenų būsena", "Juosta įvardija tą mygtuką, kuris šiuo atveju pa
   tiesa(t.indexOf("Atnaujinti duomenis iš šaltinių") >= 0 && t.indexOf("Įvesti reikšmę") < 0,
         "tik automatiniai - tik jungtis, gauta: " + t.slice(-130));
   lygu(paslėptas(), false, "tik automatiniai - jungties mygtukas rodomas");
-  lygu(M("aktyvusRodikliai().filter(arPasenes).length"), 13, "automatinių rodiklių yra trylika");
-  M(`Object.keys(__RS).forEach(id => { GP_RINKA.RODIKLIAI[id] = __RS[id]; }); delete window.__RS;`);
+  lygu(M("aktyvusRodikliai().filter(arPasenes).length"), 16, "automatinių rodiklių yra šešiolika");
+  } finally { M(`Object.keys(__RS).forEach(id => { GP_RINKA.RODIKLIAI[id] = __RS[id]; }); delete window.__RS;`); }
   paruosk();
 });
 
@@ -920,11 +923,13 @@ testas("Skalė", "Skaičius ir spalva dera: „3 raudoni“, ne „3 raudona“"
   tiesa(/raudona\b|geltona\b/.test(d) === false, "liko moteriškoji vienaskaita: " + d);
 });
 
-testas("Įrankiai", "Pagrindinėje juostoje tik spausdinimas - rankinis įvedimas meniu", ()=>{
+testas("Įrankiai", "Pagrindinėje juostoje mygtukų nėra - ir spausdinimas, ir rankinis įvedimas meniu „Daugiau“", ()=>{
   paruosk();
   const r = M(`[...document.querySelectorAll(".toolbar > .btn-header")]
     .filter(b=>getComputedStyle(b).display !== "none").map(b=>b.textContent.trim())`);
-  lygu(r, ["Spausdinti / PDF"]);
+  lygu(r, []);
+  lygu(M("document.getElementById('btnPrint').closest('#duomenuMeniu') !== null"), true, "spausdinimas - meniu");
+  lygu(M("document.getElementById('btnDuomenys').textContent"), "Daugiau ▾");
 });
 
 testas("Įrankiai", "Rankinis įvedimas - meniu, juosta su Išsaugoti ir Atšaukti, antraštėje mygtuko nėra", ()=>{
@@ -940,14 +945,14 @@ testas("Įrankiai", "Rankinis įvedimas - meniu, juosta su Išsaugoti ir Atšauk
   lygu(M("document.getElementById('editBar').hidden"), true, "atšaukus paslėpta");
 });
 
-testas("Įrankiai", "„Duomenys“ meniu užvertas, atsidaro ir užsiveria per Escape", ()=>{
+testas("Įrankiai", "Meniu „Daugiau“ užvertas, atsidaro ir užsiveria per Escape", ()=>{
   paruosk();
   lygu(M("getComputedStyle(document.getElementById('duomenuMeniu')).display"), "none", "pradžioje");
   M("document.getElementById('btnDuomenys').click()");
   lygu(M("getComputedStyle(document.getElementById('duomenuMeniu')).display") !== "none", true, "atidarius");
   lygu(M("document.getElementById('btnDuomenys').getAttribute('aria-expanded')"), "true");
   lygu(M(`[...document.querySelectorAll("#duomenuMeniu .meniu-el")].map(x=>x.textContent)`),
-       ["Atnaujinti duomenis iš šaltinių", "Įvesti reikšmes ranka", "Atsarginė kopija (JSON)", "Atkurti iš kopijos", "Atstatyti pradinius duomenis"]);
+       ["Atnaujinti duomenis iš šaltinių", "Įvesti reikšmes ranka", "Atsarginė kopija (JSON)", "Atkurti iš kopijos", "Atstatyti pradinius duomenis", "Spausdinti / PDF"]);
   M(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   lygu(M("getComputedStyle(document.getElementById('duomenuMeniu')).display"), "none", "po Escape");
 });
@@ -1088,8 +1093,8 @@ testas("Rinkos jungtis", "Kasdienis rodiklis atkuria visą savaitinį langą, m�
 });
 
 /* Kortelė turi kredituoti TĄ šaltinį, iš kurio reikšmė atėjo. Statiškai ten stovi
-   „LME Official Prices" - taip ją susirastų žmogus, vedantis ranka. Bet nemokamai gaunama
-   IMF pasaulinė kaina NĖRA LME oficiali kaina. */
+   TVF (per FRED): nemokamai gaunama TVF pasaulinė kaina NĖRA LME oficiali kaina, todėl nuo
+   2026-12-03 (naudotojo sprendimas) LME vardo nėra nei pavadinime, nei šaltinyje. */
 testas("Rinkos jungtis", "Kortelė rodo tikrąjį šaltinį, o ranka įvedus grįžta statinis", ()=>{
   paruosk();
   const r = M(`(function(){
@@ -1103,11 +1108,11 @@ testas("Rinkos jungtis", "Kortelė rodo tikrąjį šaltinį, o ranka įvedus gr�
     const rankomis = { name: dtSrc(m), url: srcUrl(m) };
     return { pries: pries, po: po, rankomis: rankomis };
   })()`);
-  lygu(r.pries.name, "LME Official Prices", "pradinis šaltinis");
+  lygu(r.pries.name, "Tarptautinis valiutos fondas (TVF) per FRED", "pradinis šaltinis");
   lygu(r.po.name, "FRED / IMF - Global price of Aluminum, $/t", "po automatinio atnaujinimo");
   lygu(r.po.url, "https://fred.stlouisfed.org/series/PALUMUSDM", "nuoroda į tikslią seriją");
-  lygu(r.rankomis.name, "LME Official Prices", "ranka įvedus - vėl statinis šaltinis");
-  tiesa(r.rankomis.url.indexOf("lme.com") >= 0, "ir statinė nuoroda, gauta: " + r.rankomis.url);
+  lygu(r.rankomis.name, "Tarptautinis valiutos fondas (TVF) per FRED", "ranka įvedus - vėl statinis šaltinis");
+  tiesa(r.rankomis.url.indexOf("fred.stlouisfed.org") >= 0, "ir statinė nuoroda, gauta: " + r.rankomis.url);
 });
 
 /* Naujam naudotojui visos reiksmes iliustracines, bet NE „pasenusios" (arPasenes demo
@@ -1115,7 +1120,7 @@ testas("Rinkos jungtis", "Kortelė rodo tikrąjį šaltinį, o ranka įvedus gr�
    nors butent jam jo labiausiai ir reikia. */
 testas("Rinkos jungtis", "Atnaujinimo mygtukas matomas ir naujam naudotojui (visi rodikliai iliustraciniai)", ()=>{
   paruosk();
-  lygu(M("demoRodikliai().length"), 17, "pradžioje visi iliustraciniai");
+  lygu(M("demoRodikliai().length"), 20, "pradžioje visi iliustraciniai");
   lygu(M("DATA.metrics.filter(arPasenes).length"), 0, "iliustraciniai nelaikomi pasenusiais");
   lygu(M("document.getElementById('btnOspJuosta').hidden"), false, "mygtukas turi matytis");
   // Atnaujinus VISKA (nei iliustracinių, nei pasenusių) mygtuko nebereikia.
@@ -1176,7 +1181,7 @@ testas("Kalba", "Perjungus į EN pasikeičia sąsaja, pavadinimas ir html lang",
   lygu(M("document.title"), "Market indicators and price indexation · G-Procure");
   lygu(M("document.querySelector('.gauge-cap').textContent"), "Market climate");
   lygu(M("document.getElementById('btnEdit').textContent"), "Enter values manually");
-  lygu(M("document.getElementById('btnDuomenys').textContent"), "Data ▾");
+  lygu(M("document.getElementById('btnDuomenys').textContent"), "More ▾");
   paruosk();
   lygu(M("document.querySelector('.gauge-cap').textContent"), "Rinkos klimatas", "grįžus į LT");
 });
@@ -1271,7 +1276,7 @@ testas("Kalba", "Perjungus kalbą keičiasi rodiklių ir profilių tekstai", ()=
   const en = M(`({r: dt(metricById("lme_cu"),"name","metrics"),
                   v: dtAkt(metricById("lme_cu"),"yellow","metrics"),
                   p: dt(DATA.categories[0],"name","categories")})`);
-  lygu(lt.r, "LME varis"); lygu(en.r, "LME copper");
+  lygu(lt.r, "Varis (TVF kaina)"); lygu(en.r, "Copper (IMF price)");
   tiesa(lt.v !== en.v, "sutartinis veiksmas turi skirtis");
   lygu(en.p, "Transformers, circuit breakers and other substation equipment");
   paruosk();
@@ -1497,10 +1502,10 @@ testas("Rezultato langas", "Kiekvienas rodiklis rodomas vieną kartą: VKI reik�
              riba: document.querySelector('#focusResult .fk[data-fk="vki"] .fk-scale-lbl').textContent };
   })()`);
   lygu(r.kartu, 1, "VKI reikšmė „" + r.reiksme + "“ turi būti tekste vieną kartą");
-  lygu(r.korteles, 3, "režimo kortelė + du veiksniai");
-  lygu(r.pavadinimai, ["Rinkos režimas", "VKI (vartotojų kainos)", "VMDU (šalies ūkis)"], "kortelių pavadinimai");
+  lygu(r.korteles, 3, "kainų padėties kortelė ir du veiksniai");
+  lygu(r.pavadinimai, ["Kainų padėtis", "VKI (vartotojų kainos)", "VMDU (šalies ūkis)"], "kortelių pavadinimai");
   tiesa(r.verdiktas.indexOf("Vieši kainų indeksai:") === 0 && r.verdiktas.indexOf("VKI (vartotojų kainos)") > 0 && r.verdiktas.indexOf("VMDU (šalies ūkis) - rinkos signalas") > 0, "verdiktas: " + r.verdiktas.slice(0, 160));
-  tiesa(r.riba === "Geltona nuo 3 %, raudona nuo 5 %", "VKI ribų juosta 3 % / 5 %, gauta: " + r.riba);
+  tiesa(r.riba === "Kyla nuo 3 %, sparčiai nuo 5 %", "VKI ribų juosta 3 % / 5 %, gauta: " + r.riba);
   lygu(r.zingsniu, 5, "indeksavimo sąlygos žingsniai");
   const tc = M('document.getElementById("focusResult").textContent');
   tiesa(tc.indexOf("1 · Diagnozė") >= 0 && tc.indexOf("2 · Veiksmai") >= 0, "du blokai");
@@ -1528,7 +1533,7 @@ testas("Rezultato langas", "Sutartiniai veiksmai - kontrolinis sąrašas su „?
 });
 
 testas("Rezultato langas", "Žymėjimas ir „Įrašyti į kortelę“: visi veiksmai su būsena į kortelės lauką veiksmai (GP_KORTELE.pridekVeiksmus), kortelės būsena rodoma ir atkuriama; be kortelės - „Sukurti pirkimo kortelę“", ()=>{
-  const w = paruosk();
+  const w = paruosk(); visiTikri();
   const r = M(`(function(){
     const saug = (function(){ const d = {}; return { get length(){ return Object.keys(d).length; }, key: i => Object.keys(d)[i] || null,
       getItem: k => Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null, setItem: (k, v) => { d[k] = String(v); }, removeItem: k => { delete d[k]; } }; })();
@@ -1580,8 +1585,8 @@ testas("Rezultato langas", "Žymėjimas ir „Įrašyti į kortelę“: visi vei
   paruosk();
 });
 
-testas("Rezultato langas", "Indeksavimo sąlyga: penki žingsniai iš VPT 5.3.3 p. sandaros su pildomomis vietomis; indeksas - iš modelio kandidatų; kiekviena sąlyga kopijuojama atskirai, visos - kartu", ()=>{
-  paruosk();
+testas("Rezultato langas", "Indeksavimo sąlyga (ne LITGRID): penki žingsniai iš VPT 5.3.3 p. sandaros su pildomomis vietomis; indeksas - iš modelio kandidatų; kiekviena sąlyga kopijuojama atskirai, visos - kartu", ()=>{
+  paruosk(); imone("amber-grid");
   apzvalga("Microsoft licencijos");
   const r = M(`(function(){
     const c = i => document.getElementById("fvc" + i).textContent.replace(/\\s+/g, " ").trim();
@@ -1609,8 +1614,8 @@ testas("Rezultato langas", "Indeksavimo sąlyga: penki žingsniai iš VPT 5.3.3 
   paruosk();
 });
 
-testas("Rezultato langas", "Darbams - SSKI dedamųjų ir VMDU pastaba, prekėms su žaliavomis - vario pastaba, paslaugoms - ketvirtinio indekso įspėjimas; kelių indeksų sąlyga prašo priskirti kainos dalis", ()=>{
-  paruosk();
+testas("Rezultato langas", "Darbams - SSKI dedamųjų ir VMDU pastaba, prekėms su žaliavomis - vario pastaba, paslaugoms - ketvirtinio indekso įspėjimas; kelių indeksų sąlyga prašo priskirti kainos dalis (ne LITGRID)", ()=>{
+  paruosk(); imone("energy-cells");
   apzvalga("Pastočių rekonstrukcijos darbai", "darbai");
   const d = M(`(function(){ const b = document.querySelectorAll("#focusResult details.fv-step")[3].querySelector(".fv-clause-foot .muted-note").textContent; return { po: b, c1: document.getElementById("fvc1").innerText }; })()`);
   tiesa(d.po.indexOf("SSKI dedamąją") > 0 && d.po.indexOf("VMDU") > 0, "darbų 4 žingsnis: " + d.po.slice(0, 160));
@@ -1662,7 +1667,7 @@ testas("Rezultato langas", "Kopijuojama apžvalga: rodikliai vieną kartą, veik
   tiesa(r.t.indexOf("PIRKIMO RINKOS APŽVALGA") === 0 && r.t.indexOf("Pirkimas: Microsoft licencijos") > 0, "antraštė");
   lygu(r.kartu, 1, "VKI reikšmė kopijuojamame tekste vieną kartą");
   tiesa(/\n\[x\] Peržiūrėti licencijų kainodaros pokyčius pratęsiant\n\[ \] /.test(r.t), "veiksmai su būsena: " + r.t.slice(r.t.indexOf("Sutartiniai veiksmai"), r.t.indexOf("Sutartiniai veiksmai") + 300));
-  tiesa(r.t.indexOf("Indeksavimo sąlyga (5 žingsniai):") > 0 && r.t.indexOf("\n1. Atlikdamos Sutarties kainos") > 0 && r.t.indexOf("\n5. Šalis, siekianti") > 0, "sąlygos tekste");
+  tiesa(r.t.indexOf("Indeksavimo sąlyga (5 žingsniai):") > 0 && /\n1\. 5\.3\.1\.2\.4\. Atlikdamos Sutarties kainos/.test(r.t) && /\n5\. 5\.3\.1\.2\.5\. Šalys privalo susitarime nurodyti/.test(r.t), "LITGRID formos sąlygos tekste: " + r.t.slice(r.t.indexOf("Indeksavimo sąlyga"), r.t.indexOf("Indeksavimo sąlyga") + 300) + " ... " + r.t.slice(r.t.indexOf("\n5. "), r.t.indexOf("\n5. ") + 120));
   paruosk();
 });
 
@@ -1776,10 +1781,10 @@ testas("Tiekimo rizikos lygmuo pašalintas", "Hormūzo ir sankcijų nebėra nei 
     };
   })()`);
   lygu(r.grupes, ["A","B","C"], "grupės");
-  lygu(r.kiek, 23, "rodiklių (17 LITGRID ir 6 kitų įmonių rinkų)");
+  lygu(r.kiek, 26, "rodiklių (20 LITGRID ir 6 kitų įmonių rinkų)");
   lygu(r.globalus, 10, "klimatas iš 10 A/B rodiklių");
-  lygu(r.vda, 7, "VDA rodiklių");
-  lygu(r.sekcijaC, 7, "sekcijoje #groupC - septynios VDA kortelės");
+  lygu(r.vda, 10, "VDA rodiklių");
+  lygu(r.sekcijaC, 10, "sekcijoje #groupC - dešimt VDA kortelių");
   lygu(r.sekcijaD, false, "sekcijos #groupD neturi likti");
   lygu(r.zyma, "C lygmuo", "sekcijos žyma");
   lygu(r.nav, 7, "navigacijos nuorodų");
@@ -1862,9 +1867,9 @@ testas("Tiekimo rizikos lygmuo pašalintas", "Migracija v6 -> v7: C rodikliai i�
       balas: climateScore()
     };
   })()`);
-  lygu(r.kiek, 23, "rodiklių po migracijos");
+  lygu(r.kiek, 26, "rodiklių po migracijos");
   lygu(r.grupes, ["A","B","C"], "tiekimo rizikos rodiklių neturi likti, VDA - C");
-  lygu(r.vda, 7, "VDA rodiklių po migracijos");
+  lygu(r.vda, 10, "VDA rodiklių po migracijos");
   lygu(r.schema, 7, "schema");
   lygu(r.serija, [90,91,92,93,94,95,96,97,98,99,100,101], "naudotojo reikšmės perkeltos");
   lygu(r.demo, false, "rodiklis lieka ne iliustracinis");
@@ -1903,7 +1908,7 @@ testas("Migracija", "v7 įrašas su VDA raide D suderinamas be migracijos, reik�
   })()`);
   lygu(r.schema, 7, "schema lieka v7");
   lygu(r.grupes, ["A","B","C"], "raidė D tapo C");
-  lygu(r.vda, 7, "VDA rodiklių");
+  lygu(r.vda, 10, "VDA rodiklių");
   lygu(r.serija, [200,201,202,203,204,205,206,207,208,209,210,211,212], "naudotojo reikšmės liko");
   lygu(r.demo, false, "rodiklis liko ne iliustracinis");
   lygu(r.bePatikros, false, "be suderinimo įrašas su D nebeatitinka schemos");
@@ -1971,17 +1976,21 @@ testas("Patikra 2026-10-27", "K1: iliustraciniai duomenys pažymėti apžvalgoje
              busena: (fr.querySelector(".fk-busena") || {}).textContent || "", foot: fr.querySelector(".focus-out-foot").textContent };
   })()`);
   tiesa(r.zymos > 0 && r.zymos === r.kortelės, "kiekvienoje rodiklio kortelėje - žyma „iliustracinė“: " + r.zymos + " iš " + r.kortelės);
-  tiesa(r.busena.indexOf("Duomenų būklė:") === 0 && r.busena.indexOf("iliustracin") > 0 && r.busena.indexOf("LME varis") > 0, "duomenų būklė: " + r.busena.slice(0, 200));
+  tiesa(r.busena.indexOf("Duomenų būklė:") === 0 && r.busena.indexOf("iliustracin") > 0 && r.busena.indexOf("Varis (TVF kaina)") > 0, "duomenų būklė: " + r.busena.slice(0, 200));
   const siandien = M("fmtDate(todayLocal())");
   tiesa(r.foot.indexOf("Parengta: " + siandien) >= 0 && r.foot.indexOf("Rodiklių duomenys: demonstraciniai (") >= 0, "apačia: " + r.foot);
   const txt = kopijuok("copyFocus()");
-  tiesa(/LME varis \([^\n]*\) \[iliustracinė reikšmė\]/.test(txt), "veiksnys kopijoje pažymėtas: " + (txt.match(/Pagrindiniai veiksniai:[^\n]*/) || [""])[0].slice(0, 200));
+  tiesa(/Varis \(TVF kaina\) \([^\n]*\) \[iliustracinė reikšmė\]/.test(txt), "veiksnys kopijoje pažymėtas: " + (txt.match(/Pagrindiniai veiksniai:[^\n]*/) || [""])[0].slice(0, 200));
   tiesa(txt.indexOf("Duomenų būklė: ") > 0 && txt.indexOf("iliustracin") > 0, "kopijoje - duomenų būklė");
   tiesa(txt.indexOf("Parengta: " + siandien) > 0 && txt.indexOf("Rodiklių duomenys: demonstraciniai (") > 0 && txt.indexOf("tikslinami rankiniu") < 0, "kopijos datos");
   kortelesPakaitalas({ pavadinimas: "Vidutinės įtampos kabelių ir movų tiekimas (36 mėn.)", objektas: "prekes" });
   try {
-    const k = M(`(function(){ irasykVeiksmus(); return GP_KORTELE.gauk(__T.k.id).veiksmai; })()`);
-    tiesa(k.length > 0 && k[0].kontekstas.indexOf("iliustracinių rodiklių: ") > 0 && k[0].kontekstas.indexOf("režimas") > 0, "kortelės kontekstas: " + (k[0] || {}).kontekstas);
+    // Kol rodikliai pavyzdiniai, į kortelę neįrašoma (2026-12-03) - ir tiesiogiai iškvietus, ir mygtuko nėra
+    const x = M(`(function(){ renderFocusCard(FOCUS.last.name, FOCUS.last.catId); irasykVeiksmus(true); return { v: GP_KORTELE.gauk(__T.k.id).veiksmai || [], b: !!document.querySelector("#focusResult .fv-foot .btn.primary"), p: (document.getElementById("fvPavyzdiniai") || {}).textContent || "" }; })()`);
+    lygu([x.v, x.b], [[], false], "pavyzdiniai duomenys - neįrašoma, mygtuko nėra");
+    tiesa(x.p.indexOf("Varis (TVF kaina)") > 0 && x.p.indexOf("Atnaujinti duomenis") > 0, "pasakoma, kurie rodikliai pavyzdiniai ir ką daryti: " + x.p);
+    const kt = M('kortelesKontekstas(DATA.categories.find(c => c.id === "kabeliai_ol"), 2)');
+    tiesa(kt.indexOf("iliustracinių rodiklių: ") > 0 && kt.indexOf("kainos kyla sparčiai") > 0 && kt.indexOf("režimas") < 0, "kortelės kontekstas: " + kt);
   } finally { kortelesAtkurk(); }
   paruosk();
 });
@@ -2063,7 +2072,7 @@ testas("Patikra 2026-10-27", "K2: pirma tikra reikšmė iliustraciniam rodikliui
 });
 
 testas("Patikra 2026-10-27", "K3: sąlyga, diagnozė ir kopija - tas pats OSP rodiklis, iš kurio ateina reikšmės (visi 72 deriniai), su oficialiu pavadinimu", ()=>{
-  paruosk();
+  paruosk(); imone("energy-cells");
   const r = M(`(function(){
     const blogi = [], kodai = new Set();
     Object.keys(GP_OSP.RODIKLIAI).forEach(id => { if(INDEKSO_SALTINIS[id].kodas !== GP_OSP.RODIKLIAI[id].flow.split("_")[0]) blogi.push("kodas " + id); });
@@ -2083,7 +2092,7 @@ testas("Patikra 2026-10-27", "K3: sąlyga, diagnozė ir kopija - tas pats OSP ro
   lygu(r.blogi, [], "netinkami deriniai");
   lygu(r.svetimi, [], "sąlygoje - tik osp.js rodiklių kodai");
   lygu(r.vki, "VDA · OSP " + M('GP_OSP.RODIKLIAI.vki.flow.split("_")[0]') + " · mėnesinis");
-  paruosk();
+  paruosk(); imone("energy-cells");
   apzvalga("Projektavimo paslaugos", "paslaugos");
   const c1 = M('document.getElementById("fvc1").textContent');
   tiesa(c1.indexOf("Paslaugų kainų indeksai (2021 m. = 100), rodiklis S7R290, ekonominės veiklos rūšis [nurodykite") > 0
@@ -2200,7 +2209,7 @@ testas("Patikra 2026-10-27", "D3: spausdinant apžvalga nepaslepiama ir visi są
 });
 
 testas("Patikra 2026-10-27", "D4: kitas pirkimas nei kortelėje - klausiama prieš įrašant („Neįrašyti“ / „Įrašyti vis tiek“), juosta nebesako „užpildyta“", ()=>{
-  paruosk();
+  paruosk(); visiTikri();
   kortelesPakaitalas({ pavadinimas: "Kabelių ir movų tiekimas", objektas: "prekes" });
   try {
     const r = M(`(function(){
@@ -2215,15 +2224,17 @@ testas("Patikra 2026-10-27", "D4: kitas pirkimas nei kortelėje - klausiama prie
       const poTaip = (GP_KORTELE.gauk(__T.k.id).veiksmai || []).length;
       // Tas pats pirkimas - be klausimo
       document.getElementById("focusName").value = "Kabelių ir movų tiekimas"; runFocus();
-      const k2 = (GP_KORTELE.gauk(__T.k.id).veiksmai || []).length; irasykVeiksmus();
-      return { skirt, klausimas, fok, pries, poNe, poTaip, k2, po2: (GP_KORTELE.gauk(__T.k.id).veiksmai || []).length };
+      // ... rinka lieka ta, kuri įrašyta kortelėje (2026-12-03); ranka grąžinta pavadinimo rinka pakeičia ankstesnės veiksmus
+      const isKort = FOCUS.last.catId; changeFocusCat("kabeliai_ol"); irasykVeiksmus();
+      const po = GP_KORTELE.gauk(__T.k.id).veiksmai || [];
+      return { skirt, klausimas, fok, pries, poNe, poTaip, isKort, klaus2: !!document.getElementById("fvKitasTaip"), po: [...new Set(po.map(v => v.raktas.split(":")[1]))] };
     })()`);
     tiesa(r.skirt > 0, "kortelės juosta perskaičiuoja skirtumus (pavadinimas skiriasi)");
     tiesa(r.klausimas.indexOf("„Biuro kompiuterių pirkimas“") > 0 && r.klausimas.indexOf("„Kabelių ir movų tiekimas“") > 0, "klausimas: " + r.klausimas);
     lygu(r.fok, "fvKitasTaip", "fokusas - į atsakymą");
     lygu([r.pries, r.poNe], [0, 0], "neatsakius ir „Neįrašyti“ - niekas neįrašyta");
     tiesa(r.poTaip > 0, "„Įrašyti vis tiek“ - įrašyta");
-    tiesa(r.po2 > r.k2, "tas pats pirkimas - įrašoma be klausimo");
+    lygu([r.isKort, r.klaus2, r.po], ["it_iranga", false, ["kabeliai_ol"]], "tas pats pirkimas - įrašoma be klausimo; kortelėje lieka vienos rinkos veiksmai");
   } finally { kortelesAtkurk(); }
   const src = (function(){ const x = new XMLHttpRequest(); x.open("GET", "./EPSO-G_Rinkos_KPI_skydelis.html?s=" + Date.now(), false); x.send(); return x.responseText; })();
   tiesa(/klaustiKitoPirkimo:\s*true/.test(src), "kortelės juosta klausia, kai apžvalgoje kitas pirkimas");
@@ -2236,14 +2247,14 @@ testas("Patikra 2026-10-27", "D5: spėtas profilis ir rūšis - „nustatyta aut
   const k1 = M('document.getElementById("focusKilme").textContent');
   M("renderAll()");
   const k2 = M('document.getElementById("focusKilme").textContent');
-  tiesa(k1.indexOf("Profilis nustatytas automatiškai") === 0 && k1.indexOf("rūšis nustatyta automatiškai") > 0 && k1.indexOf("patikrinkite") > 0, "pirmas: " + k1);
+  tiesa(k1.indexOf("Rinka nustatyta automatiškai pagal pavadinimą") === 0 && k1.indexOf("rūšis nustatyta automatiškai") > 0 && k1.indexOf("patikrinkite") > 0, "pirmas: " + k1);
   lygu(k2, k1, "perpiešus - vis tiek automatiškai (iki 2026-10-27 - „pasirinkta rankiniu būdu“)");
   M('changeFocusRusi("prekes")');
   tiesa(M('document.getElementById("focusKilme").textContent').indexOf("rūšį pasirinkote patys") > 0, "rūšis ranka");
   lygu(M("document.activeElement.id"), "focusRusisSel", "fokusas - grįžo į rūšies pasirinkimą");
   tiesa(M('document.getElementById("focusStatus").textContent').indexOf("Apžvalga sudaryta:") === 0, "pranešimas ekrano skaitytuvui");
   M('changeFocusCat("statyba")');
-  tiesa(M('document.getElementById("focusKilme").textContent').indexOf("Profilį pasirinkote patys; rūšį pasirinkote patys.") === 0, "abu ranka");
+  tiesa(M('document.getElementById("focusKilme").textContent').indexOf("Rinką pasirinkote patys; rūšį pasirinkote patys.") === 0, "abu ranka");
   lygu(M("document.activeElement.id"), "focusCatSel");
   // Į naują kortelę: spėta rūšis neperduodama, žmogaus - perduodama
   const lauk2 = M(`(async function(){ const o = GP_KORTELE.kurkLange, out = []; GP_KORTELE.kurkLange = l => { out.push(l); return Promise.resolve(null); };
@@ -2282,7 +2293,7 @@ testas("Patikra 2026-10-27", "D7: reikšmės įvedimas - lietuviški ir anglišk
   r = ived("lme_cu", "9.820");
   tiesa(r.editing && r.inv === "true" && r.kl.indexOf("labai skiriasi") > 0 && r.fok, "„9.820“ (9,82 prieš 10 050) - įspėjimas: " + r.kl);
   lygu(r.v, 10050, "dar neišsaugota");
-  tiesa(r.aria.indexOf("LME varis") === 0, "lauko pavadinimas su rodikliu: " + r.aria);
+  tiesa(r.aria.indexOf("Varis (TVF kaina)") === 0, "lauko pavadinimas su rodikliu: " + r.aria);
   r = M(`(function(){ document.getElementById("btnSave").click(); return { editing: document.body.classList.contains("editing"), v: latest(metricById("lme_cu")) }; })()`);
   lygu([r.editing, r.v], [false, 9.82], "antras paspaudimas - patvirtinta");
   ["-5", "0", "abc", "1e300"].forEach(x => {
@@ -2296,8 +2307,8 @@ testas("Patikra 2026-10-27", "D7: reikšmės įvedimas - lietuviški ir anglišk
 testas("Patikra 2026-10-27", "D8 ir V7: tekstai pagal pirkimo vykdytojo įstatymą, teisės nuorodos - iš registro, be „LITGRID (PĮ)“, „teisinis pagrindas“ ir „VPT metodika 53.2 p.“", ()=>{
   paruosk();
   const tekstai = rez => {
-    kortelesPakaitalas({ pavadinimas: "Grupės IT sistemų priežiūros paslaugos", objektas: "paslaugos_it", vykdytojas: rez === "VPI" ? "epso-g" : "litgrid", rezimas: rez });
-    try { return M(`(function(){ document.getElementById("focusName").value = "Grupės IT sistemų priežiūros paslaugos"; runFocus();
+    kortelesPakaitalas({ pavadinimas: "Grupės IT sistemų priežiūros paslaugos", objektas: "paslaugos_it", vykdytojas: rez === "VPI" ? "epso-g" : "energy-cells", rezimas: rez });
+    try { return M(`(function(){ renderAll(); document.getElementById("focusName").value = "Grupės IT sistemų priežiūros paslaugos"; runFocus();
       return { p: document.querySelector("#focusResult .fv-pagr .fv-p").textContent,
                s2: document.querySelectorAll("#focusResult details.fv-step")[1].querySelector(".muted-note").textContent }; })()`); }
     finally { kortelesAtkurk(); }
@@ -2305,13 +2316,17 @@ testas("Patikra 2026-10-27", "D8 ir V7: tekstai pagal pirkimo vykdytojo įstatym
   const v = tekstai("VPI"), p = tekstai("PI");
   tiesa(v.p.indexOf("tipinės pirkimo sutarčių sąlygos taikomos") > 0 && v.p.indexOf(M('GP_TEISE.cit("sut_tipines","VPI")')) > 0 && v.p.indexOf(M('GP_TEISE.cit("ktm_perziuros_taisykles","PI")')) > 0, "VPĮ: " + v.p);
   tiesa(p.p.indexOf("orientyras") > 0 && p.p.indexOf("LITGRID") < 0, "PĮ: " + p.p);
+  // LITGRID - savo formos punktas, be tipinių sąlygų
+  imone("litgrid"); apzvalga("Grupės IT sistemų priežiūros paslaugos", "paslaugos");
+  const lf = M('document.querySelector("#focusResult .fv-pagr .fv-p").textContent');
+  tiesa(/^Pagrindas - LITGRID forma „paslaugų pirkimo-pardavimo sutarties specialiosios sąlygos“, [\d.]+ p\., ir /.test(lf) && lf.indexOf(M('GP_TEISE.cit("ktm_perziuros_taisykles","PI")')) > 0 && !/VPT|orientyras/.test(lf), "LITGRID: " + lf);
   tiesa(v.s2.indexOf(M('GP_TEISE.cit("ktm_perziura_privaloma","PI")')) > 0 && v.s2.indexOf(M('GP_TEISE.cit("sut_perziura","VPI")')) > 0, "VPĮ privalomumas: " + v.s2);
   tiesa(p.s2.indexOf("Kainodaros taisyklių nustatymo metodikos 54 p.") > 0 && p.s2.indexOf("VPĮ 87") < 0 && p.s2.indexOf("VPT tipinėse sąlygose (VPĮ)") < 0, "PĮ privalomumas: " + p.s2);
   paruosk();
   const t = M(`(function(){ const v = []; ["lt","en"].forEach(l => { setLang(l); v.push(document.getElementById("footAbout").innerText, document.querySelector('[data-i18n="sec.c.p"]').textContent); }); setLang("lt");
     return { v: v.join(" "), warn: I18N.lt["idx.vmdu.warn"] + I18N.en["idx.vmdu.warn"], legal: I18N.lt["sum.p6.legal"] + I18N.en["sum.p6.legal"] }; })()`);
   tiesa(!/PSĮ|Litgrid rizikų|visiškai lokaliai|be interneto|teisinis pagrindas|legal basis|entirely locally|no internet/.test(t.v + t.legal), "poraštė ir C lygmuo: " + t.v.slice(0, 300));
-  tiesa(t.v.indexOf("Iliustracinių reikšmių lieka: 17 iš 17") >= 0 && t.v.indexOf("per G-Procure serverį") > 0, "poraštė su iliustracinėmis ir duomenų keliu");
+  tiesa(t.v.indexOf("Iliustracinių reikšmių lieka: 20 iš 20") >= 0 && t.v.indexOf("per G-Procure serverį") > 0, "poraštė su iliustracinėmis ir duomenų keliu");
   tiesa(!/53\.2/.test(t.warn), "VMDU įspėjimas be išgalvotos nuorodos");
   visiTikri();
   tiesa(M('document.getElementById("footAbout").innerText').indexOf("Iliustracinių") < 0, "be iliustracinių - sakinio nėra");
@@ -2319,9 +2334,10 @@ testas("Patikra 2026-10-27", "D8 ir V7: tekstai pagal pirkimo vykdytojo įstatym
 });
 
 testas("Patikra 2026-10-27", "D2: 2 žingsnio užuomina nurodo rodiklį, kuris yra 1 bloke (visi 72 deriniai), ir sako, kai reikšmė iliustracinė", ()=>{
-  paruosk();
+  for(const org of ["litgrid", "energy-cells"]){
+  paruosk(); imone(org);
   const r = M(`(function(){
-    const blogi = [];
+    const blogi = []; window.__lemia = 0;
     DATA.categories.forEach(c => ["darbai","prekes","paslaugos"].forEach(rus => {
       FOCUS.rusis = rus; FOCUS.rusisKilme = "ranka"; renderFocusCard("Bandomasis pirkimas", c.id);
       const st = document.querySelectorAll("#focusResult details.fv-step")[1];
@@ -2330,11 +2346,16 @@ testas("Patikra 2026-10-27", "D2: 2 žingsnio užuomina nurodo rodiklį, kuris y
       const vda = vdaIndeksai(c.id, rus);
       if(!vda.length) return;
       if(!document.querySelector('#focusResult .fk[data-fk="' + vda[0].id + '"]')) blogi.push(c.id + "/" + rus);
+      // LITGRID darbų formose perskaičiavimą lemia „Visos statybos sąnaudos“ - rodiklio čia nėra, todėl nurodomas indekso testas
+      if((indeksavimoModelis(c.id, rus).forma || {}).lemia){ if(pr.indexOf("Visos statybos sąnaudos") < 0 || pr.indexOf("indekso testas") < 0 || /pokytis/.test(pr)) blogi.push("lemia " + c.id + "/" + rus + ": " + pr.slice(0, 80)); __lemia++; return; }
       if(pr.indexOf("Šiandien") >= 0 || pr.indexOf("Dėmesio: iliustracinė reikšmė") < 0) blogi.push("tekstas " + c.id + "/" + rus + ": " + pr.slice(0, 80));
     }));
     return blogi;
   })()`);
-  lygu(r, [], "deriniai be rodiklio 1 bloke ar be žymos");
+  lygu(r, [], org + ": deriniai be rodiklio 1 bloke ar be žymos");
+  tiesa(org === "litgrid" ? M("__lemia") > 0 : M("__lemia") === 0, "lemiantis indeksas - tik LITGRID formose: " + org);
+  }
+  M("delete window.__lemia");
   paruosk();
 });
 
@@ -2359,7 +2380,7 @@ testas("Patikra 2026-10-27", "V3 ir M5: atnaujinimo klaidos - juosta su rodiklia
                saug: JSON.parse(localStorage.getItem(STORE_KEY)).metrics.find(m => m.id === "sski").series.slice(-1)[0], mygt: document.getElementById("btnOsp").textContent }; })()`);
     tiesa(p.j.indexOf("Atnaujinta rodiklių: 1") === 0, "juosta: " + p.j);
     ["VKI (vartotojų kainos) - nepavyko pasiekti šaltinio (ryšys)", "VMDU (šalies ūkis) - šaltinis pateikė netinkamą atsakymą", "Brent nafta - šaltinis laikinai neatsako (HTTP 500)",
-     "GKI (gamintojų kainos) - šaltinis pateikė netinkamą laikotarpį", "LME varis - šaltinis pateikė ne skaičių"].forEach(x => tiesa(p.j.indexOf(x) > 0, "juostoje: " + x));
+     M('dt(metricById("gki"), "name", "metrics")') + " - šaltinis pateikė netinkamą laikotarpį", "Varis (TVF kaina) - šaltinis pateikė ne skaičių"].forEach(x => tiesa(p.j.indexOf(x) > 0, "juostoje: " + x));
     tiesa(p.kartoti, "„Bandyti dar kartą“");
     lygu([p.sski, p.saug, p.gki], [133.4, 133.4, true], "tinkamas pritaikytas ir išsaugotas, netinkamas - nepaliestas");
     lygu(p.mygt, "Atnaujinti duomenis iš šaltinių", "mygtuko tekstas grąžintas");
@@ -2379,9 +2400,13 @@ testas("Patikra 2026-10-27", "V1, V5, V8, V9: pažymėjimai lieka pasirinkus kor
     lygu([v[0], v[1], v[2]], [true, false, true], "pažymėjimai liko (V1)");
   } finally { kortelesAtkurk(); }
   lygu(M(`[document.querySelectorAll('[role="menu"], [role="menuitem"]').length, document.getElementById("btnDuomenys").hasAttribute("aria-haspopup")]`), [0, false], "meniu - atskleidžiamas mygtukų sąrašas");
-  apzvalga("Microsoft licencijos", "prekes");
+  imone("amber-grid"); apzvalga("Microsoft licencijos", "prekes");
   const c4 = M('salygosTekstas("fvc4")');
   tiesa(c4.indexOf("k = (Ind(naujausias) − Ind(pradžia)) / Ind(pradžia) × 100") > 0 && c4.indexOf("Indnaujausias") < 0, "kopijos formulė: " + c4.slice(0, 300));
+  imone("litgrid"); apzvalga("Microsoft licencijos", "prekes");
+  const c4l = M('salygosTekstas("fvc4")');
+  tiesa(c4l.indexOf("Ind(naujausias)") > 0 && c4l.indexOf("Indnaujausias") < 0 && c4l.indexOf("Ind_") < 0, "LITGRID formos formulė: " + c4l.slice(0, 400));
+  M('ORG_PASIRINKTA = null; renderAll();');
   // V9: kortelės objektas „Paslaugos (IT / IS)“ ir modulio „Paslaugos“ - ta pati reikšmė (tikra juosta su testine saugykla)
   M('document.getElementById("focusName").value = ""; FOCUS.rusis = null; FOCUS.rusisKilme = null;');   // tušti laukai: juosta užpildo (kitaip paklaustų „kitas pirkimas?“)
   const r = M(`(async function(){
@@ -2415,11 +2440,10 @@ testas("Patikra 2026-10-27", "V4, V6, M1, M2, M3: telefono meniu, EN tekstai, li
   tiesa(en.drv.every(x => /^(Main drivers:|No indicators)/.test(x)) && en.title.indexOf("no AI") > 0, "EN: " + JSON.stringify(en));
   const lt = M(`(function(){ const G = globalMetrics(), n = s => G.filter(m => severity(m) === s).length;
     return { pills: [...document.querySelectorAll("#aiText .ai-lead .pill")].map(x => x.textContent),
-             laukta: [n(2) + " " + daugiskaita(n(2), "raudonas","raudoni","raudonų"), n(1) + " " + daugiskaita(n(1), "geltonas","geltoni","geltonų"), n(0) + " " + daugiskaita(n(0), "žalias","žali","žalių")] }; })()`);
+             laukta: [n(2) + " kyla sparčiai", n(1) + " kyla", n(0) + " " + daugiskaita(n(0), "ramus","ramūs","ramių")] }; })()`);
   lygu(lt.pills, lt.laukta, "santraukos ženkleliai (M1)");
-  lygu(M('[daugiskaita(2, "raudonas","raudoni","raudonų"), daugiskaita(1, "žalias","žali","žalių")]'), ["raudoni", "žalias"]);
   apzvalga("Vidutinės įtampos kabelių ir movų tiekimas (36 mėn.)");
-  tiesa(/^(Raudonas|Geltonas|Žalias)$/.test(M('document.querySelector("#focusResult .fk--mode .badge").textContent')), "režimo kortelė - vyr. g.");
+  tiesa(/^Kainos (kyla sparčiai|kyla|ramios)$/.test(M('document.querySelector("#focusResult .fk--mode .badge").textContent')), "kainų padėties kortelė - žodžiais, ne spalva");
   lygu(M(`["Darbuotojų mokymai apie kabelių montavimą", "Transformatorių pastočių techninės priežiūros paslaugos", "Medžių kirtimo trasose paslaugos", "110 kV linijos rekonstrukcijos darbai"].map(classifyProcurement)`),
        ["", "eksploatacija", "eksploatacija", "statyba"], "klasifikatorius (M2)");
   const vardas = M(`(function(){ let v = ""; const o = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function(){ v = this.download; };
@@ -2440,8 +2464,8 @@ function salygosIr(pav, rusis){
     return { c2: c(2), c3: c(3), c4: c(4), c5: c(5), p: (document.querySelector("#focusResult .fv-pagr .fv-p") || {textContent:""}).textContent,
              kand: indeksavimoModelis(FOCUS.last.catId, FOCUS.last.rusis).kandidatai.map(k => k.metricId || "paslaugu_ki") }; })()`);
 }
-testas("Sprendimai 2026-10-28", "T3: sąlygos formuluotės pagal rūšį - kaip VPT tipinių prekių (1S-19, 1S-51 redakcija) ir paslaugų (1S-209, 1S-52 redakcija) sutarčių 5.3.3 p.; darbams - ta pati sandara su Rangovu; kitiems nei VKI indeksams - 5.3.4 p. pastaba", ()=>{
-  paruosk();
+testas("Sprendimai 2026-10-28", "T3: sąlygos formuluotės pagal rūšį - kaip VPT tipinių prekių (1S-19, 1S-51 redakcija) ir paslaugų (1S-209, 1S-52 redakcija) sutarčių 5.3.3 p.; darbams - ta pati sandara su Rangovu; kitiems nei VKI indeksams - 5.3.4 p. pastaba (ne LITGRID)", ()=>{
+  paruosk(); imone("energy-cells");
   const prekes = salygosIr("Microsoft licencijos", "prekes");
   tiesa(prekes.c3.indexOf("t. y. Prekėms, kurios nėra priimtos ir apmokėtos.") > 0
         && prekes.c3.indexOf("Jeigu Prekių tiekimas vėluoja dėl Tiekėjo kaltės, uždelstų pristatyti Prekių kaina / įkainiai nėra perskaičiuojami dėl kainų lygio kilimo (gali būti mažinami, tačiau negali būti didinami).") > 0, "prekių 3 sąlyga: " + prekes.c3);
@@ -2507,12 +2531,12 @@ testas("Sprendimai 2026-10-28", "T5: nežinomi pokyčiai į režimą neįskaiči
              sum: document.getElementById("aiText").textContent }; })()`);
   lygu(k.st, -1, "kabelių profilis");
   tiesa(k.klase.indexOf("s-na") > 0 && k.badge === "badge na|Nepakanka duomenų", "kortelės žymos: " + k.klase + " / " + k.badge);
-  lygu(k.lab, "Sutartiniai veiksmai - režimas nenustatytas", "veiksmų antraštė");
-  tiesa(k.na.indexOf("Veiksmų nesiūlome") === 0 && k.na.indexOf("56 %") > 0 && k.na.indexOf("LME varis") > 0 && k.na.indexOf("LME aliuminis") > 0, "paaiškinimas: " + k.na);
+  lygu(k.lab, "Sutartiniai veiksmai: kainų padėtis nenustatyta", "veiksmų antraštė");
+  tiesa(k.na.indexOf("Veiksmų nesiūlome") === 0 && k.na.indexOf("56 %") > 0 && k.na.indexOf("Varis (TVF kaina)") > 0 && k.na.indexOf("Aliuminis (TVF kaina)") > 0, "paaiškinimas: " + k.na);
   lygu([k.li, k.meter], [0, "0%"], "be veiksmų, skalė tuščia");
   tiesa(k.drv.indexOf("varis") < 0 && k.drv.indexOf("aliuminis") < 0, "nežinomi - ne veiksniai: " + k.drv);
   lygu(k.kiti, 0, "kiti profiliai su vario ar aliuminio dalimi <= 50 % - nustatomi");
-  tiesa(k.sum.indexOf("Režimas nenustatytas - nepakanka duomenų: Kabeliai, laidai ir oro linijų medžiagos.") > 0 && k.sum.indexOf("Visi aštuoni") < 0, "santrauka: " + k.sum.slice(k.sum.indexOf("Poveikis pirkimams"), k.sum.indexOf("Poveikis pirkimams") + 400));
+  tiesa(k.sum.indexOf("Kainų padėtis nenustatyta - nepakanka duomenų: Kabeliai, laidai ir oro linijų medžiagos.") > 0 && k.sum.indexOf("Visi aštuoni") < 0, "santrauka: " + k.sum.slice(k.sum.indexOf("Poveikis pirkimams"), k.sum.indexOf("Poveikis pirkimams") + 400));
   // Santrauka: profilis be režimo nelaikomas labiausiai paveiktu, net jei jo žinomų rodiklių vidurkis didžiausias
   M(`DATA.metrics.forEach(m => { if(m.series.length > 1){ const l = m.series[m.series.length - 1]; m.series = m.series.map(() => l); } });
      ["brent", "polymers"].forEach(id => { const m = metricById(id); m.series[m.series.length - 1] = m.series[0] * (m.invert ? 0.3 : 3); }); renderAll();`);
@@ -2522,20 +2546,20 @@ testas("Sprendimai 2026-10-28", "T5: nežinomi pokyčiai į režimą neįskaiči
              sum: document.getElementById("aiText").textContent }; })()`);
   lygu(s2.sev, [2, 2], "brent ir polimerai raudoni");
   lygu(s2.maks, "kabeliai_ol", "prielaida: kabelių žinomų rodiklių vidurkis didžiausias");
-  tiesa(s2.worst.st >= 1 && s2.sum.indexOf("Labiausiai paveiktas profilis - " + s2.worst.pav + " (") > 0, "labiausiai paveiktas - iš nustatytų: " + s2.worst.pav + " / " + s2.sum.slice(s2.sum.indexOf("Poveikis pirkimams"), s2.sum.indexOf("Poveikis pirkimams") + 300));
+  tiesa(s2.worst.st >= 1 && s2.sum.indexOf("Labiausiai paveikta rinka - " + s2.worst.pav + " (") > 0, "labiausiai paveiktas - iš nustatytų: " + s2.worst.pav + " / " + s2.sum.slice(s2.sum.indexOf("Poveikis pirkimams"), s2.sum.indexOf("Poveikis pirkimams") + 300));
   // Visi kiti žali - „Kiti profiliai ...“, ne „Visi aštuoni“
   M(`DATA.metrics.forEach(m => { if(m.series.length > 1){ const l = m.series[0]; m.series = m.series.map(() => l); } }); renderAll();`);
   const s3 = M('document.getElementById("aiText").textContent');
-  tiesa(s3.indexOf("Kiti profiliai, kurių režimas nustatytas, kol kas žaliojoje zonoje.") > 0 && s3.indexOf("Visi aštuoni") < 0 && s3.indexOf("Režimas nenustatytas - nepakanka duomenų: Kabeliai") > 0, "visi kiti žali: " + s3.slice(s3.indexOf("Poveikis pirkimams"), s3.indexOf("Poveikis pirkimams") + 300));
+  tiesa(s3.indexOf("Kitose rinkose, kurių kainų padėtis nustatyta, kainos ramios.") > 0 && s3.indexOf("Visi aštuoni") < 0 && s3.indexOf("Kainų padėtis nenustatyta - nepakanka duomenų: Kabeliai") > 0, "visi kiti žali: " + s3.slice(s3.indexOf("Poveikis pirkimams"), s3.indexOf("Poveikis pirkimams") + 300));
   // EN
   M('setLang("en"); renderAll();');
   const en = M(`(function(){ const cat = DATA.categories.find(c => c.id === "kabeliai_ol"), el = [...document.querySelectorAll("#gridCat .cat")][DATA.categories.indexOf(cat)];
-    return [el.querySelector(".badge").textContent, el.querySelector(".cat-na").textContent, document.getElementById("aiText").textContent.indexOf("Mode undetermined - insufficient data: Cables") > 0]; })()`);
+    return [el.querySelector(".badge").textContent, el.querySelector(".cat-na").textContent, document.getElementById("aiText").textContent.indexOf("Price situation undetermined - insufficient data: Cables") > 0]; })()`);
   tiesa(en[0] === "Insufficient data" && en[1].indexOf("No actions are suggested") === 0 && en[1].indexOf("56 %") > 0 && en[2], "EN: " + JSON.stringify(en));
   paruosk();
 });
 
-testas("Sprendimai 2026-10-28", "T5: apžvalgoje režimas nenustatytas - be veiksmų sąrašo ir mygtuko „Įrašyti į kortelę“, kortelė nekeičiama, kopijose - „režimas nenustatytas - nepakanka duomenų“", ()=>{
+testas("Sprendimai 2026-10-28", "T5: apžvalgoje režimas nenustatytas - be veiksmų sąrašo ir mygtuko „Įrašyti į kortelę“, kortelė nekeičiama, kopijose - „kainų padėtis nenustatyta - nepakanka duomenų“", ()=>{
   const w = paruosk();
   visiTikri();
   nezinomi(["lme_cu", "lme_al"]);
@@ -2550,17 +2574,17 @@ testas("Sprendimai 2026-10-28", "T5: apžvalgoje režimas nenustatytas - be veik
     lygu(r.badge, "Nepakanka duomenų", "režimo kortelė");
     lygu(r.chk, 0, "veiksmų sąrašo nėra");
     tiesa(r.na.indexOf("Veiksmų nesiūlome") === 0, "paaiškinimas: " + r.na);
-    tiesa(r.btn.every(b => b.indexOf("Įrašyti į kortelę") < 0 && b.indexOf("Sukurti pirkimo kortelę") < 0) && r.btn.indexOf("Kopijuoti sąrašą") >= 0, "mygtukai: " + r.btn);
-    tiesa(r.pill.indexOf(" n|") > 0 && r.pill.indexOf("režimas nenustatytas - nepakanka duomenų") > 0, "ženklelis: " + r.pill);
+    tiesa(r.btn.every(b => b.indexOf("Įrašyti į kortelę") < 0 && b.indexOf("Sukurti pirkimo kortelę") < 0) && M('document.querySelector(\'#fkDaugiau [data-veiksmas="kopijuotiVeiksmus"]\').textContent') === "Kopijuoti veiksmų sąrašą", "mygtukai: " + r.btn);
+    tiesa(r.pill.indexOf(" n|") > 0 && r.pill.indexOf("kainų padėtis nenustatyta - nepakanka duomenų") > 0, "ženklelis: " + r.pill);
     // irasykVeiksmus tiesiogiai - kortelė nekeičiama, pasakoma kodėl
     const zin = []; const o = w.showToast; w.showToast = x => { zin.push(x); };
     try { M("irasykVeiksmus(true)"); } finally { w.showToast = o; }
     lygu(M('(GP_KORTELE.gauk(__T.k.id).veiksmai || []).length'), 0, "kortelėje veiksmų neįrašyta");
     tiesa(zin.length === 1 && zin[0].indexOf("Veiksmų nesiūlome") === 0, "pranešimas: " + zin);
     const kop = kopijuok("copyFocus()"), kv = kopijuok("kopijuokVeiksmus()");
-    tiesa(kop.indexOf("Kabeliai, laidai ir oro linijų medžiagos - režimas nenustatytas - nepakanka duomenų") >= 0 && kop.indexOf("Veiksmų nesiūlome") > 0 && kop.indexOf("[ ]") < 0, "apžvalgos kopija: " + kop.slice(0, 900));
-    tiesa(kv.indexOf("režimas nenustatytas - nepakanka duomenų") > 0 && kv.indexOf("Veiksmų nesiūlome") > 0 && kv.indexOf("[ ]") < 0, "veiksmų kopija: " + kv);
-    lygu(M('kortelesKontekstas(DATA.categories.find(c => c.id === "kabeliai_ol"), -1).split(" · ").slice(0, 2)'), ["Kabeliai, laidai ir oro linijų medžiagos", "režimas nenustatytas - nepakanka duomenų"], "kortelės kontekstas");
+    tiesa(kop.indexOf("Kabeliai, laidai ir oro linijų medžiagos - kainų padėtis nenustatyta - nepakanka duomenų") >= 0 && kop.indexOf("Veiksmų nesiūlome") > 0 && kop.indexOf("[ ]") < 0, "apžvalgos kopija: " + kop.slice(0, 900));
+    tiesa(kv.indexOf("kainų padėtis nenustatyta - nepakanka duomenų") > 0 && kv.indexOf("Veiksmų nesiūlome") > 0 && kv.indexOf("[ ]") < 0, "veiksmų kopija: " + kv);
+    lygu(M('kortelesKontekstas(DATA.categories.find(c => c.id === "kabeliai_ol"), -1).split(" · ").slice(0, 2)'), ["Kabeliai, laidai ir oro linijų medžiagos", "kainų padėtis nenustatyta - nepakanka duomenų"], "kortelės kontekstas");
   } finally { kortelesAtkurk(); }
   // Atnaujinus istoriją - vėl įprastas režimas ir veiksmai
   paruosk(); visiTikri();
@@ -2684,7 +2708,7 @@ testas(P1103, "Rankinis įvedimas: visi rodikliai turi šaltinį - kortelėse my
     M(`document.getElementById("btnCancel").click()`);
     // Visi rodikliai - iš meniu
     M(`document.getElementById("btnEdit").click()`);
-    lygu(eilutes().length, 17, "meniu - visų eilutės");
+    lygu(eilutes().length, 20, "meniu - visų eilutės");
     M(`document.getElementById("btnCancel").click()`);
     lygu(M(`document.activeElement === document.getElementById("btnDuomenys")`), true, "iš meniu - fokusas į meniu mygtuką");
     // Vieno rodiklio įvedimas po visų įvedimo (būsena neužsilieka)
@@ -2797,7 +2821,7 @@ testas(P1103, "Kitos įmonės: profiliai, rodikliai ir pavadinimų priskyrimas p
     a: [...document.querySelectorAll("#gridA .kpi")].map(k => k.dataset.id), bb: [...document.querySelectorAll("#gridB .kpi")].map(k => k.dataset.id), c: document.querySelectorAll("#gridC .kpi").length,
     tr: document.querySelectorAll("#trigBody tr").length, hint: document.getElementById("focusOrgHint").textContent, opt: [...document.getElementById("focusOrg").options].map(o => o.textContent) })`);
   let x = b();
-  lygu([x.org, x.sel, x.kat, x.a, x.bb, x.c, x.tr], ["litgrid", "litgrid", 8, ["brent","wti","lme_al","lme_cu","polymers"], ["gscpi","container","aircargo","transp_vanduo","transp_oras"], 7, 17]);
+  lygu([x.org, x.sel, x.kat, x.a, x.bb, x.c, x.tr], ["litgrid", "litgrid", 8, ["brent","wti","lme_al","lme_cu","polymers"], ["gscpi","container","aircargo","transp_vanduo","transp_oras"], 10, 20]);
   lygu(x.opt, ["LITGRID AB", "AB Amber Grid", "UAB Energy cells", "UAB EPSO-G"]);
   tiesa(x.hint.indexOf("elektros perdavimo") >= 0, x.hint);
   M(`keiskOrg("amber-grid")`);
@@ -2858,10 +2882,10 @@ testas(P1103, "Pakeitus įmonę įvestas pirkimas įvertinamas iš naujo; rankin
   })()`);
   lygu(juosta.su, { org: "amber-grid", sel: "amber-grid", kat: 10 });
   lygu(juosta.be, { org: "litgrid", sel: "litgrid", kat: 8 });
-  // Žmogaus anksčiau pasirinkta įmonė: kortelė ją pakeičia, atsiejus - grąžinama
-  paruosk();
-  M(`keiskOrg("epso-g")`);
-  const j2 = await M(`(async function(){
+  // Žmogaus pasirinktos įmonės kortelė nekeičia (2026-12-03) - tik paspaudus „Taikyti“; anksčiau išsaugotą - pakeičia, atsiejus grąžina
+  const j2 = async ranka => { paruosk();
+  M(ranka ? `keiskOrg("epso-g")` : `keiskOrg("epso-g"); ORG_RANKA = false;`);
+  return await M(`(async function(){
     const saug = (function(){ const d = {}; return { get length(){ return Object.keys(d).length; }, key: i => Object.keys(d)[i] || null,
       getItem: k => Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null, setItem: (k, v) => { d[k] = String(v); }, removeItem: k => { delete d[k]; } }; })();
     GP_KORTELE.naudokSaugykla(saug);
@@ -2875,8 +2899,9 @@ testas(P1103, "Pakeitus įmonę įvestas pirkimas įvertinamas iš naujo; rankin
       await new Promise(r => setTimeout(r, 50));
       return [su, aktyviOrg()];
     } finally { GP_KORTELE.naudokSaugykla(null); }
-  })()`);
-  lygu(j2, ["energy-cells", "epso-g"]);
+  })()`); };
+  lygu(await j2(true), ["epso-g", "epso-g"], "pasirinkta ranka - lieka");
+  lygu(await j2(false), ["energy-cells", "epso-g"], "išsaugota anksčiau - kortelės");
   paruosk();
 });
 testas(P1103, "Santrauka remiasi tik pasirinktos įmonės rodikliais: EPSO-G nerodomas jūros frachto signalas", ()=>{
@@ -3398,7 +3423,7 @@ testas(E1104, "Išsaugoti duomenys: be naujų rodiklių - iliustraciniai ir šal
 testas(E1104, "Ribos pagal patvirtintą taisyklę: lentelė, išsaugotuose duomenyse - naujos, metodas sąsajoje LT ir EN, skaičiavimo aprašas ir scenarijus saugykloje", async ()=>{
   paruosk();
   const RIBOS = { brent:[7,21], wti:[7,18], lme_al:[7,14], lme_cu:[8,20], polymers:[3,5], dujos_eu:[17,65], plienas:[6,12], plieno_vamzdziai:[4,10], gelezies_ruda:[10,31], nikelis:[11,20], cinkas:[11,20],
-                  gscpi:[1,2], container:[4,9], aircargo:[4,15], transp_vanduo:[10,15], transp_oras:[5,8], sski:[3,5], sski_med:[3,5], sski_mas:[3,5], sski_du:[9,16], vki:[3,5], gki:[3,10], vmdu:[10,11] };
+                  gscpi:[1,2], container:[4,9], aircargo:[4,15], transp_vanduo:[10,15], transp_oras:[5,8], sski:[3,5], sski_med:[3,5], sski_mas:[3,5], sski_du:[9,16], vki:[3,5], gki:[3,10], gki_be_naftos:[3,5], gki_elektros:[3,5], gki_elektronikos:[3,5], vmdu:[10,11] };
   const r = M(`(function(){
     const sen = JSON.parse(JSON.stringify(DEFAULT_DATA)); sen.schemaVersion = SCHEMA_VERSION; sen.metrics.forEach(m => { m.thr = { yellow: 99, red: 100 }; });
     const n = normalizuokDuomenis(sen).duomenys;
@@ -3410,7 +3435,7 @@ testas(E1104, "Ribos pagal patvirtintą taisyklę: lentelė, išsaugotuose duome
   })()`);
   lygu(r.lent, RIBOS); lygu(r.isSaug, RIBOS, "išsaugotuose duomenyse ribos - iš numatytųjų");
   lygu(r.ribos, [0, 1, 2, 1, 2], "riba - imtinai");
-  [r.lt, r.h].forEach(x => { turi(x, "75-as, raudona - 95-as procentilis"); turi(x, "be 2021-2023 m. kainų šoko"); turi(x, "ne teisės norma"); turi(x, "ne mažiau kaip 3 ir 5 %"); turi(x, "perskaičiuojama kartą per metus"); });
+  [r.lt, r.h].forEach(x => { turi(x, "„kyla“ - 75-as, „kyla sparčiai“ - 95-as procentilis"); turi(x, "be 2021-2023 m. kainų šoko"); turi(x, "ne teisės norma"); turi(x, "ne mažiau kaip 3 ir 5 %"); turi(x, "perskaičiuojama kartą per metus"); });
   ["75th", "95th percentile", "2021-2023 price shock", "not a legal norm", "at least 3 and 5 %", "once a year"].forEach(x => turi(r.en, x));
   const doc = await (await fetch("../docs/market-kpi/ribos-2026-11.md")).text();
   Object.keys(RIBOS).forEach(id => turi(doc, "`" + id + "`"));
@@ -3594,7 +3619,7 @@ testas(V1119, "Kurso kortelė: kursas, prieš 3 mėn., kryptis ir pastaba, kad b
   M(`DATA.valiuta = ${JSON.stringify(kpiValiuta())}; renderAll();`);
   k = el();
   tiesa(/1 EUR = 1,2000 USD \(2026 m\. rugsėjo mėn\. vidurkis\)\. Prieš 3 mėn\. - 1,1000 USD \(2026 m\. birželio mėn\.\)\. Euras brango 9,1 %/.test(k.t), k.t);
-  tiesa(/neįskaičiuojamas - ribos apskaičiuotos pagal šaltinių kainas JAV doleriais/.test(k.t), k.t);
+  tiesa(/Rodiklių būsena čia - pagal šaltinių kainas doleriais\. Pirkimo apžvalgoje, kai sutartis ilgesnė nei 12 mėn\., 12 mėn\. pokytis skaičiuojamas eurais/.test(k.t), k.t);
   lygu(k.a, "https://data.ecb.europa.eu/data/datasets/EXR/EXR.M.USD.EUR.SP00.A");
   M(`DATA.valiuta.menesio = [{ laikotarpis: "2026-06-01", reiksme: 1.20 }, { laikotarpis: "2026-09-01", reiksme: 1.10 }]; renderAll();`);
   tiesa(/Euras pigo 8,3 % - doleriais skelbiamų žaliavų kainos eurais kito nepalankiau/.test(el().t), el().t);
@@ -3611,8 +3636,12 @@ testas(V1119, "Apžvalga ir kopija: pokytis eurais prie doleriais skelbiamo rodi
   M(`document.getElementById("focusName").value = "Aukštos įtampos kabelių pirkimas"; runFocus(); changeFocusCat("kabeliai_ol"); changeFocusRusi("prekes");`);
   const fk = M(`(function(){ const e = document.querySelector('#focusResult [data-fk="lme_cu"] .fk-sub'); return e ? e.textContent : ""; })()`);
   tiesa(/eurais \+12,0 %/.test(fk), "apžvalgoje: " + fk);
-  tiesa(/\(nuo 2026 m\. birželio mėn\.; eurais \+12,0 %; per 12 mėn\. \+22,2 %\)( \[[^\]]+\])?$/.test(M(`focusChg(metricById("lme_cu"))`)), M(`focusChg(metricById("lme_cu"))`));
+  // 12 mėn. pokytis - eurais (2026-12-03); prieš metus buvusio kurso nėra - 12 mėn. pokyčio nerodoma
+  tiesa(/\(nuo 2026 m\. birželio mėn\.; eurais \+12,0 %\)( \[[^\]]+\])?$/.test(M(`focusChg(metricById("lme_cu"))`)), M(`focusChg(metricById("lme_cu"))`));
+  M(`DATA.valiuta.menesio.unshift({ laikotarpis: "2025-09-01", reiksme: 1.00 });`);
+  tiesa(/; eurais \+12,0 %; per 12 mėn\. eurais \+1,9 %\)( \[[^\]]+\])?$/.test(M(`focusChg(metricById("lme_cu"))`)), M(`focusChg(metricById("lme_cu"))`));
   tiesa(!/eurais/.test(M(`focusChg(metricById("vki"))`)), "eurų rodikliui - be perskaičiavimo");
+  M('ORG_PASIRINKTA = "energy-cells"');   // VPT sąlygos (LITGRID formoje žaliavų nėra)
   const po4 = M(`(function(){ const z = salyguZingsniai(DATA.categories.find(c => c.id === "kabeliai_ol"), "prekes", indeksavimoModelis("kabeliai_ol", "prekes"), vdaIndeksai("kabeliai_ol", "prekes")); return z[3].po; })()`);
   tiesa(/skelbiamos JAV doleriais: sutartyje nurodykite, kuria valiuta skaičiuojamas kainos pokytis/.test(po4), po4);
   const po4b = M(`(function(){ const z = salyguZingsniai(DATA.categories.find(c => c.id === "statyba"), "darbai", indeksavimoModelis("statyba", "darbai"), vdaIndeksai("statyba", "darbai")); return z[3].po; })()`);
@@ -3803,17 +3832,28 @@ testas("Indekso testas", "Skaičiavimas: ketvirtinis indeksas - pradžia prie ke
   lygu([G.pridek("2026-12", -36), G.pridek("2024-11", 3), G.pridek("2024-01", -1)], ["2023-12", "2025-02", "2023-12"], "mėnesių pridėjimas");
 });
 
-testas("Indekso testas", "Siūlomi indeksai: modelio kandidatai pažymėti, artimi - ne; darbams - „Visos statybos sąnaudos“, VMDU šalia SSKI nėra; žaliavos netikrinamos", ()=>{
+testas("Indekso testas", "Siūlomi indeksai: LITGRID - kaip sutarties formoje, kitoms įmonėms - modelio kandidatai; gamintojų kainos - pagal tai, kas perkama, „visa pramonė“ nepažymėta; VMDU šalia SSKI nėra", ()=>{
   paruosk();
-  const s = (kat, rusis) => M(`(function(){ const m = indeksavimoModelis("${kat}", "${rusis}"), x = GP_INDEKSO_TESTAS.siulomi(m.kandidatai, "${rusis}");
+  const s = (kat, rusis) => M(`(function(){ const m = indeksavimoModelis("${kat}", "${rusis}"), x = GP_INDEKSO_TESTAS.siulomi(m.kandidatai, "${rusis}", "${kat}", m.forma, m.palyginimui);
     return [x.pazymeti, x.visi.filter(id => x.pazymeti.indexOf(id) < 0), x.zaliavos.map(z => z.metricId)]; })()`);
-  lygu(s("statyba", "darbai"), [["sski_visos", "sski", "sski_med", "sski_mas", "sski_du"], [], []], "statybos darbai");
-  lygu(s("projektavimas", "paslaugos"), [["pki_viso", "vmdu", "vki"], ["pki_inz", "pki_it", "sski_du"], []], "projektavimo paslaugos");
-  lygu(s("kabeliai_ol", "prekes")[2], ["lme_cu", "lme_al"], "žaliavos");
-  M(`DATA.categories.forEach(c => ["prekes", "paslaugos", "darbai"].forEach(r => { const m = indeksavimoModelis(c.id, r); if(!m) return; const x = GP_INDEKSO_TESTAS.siulomi(m.kandidatai, r);
+  // LITGRID: pažymėta tik tai, kas formoje
+  lygu(s("statyba", "darbai"), [["sski_med", "sski_mas", "sski_du"], ["sski_visos", "sski"], []], "statybos ranga");
+  lygu(s("kabeliai_ol", "prekes"), [["vki"], ["gki_elektros", "gki_be_naftos", "gki_elektronikos", "gki"], []], "kabeliai");
+  lygu(s("it_iranga", "prekes").slice(0, 2).map(x => x[0]), ["vki", "gki_elektronikos"], "IT įranga: pirmas palyginimui - elektronika");
+  lygu(s("eksploatacija", "prekes").slice(0, 2).map(x => x[0]), ["vki", "gki_be_naftos"], "kitos prekės - be naftos");
+  lygu(s("programine", "prekes")[0], ["vki"], "licencijos");
+  ["litgrid", "amber-grid", "energy-cells", "epso-g"].forEach(org => { M('ORG_PASIRINKTA = "' + org + '"'); M(`aktyvusProfiliai().forEach(c => ["prekes", "paslaugos", "darbai"].forEach(r => { const m = indeksavimoModelis(c.id, r); if(!m) return; const x = GP_INDEKSO_TESTAS.siulomi(m.kandidatai, r, c.id, m.forma, m.palyginimui);
     x.visi.forEach(id => { if(!GP_OSP.testoAprasas(id)) throw new Error("nėra aprašo: " + id); });
-    if(x.visi.indexOf("vmdu") >= 0 && x.pazymeti.some(id => id.indexOf("sski") === 0)) throw new Error("VMDU šalia SSKI: " + c.id + " " + r); }))`);
+    if(x.pazymeti.indexOf("gki") >= 0) throw new Error("„visa pramonė“ pažymėta: ${org} " + c.id + " " + r);
+    if(x.visi.indexOf("vmdu") >= 0 && x.pazymeti.some(id => id.indexOf("sski") === 0)) throw new Error("VMDU šalia SSKI: " + c.id + " " + r); }))`); });
+  // Kitos įmonės
+  M('ORG_PASIRINKTA = "energy-cells"');
+  lygu(s("kaup_statyba", "darbai"), [["sski_visos", "sski", "sski_med", "sski_mas", "sski_du"], [], []], "statybos darbai");
+  lygu(s("projektavimas", "paslaugos"), [["pki_inz", "pki_viso", "vmdu", "vki"], ["pki_it", "sski_du"], []], "projektavimo paslaugos");
+  lygu(s("pastociu_iranga", "prekes").slice(0, 2), [["gki_elektros", "vki"], ["gki_be_naftos", "gki_elektronikos", "gki"]], "elektros įranga");
+  lygu(s("kaup_baterijos", "prekes")[2].length > 0, true, "žaliavos netikrinamos, bet įvardijamos");
   lygu(s("programine", "darbai").slice(0, 2).map(x => x.filter(id => id.indexOf("sski") === 0)), [[], []], "programinės įrangos darbams statybos indeksų nesiūloma");
+  paruosk();
 });
 
 /* SDMX atsakymas netikram tinklui: reikšmės kiekvienam pjūviui */
@@ -3847,6 +3887,8 @@ testas("Indekso testas", "Duomenys (GP_OSP.istorijos): vienas rinkinys - viena u
   ["sski_visos", "sski", "sski_du", "gki", "vki", "vmdu", "pki_viso", "pki_inz", "pki_it"].forEach(id => tiesa(/^S\dR\d+$/.test(w.GP_OSP.testoAprasas(id).kodas) && w.GP_OSP.testoAprasas(id).pavadinimas, id));
 });
 
+// Palyginimui pažymimi ir formoje nesantys statybos sąnaudų indeksai
+function itPazymek(){ [...ramas.contentWindow.document.querySelectorAll(".it-ind input:not(:checked)")].forEach(x => x.click()); }
 async function itDarbai(){
   ramas.contentWindow.GP_INDEKSO_TESTAS.isvalyk();     // ankstesnio testo pasirinkimai (tas pats pirkimas juos išlaiko)
   apzvalga("110 kV linijos rekonstrukcijos darbai", "darbai");
@@ -3861,21 +3903,25 @@ testas("Indekso testas", "Langas: suskleistas, pradinės sąlygos pagal įmonę 
   apzvalga("Pastatų valymo paslaugos projektavimo užduočiai", "paslaugos");
   M('changeFocusCat("projektavimas"); changeFocusRusi("paslaugos")');
   const D = w.document, v = id => D.getElementById(id) && D.getElementById(id).value;
-  lygu([D.getElementById("itBlokas").open, v("itNemaziau"), v("itRiba"), v("itTarpas"), v("itBendras")], [false, "", "5", "6", null], "paslaugos, LITGRID");
-  tiesa(/Siūloma 5 % ir 6 mėn\., kaip LITGRID sutarčių formose/.test(D.getElementById("itBlokas").textContent), "kilmė");
-  M('ORG_PASIRINKTA = "amber-grid"; changeFocusRusi("darbai")');
+  lygu([D.getElementById("itBlokas").open, v("itNemaziau"), v("itRiba"), v("itTarpas"), v("itBendras")], [false, "1", "5", "6", null], "projektavimo paslaugos, LITGRID");
+  tiesa(/Siūloma taip, kaip LITGRID formoje „[^“]+“ \([\d.]+ p\.\)\./.test(D.getElementById("itBlokas").textContent), "kilmė");
+  tiesa(M('ORG_PASIRINKTA = "amber-grid"; renderFocusCard(FOCUS.last.name, FOCUS.last.catId); document.getElementById("itBlokas").textContent').indexOf("LITGRID form") < 0, "kitai įmonei - be LITGRID formos");
+  M('changeFocusRusi("darbai")');
   lygu([v("itNemaziau"), v("itTarpas"), v("itBendras")], ["", "12", null], "Amber Grid darbai - LITGRID rangos parinkties nėra");
   M('ORG_PASIRINKTA = null');
+  M("renderAll()");
   await itDarbai();
   lygu([v("itNemaziau"), v("itTarpas"), v("itBendras")], ["1", "6", "1"], "LITGRID darbai");
+  lygu([...D.querySelectorAll(".it-ind input:checked")].map(x => x.dataset.id), ["sski_med", "sski_mas", "sski_du"], "pažymėta tai, kas formoje");
+  itPazymek();
   await suFetch(u => /M2020424/.test(u) ? Promise.resolve(itAts(IT_SSKI())) : Promise.resolve(itAts({}, 500)), async () => {
     lygu(await w.GP_INDEKSO_TESTAS.tikrink(), true);
     const eil = [...D.querySelectorAll(".it-tbl tbody tr")].map(x => x.innerText.replace(/\s+/g, " ").trim());
     lygu(eil.length, 5);
-    tiesa(/^Statybos sąnaudos: visos S7R287 \+6,0 % nuo 2024-10 iki 2026-10 1 kartą: 2025-06 \(\+6,0 %\) 106\s000 EUR \+6,0 %/.test(eil[0]), eil[0]);
-    tiesa(/inžineriniai statiniai S7R287 Nepavyko gauti: statistikos portalas reikšmių nepateikė\.$/.test(eil[1]), eil[1]);
-    tiesa(/medžiagos ir gaminiai S7R287 0,0 % .* 1 kartą: 2025-06 \(0,0 %\) 100\s000 EUR/.test(eil[2]), eil[2]);
-    tiesa(/darbo užmokestis ir pridėtinės išlaidos S7R287 \+24,0 % .* 1 kartą: 2025-06 \(\+8,0 %\) dar neįskaičiuota \+14,8 % 108\s000 EUR \+8,0 %/.test(eil[4]), eil[4]);
+    tiesa(/^Statybos sąnaudos: visos S7R287 \+6,0 % nuo 2024-10 iki 2026-10 1 kartą: 2025-06 \(\+6,0 %\) 106\s000 EUR \+6,0 %/.test(eil[3]), eil[3]);
+    tiesa(/inžineriniai statiniai S7R287 Nepavyko gauti: statistikos portalas reikšmių nepateikė\.$/.test(eil[4]), eil[4]);
+    tiesa(/medžiagos ir gaminiai S7R287 0,0 % .* 1 kartą: 2025-06 \(0,0 %\) 100\s000 EUR/.test(eil[0]), eil[0]);
+    tiesa(/darbo užmokestis ir pridėtinės išlaidos S7R287 \+24,0 % .* 1 kartą: 2025-06 \(\+8,0 %\) dar neįskaičiuota \+14,8 % 108\s000 EUR \+8,0 %/.test(eil[2]), eil[2]);
     lygu(D.querySelector(".it-isv").textContent, "Labiausiai kaina būtų pasikeitusi pagal „Statybos sąnaudos: darbo užmokestis ir pridėtinės išlaidos“ (+8,0 %), mažiausiai - pagal „Statybos sąnaudos: medžiagos ir gaminiai“ (0,0 %).");
     tiesa(/Dalies duomenų gauti nepavyko/.test(D.getElementById("itBusena").textContent) && /Bandyti dar kartą/.test(D.getElementById("itBusena").textContent), "dalinis rezultatas - su „Bandyti dar kartą“");
     lygu([...D.querySelectorAll(".it-svg circle")].length, 4, "linijoje pažymėti perskaičiavimai");
@@ -3884,14 +3930,14 @@ testas("Indekso testas", "Langas: suskleistas, pradinės sąlygos pagal įmonę 
     tiesa(/Pakeitėte sąlygas/.test(D.querySelector(".it-pasenes").textContent) && D.querySelectorAll(".it-tbl tbody tr").length === 5, "pasakyta, kad rezultatas senesnėmis sąlygomis");
     await w.GP_INDEKSO_TESTAS.tikrink();
     const e2 = [...D.querySelectorAll(".it-tbl tbody tr")].map(x => x.innerText.replace(/\s+/g, " "));
-    tiesa(!D.querySelector(".it-pasenes") && /Nė karto/.test(e2[2]) && /4 kartus: 2025-04 \(\+6,0 %\), 2025-10 \(\+5,7 %\), 2026-04 \(\+5,4 %\), 2026-10 \(\+5,1 %\)/.test(e2[4]), e2.join(" | "));
+    tiesa(!D.querySelector(".it-pasenes") && /Nė karto/.test(e2[0]) && /4 kartus: 2025-04 \(\+6,0 %\), 2025-10 \(\+5,7 %\), 2026-04 \(\+5,4 %\), 2026-10 \(\+5,1 %\)/.test(e2[2]), e2.join(" | "));
   });
   // lemiančio indekso gauti nepavyko - kito indekso eilutė to nenutyli ir skaičiaus nerodo
   { const b = D.getElementById("itBendras"); b.value = "1"; b.dispatchEvent(new w.Event("change", { bubbles: true })); }
   await suFetch(u => /M2020423/.test(u) ? Promise.resolve(itAts(itSdmx(IT_LAIKAI, { "Inžineriniai statiniai": IT_LAIKAI.map((v, i) => 100 + i) }))) : Promise.resolve(itAts({}, 500)), async () => {
     await w.GP_INDEKSO_TESTAS.tikrink();
     const e3 = [...D.querySelectorAll(".it-tbl tbody tr")].map(x => x.innerText.replace(/\s+/g, " ").trim());
-    tiesa(/inžineriniai statiniai S7R287 Nepavyko gauti indekso „Visos statybos sąnaudos“, kuris lemia perskaičiavimą\.$/.test(e3[1]), e3[1]);
+    tiesa(/inžineriniai statiniai S7R287 Nepavyko gauti indekso „Visos statybos sąnaudos“, kuris lemia perskaičiavimą\.$/.test(e3[4]), e3[4]);
   });
   // visiškai nepavyko - klaida, ne „Nė karto“
   await suFetch(() => Promise.reject(new w.TypeError("Failed to fetch")), async () => {
@@ -3905,6 +3951,7 @@ testas("Indekso testas", "Langas: suskleistas, pradinės sąlygos pagal įmonę 
 testas("Indekso testas", "Langas: netinkamos sąlygos - klaida prie lauko, užklausos nėra; kitas pirkimas ar rūšis - rezultatas ir pasirinkimai iš naujo; perpiešus tą pačią apžvalgą - lieka", async ()=>{
   paruosk();
   const w = ramas.contentWindow, D = await itDarbai();
+  itPazymek();
   await suFetch(() => Promise.resolve(itAts(IT_SSKI())), async url => {
     for(const [id, v, kl] of [["itNuo", "", /pradžios mėnesį/], ["itIki", "2024-10", /vėlesnis už pradžios/], ["itRiba", "penki", /didesnis už 0 ir ne didesnis kaip 100/], ["itRiba", "-1", /didesnis už 0 ir ne didesnis kaip 100/], ["itTarpas", "0", /nuo 1 iki 60/], ["itTarpas", "2,5", /sveikas/]]){
       const el = D.getElementById(id), buvo = el.value; el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true }));
@@ -3915,7 +3962,7 @@ testas("Indekso testas", "Langas: netinkamos sąlygos - klaida prie lauko, užkl
     const zym = [...D.querySelectorAll(".it-ind input:checked")]; zym.forEach(x => x.click());
     lygu(await w.GP_INDEKSO_TESTAS.tikrink(), false); tiesa(/bent vieną indeksą/.test(D.getElementById("itBusena").textContent), "nė vieno indekso");
     lygu(url.length, 0, "užklausų nebuvo");
-    zym[0].click();
+    D.querySelector('.it-ind input[data-id="sski_visos"]').click();
     lygu(await w.GP_INDEKSO_TESTAS.tikrink(), true); lygu(D.querySelectorAll(".it-tbl tbody tr").length, 1, "tik pažymėtas"); lygu(D.querySelector(".it-isv").textContent, "Pagal šį indeksą kaina būtų pasikeitusi +6,0 %.");
     M('renderFocusCard(FOCUS.last.name, FOCUS.last.catId)');
     lygu([D.getElementById("itBlokas").open, D.querySelectorAll(".it-tbl tbody tr").length, D.querySelectorAll(".it-ind input:checked").length, D.getElementById("itNuo").value], [true, 1, 1, "2024-10"], "perpiešus lieka");
@@ -3924,8 +3971,8 @@ testas("Indekso testas", "Langas: netinkamos sąlygos - klaida prie lauko, užkl
     tiesa(!/[ąčęėįšųūž]/i.test(D.getElementById("itBlokas").textContent), "EN be lietuviškų raidžių: " + (D.getElementById("itBlokas").textContent.match(/.{0,30}[ąčęėįšųūž].{0,30}/i) || [""])[0]);
     M('setLang("lt")');
     M('changeFocusRusi("prekes")');
-    lygu([D.getElementById("itBlokas").open, D.querySelector(".it-tbl"), [...D.querySelectorAll(".it-ind input")].map(x => x.dataset.id)], [false, null, ["gki", "vki", "gki_be_naftos", "gki_elektros", "gki_elektronikos"]], "kita rūšis - iš naujo");
-    lygu([...D.querySelectorAll(".it-ind input:checked")].map(x => x.dataset.id), ["gki", "vki"], "siauresni GKI siūlomi, bet nepažymėti");
+    lygu([D.getElementById("itBlokas").open, D.querySelector(".it-tbl"), [...D.querySelectorAll(".it-ind input")].map(x => x.dataset.id)], [false, null, ["vki", "gki_be_naftos", "gki_elektros", "gki_elektronikos", "gki"]], "kita rūšis - iš naujo");
+    lygu([...D.querySelectorAll(".it-ind input:checked")].map(x => x.dataset.id), ["vki"], "LITGRID prekėms - kaip formoje; gamintojų kainos siūlomos, bet nepažymėtos");
   });
   // tekstai LT ir EN - tie patys raktai
   lygu(Object.keys(w.GP_INDEKSO_TESTAS.TEKSTAI.lt).sort(), Object.keys(w.GP_INDEKSO_TESTAS.TEKSTAI.en).sort(), "raktai");
@@ -3941,12 +3988,12 @@ testas("Indekso testas", "Į kortelę - tik pažymėtas indeksas ir tik paspaudu
       GP_KORTELE.naudokSaugykla(__T.saug); __T.k = GP_KORTELE.issaugok({ pavadinimas: "Kitas pirkimas", objektas: "darbai" }).kortele;
       GP_KORTELE.pridekVeiksmus(__T.k.id, [{ raktas: "pp-market-kpi:statyba:red:0", saltinis: "pp-market-kpi", tekstas: "Rinkos veiksmas" }]);
       KORTELE = { pasirinkta: () => GP_KORTELE.gauk(__T.k.id), atnaujink: () => { __T.n = (__T.n || 0) + 1; }, pasirink: () => Promise.resolve(true), atsiek: () => {}, skirtumai: () => null, pritaikyk: () => null };`);
-    const D = await itDarbai(), kort = () => M("GP_KORTELE.gauk(__T.k.id).veiksmai"), tx = () => D.getElementById("itKorteleTx").textContent;
+    const D = await itDarbai(); itPazymek(); const kort = () => M("GP_KORTELE.gauk(__T.k.id).veiksmai"), tx = () => D.getElementById("itKorteleTx").textContent;
     await suFetch(u => /M2020424/.test(u) ? Promise.resolve(itAts(IT_SSKI())) : Promise.resolve(itAts({}, 500)), async () => { M('setLang("en")'); D.getElementById("itBlokas").open = true; await w.GP_INDEKSO_TESTAS.tikrink(); });
     lygu(D.querySelectorAll('.it-tbl input[type="checkbox"]:checked').length, 0, "iš anksto nepažymėta nieko");
-    // kortelė atsieta - stulpelio ir mygtuko nėra, pasakoma kodėl; pasirinkta - vėl yra
+    // kortelė atsieta - įrašymo mygtuko nėra, pasakoma kodėl ir siūloma sukurti; indeksą pasirinkti galima (Word dokumentui)
     M('__T.atsieta = KORTELE.pasirinkta; KORTELE.pasirinkta = () => null; GP_INDEKSO_TESTAS.rodykRez()');
-    tiesa(!D.querySelector(".it-tbl input") && !D.getElementById("itKortele") && D.querySelectorAll(".it-tbl thead th").length === 4 && /No card selected/.test(tx()), "be kortelės: " + tx());
+    tiesa(!!D.querySelector(".it-tbl input") && !D.getElementById("itKortele") && !!D.querySelector('#itRez [data-veiksmas="kurtiKortele"]') && D.querySelectorAll(".it-tbl thead th").length === 5 && /No card selected\. The selected index goes to the Word document/.test(tx()), "be kortelės: " + tx());
     M('KORTELE.pasirinkta = __T.atsieta; GP_INDEKSO_TESTAS.rodykRez()');
     lygu(D.querySelectorAll('.it-tbl input[type="checkbox"]').length, 4, "eilutė be duomenų - be žymėjimo");
     D.getElementById("itKortele").click(); tiesa(/select the index to save/.test(tx()) && kort().length === 1, tx());
@@ -4050,10 +4097,12 @@ testas("Auditas 2026-12-03", "Metų pokytis ir svarbiausi rodikliai: varis kabel
     [35.1, null, null, null, null, null]);
   lygu(M(`svarbiausi(DATA.categories.find(c => c.id === "kabeliai_ol")).map(m => m.id)`), M(`(function(){ const c = DATA.categories.find(c => c.id === "kabeliai_ol"); return Object.keys(c.weights).sort((a, b) => c.weights[b] - c.weights[a]).slice(0, 2); })()`));
   // visi rodikliai ramūs - svarbiausias vis tiek rodomas, su metų pokyčiu
-  M(`DATA.metrics.forEach(m => { if(m.type !== "level") m.series = m.series.map(() => 100); }); (function(){ const m = svarbiausi(DATA.categories.find(c => c.id === "kabeliai_ol"))[0]; m.series = [80].concat(Array(12).fill(100)); m.zingsnis = "mėn."; m.lookback = 4; window.__sv = m.id; })();`);
+  M(`DATA.metrics.forEach(m => { if(m.type !== "level") m.series = m.series.map(() => 100); }); (function(){ const m = svarbiausi(DATA.categories.find(c => c.id === "kabeliai_ol"))[0]; m.series = [80].concat(Array(12).fill(100)); m.zingsnis = "mėn."; m.lookback = 4; window.__sv = m.id;
+    // doleriais skelbiamo rodiklio 12 mėn. pokytis - eurais: kursas tas pats, todėl tiek pat
+    DATA.valiuta = { menesio: [-12, -3, 0].map(n => ({ laikotarpis: slinktiLaikotarpi(m.laikotarpis, "mėn.", n), reiksme: 1.1 })), dienos: [], tikrinta: new Date().toISOString() }; })();`);
   const txt = apzvalga("Vidutinės įtampos kabelių ir movų tiekimas", "prekes");
   tiesa(M('!!document.querySelector(\'#focusResult .fk[data-fk="\' + __sv + \'"]\')'), "svarbiausias rodiklis rodomas");
-  tiesa(/per 12 mėn\. \+25,0\s%/.test(txt), "metų pokytis: " + txt.slice(0, 500));
+  tiesa(/per 12 mėn\.( eurais)? \+25,0\s%/.test(txt), "metų pokytis: " + txt.slice(0, 500));
   paruosk();
 });
 testas("Auditas 2026-12-03", "Dienos rodiklis: paskutinė reikšmė pratęsiama ne ilgiau kaip 13 dienų - nustojus skelbti laikotarpis lieka tikras", ()=>{
@@ -4118,6 +4167,324 @@ testas("Auditas 2026-12-03", "Telefone pavadinimo laukas ir mygtukas telpa į pi
   tiesa(zyma() !== "none", "kompiuteryje žyma rodoma");
   const tekstas = M('document.getElementById("infoPanelMount").textContent');
   tiesa(/tinkamus kainų indeksus/.test(tekstas) && !/gaires|lygmen/i.test(tekstas), tekstas);
+});
+
+/* ===== 16 naudotojo sprendimų (2026-12-03, „taip visiems“) ===== */
+const KAB = "Vidutinės įtampos kabelių ir movų tiekimas";
+let _zipKrovimas = null;
+function suZip(){ return _zipKrovimas || (_zipKrovimas = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "../shared/vendor/jszip-3.10.1/jszip.min.js"; s.onload = () => res(window.JSZip); s.onerror = () => rej(new Error("JSZip neįsikėlė")); document.head.appendChild(s); })); }
+const docxEil = x => x.replace(/[\u2013\u2014\u2011]/g, "-").replace(/\s+/g, " ").trim();
+// Sutarties formos pastraipos (tekstas iš w:t; formulės - objektai, jų teksto čia nėra)
+async function docxPastraipos(buf){
+  const Z = await suZip(), z = await Z.loadAsync(buf), xml = await z.file("word/document.xml").async("string");
+  const d = new DOMParser().parseFromString(xml, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  return [...d.getElementsByTagNameNS(W, "p")].map(p => docxEil([...p.getElementsByTagNameNS(W, "*")].map(n => n.localName === "t" ? n.textContent : n.localName === "tab" && n.parentNode.localName === "r" ? " " : "").join(""))).filter(Boolean);
+}
+async function formosFailas(v){ const r = await fetch("../PP-salygos/templates/sutartys/" + v + ".docx"); if(!r.ok) throw new Error(v + ": " + r.status); return docxPastraipos(await r.arrayBuffer()); }
+
+testas("Sprendimai 2026-12-03", "LITGRID formų tekstai: kiekviena taisyklės pastraipa pažodžiui yra sutarties formoje (docx); projektavimo ir statybos rangos formoje - ta pati taisyklė", async ()=>{
+  const F = ramas.contentWindow.GP_KPI_FORMOS.FORMOS;
+  lygu(Object.keys(F), ["prekes", "paslaugos", "pps", "sr", "eks"]);
+  for(const id of Object.keys(F)){
+    const p = await formosFailas(F[id].failas);
+    lygu(F[id].zingsniai.length, 5, id + ": žingsnių");
+    F[id].zingsniai.forEach((z, i) => z.filter(x => x.charAt(0) !== "=").forEach(x => tiesa(p.some(e => e.includes(docxEil(x))), id + ", " + (i + 1) + " žingsnis: formoje nėra „" + x.slice(0, 90) + "“")));
+  }
+  const psr = (await formosFailas("PSR_LT_BS")).map(x => x.replace(/Valstybinės/g, "Valstybės"));   // skiriasi tik agentūros vardo forma
+  F.sr.zingsniai.forEach(z => z.forEach(x => tiesa(psr.some(e => e.includes(docxEil(x).replace(/Valstybinės/g, "Valstybės"))), "PSR formoje nėra: " + x.slice(0, 90))));
+  // Skaičiai, kuriais remiasi indekso testas, - iš tų pačių tekstų
+  Object.keys(F).forEach(id => { const tk = F[id].zingsniai.map(z => z.join(" ")).join(" ");
+    tiesa(new RegExp(F[id].nemaziau ? "ne mažiau kaip " + F[id].riba + " proc|pakinta " + F[id].riba + " % arba daugiau" : "viršija " + F[id].riba + " procent").test(tk), id + ": riba");
+    tiesa(new RegExp(F[id].tarpas + " (?:\\(šeš|mėnesi)").test(tk), id + ": tarpas"); });
+  tiesa(/keturių skaitmenų po kablelio/.test(F.prekes.zingsniai[3].join(" ")) && /iki vieno skaitmens/.test(F.prekes.zingsniai[3].join(" ")), "prekės: 4 ir 1");
+  tiesa(/4 skaičių po kablelio.*3 skaičių po kablelio/.test(F.sr.zingsniai[3].join(" ")), "ranga: 4 ir 3");
+  lygu([F.prekes, F.paslaugos, F.pps, F.sr, F.eks].map(f => f.apvalinimas), [{ ind: 4, k: 1 }, { ind: 4, k: 1 }, {}, { ind: 4, K: 3 }, {}]);
+});
+testas("Sprendimai 2026-12-03", "LITGRID pirkimui - formos taisyklė ir indeksai, kitoms įmonėms - VPT sąlygos; forma parenkama pagal rūšį ir rinką", ()=>{
+  paruosk(); visiTikri();
+  const p = M(`(function(){ const f = (r, c) => (GP_KPI_FORMOS.parink(r, c) || {}).id || ""; return [f("prekes","kabeliai_ol"), f("prekes","programine"), f("paslaugos","eksploatacija"), f("paslaugos","projektavimas"), f("darbai","statyba"), f("darbai","eksploatacija"), f("darbai","programine"), f("","statyba")]; })()`);
+  lygu(p, ["prekes", "prekes", "paslaugos", "pps", "sr", "eks", "paslaugos", ""]);
+  const kand = (c, r) => M(`indeksavimoModelis(${JSON.stringify(c)}, ${JSON.stringify(r)}).kandidatai.map(k => k.metricId || k.testoId)`);
+  lygu([kand("kabeliai_ol", "prekes"), kand("eksploatacija", "paslaugos"), kand("projektavimas", "paslaugos"), kand("statyba", "darbai"), kand("eksploatacija", "darbai")],
+    [["vki"], ["vki"], ["sski_du"], ["sski_med", "sski_mas", "sski_du"], ["sski_visos", "sski_du", "sski_med"]]);
+  let txt = apzvalga(KAB, "prekes");
+  const salyga = () => M('[1,2,3,4,5].map(i => salygosTekstas("fvc" + i)).join(" | ")');
+  tiesa(/5\.3\.1\.2\.1\. bet kuri Sutarties šalis/.test(salyga()) && !/\[/.test(salyga()), "pildomų vietų nėra: " + salyga().slice(0, 200));
+  tiesa(/sutarties formos|sutarties formoje|formą/i.test(txt), "nurodoma forma");
+  tiesa(M('document.querySelector("#focusResult .fv-pagr").textContent').indexOf("5.3.1.2") >= 0, "punktas");
+  // Lietuviškai formulė - tik formos tekste (ne du kartus), angliškai teksto nėra - rodoma formulė
+  lygu(M('document.querySelectorAll("#focusResult .fv-formula").length'), 0); tiesa(/a1 = a × \(1 \+ k \/ 100\)/.test(salyga()), salyga().slice(0, 900));
+  M('LANG = "en"; applyI18n(); renderAll()'); lygu(M('[document.querySelectorAll("#focusResult .fv-formula").length, document.querySelectorAll("#focusResult .fv-clause").length]'), [1, 0]); M('LANG = "lt"; applyI18n(); renderAll()');
+  M('keiskOrg("amber-grid")');
+  lygu(M('indeksavimoModelis("duj_vamzdziai", "prekes").forma'), null);
+  apzvalga("Plieninių vamzdžių tiekimas", "prekes");
+  tiesa(/\[/.test(salyga()) && !/5\.3\.1\.2\.1/.test(salyga()), "VPT sąlygos su pildomomis vietomis: " + salyga().slice(0, 200));
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Gamintojų kainų indeksas - pagal tai, kas perkama: elektros įrangai elektros, IT ir apskaitai elektronikos, kitoms be naftos; „visa pramonė“ nesiūloma", ()=>{
+  paruosk();
+  const g = M('["pastociu_iranga","kabeliai_ol","raa_scada","kaup_baterijos","it_iranga","duj_apskaita","duj_vamzdziai","statyba","constructor"].map(profilioGki)');
+  lygu(g, ["gki_elektros", "gki_elektros", "gki_elektros", "gki_elektros", "gki_elektronikos", "gki_elektronikos", "gki_be_naftos", "gki_be_naftos", "gki_be_naftos"]);
+  for(const org of ["amber-grid", "energy-cells", "epso-g"]){
+    imone(org);
+    lygu(M(`aktyvusProfiliai().reduce((a, c) => a.concat(["darbai","prekes","paslaugos"].filter(r => indeksavimoModelis(c.id, r).kandidatai.some(k => k.metricId === "gki")).map(r => c.id + "/" + r)), [])`), [], org + ": „gki“ nesiūlomas");
+  }
+  tiesa(M('indeksavimoModelis("kaup_baterijos", "prekes").kandidatai.some(k => k.metricId === "gki_elektros")'), "elektros įrangos indeksas siūlomas");
+  paruosk(); visiTikri();
+  lygu(M('indeksavimoModelis("kabeliai_ol", "prekes").palyginimui'), ["gki_elektros"], "LITGRID: teste palyginimui");
+  apzvalga(KAB, "prekes");
+  const D = ramas.contentWindow.document; ramas.contentWindow.GP_INDEKSO_TESTAS.isvalyk(); M('renderFocusCard(FOCUS.last.name, FOCUS.last.catId)');
+  const zym = [...D.querySelectorAll(".it-ind input")].map(x => [x.dataset.id, x.checked]);
+  lygu(zym.filter(x => x[1]).map(x => x[0]), ["vki"], "iš anksto pažymėtas tik formos indeksas");
+  lygu(zym.filter(x => x[0] === "gki_elektros" || x[0] === "gki").map(x => x[1]).includes(true), false);
+  tiesa(zym.some(x => x[0] === "gki_elektros"), "elektros įrangos - palyginimui: " + JSON.stringify(zym));
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Sutartis ilgesnė nei 12 mėn.: išvadoje ir metų pokytis (dolerinės kainos - eurais); iki 12 mėn. - tik trumpas langas", ()=>{
+  paruosk(); visiTikri();
+  M(`DATA.metrics.forEach(m => { if(m.type !== "level"){ m.series = Array(13).fill(100); m.zingsnis = "mėn."; m.lookback = 4; m.laikotarpis = dabartinisLaikotarpis(m); } });
+    (function(){ const m = metricById("plienas"); m.series = [50].concat(Array(12).fill(100)); })(); renderAll();`);
+  const b = () => M('(function(){ const m = metricById("plienas"); return [rodikliuBusena(m), metuBusena(m), sunkumas(m, false), sunkumas(m, true)]; })()');
+  lygu(b(), [0, 2, 0, 2], "trumpas - ramu, per metus +100 %");
+  M('metricById("plienas").demo = true'); lygu(M('[isFinite(pokytis12(metricById("plienas"))), metuBusena(metricById("plienas"))]'), [false, -1], "pavyzdinis - nevertinamas"); M('metricById("plienas").demo = false');
+  // Kritimas - ne blogiau
+  M('metricById("plienas").series[0] = 200'); lygu(b()[1], 0, "pigo");
+  // Ribos thr12: geltona ir raudona - įskaitytinai
+  M('(function(){ const m = metricById("plienas"); m.thr12 = { yellow: 25, red: 100 }; m.series[0] = 80; })()'); lygu(b()[1], 1, "+25 % - geltona");
+  M('metricById("plienas").series[0] = 50'); lygu(b()[1], 2, "+100 % - raudona");
+  const cat = M('(DATA.categories.find(c => c.weights.plienas) || {}).id');
+  lygu(M(`(function(){ const c = DATA.categories.find(c => c.id === ${JSON.stringify(cat)}); return categorySeverity(c, true) > categorySeverity(c, false); })()`), true, "rinkos vertinimas ilgai sutarčiai griežtesnis");
+  // Apžvalgoje: 24 mėn. - pastaba ir metų pokytis, 12 mėn. - be jų
+  const su = n => { apzvalga(KAB, "prekes"); M('FOCUS.trukme = ' + n + '; FOCUS.trukmeKilme = "ranka"; renderFocusCard(FOCUS.last.name, FOCUS.last.catId)'); return [M('!!document.getElementById("fkIlga")')]; };
+  const a24 = su(24), a12 = su(12);
+  lygu([a24[0], a12[0]], [true, false]);
+  paruosk();
+  // Dolerinės kainos - eurais: doleriais +10 %, kursas 1,00 -> 1,10, todėl eurais 0
+  M(`(function(){ const m = DATA.metrics.find(x => x.usd && x.type !== "level"); window.__d = m.id; m.demo = false; m.zingsnis = "mėn."; m.lookback = 4; m.laikotarpis = dabartinisLaikotarpis(m); m.series = [100].concat(Array(11).fill(105), [110]);
+    DATA.valiuta = { menesio: [[-12, 1.0], [0, 1.1]].map(x => ({ laikotarpis: slinktiLaikotarpi(m.laikotarpis, "mėn.", x[0]), reiksme: x[1] })), dienos: [], tikrinta: new Date().toISOString() }; })()`);
+  tiesa(Math.abs(M('pokytis12(metricById(__d))')) < 1e-9, "eurais - 0: " + M('pokytis12(metricById(__d))'));
+  M('DATA.valiuta = { menesio: [], dienos: [], tikrinta: "" }'); tiesa(!M('isFinite(pokytis12(metricById(__d)))'), "nežinant kurso - nevertinama, doleriai neskaičiuojami");
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Ilga sutartis: savaitinis rodiklis - pagal prieš metus saugomą reikšmę (pries12), ji lieka įkėlus iš saugyklos; 12 mėn. ribos yra visiems rodikliams", ()=>{
+  paruosk();
+  const r = M(`(function(){ const m = DATA.metrics.find(x => x.zingsnis === "sav."); m.usd = false; m.demo = false; m.laikotarpis = dabartinisLaikotarpis(m); m.series = Array(13).fill(150);
+    const pries = slinktiLaikotarpi(m.laikotarpis, "sav.", -52); m.pries12 = { laikotarpis: pries, reiksme: 100 };
+    const a = pokytis12(m); saveData(); DATA = loadData(); const m2 = metricById(m.id), b = m2.pries12 && m2.pries12.reiksme; delete m2.pries12; return [a, b, isFinite(pokytis12(m2))]; })()`);
+  lygu(r, [50, 100, false]);
+  lygu(M('DATA.metrics.filter(m => m.type !== "level" && m.group !== "C" && !(m.thr12 && m.thr12.yellow > 0 && m.thr12.red > m.thr12.yellow)).map(m => m.id)'), []);
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "„Fiksuota kaina priimtina“ ir „fiksuoti kainas“ niekur nesiūloma (LT ir EN, visų rinkų veiksmai ir paaiškinimai)", ()=>{
+  paruosk();
+  const r = M(`(function(){ const bl = [], R = /fiksuot\\w* kain\\w* (?:priimtin|galima|tinka)|(?:metas|momentas|laikas) fiksuoti|fixed price (?:is )?acceptable|good (?:time|moment) to fix|lock in prices/i;
+    ["lt", "en"].forEach(l => { LANG = l; applyI18n(); DATA.categories.forEach(c => ["green", "yellow", "red"].forEach(sk => { (dtAkt(c, sk, "categories") || []).forEach((a, i) => { if(R.test(a) || R.test(kodelTekstas(c, sk, i))) bl.push(l + "/" + c.id + "/" + sk + "/" + i); }); })); });
+    LANG = "lt"; applyI18n(); return bl; })()`);
+  lygu(r, []);
+  return fetch("./EPSO-G_Rinkos_KPI_skydelis.html?x=" + Date.now()).then(x => x.text()).then(h => { for(const x of ["Fiksuota kaina priimtina", "fiksuoti kainas", "fixed price acceptable", "fix prices", "lock in prices"]) tiesa(!h.toLowerCase().includes(x.toLowerCase()), x); });
+});
+testas("Sprendimai 2026-12-03", "Keli indeksai: prašoma dalių, kurių suma 100 %; kol ne 100 % - į kortelę neįrašoma; nekeičiama dalis leidžiama", async ()=>{
+  paruosk(); visiTikri();
+  await suFetch(() => Promise.resolve(itAts(IT_SSKI())), async () => {
+    const D = await itDarbai(); itPazymek(); D.getElementById("itTikrinti").click();
+    await laukIki(() => D.querySelectorAll("#itRez table").length || D.querySelector("#itRez .it-dalys"));
+    await lauk(60);
+    [...D.querySelectorAll('#itRez input[type="checkbox"]:not(:checked)')].forEach(x => { const id = x.dataset.id; D.querySelector('#itRez input[type="checkbox"][data-id="' + id + '"]').click(); });
+    const L = () => [...D.querySelectorAll("#itDalys input")], n = L().length;
+    tiesa(n >= 3 && L()[n - 1].dataset.id === "", "dalių laukai ir nekeičiama dalis: " + n);
+    lygu(D.getElementById("itDaliuSuma").textContent, "Įrašykite dalis. Kartu jos turi sudaryti 100 %.");
+    const rasyk = v => { v.forEach((x, i) => { const el = L()[i]; el.value = String(x); el.dispatchEvent(new ramas.contentWindow.Event("input", { bubbles: true })); }); return D.getElementById("itDaliuSuma").textContent; };
+    const d = Array(n).fill(0).map((x, i) => i === n - 1 ? 10 : i === 0 ? 100 - 10 - 5 * (n - 2) : 5);
+    tiesa(/^Iš viso 90 %\. Turi būti 100 %/.test(rasyk(d.map((v, i) => i === n - 1 ? 0 : v))), "90 %");
+    tiesa(/^Kartu 100 %/.test(rasyk(d)), rasyk(d));
+    tiesa(/^Dalis - skaičius nuo 0 iki 100/.test(rasyk(d.map((v, i) => i ? v : "abc"))), "ne skaičius");
+    tiesa(/^Dalis - skaičius nuo 0 iki 100/.test(rasyk(d.map((v, i) => i ? v : "150"))), "daugiau nei 100");
+    tiesa(!/^Kartu 100/.test(rasyk(d.map((v, i) => i === 0 ? v + 5 : i === 1 ? 0 : v))), "pasirinkto indekso dalis negali būti 0");
+    // Tik vienas indeksas - dalių neklausiama
+    [...D.querySelectorAll('#itRez input[type="checkbox"]:checked')].slice(1).forEach(x => { const q = '#itRez input[type="checkbox"][data-id="' + x.dataset.id + '"]'; D.querySelector(q).click(); });
+    lygu(!!D.getElementById("itDalys"), false);
+  });
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Teste apvalinama kaip formoje: rangos koeficientas 1,20692 -> 1,207; prekių pokytis k - iki 0,1 %; kitoms įmonėms - neapvalinama", ()=>{
+  paruosk();
+  const e = itEile(i => i < 8 ? 100 : 120.692);
+  const k = a => itSk(e, { apvalinimas: a }).perskaiciavimai.map(p => Math.round((1 + p.k / 100) * 1e9) / 1e9);
+  lygu(k({ ind: 4, K: 3 })[0], 1.207);
+  tiesa(Math.abs(k({})[0] - 1.20692) < 1e-9, "be apvalinimo: " + k({})[0]);
+  lygu(k({ ind: 4, k: 1 })[0], 1.207, "pokytis 20,692 % -> 20,7 %");
+  lygu(M('[GP_KPI_FORMOS.FORMOS.sr.apvalinimas.K, GP_KPI_FORMOS.FORMOS.prekes.apvalinimas.k]'), [3, 1]);
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Kol duomenys pavyzdiniai, į kortelę ir Word neįrašoma; pasakoma, kurie rodikliai, ir duodamas mygtukas „Atnaujinti duomenis“", async ()=>{
+  paruosk(); kortelesPakaitalas({ pavadinimas: KAB, vykdytojas: "litgrid" });
+  try {
+    visiTikri(); M('metricById("lme_cu").demo = true; renderAll()'); apzvalga(KAB, "prekes");
+    const D = ramas.contentWindow.document, p = D.getElementById("fvPavyzdiniai");
+    tiesa(p && /Varis \(TVF kaina\)/.test(p.textContent) && p.querySelector('[data-veiksmas="atnaujintiDuomenis"]'), p && p.textContent);
+    lygu(!!D.querySelector("#focusResult .fv-foot .btn.primary"), false, "įrašymo mygtuko nėra");
+    const g = await M('kurkWord()'); lygu(g, false); tiesa(/Varis/.test(D.getElementById("fkWordBusena").textContent), D.getElementById("fkWordBusena").textContent);
+    M('irasykVeiksmus(true)'); lygu(M('(GP_KORTELE.gauk(__T.k.id).veiksmai || []).length'), 0);
+    M('metricById("lme_cu").demo = false; renderAll()'); lygu([!!D.getElementById("fvPavyzdiniai"), !!D.querySelector("#focusResult .fv-foot .btn.primary")], [false, true]);
+    M('irasykVeiksmus(true)'); tiesa(M('(GP_KORTELE.gauk(__T.k.id).veiksmai || []).length') > 0, "tikri - įrašoma");
+  } finally { kortelesAtkurk(); paruosk(); }
+});
+testas("Sprendimai 2026-12-03", "Dvi rinkos pavadinime: rodomos abi ir klausiama, kuri pagrindinė; pasirinkus - klausimo kaip dilemos nebelieka; viena rinka - be klausimo", ()=>{
+  paruosk();
+  const rk = (p, b) => { const x = M(`rinkosIsPavadinimo(${JSON.stringify(p)}, ${JSON.stringify(b || "")})`); return [x.pagr, x.antros, x.lygios, x.kilme]; };
+  lygu(rk("330 kV skirstyklos rekonstravimo darbai su RAA ir SCADA"), ["statyba", ["raa_scada"], [], "pav"]);
+  lygu(rk("Vidutinės įtampos kabelių ir movų tiekimas"), ["kabeliai_ol", [], [], "pav"]);
+  const P = "330 kV skirstyklos rekonstravimo darbai su RAA ir SCADA"; apzvalga(P, "darbai");
+  const D = ramas.contentWindow.document, b = () => D.querySelector("#focusResult .fk-antra");
+  tiesa(b() && /Rastos kelios rinkos\. Kuri pagrindinė\?/.test(b().textContent) && /Dabar vertinama pagal rinką/.test(b().textContent), b() && b().textContent);
+  const m = b().querySelector("button"); tiesa(m, "mygtukas"); m.click();
+  lygu(M('FOCUS.last.catId'), "raa_scada");
+  tiesa(/Pavadinime yra ir kitų rinkų/.test(b().textContent), "pasirinkta - nebe klausimas: " + b().textContent);
+  apzvalga(KAB, "prekes"); lygu(!!b(), false);
+  // Projektui, konsultacijoms ir priežiūrai minimi daiktai - ne atskiri pirkiniai
+  lygu(rk("110 kV kabelių linijos rekonstravimo projektavimo paslaugos, RAA dalis")[1], []);
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "BVPŽ kodas - pirmas ženklas: nesutampant su pavadinimu pagrindinė pagal kodą; be žodžių - pagal kodą; kodas iš kortelės ar pavadinimo; kitos įmonės rinkos neįterpiamos", ()=>{
+  paruosk();
+  const rk = (p, b) => { const x = M(`rinkosIsPavadinimo(${JSON.stringify(p)}, ${JSON.stringify(b || "")})`); return [x.pagr, x.antros, x.kilme]; };
+  lygu(rk("Įrenginių pirkimas", "31321000"), ["kabeliai_ol", [], "bvpz"]);
+  lygu(rk("Kabelių tiekimas", "45232200"), ["statyba", ["kabeliai_ol"], "bvpz"]);
+  lygu(rk("Kabelių tiekimas", "31321000"), ["kabeliai_ol", [], "pav"]);
+  lygu(M('[bvpzRinkos("31100000"), bvpzRinkos("31200000"), bvpzRinkos("31321000-2"), bvpzRinkos(""), bvpzRinkos("3132"), bvpzRinkos("99999999")]'), [[], ["pastociu_iranga", "raa_scada"], ["kabeliai_ol"], [], [], []]);
+  M('ORG_PASIRINKTA = "epso-g"'); lygu(M('bvpzRinkos("31321000")'), [], "EPSO-G kabelių rinkos neturi"); M('ORG_PASIRINKTA = null');
+  lygu(M('[apzvalgosBvpz("Pirkimas 45232200-4 darbai"), apzvalgosBvpz("Be kodo"), apzvalgosBvpz("Telefonas 861234567")]'), ["45232200", "", ""]);
+  kortelesPakaitalas({ pavadinimas: "Įrenginių pirkimas", vykdytojas: "litgrid", bvpz: "31321000-2" });
+  try { tiesa(/31321000/.test(M('apzvalgosBvpz("Įrenginių pirkimas")')), "iš kortelės"); lygu(M('apzvalgosBvpz("Kitas pirkimas")'), "", "kito pirkimo kortelės kodas netaikomas");
+    apzvalga("Įrenginių pirkimas", "prekes"); lygu(M('FOCUS.last.catId'), "kabeliai_ol"); tiesa(/pagal BVPŽ kodą 31321000/.test(M('document.getElementById("focusKilme").textContent')), M('document.getElementById("focusKilme").textContent'));
+  } finally { kortelesAtkurk(); paruosk(); }
+});
+testas("Sprendimai 2026-12-03", "Kortelėje - vienos rinkos veiksmai: įrašius kitą rinką ankstesni pakeičiami; atliktiems - pirma klausiama; rinka iš kortelės lieka ir perkrovus; indekso įrašas neliečiamas", ()=>{
+  paruosk(); visiTikri(); kortelesPakaitalas({ pavadinimas: KAB, vykdytojas: "litgrid" });
+  try {
+    const rk = () => M('[...new Set((GP_KORTELE.gauk(__T.k.id).veiksmai || []).map(v => v.raktas.split(":")[1]))]');
+    M('GP_KORTELE.pridekVeiksmus(__T.k.id, [{ raktas: GP_INDEKSO_TESTAS.RAKTAS, saltinis: "pp-market-kpi", tekstas: "Pasirinktas kainų indeksas: VKI" }, { raktas: "pp-kitas:a", saltinis: "kitas", tekstas: "Kito įrankio" }])');
+    apzvalga(KAB, "prekes"); M('irasykVeiksmus()');
+    tiesa(rk().includes("kabeliai_ol"), JSON.stringify(rk()));
+    lygu(M('[FOCUS.catRanka, FOCUS.catKilme]'), [false, "kortele"]); tiesa(/rinka - iš pirkimo kortelės/i.test(M('document.getElementById("focusKilme").textContent')), "įrašius - rinka iš kortelės");
+    M('changeFocusCat("pastociu_iranga")'); tiesa(/veiksmų iš ankstesnės apžvalgos/.test(M('document.getElementById("fvKortele").textContent')), M('document.getElementById("fvKortele").textContent'));
+    M('irasykVeiksmus()');
+    lygu(rk().sort(), ["a", "indekso-testas", "pastociu_iranga"], "kabelių veiksmų nebėra, kiti įrašai lieka");
+    lygu(M('kortelesRinka(' + JSON.stringify(KAB) + ')'), "pastociu_iranga");
+    // Perkrovus (nauja apžvalga be rankinio pasirinkimo) - rinka iš kortelės
+    M('FOCUS.last = null; FOCUS.catRanka = false; FOCUS.catKilme = "pav"; FOCUS.name = ""'); apzvalga(KAB); lygu(M('[FOCUS.last.catId, FOCUS.catKilme]'), ["pastociu_iranga", "kortele"]);
+    // Atliktas veiksmas - pirma klausiama
+    M('(function(){ const k = GP_KORTELE.gauk(__T.k.id), v = k.veiksmai.find(x => /pastociu_iranga/.test(x.raktas)); GP_KORTELE.pridekVeiksmus(k.id, [Object.assign({}, v, { atlikta: true })]); })()');
+    M('changeFocusCat("kabeliai_ol"); irasykVeiksmus()');
+    tiesa(rk().includes("pastociu_iranga") && /1 iš jų pažymėti kaip atlikti/.test(M('document.getElementById("fvKortele").textContent')), M('document.getElementById("fvKortele").textContent'));
+    M('document.getElementById("fvKitasTaip").click()'); lygu(rk().sort(), ["a", "indekso-testas", "kabeliai_ol"]);
+  } finally { kortelesAtkurk(); paruosk(); }
+});
+testas("Sprendimai 2026-12-03", "Būsenos žodžiai: „Kainos ramios“, „Kainos kyla“, „Kainos kyla sparčiai“; be „režimo“ ir „raudonos“ (LT ir EN)", ()=>{
+  paruosk();
+  lygu(M('[statusWordP(0), statusWordP(1), statusWordP(2)]'), ["Kainos ramios", "Kainos kyla", "Kainos kyla sparčiai"]);
+  const w = M('LANG = "en"; applyI18n(); [statusWordP(0), statusWordP(1), statusWordP(2)].join("|")'); tiesa(!/regime|red\b|green|yellow/i.test(w) && w.split("|").every(x => x.length > 3), w); M('LANG = "lt"; applyI18n();');
+  visiTikri(); apzvalga(KAB, "prekes");
+  const tx = M('document.body.innerText'); for(const x of [/rinkos režim/i, /raudon(?:as|a|os|ą|oje) (?:režim|būsen|zon)/i, /režimas:/i]) tiesa(!x.test(tx), String(x) + ": " + (x.exec(tx) || [""])[0]);
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Perkrovus puslapį apžvalga lieka iki skirtuko uždarymo: saugoma tik tai, ką įrašė žmogus; blogas turinys ir nepasiekiama saugykla nelaužo", ()=>{
+  paruosk(); visiTikri();
+  const r = M(`(function(){ const d = {}, st = { getItem: k => k in d ? d[k] : null, setItem: (k, v) => { d[k] = String(v); }, removeItem: k => { delete d[k]; }, get length(){ return Object.keys(d).length; }, key: i => Object.keys(d)[i] || null };
+    window.__st = st; window.__d = d;
+    document.getElementById("focusName").value = "Vidutinės įtampos kabelių ir movų tiekimas"; keiskOrg("litgrid"); runFocus();
+    changeFocusRusi("darbai"); FOCUS.trukme = 24; FOCUS.trukmeKilme = "ranka"; changeFocusCat("pastociu_iranga");
+    const raktas = document.querySelector("#fvList [data-veiksmas]").dataset.veiksmas; FOCUS.veiksmai[raktas] = true; FOCUS.veiksmai["svetimas"] = true; issaugokApzvalga(st);
+    const a = skaitykApzvalga(st);
+    FOCUS.name = ""; FOCUS.last = null; FOCUS.rusis = null; FOCUS.rusisKilme = null; FOCUS.trukme = null; FOCUS.trukmeKilme = null; FOCUS.catRanka = false; FOCUS.veiksmai = {}; ORG_RANKA = false; document.getElementById("focusResult").innerHTML = ""; document.getElementById("focusName").value = "";
+    const ok = atkurkApzvalga(a);
+    return { a, raktai: Object.keys(d), ok, f: [FOCUS.last.catId, FOCUS.last.rusis, FOCUS.trukme, ORG_RANKA, document.getElementById("focusName").value, !!FOCUS.veiksmai[raktas], document.querySelectorAll("#fvList input:checked").length], raktas }; })()`);
+  lygu(r.f, ["pastociu_iranga", "darbai", 24, true, KAB, true, 1]);
+  lygu(Object.keys(r.a.veiksmai), [r.raktas], "svetimi raktai neskaitomi"); lygu(r.raktai, ["gprocure-kpi-apzvalga"]);
+  // Spėta rinka ir rūšis neįrašoma kaip žmogaus pasirinkta
+  const s2 = M(`(function(){ FOCUS.veiksmai = {}; FOCUS.rusis = null; FOCUS.rusisKilme = null; FOCUS.trukme = null; FOCUS.trukmeKilme = null; ORG_RANKA = false; document.getElementById("focusName").value = "Vidutinės įtampos kabelių ir movų tiekimas"; FOCUS.catRanka = false; runFocus(); FOCUS.catRanka = false; issaugokApzvalga(__st); const a = skaitykApzvalga(__st); return [a.rinka, a.rusis, a.trukme, a.org]; })()`);
+  lygu(s2, ["", "", -1, ""]);
+  lygu(M('(function(){ FOCUS.rusis = "darbai"; FOCUS.rusisKilme = "kortele"; issaugokApzvalga(__st); const a = skaitykApzvalga(__st); FOCUS.rusis = null; FOCUS.rusisKilme = null; return a.rusis; })()'), "", "iš kortelės atėjusi rūšis - ne žmogaus pasirinkimas");
+  lygu(M('(function(){ __d["gprocure-kpi-apzvalga"] = JSON.stringify({ pav: "A", veiksmai: { "pp-market-kpi:kabeliai_ol:red:0": "taip", "pp-market-kpi:kabeliai_ol:red:1": true } }); return Object.keys(skaitykApzvalga(__st).veiksmai); })()'), ["pp-market-kpi:kabeliai_ol:red:1"]);
+  const bl = M(`["{", "null", "[]", '{"pav":5}', '{"pav":"  "}', JSON.stringify({ pav: "x".repeat(1001) }), JSON.stringify({ pav: "A", rinka: "constructor", rusis: "toString", org: "__proto__", trukme: "9", veiksmai: [1] })].map(v => { __d["gprocure-kpi-apzvalga"] = v; const a = skaitykApzvalga(__st); return a ? [a.rinka, a.rusis, a.org, a.trukme, Object.keys(a.veiksmai).length] : null; })`);
+  lygu(bl, [null, null, null, null, null, null, ["", "", "", -1, 0]]);
+  lygu(M('[skaitykApzvalga(null), atkurkApzvalga(null), apzvalgosSaugykla()]'), [null, false, null], "be saugyklos ir rėmelyje - nesaugoma");
+  M('delete window.__st; delete window.__d'); paruosk();
+});
+testas("Sprendimai 2026-12-03", "Kortelė keičia tik tuščius: ranka pasirinktos įmonės, rūšies ir trukmės neperrašo", ()=>{
+  paruosk();
+  kortelesPakaitalas({ pavadinimas: KAB, vykdytojas: "amber-grid", trukmeMen: 36, objektas: "prekes" });
+  try {
+    M('keiskOrg("litgrid"); orgIsKorteles()'); lygu(M('aktyviOrg()'), "litgrid", "ranka pasirinkta įmonė lieka");
+    M('FOCUS.trukme = 5; FOCUS.trukmeKilme = "ranka"'); lygu(M('apzvalgosTrukme(' + JSON.stringify(KAB) + ')'), 5);
+    M('FOCUS.trukme = null'); lygu(M('apzvalgosTrukme(' + JSON.stringify(KAB) + ')'), null, "ištrinta ranka - kortelės nebegrįžta");
+    M('FOCUS.trukmeKilme = null'); lygu(M('apzvalgosTrukme(' + JSON.stringify(KAB) + ')'), 36, "nepaliesta - iš kortelės");
+    M('ORG_RANKA = false; orgIsKorteles()'); lygu(M('aktyviOrg()'), "amber-grid", "nepasirinkta - iš kortelės");
+  } finally { kortelesAtkurk(); paruosk(); }
+  // Trukmės laukas: blogas skaičius - klaida prie lauko, ankstesnė reikšmė lieka
+  apzvalga(KAB, "prekes");
+  const D = ramas.contentWindow.document; const el = () => D.getElementById("focusTrukme");
+  el().value = "24"; el().dispatchEvent(new ramas.contentWindow.Event("change", { bubbles: true })); lygu(M('FOCUS.trukme'), 24);
+  for(const b of ["0", "abc", "601", "-3", "2,5"]){ el().value = b; el().dispatchEvent(new ramas.contentWindow.Event("change", { bubbles: true })); lygu([M('FOCUS.trukme'), el().getAttribute("aria-invalid"), D.getElementById("focusTrukmeKl").textContent.length > 0], [24, "true", true], b); }
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Word dokumentas bylai: pirkimas, padėtis, kainos peržiūra, veiksmai, duomenys; be DI; be rūšies - pasakoma; sukuriamas .docx", async ()=>{
+  paruosk(); visiTikri(); apzvalga(KAB, "prekes"); M('FOCUS.trukme = 24; FOCUS.trukmeKilme = "ranka"; renderFocusCard(FOCUS.last.name, FOCUS.last.catId)');
+  const w = ramas.contentWindow, x = M('wordTurinys(FOCUS.last)'), tk = JSON.stringify(x).replace(/\u00a0/g, " ");
+  for(const y of [KAB, "LITGRID AB", "24 mėn.", "1. Kainų padėtis", "2. Kainos peržiūra", "3. Ką daryti rengiant pirkimo dokumentus", "4. Duomenys", "be DI", "5.3.1.2", "Sprendimą priima pirkimą rengiantis žmogus", "12 mėn. kainų pokytis"]) tiesa(tk.includes(y), y);
+  lygu(x.blokai.filter(b => b.t === "d").map(b => b.tekstas.charAt(0)), ["1", "2", "3", "4"]);
+  tiesa(!/[\u2013\u2014]|undefined|NaN|\[object/.test(tk), "be brūkšnių ir tuščių reikšmių: " + (/.{30}(?:[\u2013\u2014]|undefined|NaN).{20}/.exec(tk) || [""])[0]);
+  const rod = x.blokai.find(b => b.t === "l" && b.antrastes.length === 6); tiesa(rod.eilutes.length >= 2 && rod.eilutes.every(e => e.length === 6 && e.every(y => typeof y === "string" && y)), JSON.stringify(rod.eilutes));
+  x.blokai.filter(b => b.t === "l").forEach(b => lygu(b.plociai.reduce((a, y) => a + y, 0), 100, "plotis"));
+  // Įtraukti veiksmai - taip / ne
+  M('FOCUS.veiksmai[document.querySelector("#fvList [data-veiksmas]").dataset.veiksmas] = true'); const v = M('wordTurinys(FOCUS.last)').blokai.find(b => b.t === "l" && b.antrastes.length === 2 && b.antrastes[0] === "Veiksmas"); lygu([v.eilutes[0][1], v.eilutes[1][1]], ["taip", "ne"]);
+  // Tikras failas
+  const o = w.HTMLAnchorElement.prototype.click, c = w.URL.createObjectURL; let vardas = "", blob = null;
+  w.HTMLAnchorElement.prototype.click = function(){ if(this.download) vardas = this.download; else o.call(this); }; w.URL.createObjectURL = b => { blob = b; return "blob:x"; };
+  try { await M('kurkWord()'); } finally { w.HTMLAnchorElement.prototype.click = o; w.URL.createObjectURL = c; }
+  tiesa(/^Rinkos-apzvalga.*\.docx$/.test(vardas) && blob && blob.size > 3000, vardas + " " + (blob && blob.size));
+  const e = await docxPastraipos(new Uint8Array(await blob.arrayBuffer())), visas = e.join(" "); for(const y of ["Rinkos apžvalga pirkimui", KAB, "Kainų padėtis", "Duomenys"]) tiesa(visas.includes(y), "faile nėra: " + y);
+  tiesa(visas.length < 9000, "apimtis (1-2 psl.): " + visas.length);
+  // Be rūšies
+  M('FOCUS.rusis = null; FOCUS.rusisKilme = null; FOCUS.last.rusis = ""'); lygu(await M('kurkWord()'), false); tiesa(/pasirinkite pirkimo rūšį/.test(M('document.getElementById("fkWordBusena").textContent')), M('document.getElementById("fkWordBusena").textContent'));
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Spausdinama tik pirkimo apžvalga: bendra dalis, skiltis, kortelės juosta ir poraštė paslepiamos tik spausdinant ir tik kai apžvalga sudaryta", ()=>{
+  paruosk();
+  const w = ramas.contentWindow, kl = () => w.document.body.classList.contains("tik-apzvalga"), ev = n => w.dispatchEvent(new w.Event(n));
+  ev("beforeprint"); lygu(kl(), false, "be apžvalgos - spausdinamas visas puslapis"); ev("afterprint");
+  apzvalga(KAB, "prekes"); ev("beforeprint");
+  lygu([kl(), M('[...document.querySelectorAll("#focusResult details.fv-step")].every(d => d.open)')], [true, true]);
+  // Taisyklė slepia tikrus elementus: kiekvienas jos selektorius puslapyje ką nors randa (arba yra ekrano mygtukas, atsirandantis vėliau)
+  const tais = M(`(function(){ const x = []; [...document.styleSheets].forEach(s => { try { [...s.cssRules].forEach(r => { if(r.media && /print/.test(r.media.mediaText)) [...r.cssRules].forEach(q => { if(/tik-apzvalga/.test(q.selectorText || "") && q.style.display === "none") x.push(...q.selectorText.split(",").map(y => y.trim())); }); }); } catch(e){} }); return x.map(y => [y, document.querySelectorAll(y).length]); })()`);
+  tiesa(tais.length >= 4, JSON.stringify(tais)); lygu(tais.filter(y => !y[1] && !/kpiAtgal|\.gpk$/.test(y[0])), []);
+  tiesa(tais.some(y => /\.gpk$/.test(y[0])) && M('GP_KORTELE.mount.toString()').length > 0, "kortelės juosta slepiama");
+  // Spaudinyje nėra sakinio apie bendrą dalį, kurios jame nėra, ir dviejų taškų datos gale
+  const paslepta = M(`(function(){ const x = []; [...document.styleSheets].forEach(s => { try { [...s.cssRules].forEach(r => { if(r.media && /print/.test(r.media.mediaText)) [...r.cssRules].forEach(q => { if(q.style && q.style.display === "none") x.push(...q.selectorText.split(",").map(y => y.trim())); }); }); } catch(e){} }); return x; })()`);
+  for(const y of [".ne-spaudai", "#itBlokas:not([open])"]) tiesa(paslepta.includes(y), y + ": " + paslepta.join(" "));
+  M('FOCUS.trukme = 24; FOCUS.trukmeKilme = "ranka"; renderFocusCard(FOCUS.last.name, FOCUS.last.catId)');
+  tiesa(/Bendroje dalyje žemiau/.test(M('document.querySelector("#fkIlga .ne-spaudai").textContent')) && !/Bendroje/.test(M('document.getElementById("fkIlga").firstChild.textContent')), "sakinys apie bendrą dalį - atskirai");
+  tiesa(!/\.\.$/.test(M('document.querySelector("#focusResult .tik-spaudai").textContent.trim()')), M('document.querySelector("#focusResult .tik-spaudai").textContent'));
+  ev("afterprint"); lygu([kl(), M('[...document.querySelectorAll("#focusResult details.fv-step[open]")].length')], [false, 1], "po spausdinimo - kaip buvo");
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Mygtukai: matomas tik Word, retesni - po „Daugiau“ (Escape ir paspaudus šalia užsidaro); viršuje - duomenų meniu su spausdinimu", ()=>{
+  paruosk(); visiTikri(); apzvalga(KAB, "prekes");
+  const D = ramas.contentWindow.document, f = D.querySelector("#focusResult .focus-out-foot"), d = D.getElementById("fkDaugiau");
+  lygu([...f.children].filter(x => x.tagName === "BUTTON").map(x => x.dataset.veiksmas), ["apzvalgosWord"]);
+  lygu([...d.querySelectorAll(".meniu-el")].map(x => x.dataset.veiksmas), ["spausdinti", "kopijuotiApzvalga", "kopijuotiVeiksmus", "kopijuotiSalyga"]);
+  lygu(d.open, false); d.open = true; D.dispatchEvent(new ramas.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); lygu([d.open, D.activeElement.tagName], [false, "SUMMARY"]);
+  d.open = true; D.body.click(); lygu(d.open, false);
+  tiesa(D.querySelector("#duomenuMeniu #btnPrint"), "spausdinti - duomenų meniu");
+  paruosk();
+});
+testas("Sprendimai 2026-12-03", "Metalų kainos pavadintos pagal tikrą šaltinį (TVF per FRED): varis, aliuminis, nikelis, cinkas - ne LME; „pastočių“ nėra paštas", ()=>{
+  paruosk();
+  const r = M('["lt", "en"].map(l => { LANG = l; const x = ["lme_cu", "lme_al", "nikelis", "cinkas"].map(id => metricById(id)).filter(Boolean).map(m => dt(m, "name", "metrics")); return x; })'); M('LANG = "lt"; applyI18n();');
+  lygu(r[0].length, r[1].length); tiesa(r[0].length >= 3 && r[0].every(x => /TVF/.test(x) && !/LME/.test(x)) && r[1].every(x => /IMF/.test(x) && !/LME/.test(x)), JSON.stringify(r));
+  const p = M('["energy-cells", "litgrid"].map(o => { ORG_PASIRINKTA = o; return profiliuKandidatai("Pastočių rekonstrukcijos darbai"); })'); M('ORG_PASIRINKTA = null; renderAll()');
+  tiesa(p.every(x => x.indexOf("administravimas") < 0), JSON.stringify(p));
+  paruosk();
 });
 
 async function paleisk(){

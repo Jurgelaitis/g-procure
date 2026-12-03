@@ -397,6 +397,8 @@ Kortelių puslapyje - skiltis `#prekiuDuomenys` su „?“ (baterijos pasas nuo 
 
 Nuo 2026-11-20 - kibernetinio saugumo laukai `KIBER_LAUKAI`: `kiberIrt`, `kiberSkaitmeniniai`, `kiberKritinis` (žodynas `TAIP_NE`, „“ - nenurodyta, numatytųjų nėra) - tie patys klausimai kaip `GP_KIBER.KLAUSIMAI`; skaito PP-salygos (1 žingsnis ir tikrinimo skirtukas) ir PP-ts; `kiberKritinis` įrankiai naudoja tik elektros sektoriaus įmonei (GP_ORG `sektorius`)
 
+Nuo 2026-12-03 (naudotojo „taip visiems“, PP-market-KPI 10 sprendimas) `pridekVeiksmus(id, veiksmai, o)` priima `o.salink` - to paties įrankio veiksmų raktus, kuriuos naujieji pakeičia: kortelėje lieka vienos rinkos apžvalgos veiksmai, o ne dviejų. Kito įrankio įrašai nešalinami (lyginamas `saltinis`), be naujų veiksmų nešalinama nieko; grąžina ir `salinta`. Saugoma struktūra nepakito. Testas - „Kortelės veiksmai (pridekVeiksmus)“.
+
 ## `shared/korteles-poveikis.js`
 
 Kortelės pakeitimų poveikis kitiems įrankiams (`GP_POVEIKIS`, nuo 2026-11-14, krypties 1.2 žingsnis, naudotojo „Pradėkime 1.2: kortelės pakeitimų poveikis kitiems įrankiams“; forma - mano sprendimai): `REZULTATAI` - įrankių rezultatai, susieti su kortele, ir laukai, nuo kurių jie priklauso: pirkimo grafikas (PP-graphs; būdas, pradžia, vykdytojas, pasiūlymų terminas, paskelbimo data), vertinimo metodika (skaičiuoklė; kriterijus, objektas, režimas, dalys), rinkos apžvalgos veiksmai (PP-market-KPI; objektas, pavadinimas, vykdytojas), pirkimo sąlygų juodraščiai šioje naršyklėje su `meta.kortele` (PP-salygos; jos skaitomi laukai, ir grafikas bei vertinimo metodika); `IRANKIAI` - kiekvieno įrankio skaitomi kortelės laukai (ne siauresni už modulio `GP_KORTELE.mount` - sargas skaito modulius; naujas modulio laukas - ir čia). `poveikis(k, { juodrasciai, kalba })` -> paveikti rezultatai: pakeitimai po rezultato įrašymo (kilmės laikas, be jos - sudarymo; vėlesnė poveikio peržiūros žyma - atskaita) iš istorijos, be paties įrankio įrašų (įrašo ar lauko šaltinis), pakeista ir grąžinta - ne, ir tiesioginiai neatitikimai (grafiko būdas ir pradžia, metodikos kriterijus, dalių skaičius, kai metodikoje atskiri rinkiniai; po peržiūros žymos nerodomi) - tinka ir senoms kortelėms. `juodrasciai({ saugykla })` - tik aprašai (`gprocure.salygos.juodrastis.*`; neperskaitomi - suskaičiuojami, neprieinama saugykla - pasakoma), `naudojantys(laukai, { be })` - įrankiai be susieto rezultato, `kategorijosPokytis(buvo, tapo)` - pirkimo rūšis pagal vertę (`GP_TAISYKLES.kategorija`), `pakeitimoTekstas`, `neatitikimoTekstas` (LT / EN).
@@ -405,6 +407,8 @@ Kortelės nekeičia (žymą rašo kortelių puslapis), nieko nesiunčia.
 Testai - `shared/testai.html` grupė `testaiPoveikis1114` (7) ir būsenos telefone ir prieinamumo patikroje (kortelės forma, „Mano pirkimai“) - 27 kodo mutacijos pagaunamos (trys - tik papildžius testus).
 
 Nuo 2026-11-20 PP-salygos ir PP-ts `IRANKIAI` laukuose - ir `kiberIrt`, `kiberSkaitmeniniai`, `kiberKritinis` (moduliuose jie aprašyti masyvu, todėl sargas jų nerado - įrašyti ranka)
+
+Nuo 2026-12-03 rinkos apžvalgos veiksmai priklauso ir nuo BVPŽ kodo bei sutarties trukmės (`REZULTATAI.veiksmai`, `IRANKIAI["pp-market-kpi"]`): pagal kodą parenkama rinka, o ilgesnei nei 12 mėn. sutarčiai vertinamas metų kainų pokytis. Rado bendras sargas (modulio `mount` laukai - `IRANKIAI` sąraše). Testas - „poveikis: rezultatai, sudaryti iki pakeitimo“.
 
 ## `shared/pirkimo-byla.js` ir `shared/schemos/pirkimo-byla-1.schema.json`
 

@@ -2,7 +2,7 @@
  * PP-market-KPI  osp.js
  * ----------------------------------------------------------------------------
  * Gyva jungtis su Lietuvos statistikos departamento (VDA) atviru OSP servisu.
- * Atnaujina SEPTYNIS C lygmens rodiklius (SSKI ir jo dedamosios, GKI, VKI, VMDU).
+ * Atnaujina DEŠIMT C lygmens rodiklių (SSKI ir jo dedamosios, keturi GKI pjūviai, VKI, VMDU).
  *
  * KODĖL BE SERVERIO. OSP leidžia kreiptis TIESIAI IŠ NARŠYKLĖS būtent iš mūsų
  * adreso: atsakyme yra `Access-Control-Allow-Origin: https://g-procure.com`
@@ -33,6 +33,7 @@
      negali rodyti į kitą rodiklį nei tas, iš kurio ateina reikšmės (2026-10-27 patikra: sąlygoje buvo
      nebeskelbiamas S7R260, o duomenys - iš S7R330). Pavadinimai ir pjūviai perskaityti prie šaltinio
      2026-10-27 (SDMX `structure.name` ir dimensijų reikšmės). */
+  var GKI = "Gamintojų parduotos pramonės produkcijos kainų indeksai (2021 m. = 100)";
   var RODIKLIAI = {
     sski:     { flow: "S7R287_M2020423_2", pjuvis: ["Inžineriniai statiniai"],
                 pavadinimas: "Statybos sąnaudų elementų kainų indeksai (2021 m. = 100)",
@@ -47,8 +48,16 @@
                 pavadinimas: "Statybos sąnaudų elementų kainų indeksai (2021 m. = 100)",
                 pjuvisTekstas: "pagrindinė statybos sąnaudų grupė „Darbo užmokestis ir pridėtinės išlaidos“" },
     gki:      { flow: "S7R130_M2020330",   pjuvis: ["Pramonė", "Visa rinka"],
-                pavadinimas: "Gamintojų parduotos pramonės produkcijos kainų indeksai (2021 m. = 100)",
+                pavadinimas: GKI,
                 pjuvisTekstas: "ekonominės veiklos rūšis „Pramonė“, rinka „Visa rinka“" },
+    /* Siauresni gamintojų kainų pjūviai (2026-12-03, naudotojo sprendimas: „visa pramonė“ apima naftos produktus, todėl įrangai siūlomas artimesnis
+       pjūvis); perskaityti prie šaltinio 2026-12-03 */
+    gki_be_naftos: { flow: "S7R130_M2020330", pjuvis: ["Pramonės produkcija išskyrus rafinuotus naftos produktus", "Visa rinka"], pavadinimas: GKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Pramonės produkcija išskyrus rafinuotus naftos produktus“, rinka „Visa rinka“" },
+    gki_elektros: { flow: "S7R130_M2020330", pjuvis: ["Elektros įrangos gamyba", "Visa rinka"], pavadinimas: GKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Elektros įrangos gamyba“, rinka „Visa rinka“" },
+    gki_elektronikos: { flow: "S7R130_M2020330", pjuvis: ["Kompiuterinių, elektroninių ir optinių gaminių gamyba", "Visa rinka"], pavadinimas: GKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Kompiuterinių, elektroninių ir optinių gaminių gamyba“, rinka „Visa rinka“" },
     vki:      { flow: "S7R330_M2020121_2", pjuvis: ["Visos vartojimo prekės ir paslaugos"],
                 pavadinimas: "Vartotojų kainų indeksai (2025 m. = 100)",
                 pjuvisTekstas: "„Visos vartojimo prekės ir paslaugos“" },
@@ -72,15 +81,7 @@
   /* Tik indekso testui (2026-12-03): skydelyje nerodomi ir į indeksavimo sąlygos tekstą nepatenka. „Visos statybos sąnaudos“ - Bendras
      Indeksas LITGRID rangos formose; paslaugų kainų indeksų - trys pirkimams įprasčiausios veiklos rūšys iš 64. Pjūviai perskaityti
      prie šaltinio 2026-12-03. */
-  var GKI = "Gamintojų parduotos pramonės produkcijos kainų indeksai (2021 m. = 100)";
   var TESTUI = {
-    // Siauresni gamintojų kainų pjūviai (2026-12-03 auditas: „visa pramonė“ apima naftos produktus); perskaityti prie šaltinio 2026-12-03
-    gki_be_naftos: { flow: "S7R130_M2020330", pjuvis: ["Pramonės produkcija išskyrus rafinuotus naftos produktus", "Visa rinka"], pavadinimas: GKI,
-                  pjuvisTekstas: "ekonominės veiklos rūšis „Pramonės produkcija išskyrus rafinuotus naftos produktus“, rinka „Visa rinka“" },
-    gki_elektros: { flow: "S7R130_M2020330", pjuvis: ["Elektros įrangos gamyba", "Visa rinka"], pavadinimas: GKI,
-                  pjuvisTekstas: "ekonominės veiklos rūšis „Elektros įrangos gamyba“, rinka „Visa rinka“" },
-    gki_elektronikos: { flow: "S7R130_M2020330", pjuvis: ["Kompiuterinių, elektroninių ir optinių gaminių gamyba", "Visa rinka"], pavadinimas: GKI,
-                  pjuvisTekstas: "ekonominės veiklos rūšis „Kompiuterinių, elektroninių ir optinių gaminių gamyba“, rinka „Visa rinka“" },
     sski_visos: { flow: "S7R287_M2020424_2", pjuvis: ["Visos statybos sąnaudos"],
                   pavadinimas: "Statybos sąnaudų elementų kainų indeksai (2021 m. = 100)",
                   pjuvisTekstas: "pagrindinė statybos sąnaudų grupė „Visos statybos sąnaudos“" },
