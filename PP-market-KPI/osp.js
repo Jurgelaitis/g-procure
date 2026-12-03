@@ -72,7 +72,15 @@
   /* Tik indekso testui (2026-12-03): skydelyje nerodomi ir į indeksavimo sąlygos tekstą nepatenka. „Visos statybos sąnaudos“ - Bendras
      Indeksas LITGRID rangos formose; paslaugų kainų indeksų - trys pirkimams įprasčiausios veiklos rūšys iš 64. Pjūviai perskaityti
      prie šaltinio 2026-12-03. */
+  var GKI = "Gamintojų parduotos pramonės produkcijos kainų indeksai (2021 m. = 100)";
   var TESTUI = {
+    // Siauresni gamintojų kainų pjūviai (2026-12-03 auditas: „visa pramonė“ apima naftos produktus); perskaityti prie šaltinio 2026-12-03
+    gki_be_naftos: { flow: "S7R130_M2020330", pjuvis: ["Pramonės produkcija išskyrus rafinuotus naftos produktus", "Visa rinka"], pavadinimas: GKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Pramonės produkcija išskyrus rafinuotus naftos produktus“, rinka „Visa rinka“" },
+    gki_elektros: { flow: "S7R130_M2020330", pjuvis: ["Elektros įrangos gamyba", "Visa rinka"], pavadinimas: GKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Elektros įrangos gamyba“, rinka „Visa rinka“" },
+    gki_elektronikos: { flow: "S7R130_M2020330", pjuvis: ["Kompiuterinių, elektroninių ir optinių gaminių gamyba", "Visa rinka"], pavadinimas: GKI,
+                  pjuvisTekstas: "ekonominės veiklos rūšis „Kompiuterinių, elektroninių ir optinių gaminių gamyba“, rinka „Visa rinka“" },
     sski_visos: { flow: "S7R287_M2020424_2", pjuvis: ["Visos statybos sąnaudos"],
                   pavadinimas: "Statybos sąnaudų elementų kainų indeksai (2021 m. = 100)",
                   pjuvisTekstas: "pagrindinė statybos sąnaudų grupė „Visos statybos sąnaudos“" },
@@ -222,7 +230,7 @@
   /* Indekso aprašas žmogui ir kortelei: { kodas, pavadinimas, pjuvis, daznis } */
   function testoAprasas(id) {
     var r = aprasas(id);
-    return r ? { kodas: r.flow.split("_")[0], pavadinimas: r.pavadinimas, pjuvis: r.pjuvisTekstas, daznis: r.ketvirtinis ? "ketvirtinis" : "mėnesinis" } : null;
+    return r ? { kodas: r.flow.split("_")[0], pavadinimas: r.pavadinimas, pjuvis: r.pjuvisTekstas, pjuvioReiksmes: (r.pjuvis || []).slice(), daznis: r.ketvirtinis ? "ketvirtinis" : "mėnesinis" } : null;
   }
 
   global.GP_OSP = {
