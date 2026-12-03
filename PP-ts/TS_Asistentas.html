@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-fEY2eFOo8V9/OEL3MBlWbJsdA49ObeSNRWPcan8Df0w=' 'sha256-9+1kRfT5GwUrnemrWCw7OHXkXMJ1Fg1Sbgc2MbYzuEU=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-p2CYHkqv/uKnFajaLh1YiU083f1ypua8jDW7MYoGXkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-ukB5HKJJpdgTzE8iUfWJ+EP4cU4Lv5Ruvq3gc/Qf/OU=' 'sha256-sRUbYz67Ea/eoinYWXmA7SqMTRxRw9Ehw3a4wyJ+DA0=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-p2CYHkqv/uKnFajaLh1YiU083f1ypua8jDW7MYoGXkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1733,6 +1733,8 @@ details[open] summary {
 <script src="../shared/pranesimas.js"></script>
 <script src="../shared/kopija.js"></script>
 <script src="../shared/docx-stiliai.js"></script>
+<script src="../shared/vertinimo-priedas.js"></script>
+<script src="../shared/lygiavertiskumas.js"></script>
 <script src="../shared/di-zymejimas.js"></script>
 <div class="app-shell">
 
@@ -3293,6 +3295,7 @@ const App = (() => {
   }
 
   function init() {
+    GP_LYGIAVERTIS.nustatyk({ patvirtinus: lygiavertisPatvirtinta, lapas: () => ({ pirkimas: rkLaukas('metaTitle') || rkLaukas('genTitle'), teise: teise('ts_zenklas') }) });
     // Tabs
     $$('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     // Aspektų jungikliai: paliesti (žmogaus ar pirkimo kortelės) - sprendimas, nepaliesti - nenurodyta (D12)
@@ -3627,7 +3630,7 @@ const App = (() => {
     const meta = gatherMetadata();
     const rules = RuleEngine.run(specas, meta);
     state.rulesResult = rules;
-    state.analysis = composeAnalysis(rules.issues, [], 'rules-only', null, meta);
+    state.analysis = composeAnalysis(rules.issues, [], 'rules-only', null, meta); GP_LYGIAVERTIS.isvalyk();
     renderAnalysis();
     switchTab('analysis'); analizesFokusas();
     toast(`Taisyklės: rasta ${rules.issues.length} pastabų.`, 'success');
@@ -3657,7 +3660,7 @@ const App = (() => {
     });
     if (btn) btn.disabled = false;
     if (!rez.ok) return;
-    state.analysis = composeAnalysis(rules.issues, rez.reiksme.issues, 'hybrid', rez.reiksme, meta);
+    state.analysis = composeAnalysis(rules.issues, rez.reiksme.issues, 'hybrid', rez.reiksme, meta); GP_LYGIAVERTIS.isvalyk();
     renderAnalysis();
     renderReport();
     switchTab('analysis'); analizesFokusas();
@@ -3910,15 +3913,43 @@ const App = (() => {
       <p>${escapeHtml(i.description || '')}</p>
       ${i.quote ? `<div class="issue-quote">${escapeHtml(i.quote)}</div>` : ''}
       ${i.recommendation ? `<div class="issue-recommendation"><strong>Rekomendacija</strong>${escapeHtml(i.recommendation)}</div>` : ''}
-      ${i.alternative ? `<div class="alert alert-success mt-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><div><strong>Alternatyvus formulavimas:</strong><br/>${escapeHtml(i.alternative)}</div></div>` : ''}
+      ${i.alternative && (i.lygiavertis || i.category !== 'brand_restriction' || i.source !== 'rule') ? `<div class="alert alert-success mt-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><div><strong>${i.lygiavertis ? 'Patvirtintas sakinys:' : 'Alternatyvus formulavimas:'}</strong><br/>${escapeHtml(i.alternative)}</div></div>` : ''}
       ${i.legalRef ? `<p class="mt-2"><span class="issue-legal">📜 Teisinis pagrindas: ${escapeHtml(i.legalRef)}</span></p>` : ''}
       ${diPatikrosPastaba(i)}
       ${sujungtaDi(i)}
+      ${lygiavertisHtml(i)}
     `;
     $('#issueModalBody').toggleAttribute('data-di', i.source !== 'rule');
     $('#issueModal').classList.add('active');
   }
   function closeIssueModal() { $('#issueModal').classList.remove('active'); }
+
+  /* Lygiavertiškumo kortelė (2026-12-03, shared/lygiavertiskumas.js): prekės ženklo pastaboje klausiama, kokios savybės svarbios ir kokie įrodymai
+     tinka. Patvirtintas sakinys įrašomas į „Tikrinti TS“ lauko tekstą (sugeneruotai TS - iš ten „Grąžinti pataisas į TS“), pastabą ir ataskaitą. */
+  function lygiavertisHtml(i) {
+    if (i.category !== 'brand_restriction') return '';
+    const p = i.source === 'rule' && i.position, t = $('#specText').value, z = p ? t.slice(p.start, p.end) : '';
+    const zodis = z && (i.title || '').includes(z) ? GP_LYGIAVERTIS.pilnasPavadinimas(t, p.start, z) : '';
+    return GP_LYGIAVERTIS.blokas('ts-' + state.analysis.issues.indexOf(i), { rusis: 'zenklas', zodis, lygis: i.lygiavertis ? 'aprasyta' : i.source === 'rule' ? 'be' : 'neaprasyta', atvertas: true, mygtukas: 'Patvirtinti ir įrašyti į tekstą' });
+  }
+  function lygiavertisPatvirtinta(raktas, s) {
+    const i = state.analysis && state.analysis.issues[Number(raktas.slice(3))];
+    if (!i) return false;
+    const r = GP_LYGIAVERTIS.iTeksta($('#specText').value, s.zodis, s.reikalavimas + ' ' + s.irodymas, i.source === 'rule' && i.position ? i.position.start : 0);
+    i.alternative = s.zodis + ' (arba lygiavertis). ' + s.reikalavimas + ' ' + s.irodymas;
+    i.lygiavertis = true;
+    if (r.ok) {
+      state.analysis.issues.forEach(x => { if (x.position) { const a = r.poslinkis(x.position.start), b = r.poslinkis(x.position.end); x.position = { start: x.position.start + a, end: x.position.end + (x === i ? a : b) }; } });
+      $('#specText').value = r.tekstas;
+      updateStats();
+      tsGrazinimoJuosta();
+      renderAnnotatedText();
+    }
+    renderReport();
+    closeIssueModal();
+    const kur = state.specIsTs && gen.ts ? 'Įrašyta į „Tikrinti TS“ lauko tekstą. Kad patektų į Word, ten spauskite „Grąžinti pataisas į TS“.' : 'Įrašyta į „Tikrinti TS“ lauko tekstą ir ataskaitą. Savo Word faile sakinį įrašykite patys (galite nukopijuoti).';
+    toast(r.ok ? kur : 'Sakinys įrašytas prie pastabos ir į ataskaitą. Į tekstą neįrašyta: ' + (r.kodel === 'lentele' ? 'pavadinimas yra lentelėje' : r.kodel === 'sarasas' ? 'pavadinimas yra sąrašo punkte' : 'pavadinimas be „arba lygiavertis“ nerastas') + ' - įrašykite patys.', r.ok ? 'success' : 'info');
+  }
 
   function renderCategoryStats(issues) {
     const cats = {};
@@ -4032,6 +4063,7 @@ const App = (() => {
         <p style="margin: 8px 0 0;">${escapeHtml(i.description || '')}</p>
         ${i.quote ? `<div class="issue-quote">${escapeHtml(i.quote)}</div>` : ''}
         ${i.recommendation ? `<div class="issue-recommendation"><strong>Rekomendacija</strong>${escapeHtml(i.recommendation)}</div>` : ''}
+        ${i.lygiavertis ? `<div class="issue-recommendation"><strong>Patvirtintas sakinys</strong>${escapeHtml(i.alternative)}</div>` : ''}
         ${i.legalRef ? `<p style="margin-top: 6px;"><em>Teisinis pagrindas: ${escapeHtml(i.legalRef)}</em></p>` : ''}
         ${diPatikrosPastaba(i)}
         ${sujungtaDi(i)}
@@ -7014,7 +7046,7 @@ const RuleEngine = (() => {
             category: 'brand_restriction',
             source: 'rule',
             title: `Prekės ženklas „${brand}" be „arba lygiavertis"`,
-            description: `Specifikacijoje paminėtas prekės/sprendimo pavadinimas, bet trūksta lygiavertiškumo nuorodos, kurios reikalauja ${teise('ts_zenklas')}.`,
+            description: `Specifikacijoje paminėtas prekės/sprendimo pavadinimas, bet trūksta lygiavertiškumo nuorodos, kurios reikalauja ${teise('ts_zenklas').replace(/\.$/, '')}.`,
             quote: ctx,
             recommendation: `Pridėkite frazę „arba lygiavertis" po „${brand}", arba aprašykite funkcinius/techninius parametrus, kuriuos turi atitikti pasiūlytas sprendimas.`,
             alternative: `${brand} arba lygiavertis pagal žemiau pateikiamus parametrus: [išvardinti konkrečius parametrus].`,

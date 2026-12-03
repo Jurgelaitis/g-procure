@@ -1589,6 +1589,76 @@ async function testaiLygiaverciai1111(){
   });
 }
 
+/* Lygiavertiškumo kortelė (2026-12-03, naudotojo sprendimas; shared/lygiavertiskumas.js): reikalavimo kortelėje klausiama, ką dokumentas turi
+   patvirtinti; patvirtintas sakinys - nauja reikalavimo redakcija. Grynos funkcijos - shared/testai.html. */
+async function testaiLygiavertiskumas1203(){
+  dabartine = grupe("Lygiavertiškumo kortelė (2026-12-03): sakinys į reikalavimą ir pateikiamus dokumentus tik žmogui patvirtinus");
+  const d = () => W.document;
+  const paruosk = (text, evidence, kat) => {
+    pirkimas({ name: "Sistemos diegimo paslaugos", value: 200000, objectType: "Paslaugos (kita)", duration: "12 mėn." });
+    W.eval("GP_LYGIAVERTIS.isvalyk(); PPQ.requirements = [reikalavimas(" + JSON.stringify({ category: kat || "C", text, evidence: evidence || "" }) + ", 'ai')]; PPQ.entry = 'info'; PPQ.step = 4;");
+    W.switchView("wizard"); W.renderWizard();
+  };
+  const kort = () => d().querySelector(".req-lyg-vieta details.lyg");
+  const ivesk = (lauk, t) => { const e = kort().querySelector('[data-lyg="' + lauk + '"]'); e.value = t; e.dispatchEvent(new W.Event("input", { bubbles: true })); };
+  const pazymek = v => { const c = kort().querySelector('input[value="' + v + '"]'); c.checked = true; c.dispatchEvent(new W.Event("change", { bubbles: true })); };
+  const r0 = k => W.eval("PPQ.requirements[0]." + k);
+  await testas("4 žingsnyje prie reikalavimo su sertifikatu - užverta kortelė su dokumento vardu; be dokumento, vadybos sistemai ir 3 žingsnyje - ne", async () => {
+    paruosk("Projekto vadovas turi turėti PMP sertifikatą.", "Sertifikato kopija.");
+    tiesa(kort() && !kort().open, "kortelė užverta");
+    lygu([kort().querySelector('[data-lyg="zodis"]').value, kort().querySelector(".lyg-zyma").textContent], ["PMP", "„arba lygiavertis“ nenurodyta"]);
+    W.eval("PPQ.step = 3"); W.renderWizard(); tiesa(!kort(), "3 žingsnyje (peržiūra)");
+    paruosk("Specialistas turi turėti 3 metų patirtį."); tiesa(!kort(), "be dokumento");
+    paruosk("Tiekėjas turi turėti kokybės vadybos sistemos sertifikatą pagal ISO 9001.", "", "D"); tiesa(!kort(), "vadybos sistema");
+    paruosk("Specialistas turi turėti elektrotechnikos darbuotojo atestatą."); tiesa(/ar atestatas privalomas pagal teisės aktą/.test(kort().textContent), "atestatas - patikrinti");
+  });
+  await testas("Patvirtinus: sakinys - reikalavimo naujoje eilutėje, įrodymai - prie pateikiamų dokumentų; nauja redakcija su istorija, reikalavimas vėl tvirtinamas, R17 nebelieka, fokusas - prie kortelės", async () => {
+    paruosk("Projekto vadovas turi turėti galiojantį PMP sertifikatą.", "Sertifikato kopija");
+    const rev = r0("rev"), id = r0("id");
+    lygu(rasti(W.eval("rulesEngine(PPQ.requirements[0])"), "R17").length, 1, "prieš");
+    ivesk("kas", "projekto planavimas\nrizikos valdymas"); pazymek("diplomas");
+    lygu([r0("text"), r0("rev")], ["Projekto vadovas turi turėti galiojantį PMP sertifikatą.", rev], "kol nepatvirtinta - niekas nekeičiama");
+    kort().querySelector('[data-veiksmas="lygPatvirtinti"]').click();
+    lygu(r0("text"), "Projekto vadovas turi turėti galiojantį PMP sertifikatą.\nVietoj nurodyto dokumento (PMP) priimamas ir lygiavertis dokumentas, kurio turinys patvirtina ne mažesnę kompetenciją šiose srityse: projekto planavimas; rizikos valdymas.");
+    lygu(r0("evidence"), "Sertifikato kopija.\nLygiavertiškumui įrodyti tinka: išsilavinimo diplomas su dalykų sąrašu; kitas dokumentas, iš kurio turinio matyti ši kompetencija.");
+    tiesa(r0("rev") > rev && W.eval("PPQ.requirements[0].id") === id, "nauja redakcija: " + rev + " -> " + r0("rev"));
+    tiesa(/įrašytas lygiavertiškumo aprašymas/.test(JSON.stringify(W.eval("PPQ.requirements[0]"))), "istorijoje");
+    tiesa(W.eval("!patvirtintas(PPQ.requirements[0])"), "nepatvirtintas");
+    lygu(rasti(W.eval("rulesEngine(PPQ.requirements[0])"), "R17").length, 0, "R17 po to");
+    lygu(kort().querySelector(".lyg-zyma").textContent, "aprašyta");
+    tiesa(d().activeElement === kort().querySelector("summary"), "fokusas: " + (d().activeElement && d().activeElement.className));
+  });
+  await testas("Pakartotinai patvirtinus kitą atsakymą - ankstesnis siūlytas sakinys pakeičiamas, savas žmogaus tekstas lieka; Word faile abu sakiniai - atskiros pastraipos", async () => {
+    paruosk("Projekto vadovas turi turėti PMP sertifikatą.", "");
+    ivesk("kas", "planavimas"); pazymek("patirtis"); kort().querySelector('[data-veiksmas="lygPatvirtinti"]').click();
+    ivesk("kas", "rizikos valdymas"); kort().querySelector('[data-veiksmas="lygPatvirtinti"]').click();
+    lygu([r0("text").split("Vietoj nurodyto").length, /: rizikos valdymas\.$/.test(r0("text")), r0("evidence").split("Lygiavertiškumui").length, /^Projekto vadovas turi turėti PMP sertifikatą\.\n/.test(r0("text"))], [2, true, 2, true], r0("text"));
+    // ekrano tekstas turi dvi eilutes: iš laukelio išėjus nieko nepakeitus tekstas ir redakcija nesikeičia
+    const el = d().querySelector(".req-text"), rev = r0("rev"), t = r0("text");
+    el.focus(); el.dispatchEvent(new W.FocusEvent("blur")); el.dispatchEvent(new W.FocusEvent("focusout", { bubbles: true }));
+    lygu([r0("text"), r0("rev")], [t, rev], "nepakeitus");
+    W.eval("PPQ.requirements.forEach(r => { r.patvirtinta = { rev: r.rev }; r.status = 'human'; })");
+    const w = await wordas("lt");
+    tiesa(/Projekto vadovas turi turėti PMP sertifikatą\.\nVietoj nurodyto dokumento \(PMP\) priimamas/.test(w), "Word: " + w.slice(0, 1500));
+    tiesa(/Lygiavertiškumui įrodyti tinka: užsakovo ar darbdavio patvirtinimas/.test(w), "Word įrodymai");
+  });
+  await testas("Pakeitus reikalavimą ranka kortelė perpiešiama tik pasikeitus dokumentui; naujas pirkimas atsakymus išvalo", async () => {
+    paruosk("Projekto vadovas turi turėti PMP sertifikatą.");
+    ivesk("kas", "planavimas");
+    const pr = kort();
+    W.eval("naujaRedakcija(PPQ.requirements[0], { text: 'Projekto vadovas privalo turėti PMP sertifikatą.' }, 'x'); atnaujinkKortele(PPQ.requirements[0]);");
+    tiesa(kort() === pr, "dokumentas tas pats - ta pati kortelė");
+    W.eval("naujaRedakcija(PPQ.requirements[0], { text: 'Projekto vadovas turi turėti CISSP sertifikatą.' }, 'x'); atnaujinkKortele(PPQ.requirements[0]);");
+    lygu([kort().querySelector('[data-lyg="zodis"]').value, kort().querySelector('[data-lyg="kas"]').value], ["CISSP", "planavimas"], "kitas dokumentas");
+    W.eval("naujaRedakcija(PPQ.requirements[0], { text: 'Projekto vadovas turi turėti 3 metų patirtį.' }, 'x'); atnaujinkKortele(PPQ.requirements[0]);");
+    tiesa(!kort(), "dokumento nebėra");
+    paruosk("Projekto vadovas turi turėti PMP sertifikatą."); ivesk("kas", "planavimas");
+    W.eval("naujasPirkimas()");
+    W.eval("PPQ.requirements = [reikalavimas({ category: 'C', text: 'Vadovas turi turėti PMP sertifikatą.' }, 'ai')]; PPQ.step = 4;"); W.switchView("wizard"); W.renderWizard();
+    lygu(kort().querySelector('[data-lyg="kas"]').value, "", "po naujo pirkimo");
+  });
+}
+
 async function testaiPilotas1110(){
   dabartine = grupe("Pilotas su tikru pirkimu (2026-11-10): specialisto reikalavimas pagal Metodikos 21 p., redaguojami pateikiami dokumentai, DI tekstas be vidinių id, atšauktas patvirtinimas, priedo Nr., eilučių lūžiai Word, griežtinantis DI pasiūlymas");
   const d = () => W.document;
@@ -1983,6 +2053,7 @@ async function testaiRinkosPajegumas1119(){
     await testaiU2();
     await testaiPilotas1110();
     await testaiLygiaverciai1111();
+    await testaiLygiavertiskumas1203();
     await testaiRinkosPajegumas1119();
     document.getElementById("busena").textContent =
       R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";

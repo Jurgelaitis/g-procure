@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1MgPnVzGI4wMAW6hlcONFUTsNbmCs2Fa/bC4NF78Vfo=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CnBUd3EJpxsKsT8u6JrX0LIMdb/izsDZZNx1gWLqYrQ=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -48,6 +48,7 @@
 <script src="../shared/proporcingumas.js"></script>
 <!-- Specialisto (personalo) reikalavimo atpažinimas - GP_SPECIALISTAS (bendras su PP-salygos) -->
 <script src="../shared/specialistas.js"></script>
+<script src="../shared/vertinimo-priedas.js"></script>
 <!-- Pinigų sumų skaitymas (JAV ir ES formatai) - GP_MONEY -->
 <script src="../shared/money.js"></script>
 <script src="../shared/pdf-darbininkas.js"></script>
@@ -201,7 +202,7 @@ textarea{resize:vertical;min-height:90px;line-height:1.5;}
 .req-item.flagged{border-color:#F6E3BE;background:#FFFDF8;}
 .req-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;}
 .req-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
-.req-text{font-size:14px;line-height:1.55;width:100%;border:1px dashed transparent;border-radius:6px;padding:4px 6px;margin:-4px -6px;}
+.req-text{font-size:14px;line-height:1.55;width:100%;white-space:pre-wrap;overflow-wrap:break-word;border:1px dashed transparent;border-radius:6px;padding:4px 6px;margin:-4px -6px;}
 .req-text[contenteditable=true]:focus{outline:none;border-color:var(--color-emerald);background:var(--color-green-5);}
 .req-meta{font-size:13px;color:var(--color-graphite-50-strong);margin-top:8px;}
 .req-evidence{font-size:13px;color:var(--color-graphite-50-strong);margin-top:6px;}
@@ -324,6 +325,8 @@ footer .container{display:flex;justify-content:space-between;gap:var(--space-2);
 <script src="../shared/lauku-busena.js"></script>
 <script src="../shared/pranesimas.js"></script>
 <script src="../shared/eksportas.js"></script>
+<script src="../shared/kopija.js"></script>
+<script src="../shared/lygiavertiskumas.js"></script>
 
 <header class="app-header">
   <div class="header-inner">
@@ -1039,7 +1042,7 @@ function naujasPirkimas(){
   if(PPQ.settings.rezimasIs==='kortele'){   // kortelės režimas priklausė ankstesniam pirkimui - grįžta numatytasis
     PPQ.settings.context='sektorinis'; PPQ.settings.rezimasIs=''; $('set-context').value='sektorinis'; rodykTeisinesNuorodas();
   }
-  PPQ.questions=[]; PPQ.answers={}; PPQ.requirements=[]; PPQ.sourceText='';
+  PPQ.questions=[]; PPQ.answers={}; PPQ.requirements=[]; PPQ.sourceText=''; GP_LYGIAVERTIS.isvalyk();
   PPQ.audit=naujasAuditas(); PPQ.generavimas={ nutruko:false }; PPQ.vertimoKlaida='';
   PPQ.ui.pagrindimasId=null; PPQ.ui.zaliasPatvirtintas=false;
   PPQ.settings.green=null;   // žaliasis - pirkimo savybė, ne nustatymas
@@ -1542,7 +1545,7 @@ async function generateRequirements(){
   const data=smartParseJson(resp);
   if(!data) throw new Error('DI atsakymo su reikalavimais perskaityti nepavyko.'+(info.nutruko?' DI atsakymas nutrūko ties ilgio riba - bandykite dar kartą.':''));
   // Tie patys vartai kaip importuojant (isAiReikalavimu): tuščias rinkinys - klaida, ne sėkmė.
-  PPQ.requirements=isAiReikalavimu(data,'ai',info);
+  PPQ.requirements=isAiReikalavimu(data,'ai',info); GP_LYGIAVERTIS.isvalyk();
   PPQ.generavimas={ nutruko:!!info.nutruko };
   PPQ.audit=naujasAuditas();
   PPQ.vertimoKlaida='';
@@ -1661,6 +1664,7 @@ function reqCardHtml(r,editable){
     ${patvirtintas(r)&&r.patvirtinta.pagrindimas?`<div class="req-meta"><strong>Patvirtinimo pagrindimas:</strong> ${esc(r.patvirtinta.pagrindimas)}</div>`:''}
     <div class="req-warn">${kortelesIspejimas(r)}</div>
     <div class="req-hist-vieta">${istorijaHtml(r)}</div>
+    ${editable ? '<div class="req-lyg-vieta" data-parasas="'+esc(lygiavertisParasas(r))+'">'+lygiavertisHtml(r)+'</div>' : ''}
     ${editable && PPQ.ui.pagrindimasId===r.id ? pagrindimoFormaHtml(r) : ''}
     ${editable?`<div class="req-actions">
       <button class="icon-btn" title="Patvirtinti šią redakciją" data-id="${esc(r.id)}" data-veiksmas="patvirtinti" aria-label="Patvirtinti šią redakciją">✓</button>
@@ -1669,6 +1673,26 @@ function reqCardHtml(r,editable){
     </div>`:''}
   </div>`;
 }
+
+/* Lygiavertiškumo kortelė (2026-12-03, shared/lygiavertiskumas.js): kai reikalavime - konkretus sertifikatas ar atestatas, klausiama, ką jis turi
+   patvirtinti ir kokie įrodymai tinka. Siūlomas sakinys patenka į reikalavimą ir pateikiamus dokumentus tik žmogui patvirtinus (nauja redakcija). */
+function lygiavertisHtml(r){
+  const b=GP_LYGIAVERTIS.busena(r.text,r.evidence,r.category);
+  if(b.lygis==='nera') return '';
+  return GP_LYGIAVERTIS.blokas('q-'+r.id,{ rusis:'dokumentas', zodis:b.dokumentai.join(', '), lygis:b.lygis, atmesta:b.atmesta, mygtukas:'Patvirtinti ir įrašyti į reikalavimą', reikalavimas:r.text,
+    pastaba:b.dokumentai.includes('atestatas') ? 'ar atestatas privalomas pagal teisės aktą (pvz., energetikos darbuotojo). Jei taip - ar jį galima pakeisti kitu dokumentu.' : '' });
+}
+function lygiavertisParasas(r){ const b=GP_LYGIAVERTIS.busena(r.text,r.evidence,r.category); return b.lygis+'|'+b.dokumentai.join(',')+'|'+b.atmesta; }
+function lygiavertisPatvirtinta(raktas, s){
+  const r=rast(raktas.slice(2)); if(!r) return false;
+  const prid=(sen,nauj)=>{ const t=dokNorm(sen); return !t ? nauj : (/[.!?;:]$/.test(t) ? t : t+'.')+'\n'+nauj; };
+  // pakartotinai patvirtinus - ankstesnis siūlytas sakinys pakeičiamas, ne pridedamas antras
+  naujaRedakcija(r,{ text:noDash(prid(GP_LYGIAVERTIS.beSavo(r.text),s.reikalavimas)), evidence:noDash(prid(GP_LYGIAVERTIS.beSavo(r.evidence),s.irodymas)) },'įrašytas lygiavertiškumo aprašymas');
+  perpiesk();
+  toast('Lygiavertiškumo aprašymas įrašytas. Reikalavimą patvirtinkite iš naujo.');
+  const k=document.querySelector('.req-item[data-id="'+CSS.escape(r.id)+'"] .lyg > summary'); if(k) k.focus();
+}
+GP_LYGIAVERTIS.nustatyk({ patvirtinus:lygiavertisPatvirtinta, lapas:()=>({ pirkimas:(PPQ.procurement||{}).name||'' }) });
 
 function renderStep34(){
   const editable = PPQ.step===4;
@@ -1738,6 +1762,8 @@ function atnaujinkKortele(r){
     const w=el.querySelector('.req-warn'); if(w) w.innerHTML=kortelesIspejimas(r);
     const h=el.querySelector('.req-hist-vieta'); if(h) h.innerHTML=istorijaHtml(r);
     const ev=el.querySelector('.req-evidence'); if(ev) ev.classList.toggle('tuscia', !String(r.evidence||'').trim());
+    // kortelė perpiešiama tik pasikeitus reikalaujamam dokumentui: kitaip dingtų mygtukas, kurį žmogus tuo metu spaudžia
+    const l=el.querySelector('.req-lyg-vieta'); if(l && l.dataset.parasas!==lygiavertisParasas(r)){ l.dataset.parasas=lygiavertisParasas(r); l.innerHTML=lygiavertisHtml(r); }
     el.classList.toggle('flagged', !!r.warning);
   });
   atnaujinkGyvas();
@@ -2302,7 +2328,7 @@ async function parseRequirementsFromText(txt){
   const resp=await callAI('pp-qual.isskyrimas', duomenys, {info});
   const data=smartParseJson(resp);
   if(!data) throw new Error('Nepavyko išskirti reikalavimų.'+(info.nutruko?' DI atsakymas nutrūko ties ilgio riba.':''));
-  PPQ.requirements=isAiReikalavimu(data,'review',info,'Tekste nerasta reikalavimų: DI neišskyrė nė vieno.');
+  PPQ.requirements=isAiReikalavimu(data,'review',info,'Tekste nerasta reikalavimų: DI neišskyrė nė vieno.'); GP_LYGIAVERTIS.isvalyk();
   // K2 (2026-10-26): DI išskaidytas tekstas turi būti įklijuotame tekste - kitaip DI galėjo pakeisti žodžius ar skaičius
   // (imituotas atsakymas 900 000 EUR pavertė 90 000 EUR ir pridėjo nebuvusį ISO 14001 reikalavimą)
   const S=saltinioForma(txt);

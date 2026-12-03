@@ -586,6 +586,66 @@ async function testaiLygiaverciai1111(){
   });
 }
 
+/* Lygiavertiškumo vertinimo lapas (2026-12-03, naudotojo sprendimas; shared/lygiavertiskumas.js): kas lyginta, kokia išvada ir kodėl. Vidaus
+   dokumentas - į protokolą nepatenka; laukai įsimenami su forma. Išvados taisyklės - shared/testai.html. */
+async function testaiLygiavertiskumas1203(){
+  grupe("Lygiavertiškumo vertinimo lapas (2026-12-03)");
+  const g = id => D.getElementById(id), rasyk = (el, v) => { el.value = v; el.dispatchEvent(new W.Event("input", { bubbles: true })); el.dispatchEvent(new W.Event("change", { bubbles: true })); };
+  const pildyk = () => {
+    rasyk(g("lyg-zodis"), "PMP sertifikatas"); rasyk(g("lyg-tiekejas"), "UAB „Pavyzdys“"); rasyk(g("lyg-pateikta"), "magistro diplomas, 2019 m.");
+    const e = D.querySelector("#lyg-eil-list .lyg-eil"); rasyk(e.querySelector(".lyg-r-kas"), "projekto planavimas"); rasyk(e.querySelector(".lyg-r-kur"), "diplomo 2 psl."); rasyk(e.querySelector(".lyg-r-at"), "taip");
+    D.querySelector('[data-veiksmas="lygPridekEilute"]').click();
+    const e2 = D.querySelectorAll("#lyg-eil-list .lyg-eil")[1]; rasyk(e2.querySelector(".lyg-r-kas"), "rizikos valdymas"); rasyk(e2.querySelector(".lyg-r-at"), "ne");
+    rasyk(g("lyg-isvada"), "nelygiavertis");
+  };
+  const atverk = async () => { await modulis(); W.saveProcurementData("TEST-LAP-A", kalbosPirkimas("TEST-LAP-A", "atviras_tarptautinis")); W.openProtocol("TEST-LAP-A", "A5"); };
+  await testas("A5, D4 ir D6 formose - užvertas lapas; kitose (A4) - ne", async () => {
+    await atverk();
+    W.saveProcurementData("TEST-LAP-D", kalbosPirkimas("TEST-LAP-D", "derybos_tarptautinis", { eval_criteria: "kainą" }));
+    const yra = (pk, id) => { W.openProtocol(pk, id); const x = D.querySelectorAll("[data-lygiavertis-lapas]"); return x.length + (x[0] && x[0].open ? " atverta" : ""); };
+    lygu([yra("TEST-LAP-A", "A5"), yra("TEST-LAP-D", "D4"), yra("TEST-LAP-D", "D6"), yra("TEST-LAP-A", "A4")], ["1", "1", "1", "0"]);
+  });
+  await testas("Tuščias lapas - ko dar reikia, Word nerengiamas; „Ne“ be priežasties stabdo; motyvas apie formą - „Patikrinkite“, bet nestabdo", async () => {
+    await atverk();
+    let word = 0; const orig = W.GP_VERTINIMO_PRIEDAS.docx; W.GP_VERTINIMO_PRIEDAS.docx = async () => { word++; return new W.Blob(["x"]); };
+    const m = () => D.querySelector('[data-veiksmas="lygLapoWord"]').click();
+    try {
+      m(); tiesa(/Dar reikia:/.test(g("lyg-patikra").textContent) && /Įrašykite tiekėją/.test(g("lyg-patikra").textContent) && g("lyg-patikra").querySelector('[role="alert"]'), g("lyg-patikra").textContent);
+      pildyk(); m(); tiesa(/2 eilutė: parašykite, kodėl/.test(g("lyg-patikra").textContent), g("lyg-patikra").textContent);
+      const k = D.querySelectorAll("#lyg-eil-list .lyg-r-kodel")[1];
+      await lauk(50); lygu(word, 0, "su klaidomis Word nerengiamas");
+      rasyk(k, "pateiktas ne sertifikatas"); m(); await lauk(150);
+      tiesa(/Patikrinkite: 2 eilutė: motyvas - tik apie formą/.test(g("lyg-patikra").textContent) && !/Dar reikia/.test(g("lyg-patikra").textContent), g("lyg-patikra").textContent);
+      lygu(word, 1, "Word su pastaba"); tiesa(/Vertinimo lapas parengtas/.test(g("lyg-busena").textContent), g("lyg-busena").textContent);
+      rasyk(k, "diplome tokio dalyko nėra"); m(); await lauk(150); lygu(g("lyg-patikra").textContent, "", "be pastabų");
+      rasyk(g("lyg-isvada"), "lygiavertis"); m(); tiesa(/Išvada „Lygiavertis“, bet yra eilučių „Ne“/.test(g("lyg-patikra").textContent) && !/parengtas/.test(g("lyg-busena").textContent), "sena sėkmė paslėpta: " + g("lyg-busena").textContent);
+    } finally { W.GP_VERTINIMO_PRIEDAS.docx = orig; }
+  });
+  await testas("Tikras Word lapas: eilutės, išvada su priežastimi, pirkimo numeris faile; „Kopijuoti išvadą“ - tas pats tekstas", async () => {
+    await atverk(); pildyk(); rasyk(D.querySelectorAll("#lyg-eil-list .lyg-r-kodel")[1], "diplome tokio dalyko nėra");
+    D.querySelector('[data-veiksmas="lygPridekEilute"]').click();   // tuščia eilutė į lapą nepatenka
+    lygu(D.querySelectorAll("#lyg-eil-list .lyg-eil").length, 3, "formoje - trys eilutės");
+    const duom = W.lygPatikrinta(); tiesa(duom, "be klaidų: " + g("lyg-patikra").textContent);
+    lygu([duom.numeris, duom.eilutes.length], ["TEST-LAP-A", 2]);
+    const xml = await docxDalis(await W.GP_LYGIAVERTIS.lapoWord(duom), /^word\/document\.xml$/), t = xml.split(/<\/w:p>/).map(x => x.replace(/<[^>]+>/g, "")).join("\n");
+    ["LYGIAVERTIŠKUMO VERTINIMO LAPAS", "Tiekėjas: UAB „Pavyzdys“.", "diplomo 2 psl.", "diplome tokio dalyko nėra", "Dokumentas nepripažintinas lygiaverčiu."].forEach(x => tiesa(t.indexOf(x) >= 0, "Word neturi: " + x + "\n" + t.slice(0, 1500)));
+    tiesa(/w:orient="landscape"/.test(xml), "gulsčias");
+    let kop = ""; const K = W.GP_KOPIJA.kopijuok; W.GP_KOPIJA.kopijuok = x => { kop = x; };
+    try { D.querySelector('[data-veiksmas="lygKopijuokIsvada"]').click(); } finally { W.GP_KOPIJA.kopijuok = K; }
+    lygu(kop, "Reikalauta: PMP sertifikatas. Tiekėjas (UAB „Pavyzdys“) pateikė: magistro diplomas, 2019 m. Pateikto dokumento turinys nepatvirtina: rizikos valdymas (diplome tokio dalyko nėra). Dokumentas nepripažintinas lygiaverčiu.");
+  });
+  await testas("Lapas - ne protokolo dalis: protokolo Word be jo duomenų; laukai ir eilutės įsimenami su protokolo forma", async () => {
+    await atverk(); pildyk();
+    const pk = W.getProcurement("TEST-LAP-A"), proto = W.getSequence(pk.type).find(p => p.id === "A5");
+    const t = await docxDalis(await W.buildDocx(pk, proto, "2026-12-03", "P-1", true), /^word\/document\.xml$/);
+    tiesa(t.indexOf("magistro diplomas") < 0 && t.indexOf("rizikos valdymas") < 0 && t.indexOf("Pavyzdys") < 0, "protokole - lapo duomenys");
+    W.irasykForma();
+    W.openProtocol("TEST-LAP-A", "A4"); W.openProtocol("TEST-LAP-A", "A5");
+    lygu([g("lyg-zodis").value, g("lyg-isvada").value, D.querySelectorAll("#lyg-eil-list .lyg-eil").length, D.querySelectorAll("#lyg-eil-list .lyg-r-kas")[1].value, D.querySelectorAll("#lyg-eil-list .lyg-r-at")[1].value],
+      ["PMP sertifikatas", "nelygiavertis", 2, "rizikos valdymas", "ne"], "atkurta");
+  });
+}
+
 async function testaiKvalifikacija(){
   grupe("Neskelbiamos derybos: kvalifikacija tikrinama su pirminiais pasiūlymais (N6), N9 - pasirenkamas");
   await testas("N6 Word: kiekvieno tiekėjo pašalinimo pagrindų ir kvalifikacijos patikros rezultatas, sprendimas dėl kvalifikacijos, darbotvarkė", async () => {
@@ -2555,6 +2615,7 @@ async function testaiPatikra1025b(){
     await testaiPatikra1025b();
     await testaiPatikra1025c();
     await testaiLygiaverciai1111();
+    await testaiLygiavertiskumas1203();
     await testaiSaugumas1121();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {

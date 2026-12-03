@@ -3150,6 +3150,97 @@ async function testaiPilotas1110() {
   });
 }
 
+/* ==========================================================================
+   LYGIAVERTIŠKUMO KORTELĖ (2026-12-03, naudotojo sprendimas; shared/lygiavertiskumas.js): prekės ženklo pastaboje klausiama, kokios savybės
+   svarbios; patvirtintas sakinys įrašomas į tekstą, pastabą ir ataskaitą. Grynos funkcijos - shared/testai.html.
+   ========================================================================== */
+async function testaiLygiavertiskumas1203() {
+  grupe('Lygiavertiškumo kortelė prekės ženklo pastaboje (2026-12-03)');
+  const w = W(), d = D();
+  const T = 'Susitikimai vyksta per Microsoft Teams.\n2.1. Perkama relinė apsauga Siemens SIPROTEC 5 skirstyklai. Kitas sakinys.\n2.2. Perkama Microsoft Windows 11 Pro licencija.\n| Relė | Nexans |';
+  const analizuok = t => { paruosk(); d.getElementById('specText').value = t; M('App.updateStats()'); M('App.runRulesOnly()'); };
+  const idx = z => [...d.querySelectorAll('#issuesList .issue')].map(x => [x.textContent, x.dataset.a1]).filter(x => x[0].includes('„' + z + '"'))[0][1];
+  const atverk = z => { M('App.showIssueDetail(' + idx(z) + ')'); return d.querySelector('#issueModal details.lyg'); };
+  const ivesk = (lauk, t) => { const e = d.querySelector('#issueModal [data-lyg="' + lauk + '"]'); e.value = t; e.dispatchEvent(new w.Event('input', { bubbles: true })); };
+  const lapas = () => { const c = d.querySelector('#issueModal input[value="lapas"]'); c.checked = true; c.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const tvirtink = () => d.querySelector('#issueModal [data-veiksmas="lygPatvirtinti"]').click();
+
+  await testas('Prekės ženklo pastabos lange - atverta kortelė su visu pavadinimu iš teksto; šabloninės formuluotės „[išvardinti ...]“ nėra; kitos kategorijos pastaboje kortelės nėra', async () => {
+    analizuok(T + '\nĮranga turi būti kokybiška.');
+    const k = atverk('Siemens');
+    tiesa(k && k.open, 'atverta');
+    lygu([k.querySelector('[data-lyg="zodis"]').value, k.querySelector('.lyg-zyma').textContent], ['Siemens SIPROTEC 5', '„arba lygiavertis“ nenurodyta']);
+    tiesa(d.getElementById('issueModal').textContent.indexOf('[išvardinti') < 0, 'šabloninė formuluotė');
+    tiesa(d.querySelector('#issueModal').textContent.indexOf('d..') < 0, 'dvigubas taškas');
+    const kita = [...d.querySelectorAll('#issuesList .issue')].filter(x => /^\s*Subjektyvus terminas/.test(x.textContent))[0];
+    M('App.showIssueDetail(' + kita.dataset.a1 + ')'); tiesa(!d.querySelector('#issueModal details.lyg'), 'kita kategorija');
+    M('App.closeIssueModal()');
+  });
+
+  await testas('Patvirtinus sakinys įrašomas į „Tikrinti TS“ tekstą ir ataskaitą; kol nepatvirtinta - tekstas nekeičiamas; kitų pastabų paryškinimai lieka vietoje; langas užveriamas', async () => {
+    analizuok(T);
+    atverk('Siemens'); ivesk('kas', 'ryšio protokolas IEC 61850'); lapas();
+    lygu(d.getElementById('specText').value, T, 'prieš patvirtinant');
+    tvirtink();
+    const t = d.getElementById('specText').value;
+    turi(t, '2.1. Perkama relinė apsauga Siemens SIPROTEC 5 (arba lygiavertis) skirstyklai. Lygiaverčiu laikomas sprendimas, kuris atitinka šias savybes: ryšio protokolas IEC 61850. Lygiavertiškumui įrodyti tinka: gamintojo techninių duomenų lapas; kitas dokumentas, iš kurio matyti šios savybės. Kitas sakinys.');
+    tiesa(!d.getElementById('issueModal').classList.contains('active'), 'langas užvertas');
+    const hl = [...d.querySelectorAll('.hl')].map(x => x.textContent);
+    tiesa(hl.includes('Microsoft') && hl.includes('Siemens') && hl.includes('Nexans'), 'paryškinimai: ' + JSON.stringify(hl));
+    d.querySelector('.tab-btn[data-tab="report"]').click();
+    turi(d.body.textContent, 'Patvirtintas sakinysSiemens SIPROTEC 5 (arba lygiavertis). Lygiaverčiu', 'ataskaitoje');
+    const k = atverk('Siemens'); turi(k.textContent, 'aprašyta'); turi(d.getElementById('issueModal').textContent, 'Patvirtintas sakinys:'); M('App.closeIssueModal()');
+    // dar kartą patikrinus įrašytą tekstą Siemens nebežymimas
+    M('App.runRulesOnly()');
+    tiesa(![...d.querySelectorAll('#issuesList .issue')].some(x => /„Siemens"/.test(x.textContent)), 'Siemens po įrašymo');
+  });
+
+  await testas('Įrašoma ten, kur pastaba (Microsoft - ne ankstesniame sakinyje apie susitikimus); lentelėje į tekstą nerašoma - pasakoma, kad įrašytų žmogus', async () => {
+    analizuok(T);
+    const k = atverk('Microsoft'); lygu(k.querySelector('[data-lyg="zodis"]').value, 'Microsoft Windows 11 Pro');
+    ivesk('zodis', 'Microsoft'); ivesk('kas', 'suderinama su IEC programomis'); lapas(); tvirtink();
+    turi(d.getElementById('specText').value, 'Susitikimai vyksta per Microsoft Teams.\n'); turi(d.getElementById('specText').value, 'Perkama Microsoft (arba lygiavertis) Windows 11 Pro licencija. Lygiaverčiu');
+    analizuok(T);
+    atverk('Nexans'); ivesk('kas', 'įtampa 110 kV'); lapas(); tvirtink();
+    lygu(d.getElementById('specText').value, T, 'lentelė nekeičiama');
+    turi(d.body.textContent, 'Į tekstą neįrašyta: pavadinimas yra lentelėje - įrašykite patys.');
+    analizuok(T.replace('| Relė | Nexans |', 'Perkami kabeliai:\nNexans;\nkitas kabelis;')); atverk('Nexans'); ivesk('kas', 'įtampa 110 kV'); lapas(); tvirtink();
+    turi(d.body.textContent, 'pavadinimas yra sąrašo punkte - įrašykite patys.');
+  });
+
+  await testas('Sugeneruota TS: patvirtintas sakinys patenka į „Tikrinti TS“ tekstą, o į TS ir Word - paspaudus „Grąžinti pataisas į TS“', async () => {
+    const G = w.TSGenerator, P = w.PriceEstimator, orig = { full: G.generateFullTs, market: G.analyzeMarket, price: P.estimate };
+    await pirkimasSuVerte('Relinės apsaugos įranga', VERTE);
+    G.generateFullTs = async () => ({ title: 'TS', sections: [{ number: '1', title: 'Bendrosios nuostatos', content: '1.1. Tikslas - atnaujinti skirstyklos relinę apsaugą.' },
+      { number: '2', title: 'Reikalavimai', content: '2.1. Perkama relinė apsauga Siemens SIPROTEC 5 skirstyklai.\n2.2. Pristatoma per 30 d.' }], complianceTable: [], keyElements: {}, recommendations: [] });
+    P.estimate = async () => null; G.analyzeMarket = async () => null;
+    try {
+      await M('App.runFullGeneration()'); M('App.editGenerated()'); M('App.runRulesOnly()');
+      atverk('Siemens'); ivesk('kas', 'ryšio protokolas IEC 61850'); lapas(); tvirtink();
+      turi(d.body.textContent, 'ten spauskite „Grąžinti pataisas į TS“');
+      tiesa(M('App.genBusena().ts.sections[1].content').indexOf('lygiavertis') < 0, 'į TS - dar ne');
+      const b = d.getElementById('btnTsGrazinti'); tiesa(b && !b.disabled, 'mygtukas aktyvus'); b.click();
+      turi(M('App.genBusena().ts.sections[1].content'), 'Siemens SIPROTEC 5 (arba lygiavertis) skirstyklai. Lygiaverčiu laikomas sprendimas', 'TS skyriuje');
+      tiesa(M('App.genBusena().ts.sections[0]._status') !== 'human-edited', 'kitas skyrius nepakeistas');
+    } finally { G.generateFullTs = orig.full; G.analyzeMarket = orig.market; P.estimate = orig.price; paruosk(); }
+  });
+
+  await testas('Nauja analizė atsakymus išvalo (kita pastaba tuo pačiu numeriu atsakymų nepaveldi); vertinimo lape - kodėl nurodytas pavadinimas ir teisės nuoroda iš registro', async () => {
+    analizuok(T); atverk('Siemens'); ivesk('kas', 'ryšio protokolas'); M('App.closeIssueModal()');
+    atverk('Siemens'); lygu(d.querySelector('#issueModal [data-lyg="kas"]').value, 'ryšio protokolas', 'toje pačioje analizėje lieka'); M('App.closeIssueModal()');
+    analizuok(T); atverk('Siemens'); lygu(d.querySelector('#issueModal [data-lyg="kas"]').value, '', 'po naujos analizės'); 
+    let gauta = null; const L = w.GP_LYGIAVERTIS, orig = w.GP_VERTINIMO_PRIEDAS.docx;
+    w.GP_VERTINIMO_PRIEDAS.docx = async (x, o) => { gauta = x; return new w.Blob(['x']); };
+    try {
+      ivesk('kas', 'ryšio protokolas'); lapas(); ivesk('kodel', 'Keičiama esamos sistemos dalis');
+      d.querySelector('#issueModal [data-veiksmas="lygLapas"]').click();
+      for (let i = 0; i < 60 && !gauta; i++) await new Promise(r => setTimeout(r, 25));
+      const s = JSON.stringify(gauta);
+      turi(s, 'Kodėl nurodytas pavadinimas (leidžiama tik išimties tvarka - ' + w.eval("GP_TEISE.cit('ts_zenklas','PI')").split(' ')[0]); turi(s, 'Keičiama esamos sistemos dalis'); turi(s, 'ryšio protokolas');
+    } finally { w.GP_VERTINIMO_PRIEDAS.docx = orig; M('App.closeIssueModal()'); paruosk(); }
+  });
+}
+
 async function viskas() {
   document.getElementById('paleisti').disabled = true;
   document.getElementById('rezultatai').innerHTML = '';
@@ -3181,6 +3272,7 @@ async function viskas() {
     await testaiAdresatai1119();
     await testaiNacsaugDi1123();
     await testaiCsp1124();
+    await testaiLygiavertiskumas1203();
 
     document.getElementById('busena').textContent =
       R.blogai === 0 ? 'Visi testai praėjo.' : R.blogai + ' test(-ai) krito - žr. žemiau.';

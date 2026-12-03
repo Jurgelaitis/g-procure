@@ -7,6 +7,8 @@ Komisijos protokolai, raštai tiekėjams, terminai, auditas. Failas `LITGRID_Gen
 - Sprendimų laukai ir balsai be numatytųjų; be jų protokolas negeneruojamas. Forma įsimenama prie pirkimo ir atkuriama.
 - Peržiūra = tas pats Word. Vieno tiekėjo derybų protokolas - atskiras. Vienas dalyvis - be eilės, atidėjimas gali būti netaikomas.
 - DI užklausa tik užkoduota (`shared/uzkodavimas.js`), kopijuojama, niekur nesiunčiama.
+- A5, D4, D6 formose - lygiavertiškumo vertinimo lapas (Word, vidaus dokumentas; `shared/lygiavertiskumas.js`): išvada turi sutapti su eilutėmis,
+  „Ne“ - tik su priežastimi. Į protokolą nepatenka, laukai įsimenami su forma.
 - Teisės numeriai tik iš registro (ir ilgoji forma tikrinama). Lietuviškas tekstas tikromis raidėmis, ne `\u` kodais.
 
 ## Sprendimai

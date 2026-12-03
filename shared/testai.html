@@ -4357,6 +4357,167 @@ async function testaiSpecialistas(){
   } finally { f.remove(); }
 }
 
+/* Lygiavertiškumo kortelė - shared/lygiavertiskumas.js (2026-12-03, naudotojo sprendimas): PP-qual (sertifikatas, atestatas), PP-ts (prekės ženklas) ir
+   PP-protocol (vertinimo lapas). Čia - grynos funkcijos ir pati kortelė; įrašymas į modulių tekstą - jų testuose. Be DI ir be serverio. */
+async function testaiLygiavertiskumas(){
+  dabartine = grupe("Lygiavertiškumo kortelė (lygiavertiskumas.js, 2026-12-03)");
+  const { f, d, w } = await ramas('<script src="saugykla.js"><\/script><script src="ivykiai.js"><\/script><script src="eksportas.js"><\/script><script src="busena.js"><\/script><script src="kopija.js"><\/script><script src="specialistas.js"><\/script><script src="lygiavertiskumas.js"><\/script><div id="v"></div>');
+  const L = w.GP_LYGIAVERTIS, turi = (a, b, ka) => tiesa(String(a).indexOf(b) >= 0, (ka || "tekstas") + ": turi „" + b + "“, gauta: " + String(a).slice(0, 400));
+  try {
+    await testas("Būsena: be „arba lygiavertis“, su juo be turinio, su aprašyta kompetencija; vadybos sistemos, D kategorija, vien atestatas su lygiaverčiu ir reikalavimas be dokumento - kortelės nėra", async () => {
+      const T = [["Projekto vadovas turi turėti PMP sertifikatą.", "be"], ["Projekto vadovas turi turėti PMP sertifikatą arba lygiavertį dokumentą.", "neaprasyta"],
+        // sandara - kaip tikruose LITGRID dokumentuose (8759862)
+        ["2.1. turi projektų valdymo kompetenciją liudijantį PRINCE2: practitioner, PMP arba lygiavertį sertifikatą;", "aprasyta"],
+        ["PMP sertifikatas arba lygiavertis dokumentas, patvirtinantis IT projektų vadovo kvalifikaciją.", "aprasyta"],
+        ["turi galiojantį TOGAF arba lygiavertį IT architekto kvalifikaciją patvirtinantį sertifikatą.", "aprasyta"],
+        ["CISSP sertifikatas arba lygiavertis dokumentas, patvirtinantis kompetenciją šiose srityse: rizikos valdymas, kriptografija.", "aprasyta"],
+        ["siūlomo specialisto kvalifikaciją patvirtinančių sertifikatų ar lygiaverčių dokumentų kopija.", "neaprasyta"],
+        ["Vadovas turi IT vadovo kvalifikaciją ir PMP arba lygiavertį sertifikatą.", "neaprasyta"],   // kompetencija yra, bet sakinys nesako, kad ją patvirtina dokumentas
+        ["Vadovas turi turėti PMP sertifikatą.\nVietoj nurodyto dokumento (PMP) priimamas ir lygiavertis dokumentas, kurio turinys patvirtina ne mažesnę kompetenciją šiose srityse: rizika.", "aprasyta"],
+        ["Specialistas turi turėti elektrotechnikos darbuotojo atestatą.\nVietoj nurodyto dokumento (atestatas) priimamas ir lygiavertis dokumentas, kurio turinys patvirtina ne mažesnę kompetenciją šiose srityse: sauga.", "aprasyta"],
+        ["Specialistas turi turėti VERT atestatą arba lygiavertį dokumentą.", "nera"], ["Specialistas turi turėti elektrotechnikos darbuotojo atestatą.", "be"],
+        ["Tiekėjas turi turėti kokybės vadybos sistemos sertifikatą.", "nera"], ["Specialistas turi turėti 3 metų patirtį.", "nera"], ["", "nera"]];
+      lygu(T.filter(([t, v]) => L.busena(t, "", "C").lygis !== v).map(([t, v]) => [t.slice(0, 60), v, L.busena(t, "", "C").lygis]), [], "būsenos");
+      lygu(L.busena("Projekto vadovas turi turėti PMP sertifikatą.", "", "D").lygis, "nera", "D kategorija");
+      lygu(L.busena("Specialistas turi saugos kompetenciją.", "CISSP sertifikato kopija.", "C").dokumentai, ["CISSP"], "dokumentas - tik pateikiamuose dokumentuose");
+      lygu(L.busena("Projekto vadovas turi turėti PMP arba PRINCE2 sertifikatą.", "", "C").dokumentai, ["PMP", "PRINCE2"], "du dokumentai be žodžio „sertifikatas“");
+    });
+    await testas("Iš anksto atmetama dokumentų rūšis parodoma žmogui visu sakiniu (sandara - kaip tikruose pirkimuose)", async () => {
+      turi(L.busena("Specialistas turi turėti PMP sertifikatą arba lygiavertį dokumentą. Kursų ir seminarų pažymėjimai nelaikomi lygiaverčiais sertifikatui.", "", "C").atmesta, "pažymėjimai nelaikomi lygiaverčiais");
+      turi(L.busena("Specialistas turi turėti PMP sertifikatą. Dalyvavimo mokymuose sertifikatai (pažymėjimai) nėra tinkami.", "", "C").atmesta, "nėra tinkami");
+      lygu(L.busena("Specialistas turi turėti PMP sertifikatą arba lygiavertį dokumentą.", "", "C").atmesta, "");
+    });
+    await testas("Siūlomas sakinys (dokumentas): turinys, ne pavadinimas, ir nebaigtinis įrodymų sąrašas; klaidos - kol neatsakyta ar parašytas tik pavadinimas", async () => {
+      const g = L.sakinys({ rusis: "dokumentas", zodis: "PMP.", kas: "- projekto planavimas;\n2) rizikos valdymas.\n\n", irodymai: ["diplomas", "patirtis"], kita: "" });
+      lygu([g.klaidos, g.pastabos], [[], []]);
+      lygu(g.reikalavimas, "Vietoj nurodyto dokumento (PMP) priimamas ir lygiavertis dokumentas, kurio turinys patvirtina ne mažesnę kompetenciją šiose srityse: projekto planavimas; rizikos valdymas.");
+      lygu(g.irodymas, "Lygiavertiškumui įrodyti tinka: išsilavinimo diplomas su dalykų sąrašu; užsakovo ar darbdavio patvirtinimas apie atliktą darbą; kitas dokumentas, iš kurio turinio matyti ši kompetencija.");
+      turi(L.sakinys({ kas: "planavimas", irodymai: [], kita: "darbų sąrašas" }).irodymas, "tinka: darbų sąrašas; kitas dokumentas", "savas įrodymas");
+      turi(L.sakinys({ kas: "planavimas", kita: "x" }).reikalavimas, "Vietoj nurodyto dokumento priimamas", "be pavadinimo");
+      lygu(L.sakinys({ zodis: "PMP" }).klaidos.length, 2, "nėra nei turinio, nei įrodymų");
+      turi(L.sakinys({ zodis: "PMP", kas: "PMP sertifikatas arba lygiavertis", irodymai: ["diplomas"] }).klaidos.join(), "tai tik pavadinimas");
+      lygu(L.sakinys({ zodis: "PMP", kas: "PMP žinių sritys: terminai ir kaštai", irodymai: ["diplomas"] }).klaidos, [], "pavadinimas su turiniu tinka");
+      lygu(L.sakinys({ zodis: "PMP", kas: "", irodymai: ["diplomas"] }).reikalavimas, "", "su klaida sakinio nėra");
+    });
+    await testas("Siūlomas sakinys (prekės ženklas): savybės; nepatikrinamas žodis ir neatsakytas „kodėl“ - „Patikrinkite“, tik pavadinimas - klaida", async () => {
+      const g = L.sakinys({ rusis: "zenklas", zodis: "Siemens SIPROTEC 5", kas: "ryšio protokolas IEC 61850\nreakcijos laikas iki 10 ms", irodymai: ["lapas"], kodel: "Keičiama dalis" });
+      lygu([g.klaidos, g.pastabos, g.reikalavimas], [[], [], "Lygiaverčiu laikomas sprendimas, kuris atitinka šias savybes: ryšio protokolas IEC 61850; reakcijos laikas iki 10 ms."]);
+      lygu(g.irodymas, "Lygiavertiškumui įrodyti tinka: gamintojo techninių duomenų lapas; kitas dokumentas, iš kurio matyti šios savybės.");
+      const p = L.sakinys({ rusis: "zenklas", zodis: "ABB", kas: "patikimas veikimas\ntinkamas 110 kV įtampai", irodymai: ["lapas"] });
+      lygu([p.klaidos, p.pastabos.length], [[], 2], "pastabos: " + p.pastabos.join(" | "));
+      turi(p.pastabos[0], "„patikimas“"); turi(p.pastabos[1], "kodėl objekto negalima aprašyti");
+      lygu(L.sakinys({ rusis: "zenklas", zodis: "", kas: "TLS\n10 A", irodymai: ["lapas"], kodel: "x" }).klaidos, ["Įrašykite pavadinimą, kuris nurodytas specifikacijoje."], "be pavadinimo; trumpa savybė - ne pavadinimas");
+      turi(L.sakinys({ rusis: "zenklas", zodis: "ABB", kas: "ABB arba lygiavertis", irodymai: ["lapas"] }).klaidos.join(), "savybę, kurią galima patikrinti");
+    });
+    await testas("Įrašymas į tekstą: žyma po pavadinimo, sakinys - to paties sakinio gale; kabutės, trumpa eilutė, punkto numeris; lentelė, sąrašo punktas, jau lygiavertis - nekeičiama", async () => {
+      const i = (t, z, nuo) => L.iTeksta(t, z, "SAK.", nuo);
+      lygu(i("2.1. Perkami Siemens kontroleriai 110 kV skirstyklai. Kitas sakinys.", "Siemens").tekstas, "2.1. Perkami Siemens (arba lygiavertis) kontroleriai 110 kV skirstyklai. SAK. Kitas sakinys.");
+      lygu(i("Saugoma „Microsoft 365“ aplinkoje. 2.2. Toliau.", "Microsoft 365").tekstas, "Saugoma „Microsoft 365“ (arba lygiavertis) aplinkoje. SAK. 2.2. Toliau.", "kabutės");
+      lygu(i("Relė ABB\nKita eilutė", "abb").tekstas, "Relė ABB (arba lygiavertis). SAK.\nKita eilutė", "eilutė be taško, raidžių dydis");
+      lygu(i("2.2. Perkama ABB relė.\n| Lentelė |", "ABB").tekstas, "2.2. Perkama ABB (arba lygiavertis) relė. SAK.\n| Lentelė |", "taškas prieš naują eilutę nedvigubėja");
+      lygu(i("Relė ABB", "ABB").tekstas, "Relė ABB (arba lygiavertis). SAK.", "teksto galas");
+      lygu(i("ABB arba lygiavertė relė.\nABB jungtuvas.", "ABB").tekstas, "ABB arba lygiavertė relė.\nABB (arba lygiavertis) jungtuvas. SAK.", "pirmas jau su lygiaverčiu");
+      lygu([i("| Relė | ABB |", "ABB"), i("Sertifikatai:\nPrince2;\nPMP;", "Prince2"), i("Relė ABB arba lygiavertė.", "ABB"), i("Relė ABBX.", "ABB"), i("x", "")].map(x => [x.ok, x.kodel]),
+        [[false, "lentele"], [false, "sarasas"], [false, "nerasta"], [false, "nerasta"], [false, "nerasta"]]);
+      lygu(i("| Relė | ABB |", "ABB").tekstas, "| Relė | ABB |", "nepakeistas");
+      // pastabos vieta: ankstesnis paminėjimas - darbo priemonė
+      const t = "Susitikimai vyksta per Microsoft Teams.\nPerkama Microsoft Teams įranga. Galas.";
+      lygu(i(t, "Microsoft Teams", t.indexOf("Microsoft Teams", 30)).tekstas, "Susitikimai vyksta per Microsoft Teams.\nPerkama Microsoft Teams (arba lygiavertis) įranga. SAK. Galas.");
+      lygu(i(t, "Susitikimai", 45).tekstas.slice(0, 32), "Susitikimai (arba lygiavertis) v", "po vietos nerasta - ieškoma nuo pradžios");
+    });
+    await testas("Įrašius kitų pastabų vietos tekste lieka teisingos (poslinkis)", async () => {
+      for (const nuo of [0, 18]) {
+        const t = "Pradžia: Intel.   Perkami Siemens kontroleriai ir ABB relės. Cisco čia.", r = L.iTeksta(t, "Siemens", "SAK.", nuo);
+        ["Intel", "Siemens", "ABB", "Cisco"].forEach(z => { const p = t.indexOf(z), n = p + r.poslinkis(p); lygu(r.tekstas.slice(n, n + z.length), z, "nuo " + nuo + ", " + z); });
+      }
+    });
+    await testas("Pilnas pavadinimas: po ženklo einančios didžiosios raidės ir skaičiai; sakinio tęsinys mažosiomis - ne", async () => {
+      const p = (t, z) => L.pilnasPavadinimas(t, t.indexOf(z), z);
+      lygu([p("Relė Siemens SIPROTEC 5 skirta", "Siemens"), p("Sistema Microsoft Windows 11 Pro.", "Microsoft"), p("Relė ABB, Cisco", "ABB"), p("Relė ABB skirta", "ABB")],
+        ["Siemens SIPROTEC 5", "Microsoft Windows 11 Pro", "ABB", "ABB"]);
+    });
+    const LAPAS = { zodis: "PMP sertifikatas.", tiekejas: "UAB „Pavyzdys“", pateikta: "diplomas, 2019 m.", isvada: "nelygiavertis",
+      eilutes: [{ kas: "planavimas", kur: "2 psl.", atitinka: "taip", kodel: "" }, { kas: "rizikos valdymas", kur: "", atitinka: "ne", kodel: "tokio dalyko nėra." }, { kas: "", kur: "", atitinka: "", kodel: "" }] };
+    const kit = o => Object.assign({}, LAPAS, o);
+    await testas("Vertinimo lapas: išvada turi sutapti su eilutėmis, „Ne“ - tik su priežastimi, motyvas apie formą - „Patikrinkite“, tuščia eilutė neskaičiuojama", async () => {
+      let r = L.lapoPatikra(LAPAS);
+      lygu([r.klaidos, r.pastabos, r.eilutes.length], [[], [], 2]);
+      lygu(L.lapoPatikra({}).klaidos.length, 5, "tuščias: " + L.lapoPatikra({}).klaidos.join(" | "));
+      turi(L.lapoPatikra(kit({ isvada: "lygiavertis" })).klaidos.join(), "Išvada „Lygiavertis“, bet yra eilučių „Ne“");
+      turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "taip" }] })).klaidos.join(), "nėra nė vienos eilutės „Ne“");
+      turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "taip" }], isvada: "paaiskinti" })).klaidos.join(), "neaiškių eilučių nėra");
+      turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "neaisku" }], isvada: "lygiavertis" })).klaidos.join(), "bet yra eilučių „Neaišku“");
+      turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "ne", kodel: " " }] })).klaidos.join(), "1 eilutė: parašykite, kodėl");
+      turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a" }] })).klaidos.join(), "pasirinkite „Taip“, „Ne“ arba „Neaišku“");
+      ["pateiktas ne sertifikatas", "kita forma", "pavadinimas neatitinka"].forEach(k => turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "ne", kodel: k }] })).pastabos.join(), "motyvas - tik apie formą", k));
+      lygu(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "ne", kodel: "programoje tokios temos nėra" }] })).pastabos, []);
+      lygu(L.lapoPatikra(kit({ isvada: "lygiavertis", eilutes: [{ kas: "a", atitinka: "taip", kodel: "kita forma, bet turinys tas pats" }] })).pastabos, [], "„Taip“ - be pastabos apie formą");
+      turi(L.lapoPatikra(kit({ eilutes: [{ kas: "a", atitinka: "ne", kodel: "temos nėra" }, { kas: "b", atitinka: "neaisku" }] })).pastabos.join(), "pirmiausia galima paprašyti tiekėjo paaiškinti");
+    });
+    await testas("Išvados tekstas: kiekviena „Ne“ eilutė - su priežastimi; taškai nedvigubėja", async () => {
+      lygu(L.isvada(LAPAS), "Reikalauta: PMP sertifikatas. Tiekėjas (UAB „Pavyzdys“) pateikė: diplomas, 2019 m. Pateikto dokumento turinys nepatvirtina: rizikos valdymas (tokio dalyko nėra). Dokumentas nepripažintinas lygiaverčiu.");
+      turi(L.isvada(kit({ isvada: "lygiavertis", eilutes: [{ kas: "a", atitinka: "taip" }, { kas: "b", atitinka: "taip" }] })), "patvirtina visa, ko reikalauta: a; b. Dokumentas pripažintinas lygiaverčiu.");
+      turi(L.isvada(kit({ isvada: "paaiskinti", eilutes: [{ kas: "a", atitinka: "taip" }, { kas: "b", atitinka: "neaisku" }] })), "neaišku: b. Prašoma paaiškinti.");
+    });
+    await testas("Lapo turinys: užpildytame neatsakyta - „-“, tuščiame - vietos įrašyti; ženklo lape - kodėl nurodytas, dokumento lape - LAT nutartis; vardas su numeriu", async () => {
+      const t = x => x.blokai.map(b => b.t === "l" ? b.eilutes.map(e => e.join("|")).join("\n") : b.tekstas || (b.eilutes || []).join()).join("\n");
+      const u = t(L.lapoTurinys(L.lapoPatikra(LAPAS) && Object.assign({}, LAPAS, { eilutes: LAPAS.eilutes.slice(0, 2) })));
+      ["1.|planavimas|2 psl.|Taip|-", "2.|rizikos valdymas|-|Ne|tokio dalyko nėra.", "Ar prašyta paaiškinti: nenurodyta.", "e3K-3-125-933/2026", "Vertino (vardas, pavardė, data)"].forEach(x => turi(u, x, "užpildytas"));
+      tiesa(u.indexOf("____ (") < 0 && u.indexOf("..") < 0, u);
+      const s = t(L.lapoTurinys({ rusis: "zenklas", zodis: "ABB", kas: "a;b", kodel: "", teise: "PĮ X str.", irodymas: "Tinka: lapas." }));
+      ["1.|a|____|____|____", "2.|b|____|____|____", "Kodėl nurodytas pavadinimas (leidžiama tik išimties tvarka - PĮ X str.): ____.", "Tinka: lapas.", "Tiekėjas: ____."].forEach(x => turi(s, x, "tuščias"));
+      tiesa(s.indexOf("e3K") < 0 && u.indexOf("išimties tvarka") < 0, "LAT - tik dokumento lape");
+      tiesa(/^VPP-1_Lygiavertiskumo-lapas-/.test(L.lapoVardas({ numeris: "VPP-1", zodis: "PMP", pirkimas: "X" })), L.lapoVardas({ numeris: "VPP-1", zodis: "PMP", pirkimas: "X" }));
+    });
+    await testas("Kortelė: kol neatsakyta - mygtukai neaktyvūs ir be klaidų sąrašo; atsakius - „Siūloma (nepatvirtinta)“; patvirtinama tik mygtuku; pakeitus atsakymą - vėl nepatvirtinta; HTML ekranuojamas", async () => {
+      const v = d.getElementById("v"), gauta = [], raktai = Object.keys(w.localStorage).sort();
+      L.isvalyk(); L.nustatyk({ patvirtinus: (k, s) => { gauta.push([k, s.zodis, s.rusis, !!s.reikalavimas]); } });
+      const piesk = o => { v.innerHTML = L.blokas("q-1", Object.assign({ rusis: "dokumentas", zodis: '"><b>PMP</b>', lygis: "be", atmesta: "<i>x</i>" }, o)); };
+      piesk();
+      tiesa(!v.querySelector("b, i") && v.querySelector("details").open === false, "ekranuota ir užverta");
+      turi(v.textContent, "„arba lygiavertis“ nenurodyta"); turi(v.textContent, "Atsakius čia atsiras siūlomas sakinys."); turi(v.textContent, "Patikrinkite: iš anksto atmetama dokumentų rūšis: „<i>x</i>“");
+      const m = () => [...v.querySelectorAll(".lyg-m button")].map(b => b.disabled);
+      lygu(m(), [true, true, true]);
+      L.VEIKSMAI.lygPatvirtinti(v.querySelector('[data-veiksmas="lygPatvirtinti"]')); lygu(gauta, [], "be atsakymų neįrašoma, nors veiksmas ir iškviestas");
+      const ivesk = (sel, t) => { const e = v.querySelector(sel); e.value = t; e.dispatchEvent(new w.Event("input", { bubbles: true })); };
+      ivesk('[data-lyg="kas"]', "planavimas");
+      turi(v.querySelector("[data-lyg-siulymas]").textContent, "Pažymėkite bent vieną įrodymą"); lygu(m(), [true, true, true]);
+      const c = v.querySelector('input[value="diplomas"]'); c.checked = true; c.dispatchEvent(new w.Event("change", { bubbles: true }));
+      turi(v.querySelector("[data-lyg-siulymas]").textContent, "Siūloma (nepatvirtinta)"); lygu([m(), gauta.length], [[false, false, false], 0], "be mygtuko - nieko");
+      v.querySelector('[data-veiksmas="lygPatvirtinti"]').click();
+      lygu(gauta, [["q-1", '"><b>PMP</b>', "dokumentas", true]]);
+      piesk(); turi(v.querySelector("[data-lyg-siulymas]").textContent, "Patvirtinta", "perpiešus atsakymai lieka"); lygu(v.querySelector('[data-lyg="kas"]').value, "planavimas");
+      ivesk('[data-lyg="kas"]', "planavimas\nrizika"); turi(v.querySelector("[data-lyg-siulymas]").textContent, "Siūloma (nepatvirtinta)", "pakeitus");
+      // pavadinimas iš teksto atsinaujina, kol žmogus jo neperrašė
+      piesk({ zodis: "CISSP" }); lygu(v.querySelector('[data-lyg="zodis"]').value, "CISSP");
+      ivesk('[data-lyg="zodis"]', "mano"); piesk({ zodis: "PMP" }); lygu(v.querySelector('[data-lyg="zodis"]').value, "mano");
+      L.isvalyk(); piesk({ zodis: "PMP" }); lygu([v.querySelector('[data-lyg="kas"]').value, v.querySelector('[data-lyg="zodis"]').value], ["", "PMP"], "išvalius");
+      // modulis įrašyti negalėjo - ne „Patvirtinta“
+      L.nustatyk({ patvirtinus: () => false });
+      ivesk('[data-lyg="kas"]', "planavimas"); ivesk('[data-lyg="kita"]', "darbų sąrašas"); v.querySelector('[data-veiksmas="lygPatvirtinti"]').click(); piesk({ zodis: "PMP" });
+      turi(v.querySelector("[data-lyg-siulymas]").textContent, "Siūloma (nepatvirtinta)", "neįrašius");
+      lygu(Object.keys(w.localStorage).sort(), raktai, "nieko nesaugo");
+    });
+    await testas("Word lapo neparengus - klaida su „Bandyti dar kartą“, ne tylus nepavykimas", async () => {
+      const v = d.getElementById("v"); L.isvalyk(); L.nustatyk({ patvirtinus: () => {}, lapas: () => ({ pirkimas: "X" }) });
+      v.innerHTML = L.blokas("q-2", { rusis: "dokumentas", zodis: "PMP", lygis: "be", atvertas: true });
+      for (const [s, t] of [["kas", "planavimas"], ["kita", "darbų sąrašas"]]) { const e = v.querySelector('[data-lyg="' + s + '"]'); e.value = t; e.dispatchEvent(new w.Event("input", { bubbles: true })); }
+      v.querySelector('[data-veiksmas="lygLapas"]').click();
+      for (let i = 0; i < 40 && !/nepavyko/.test(v.querySelector("[data-lyg-b]").textContent); i++) await new Promise(r => setTimeout(r, 25));
+      turi(v.querySelector("[data-lyg-b]").textContent, "Vertinimo lapo parengti nepavyko"); turi(v.querySelector("[data-lyg-b]").textContent, "Bandyti dar kartą");
+    });
+    await testas("Sargas: moduliai jungia bendrą failą ir savo sakinių neturi; failas be tinklo ir saugyklos", async () => {
+      for (const m of ["../PP-qual/PP-QUAL.html", "../PP-ts/TS_Asistentas.html", "../PP-protocol/LITGRID_Generatorius_v3.html"]) {
+        const s = await (await fetch(m + "?cb=" + Date.now())).text(), vt = x => s.indexOf('<script src="../shared/' + x + '.js">');
+        tiesa(vt("lygiavertiskumas") > 0 && vt("vertinimo-priedas") > 0 && vt("kopija") > 0 && vt("eksportas") > 0 && vt("busena") > 0 && vt("ivykiai") > 0 && vt("ivykiai") < vt("lygiavertiskumas"), m + ": bendri failai ir eilė");
+        tiesa(!/Vietoj nurodyto dokumento|Lygiaverčiu laikomas sprendimas/.test(s), m + ": savo sakinių");
+      }
+      const s = (await (await fetch("lygiavertiskumas.js?cb=" + Date.now())).text()).replace(/\/\*[\s\S]*?\*\//g, "");
+      tiesa(!/localStorage|sessionStorage|fetch\(|XMLHttpRequest|uzduotis/.test(s), "be tinklo, DI ir saugyklos");
+    });
+  } finally { f.remove(); }
+}
+
 async function testaiNuoseklumas(){
   dabartine = grupe("Pirkimo dokumentų nuoseklumas: TS, SPS ir sutartis (nuoseklumas.js, 2026-11-10)");
   const turi = (a, b) => tiesa(String(a).indexOf(b) >= 0, "turi „" + b + "“, gauta: " + String(a).slice(0, 300));
@@ -5958,7 +6119,8 @@ function tsAnalizesBusena(w, d){ d.getElementById('specText').value = TS_ILGAS.r
 function tsAtaskaitosBusena(w, d){ tsAnalizesBusena(w, d); d.querySelector('.tab-btn[data-tab="report"]').click(); }
 const TS_BUSENOS = RK_BUSENOS.concat([["TS kūrimas: 3 žingsnis su CVP IS analogais (2026-10-27)", tsAnalogaiBusena], ["TS kūrimas: kibernetinio saugumo reikalavimai (2026-11-19)", tsKiberBusena],
   ["analizė su taisyklių pastabomis ir ilgu adresu (2026-10-27)", tsAnalizesBusena], ["ataskaita su ilgu adresu (2026-10-27)", tsAtaskaitosBusena],
-  ["rinkos konsultacija: galimi adresatai su pažymėtu (2026-11-19)", rkAdresatuBusena], ["nacionalinio saugumo užtvara: patvirtinimo langas (2026-11-23)", nsDiBusena]]);
+  ["rinkos konsultacija: galimi adresatai su pažymėtu (2026-11-19)", rkAdresatuBusena], ["nacionalinio saugumo užtvara: patvirtinimo langas (2026-11-23)", nsDiBusena],
+  ["prekės ženklo pastabos langas su lygiavertiškumo kortele (2026-12-03)", tsLygiavertisBusena]]);
 /* Viešų pirkimų sutarčių duomenys (2026-11-19): sutarčių žemėlapis (PP-plan), rinkos pajėgumas (PP-qual) ir galimi rinkos konsultacijos
    adresatai (PP-ts) - su ilgais pavadinimais be tarpų. Serverio atsakymai imituojami (shared/viesos-sutartys.js funkcijos pakeičiamos). */
 const VS_ILGAS = "UAB_Labai_ilgas_tiekejo_pavadinimas_be_tarpu_kuris_gali_isplesti_puslapi_telefone_ir_planseteje";
@@ -6343,6 +6505,32 @@ async function qualVertimoBusena(w, d){
   await w.exportDocx();
   if (!d.querySelector("#export-body [id^=vert-t-]") || !/Skaičiai reikalavime nesutampa/.test(d.getElementById("export-body").textContent)) throw new Error("vertimo peržiūros nėra");
 }
+/* Lygiavertiškumo kortelė (2026-12-03): atverta, su ilgu žodžiu be tarpų, siūlomu sakiniu ir „Patikrinkite“ */
+const LYG_ILGAS = "projekto_rizikos_biudžeto_ir_terminų_valdymas_labai_ilgas_žodis_be_tarpų";
+function lygUzpildyk(w, k){
+  const iv = (x, v) => { const e = k.querySelector('[data-lyg="' + x + '"]'); e.value = v; e.dispatchEvent(new w.Event("input", { bubbles: true })); };
+  iv("kas", LYG_ILGAS + "\nreakcijos laikas tinkamas"); iv("kita", LYG_ILGAS);
+  if (!/Siūloma \(nepatvirtinta\)/.test(k.textContent)) throw new Error("siūlomo sakinio nėra");
+}
+function qualLygiavertisBusena(w, d){
+  qualPirkimas(w);
+  w.eval("GP_LYGIAVERTIS.isvalyk(); PPQ.requirements = [reikalavimas({ category:'C', text:'Projekto vadovas turi turėti PMP sertifikatą. Kursų_ir_seminarų_pažymėjimai_be_tarpų ir kursų pažymėjimai nelaikomi lygiaverčiais sertifikatui.' }, 'ai')]; PPQ.entry = 'info'; PPQ.step = 4;");
+  w.switchView("wizard"); w.renderWizard();
+  const k = d.querySelector(".req-lyg-vieta details.lyg"); k.open = true; lygUzpildyk(w, k);
+}
+function tsLygiavertisBusena(w, d){
+  d.getElementById("specText").value = "2.1. Perkama relinė apsauga Siemens SIPROTEC 5 skirstyklai pagal pridedamą sąrašą.\n" + "Įranga pristatoma per 30 dienų. ".repeat(6);
+  w.eval("App.runRulesOnly()");
+  const x = [...d.querySelectorAll("#issuesList .issue")].filter(e => /Prekės ženklas „Siemens/.test(e.textContent))[0]; w.eval("App.showIssueDetail(" + x.dataset.a1 + ")");
+  lygUzpildyk(w, d.querySelector("#issueModal details.lyg"));
+}
+function protLygiavertisBusena(w, d){
+  w.openProtocol("AK-1", "A5");
+  const k = d.querySelector("[data-lygiavertis-lapas]"); k.open = true;
+  d.querySelector('[data-veiksmas="lygPridekEilute"]').click(); d.querySelector(".lyg-r-kas").value = LYG_ILGAS; d.querySelector(".lyg-r-at").value = "ne"; d.querySelector(".lyg-r-kodel").value = "pateiktas ne sertifikatas";
+  w.lygPatikrinta();
+  if (!/Dar reikia/.test(d.getElementById("lyg-patikra").textContent) || !/Patikrinkite/.test(d.getElementById("lyg-patikra").textContent)) throw new Error("lapo patikros nėra");
+}
 async function qualNesutampaBusena(w, d){
   qualPirkimas(w);
   const src = "1. Tiekėjas per paskutinius 3 metus yra įvykdęs bent vieną sutartį, kurios vertė ne mažesnė kaip 900 000 EUR be PVM.";
@@ -6674,6 +6862,7 @@ const TELEFONO_BUSENOS = {
   "../G-Procure_Project.html": APIE_BUSENOS,
   "../PP-teise/index.html": TEISE_BUSENOS,
   "../PP-qual/PP-QUAL.html": [["eksportas LT/EN: DI vertimo peržiūra su pastabomis (2026-10-26)", qualVertimoBusena], ["patikra: DI išskaidytas tekstas nesutampa su įklijuotu (2026-10-26)", qualNesutampaBusena],
+    ["reikalavimas: lygiavertiškumo kortelė (2026-12-03)", qualLygiavertisBusena],
     ["skaičiuoklė: rinkos pajėgumas pagal viešus duomenis (2026-11-19)", qualPajegumoBusena]],
   // Slapukų sutikimas (2026-10-16): juosta ir nustatymų langas (testų rėmelyje jie patys nerodomi - atveriami)
   "../index.html": [["slapukų sutikimo juosta", w => { w.GP_SUTIKIMAS.rodyk(); }], ["slapukų nustatymų langas", w => { w.GP_SUTIKIMAS.atverk(); }],
@@ -6968,6 +7157,7 @@ const PRIEINAMUMO_BUSENOS = {
   "../PP-esg/index.html": ESG_BUSENOS,
   "../PP-carbon/index.html": CARBON_BUSENOS,
   "../PP-qual/PP-QUAL.html": [["eksportas LT/EN: DI vertimo peržiūra su pastabomis (2026-10-26)", qualVertimoBusena], ["patikra: DI išskaidytas tekstas nesutampa su įklijuotu (2026-10-26)", qualNesutampaBusena],
+    ["reikalavimas: lygiavertiškumo kortelė (2026-12-03)", qualLygiavertisBusena],
     ["skaičiuoklė: rinkos pajėgumas pagal viešus duomenis (2026-11-19)", qualPajegumoBusena]],
   [NEG]: NEG_BUSENOS.concat(NEG_EN_BUSENOS),
   "../PP-tiekejams/index.html": TIEKEJU_BUSENOS,
@@ -7033,7 +7223,7 @@ const PRIEINAMUMO_BUSENOS = {
     ["pirkimo kortelė", w => { w.renderDetail("SD-1"); w.showPage("page-detail"); }],
     ["D6 forma", w => w.openProtocol("SD-1", "D6")], ["D8 forma", w => w.openProtocol("SD-1", "D8")],
     ["N1 forma", w => w.openProtocol("ND-1", "N1")], ["N6 forma", w => w.openProtocol("ND-1", "N6")],
-    ["A4 forma", w => w.openProtocol("AK-1", "A4")],
+    ["A4 forma", w => w.openProtocol("AK-1", "A4")], ["A5 forma: lygiavertiškumo vertinimo lapas su pastabomis (2026-12-03)", protLygiavertisBusena],
     ["protokolo peržiūra", async w => { w.openProtocol("SD-1", "D6"); await w.previewProtocol(); }],
     // 2026-10-25 (V2): pranešimų puslapis - skirtukai telefone slenka savo juostoje (iki tol puslapis 375 px buvo 429 px)
     ["pranešimų puslapis", w => { w.openProtocol("SD-1", "D6"); w.openPranesimaiPage(); }]]
@@ -8163,7 +8353,7 @@ function kodoFailai(){
     "../PP-salygos/variklis.js", "../PP-salygos/laukai.js", "../PP-tiekejams/asistentas.js", "../PP-tiekejams/cvpis.js", "../PP-tiekejams/paieska.js", "../PP-tiekejams/zinios.js",
     "../PP-ts/ts_asistentas_modules.js", "palyginimas.js", "privalomi-elementai.js", "proporcingumas.js", "kvalifikacija.js", "../PP-salygos/tikrinimas.js",
     "../PP-salygos/sutartys.js", "../PP-salygos/sutarties-blokas.js", "../PP-salygos/sutarciu-generatorius.js", "../PP-salygos/sutarties-forma.js",
-    "../PP-salygos/kvalifikacijos-lentele.js", "sutikimas.js", "analitika.js", "../PP-salygos/juodrastis.js", "specialistas.js", "ivykiai.js",
+    "../PP-salygos/kvalifikacijos-lentele.js", "sutikimas.js", "analitika.js", "../PP-salygos/juodrastis.js", "specialistas.js", "lygiavertiskumas.js", "vertinimo-priedas.js", "ivykiai.js",
     "../PP-report/apklausa.js", "../PP-report/apklausa-ui.js", "../PP-report/pasiulymas.js"]);
 }
 
@@ -15004,7 +15194,7 @@ async function testaiPilotas3Kortele1120(){
      testaiDatos, testaiDalys, testaiBudai, testaiAiProxy, testaiDocxStiliai, testaiSkydelis, testaiAntraste, testaiLaukuBusena, testaiDarbas, testaiTeise,
      testaiNacsaugBvpz, testaiBusena, testaiSaugykla, testaiKortele, testaiSkelbimasDarbastalis, testaiKortele2, testaiTaisykles, testaiParengtis,
      testaiKalbuSutikrinimas, testaiNuoseklumas, testaiPrivalomi, testaiKvalifikacija, testaiSutartiesElementai, testaiPalyginimas, testaiDi, testaiSutikimas, testaiAnalitika, testaiSaugumas,
-     testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128],
+     testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiLygiavertiskumas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128],
     [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125, testaiWordNumeracija1201]
   ]);
   await GP_TESTU_DALYS.vykdyk(GRUPES);

@@ -233,6 +233,8 @@ Stilius įterpiamas pats, tik skalės dydžiai, spausdinant santrauka nerodoma; 
 Jungia PP-qual (1 žingsnis) ir PP-report (patikra prieš generuojant); naujam vedliui ar formai su patikra - tik per jį.
 Testai - `PP-qual/testai.html` ir `PP-report/testai.html` (U2), dydžių sargas - `shared/testai.html`
 
+2026-12-03: atlikto žingsnio skaičius (nematomas, `font-size:0`, vietoj jo - varnelė) - balta spalva: prieinamumo testas su PP-qual 4 žingsniu matavo jo kontrastą 1,97:1. Vaizdas nepasikeitė.
+
 ## `shared/lang-detect.js`
 
 Pradinė sąsajos kalba dvikalbiams puslapiams (`GP_LANG.detect(raktas)` / `remember`): adreso parametras `?lang=lt\|en` -> rankinis pasirinkimas -> lankytojas iš Lietuvos (laiko juosta Europe/Vilnius arba naršyklės kalba lt) = LT, kiti = EN. `?lang=` į localStorage NEįrašomas (vienkartinė peržiūra) ir yra hreflang pagrindas: be atskiro URL kiekvienai kalbai hreflang būtų melagingas. `GP_LANG.markCanonical()` vykdymo metu įterpia `<link rel="canonical">` į tą patį adresą (bazė - hreflang x-default, parametras - adreso `?lang=`) - kitaip visi puslapio adresai kanonizuotųsi į vieną ir hreflang būtų ignoruojamas.
@@ -518,6 +520,15 @@ Specialistui taikomas Metodikos 21 p. (`met_personalas`), tiekėjo patirties ver
 Naudoja PP-qual (taisyklės R1, R5, R12, R14 - `specialistoSakinys` tik perduoda) ir PP-salygos `kvalifikacijos-lentele.js` `specialistas()` (modulio žodžiai `ZM.asmenys` - pirmiau, tada bendras; SPS 3.7 p., specialistų sąrašo forma, tiekėjo patirties eilutės); grupės pasiūlymas (`grupe()`) nekeistas.
 Savų specialistų sąrašų moduliuose nerašyk (sargas `shared/testai.html` grupė „Specialisto reikalavimo atpažinimas“).
 Grynos funkcijos
+
+## `shared/lygiavertiskumas.js`
+
+Lygiavertiškumo kortelė ir vertinimo lapas (`window.GP_LYGIAVERTIS`, 2026-12-03, naudotojo „sukurkite trečią veiksmą“). Grynos funkcijos: `busena`, `sakinys`, `iTeksta`, `pilnasPavadinimas`, `lapoPatikra`, `isvada`, `lapoTurinys`; sąsaja: `blokas`, `nustatyk({ patvirtinus, lapas })`, `isvalyk`. Be DI, be serverio, be saugyklos (būsena - tik atmintyje). Naudoja PP-qual (rūšis `dokumentas`), PP-ts (`zenklas`) ir PP-protocol (lapas).
+- `specialistas.js` papildytas `dokumentai` ir `vadyba` (tos pačios taisyklės kaip R17).
+- Sakinyje - turinys, ne pavadinimas, o įrodymų sąrašas nebaigtinis („kitas dokumentas, iš kurio turinio matyti ši kompetencija“), kad kortelė pati nesukurtų naujo ribojimo.
+- Pagal 21 LITGRID paketą (317 DOCX): „aprašyta“ atpažįstama („IT architekto kvalifikaciją patvirtinantį“), iš anksto atmetama rūšis („kursų ... nelaikomi lygiaverčiais“) parodoma kaip „Patikrinkite“. `BENDRI` žodžiai - pilni (`ar\p{L}*` klaidingai apėmė „architekto“). Trumpa savybė („TLS“, „10 A“) - ne „tik pavadinimas“.
+- Teisė: LAT e3K-3-125-933/2026 (30-31, 43-45, 48 p.), ženklui - registro `ts_zenklas`; naujų registro raktų nepridėta, serverio kopijų diegti nereikia.
+- Testai: `shared/testai.html` `testaiLygiavertiskumas` (13), telefono ir prieinamumo būsenos `qualLygiavertisBusena`, `tsLygiavertisBusena`, `protLygiavertisBusena`.
 
 ## `shared/sutarties-elementai.js`
 

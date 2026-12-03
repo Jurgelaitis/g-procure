@@ -123,5 +123,7 @@
     return { taip: false, zodis: "" };
   }
 
-  root.GP_SPECIALISTAS = { rask: rask, sakinys: sakinys, beLygiavercio: beLygiavercio, sakiniai: sakiniai };
+  function vadyba(tekstas) { return VADYBA_RE.test(String(tekstas == null ? "" : tekstas)); }
+
+  root.GP_SPECIALISTAS = { rask: rask, sakinys: sakinys, beLygiavercio: beLygiavercio, sakiniai: sakiniai, dokumentai: reikalaujami, vadyba: vadyba };
 })(typeof window !== "undefined" ? window : this);

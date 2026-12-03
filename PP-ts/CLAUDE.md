@@ -13,6 +13,8 @@ TS kūrimas ir patikra su DI, rinkos konsultacijos klausimynas ir suvestinė. Da
 - Ta pati taisyklių ir DI pastaba - viena. Žaliasis pirkimas be numatytojo. Objekto tipas privalomas.
 - Rinkos konsultacija: kvietimas LITGRID formos tekstu, klausimus įtraukia žmogus; vieša suvestinė be dalyvių pavadinimų, kainų ir konfidencialių pastabų.
 - Kibernetinio saugumo skyrius - taisyklėmis, be DI; tiekėjų atrankos ir sutarties reikalavimai į TS nerašomi.
+- Prekės ženklo pastaboje - lygiavertiškumo kortelė (`shared/lygiavertiskumas.js`, be DI): patvirtintas sakinys įrašomas į „Tikrinti TS“ tekstą pastabos
+  vietoje ir į ataskaitą; lentelėje ar sąrašo punkte į tekstą nerašoma - pasakoma. Nauja analizė atsakymus išvalo.
 - Nuorodos lauko (parsisiųsti iš URL) nebėra - negrąžinti. DI siuntimas - per nacionalinio saugumo užtvarą.
 - Word - oficialus stilius, DI požymiai. Nauja iš HTML kviečiama App funkcija - į registracijos sąrašą po `App.init`.
 

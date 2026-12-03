@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-manUMFzfwT/kTjhO8B00K3Jj6GEvA8ji048XVsObGTs=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-Wa47VMnXkM/33KwszLQ+0Y6YwqYb0SyoUdyFaKiuvfg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kQdvkXWBR5ZRhUSUJTSr7cst4JxWrsd90n/+r+2OzCc=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-Wa47VMnXkM/33KwszLQ+0Y6YwqYb0SyoUdyFaKiuvfg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -398,6 +398,8 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
 <script src="../shared/pranesimas.js"></script>
 <!-- Kopijavimas į iškarpinę su tikru rezultatu (GP_KOPIJA) -->
 <script src="../shared/kopija.js"></script>
+<script src="../shared/vertinimo-priedas.js"></script>
+<script src="../shared/lygiavertiskumas.js"></script>
 
 <!-- ══════════════════════════ ANTRAŠTĖ (shared/modulio-antraste.css) ══════════════════════════ -->
 <header class="app-header">
@@ -2907,8 +2909,47 @@ function addRankRow(){rankCount++;const t=document.getElementById('pf-rank-tbody
 // Lygiaverčiai kvalifikacijos dokumentai (2026-11-11; LAT 2026-10-28 nutartis Nr. e3K-3-125-933/2026, 30-31, 48 p.): lygiavertiškumas
 // vertinamas pagal dokumento turinį, o atmetant reikia pagrįsti, kodėl kiekvienas dokumentas nelygiavertis turinio, ne formos prasme.
 function lygiavertisUzuomina(){
-  return `<div class="hint" data-lygiavertis style="margin-top:10px"><strong>Lygiaverčiai dokumentai.</strong> Jei tiekėjas kvalifikaciją įrodinėja kitu nei pirkimo sąlygose nurodytas dokumentu (pvz., aukštojo mokslo diplomu vietoj sertifikato), įvertinkite jo turinį: kokią kompetenciją ar kvalifikaciją jis patvirtina, palyginti su reikalaujama; prireikus paprašykite paaiškinimų. Atmesdami nurodykite, kodėl kiekvienas dokumentas nelygiavertis pagal turinį, o ne pagal formą (LAT 2026-10-28 nutartis Nr. e3K-3-125-933/2026).</div>`;
+  return `<div class="hint" data-lygiavertis style="margin-top:10px"><strong>Lygiaverčiai dokumentai.</strong> Jei tiekėjas kvalifikaciją įrodinėja kitu nei pirkimo sąlygose nurodytas dokumentu (pvz., aukštojo mokslo diplomu vietoj sertifikato), įvertinkite jo turinį: kokią kompetenciją ar kvalifikaciją jis patvirtina, palyginti su reikalaujama; prireikus paprašykite paaiškinimų. Atmesdami nurodykite, kodėl kiekvienas dokumentas nelygiavertis pagal turinį, o ne pagal formą (LAT 2026-10-28 nutartis Nr. e3K-3-125-933/2026).</div>${lygiavertisLapas()}`;
 }
+/* Lygiavertiškumo vertinimo lapas (2026-12-03, shared/lygiavertiskumas.js): kas lyginta, kokia išvada ir kodėl. Vidaus dokumentas - į protokolą
+   pats nepatenka; laukai įsimenami su protokolo forma. Išvada turi sutapti su eilutėmis („Ne“ - tik su priežastimi). */
+function lygEilute(){
+  return `<div class="lyg-eil">
+    <input type="text" class="lyg-r-kas" aria-label="Ką turi patvirtinti" placeholder="Ką turi patvirtinti, pvz., rizikos valdymas">
+    <input type="text" class="lyg-r-kur" aria-label="Kur tai matyti" placeholder="Kur tai matyti, pvz., diplomo 2 psl.">
+    <select class="lyg-r-at" aria-label="Ar atitinka"><option value="">Ar atitinka?</option><option value="taip">Taip</option><option value="ne">Ne</option><option value="neaisku">Neaišku</option></select>
+    <input type="text" class="lyg-r-kodel" aria-label="Kodėl" placeholder="Kodėl (būtina, jei „Ne“)"></div>`;
+}
+function lygPridekEilute(){ document.getElementById('lyg-eil-list').insertAdjacentHTML('beforeend', lygEilute()); }
+function lygiavertisLapas(){
+  GP_LYGIAVERTIS.stilius();
+  return `<details class="lyg" data-lygiavertis-lapas><summary>Lygiavertiškumo vertinimo lapas</summary><div class="lyg-kunas">
+    <p class="lyg-uzuomina">Vidaus dokumentas. Vienas lapas - vienam pateiktam dokumentui.</p>
+    <label class="lyg-l" for="lyg-zodis">Ko reikalauta?</label><input type="text" id="lyg-zodis" placeholder="pvz., PMP sertifikatas (SPS 2 lentelės 3 p.)">
+    <label class="lyg-l" for="lyg-tiekejas">Tiekėjas</label><input type="text" id="lyg-tiekejas" placeholder="UAB „...“">
+    <label class="lyg-l" for="lyg-pateikta">Ką pateikė?</label><input type="text" id="lyg-pateikta" placeholder="pvz., magistro diplomas, 2019 m.">
+    <p class="lyg-l">Kas lyginta</p><div id="lyg-eil-list">${lygEilute()}</div>
+    <button class="btn-add" type="button" data-veiksmas="lygPridekEilute">+ Pridėti eilutę</button>
+    <label class="lyg-l" for="lyg-paaiskinimai">Ar prašyta paaiškinti? (jei taip - kada ir ką atsakė)</label><input type="text" id="lyg-paaiskinimai">
+    <label class="lyg-l" for="lyg-isvada">Išvada</label><select id="lyg-isvada"><option value="">Pasirinkite</option><option value="lygiavertis">Lygiavertis</option><option value="nelygiavertis">Nelygiavertis</option><option value="paaiskinti">Prašyti paaiškinti</option></select>
+    <div class="lyg-m"><button type="button" class="btn btn-secondary btn-sm" data-veiksmas="lygLapoWord">Vertinimo lapas (Word)</button><button type="button" class="btn btn-secondary btn-sm" data-veiksmas="lygKopijuokIsvada">Kopijuoti išvadą</button></div>
+    <div id="lyg-patikra"></div><div id="lyg-busena"></div></div></details>`;
+}
+function lygDuomenys(){
+  const v = id => (document.getElementById(id) || {}).value || '', pk = getProcurement(currentPkId) || {};
+  return { rusis: 'dokumentas', numeris: currentPkId, pirkimas: pk.name || '', zodis: v('lyg-zodis'), tiekejas: v('lyg-tiekejas'), pateikta: v('lyg-pateikta'), paaiskinimai: v('lyg-paaiskinimai'), isvada: v('lyg-isvada'),
+    eilutes: [...document.querySelectorAll('#lyg-eil-list .lyg-eil')].map(e => ({ kas: e.querySelector('.lyg-r-kas').value, kur: e.querySelector('.lyg-r-kur').value, atitinka: e.querySelector('.lyg-r-at').value, kodel: e.querySelector('.lyg-r-kodel').value })) };
+}
+// Klaidos stabdo, „Patikrinkite“ - tik parodoma
+function lygPatikrinta(){
+  const d = lygDuomenys(), r = GP_LYGIAVERTIS.lapoPatikra(d), el = document.getElementById('lyg-patikra');
+  GP_BUSENA.slepk('#lyg-busena');
+  el.innerHTML = (r.klaidos.length ? '<p class="lyg-uzuomina"><strong>Dar reikia:</strong></p><ul class="lyg-klaidos" role="alert">' + r.klaidos.map(x => '<li>' + hx(x) + '</li>').join('') + '</ul>' : '')
+    + (r.pastabos.length ? '<ul class="lyg-pastabos">' + r.pastabos.map(x => '<li>Patikrinkite: ' + hx(x) + '</li>').join('') + '</ul>' : '');
+  return r.klaidos.length ? null : Object.assign(d, { eilutes: r.eilutes });
+}
+function lygLapoWord(){ const d = lygPatikrinta(); return d ? GP_LYGIAVERTIS.atsisiuskLapa('#lyg-busena', d) : null; }
+function lygKopijuokIsvada(){ const d = lygPatikrinta(); return d ? GP_KOPIJA.kopijuok(GP_LYGIAVERTIS.isvada(d), { sekme: 'Išvada nukopijuota' }) : null; }
 
 // ── PROTOCOL A5: Kvalifikacija ──
 function buildForm_ProtoA5(pk) {
@@ -7238,6 +7279,9 @@ GP_IVYKIAI.veiksmai({
   addGpRow: (el, ev) => { addGpRow(...ppArgai(el, ev)); },
   addInlinePnTiek: (el, ev) => { addInlinePnTiek(...ppArgai(el, ev)); },
   addKlaus: (el, ev) => { addKlaus(...ppArgai(el, ev)); },
+  lygPridekEilute: () => { lygPridekEilute(); },
+  lygLapoWord: () => { lygLapoWord(); },
+  lygKopijuokIsvada: () => { lygKopijuokIsvada(); },
   addKvalRow: (el, ev) => { addKvalRow(...ppArgai(el, ev)); },
   addMember: (el, ev) => { addMember(...ppArgai(el, ev)); },
   addNewPart: (el, ev) => { addNewPart(...ppArgai(el, ev)); },
