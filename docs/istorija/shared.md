@@ -950,3 +950,10 @@ Naudoja VISI vieši puslapiai, išskyrus „Apie“ (autoriaus nuotrauka): kiekv
 Piešiama headless Chrome iš laikino HTML su `shared/sriftai/` (Nunito Sans) - keičiant perpiešk, ne redaguok PNG. Adresas žymose absoliutus (`https://g-procure.com/...`) - santykinį dalijimosi robotai ignoruoja.
 Outlook ir Teams peržiūrą įsimena: anksčiau įklijuota nuoroda gali rodyti seną vaizdą
 
+
+
+## 2026-12-03 specifikacijos būdas (PP-ts)
+
+`teises-nuorodos.js` - `ts_budai` ir `ts_rezultato_atitiktis` (PĮ ir VPĮ, perskaityta e-tar; serverio kopija įdiegta tą pačią dieną). `pirkimo-kortele.js` - šaltinio „pp-ts“ pavadinimas.
+`korteles-poveikis.js` - `pp-ts:*` priminimai nėra rinkos apžvalgos veiksmai: jų poveikis netikrinamas, pasenusių rinkos veiksmų jie nepadaro peržiūrėtų. `di-funkcijos.js` - kas siunčiama (būdas ir eilutės), `privatumas.html` LT ir EN.
+Testai - `shared/testai.html` (telefono būsena „specifikacijos būdas su rezultatais“ ir kt.), `PP-salygos/testai.html`.

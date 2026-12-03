@@ -265,6 +265,11 @@
       PI: { a: "PI", s: 50, d: 3 }, VPI: { a: "VPI", s: 37, d: 3 } },
     ts_funkciniai: { apie: "funkciniai reikalavimai turi būti tikslūs, kad tiekėjai galėtų parengti pasiūlymus",
       PI: { a: "PI", s: 50, d: 4, p: 1 }, VPI: { a: "VPI", s: 37, d: 4, p: 1 } },
+    // 2026-12-03 (PP-ts specifikacijos būdas) - PĮ 50 str. ir VPĮ 37 str. 4 ir 7 d. perskaitytos e-tar, sutampa
+    ts_budai: { tikrinta: "2026-12-03", apie: "techninė specifikacija rengiama apibūdinant norimą rezultatą ar funkcinius reikalavimus, nurodant standartą ar technines specifikacijas arba derinant šiuos būdus",
+      PI: { a: "PI", s: 50, d: 4 }, VPI: { a: "VPI", s: 37, d: 4 } },
+    ts_rezultato_atitiktis: { tikrinta: "2026-12-03", apie: "nurodžius norimą rezultatą ar funkcinius reikalavimus negalima atmesti pasiūlymo dėl to, kad jis atitinka standartą ar technines specifikacijas, jeigu jose tie reikalavimai nurodyti ir dalyvis įrodo, kad jo prekės, paslaugos ar darbai rezultatą ar reikalavimus atitinka",
+      PI: { a: "PI", s: 50, d: 7 }, VPI: { a: "VPI", s: 37, d: 7 } },
     ts_standartai: { apie: "kiekviena nuoroda į standartą pateikiama su žodžiais „arba lygiavertis“",
       PI: { a: "PI", s: 50, d: 4, p: 2 }, VPI: { a: "VPI", s: 37, d: 4, p: 2 } },
     ts_zenklas: { apie: "negalima nurodyti modelio, šaltinio, prekės ženklo, patento, kilmės; išimtis - kai kitaip tiksliai apibūdinti neįmanoma, tada su žodžiais „arba lygiavertis“",

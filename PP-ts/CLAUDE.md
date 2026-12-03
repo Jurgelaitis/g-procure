@@ -3,11 +3,18 @@
 TS kūrimas ir patikra su DI, rinkos konsultacijos klausimynas ir suvestinė. Darbo nesaugo. Istorija: `docs/istorija/PP-ts.md`.
 
 ## Failai
-`TS_Asistentas.html` (moduliai `TsApimtis`, `RinkosKonsultacija`, `RinkosSuvestine`, `Vykdytojas`, `TSGenerator`), `ts_asistentas_modules.js`.
+`TS_Asistentas.html` (moduliai `TsApimtis`, `RinkosKonsultacija`, `RinkosSuvestine`, `Vykdytojas`, `TSGenerator`), `ts_asistentas_modules.js`,
+`specifikacijos-budas.js` (`GP_TS_BUDAS` - gryna logika be DI ir be DOM).
 
 ## Sprendimai
 - TS aprašo TIK pirkimo objektą: be kvalifikacijos, vertinimo, sankcijų, užtikrinimų, vertės, priėmimo tvarkos (`TsApimtis` šalina ir pernumeruoja).
   Garantija ir rezultatų naudojimo sąlygos - TS dalis. Kvalifikacija niekada nesiūloma į TS.
+- Specifikacijos būdas (1 žingsnis, be numatytojo): rezultatas, technologija ar mišrus. Pagalba renkantis - 5 klausimai, būdą siūlo taisyklės, pasirenka
+  žmogus. Rezultatus (ką gausite, riba, kaip ir kada tikrinama) ir būtinus reikalavimus (kodėl būtina) įrašo žmogus; iš jų be DI sudaromi skyriai „Norimi
+  rezultatai“, „Būtini techniniai reikalavimai“ ir atitikties lentelės eilutės. DI rašo likusius skyrius pagal būdą (serverio šablonai): sprendimo detalių
+  neprigalvoja, ko nežino - „[įrašyti ...]“. Patikra be DI (tik perkant rezultatą): kur aprašytas
+  sprendimas, o ne rezultatas, ir ar nurodytas tikrinimas - pastaba, eksporto nestabdo.
+- Būdo priminimai kitiems žingsniams įrašomi į kortelę (`pp-ts:budas:*`) tik paspaudus; PP-salygos juos rodo atskira skiltimi.
 - Vykdytojas: juosta su organizacija ir įstatymu (PĮ / VPĮ) lemia nuorodas, DI instrukcijas ir kvietimo sąvokas (T1).
 - DI kainos įvertis - orientacinis, į vertės laukus neperkeliamas. DI citata rodoma tik jei yra tekste; teisės nuoroda - tik jei tokia instrukcijoje.
 - Ta pati taisyklių ir DI pastaba - viena. Žaliasis pirkimas be numatytojo. Objekto tipas privalomas.

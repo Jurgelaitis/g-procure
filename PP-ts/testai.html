@@ -447,6 +447,7 @@ async function pirkimasIkiKlausimu(pav) {
     M('App.startNewGeneration()');
     d.getElementById('genTitle').value = pav;
     d.getElementById('genType').value = 'goods';   // nuo 2026-10-27 (D12) objekto tipas be numatytojo
+    M("App.budoNaudok('technologija')");   // nuo 2026-12-03 specifikacijos būdas be numatytojo
     await M('App.startGeneration()');
   } finally { w.GP_AI_PROXY.uzduotis = origP; w.confirm = origC; }
 }
@@ -906,6 +907,7 @@ async function pirkimasSuVerte(pav, verte) {
     d.getElementById('genTitle').value = pav;
     d.getElementById('genType').value = 'services';
     d.getElementById('genBudget').value = String(verte);
+    M("App.budoNaudok('technologija')");
     await M('App.startGeneration()');
   } finally { w.GP_AI_PROXY.uzduotis = origP; w.confirm = origC; }
   return uzklausa;
@@ -2371,7 +2373,7 @@ async function testaiPatikra1027() {
       await M('App.startGeneration()');
       lygu(kvietimu, 0, 'be objekto tipo DI neklausiamas');
       lygu(d.activeElement && d.activeElement.id, 'genType', 'fokusas - į objekto tipą');
-      d.getElementById('genType').value = 'services';
+      d.getElementById('genType').value = 'services'; M("App.budoNaudok('technologija')");
       await M('App.startGeneration()');
       const Q = M('App.genBusena().questions');
       lygu(Q.map(q => q.id), ['q1', 'q2', 'q3'], 'modulio id (be klausimo teksto - atmesta)');
@@ -3241,6 +3243,201 @@ async function testaiLygiavertiskumas1203() {
   });
 }
 
+async function testaiBudas1203() {
+  grupe('Specifikacijos būdas: rezultatas, technologija, mišrus (2026-12-03)');
+  const w = W(), d = D(), B = w.GP_TS_BUDAS;
+  const REZ = { kas: 'Dingus ryšiui duomenys neprarandami', riba: 'ne trumpiau kaip 24 val.', kaip: 'bandymas atjungus ryšį', kada: 'prieš pradedant naudoti' };
+  const rodoma = id => !d.getElementById(id).classList.contains('hidden');
+  const ivesk = (id, v, iv) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new w.Event(iv || 'input', { bubbles: true })); };
+  const rinkis = b => { const e = d.querySelector('input[name="genSpecBudas"][value="' + b + '"]'); e.checked = true; e.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const naujas = () => { const c = w.confirm; w.confirm = () => true; try { d.querySelector('.tab-btn[data-tab="generate"]').click(); M('App.startNewGeneration()'); } finally { w.confirm = c; } };
+  const eilute = (i, r) => Object.keys(r).forEach(l => ivesk('budo-rezultatai-' + i + '-' + l, r[l]));
+
+  await testas('Rezultato būdu būtinų reikalavimų skyriaus nėra, net jei eilutės liko iš mišraus; ta pati vieta skaičiuojama kartą, net jei tinka dviem šablonams', () => {
+    const but = [{ kas: 'jungtis tinka esamam valdikliui', kodel: 'dera' }];
+    lygu(B.skyriai({ budas: 'rezultatas', rezultatai: [REZ], butini: but }).map(x => x.raktas), ['rezultatai']);
+    lygu(B.skyriai({ budas: 'misrus', rezultatai: [REZ], butini: but }).map(x => x.raktas), ['rezultatai', 'butini']);
+    const m = B.sprendimai('Korpusas turi būti pagamintas iš nerūdijančio plieno.').filter(x => x.id === 'medziaga')[0];
+    lygu([m.kiek, m.vietos.length], [1, 1], JSON.stringify(m));
+  });
+  await testas('DI pakartota skyriaus antraštė nuimama (dokumente ji būtų du kartus); kito pavadinimo antraštė ir punktas lieka', () => {
+    const be = (x, t) => M('TSGenerator.bePakartotosAntrastes(' + JSON.stringify(x) + ',' + JSON.stringify(t) + ')'), T = 'Pirkimo objekto aprašymas';
+    lygu(be('## 2. Pirkimo objekto aprašymas\n\n2.1. Paskirtis.', T), '2.1. Paskirtis.');
+    lygu(be('**2. PIRKIMO OBJEKTO APRAŠYMAS**\n2.1. Paskirtis.', T), '2.1. Paskirtis.');
+    lygu(be('### 2.1. Pirkimo objekto pavadinimas\n\nTekstas.', T), '### 2.1. Pirkimo objekto pavadinimas\n\nTekstas.');
+    lygu(be('2.1. **Paskirtis.** Tekstas.', T), '2.1. **Paskirtis.** Tekstas.');
+    lygu(be('## \n\nTekstas.', ''), '## \n\nTekstas.', 'be pavadinimo - nekeičiama');
+  });
+  await testas('Pagalba renkantis: 5 klausimai, siūlomas būdas ir kodėl; nepatikrinamas rezultatas ar vienintelis sprendimas - technologija; nežinoma, ar yra keli sprendimai, - siūloma konsultacija, ne spėjama', async () => {
+    const T = { matuojama: 'taip', keli: 'taip', dera: 'ne', pavojus: 'ne', privaloma: 'ne' }, s = o => B.siulyk(Object.assign({}, T, o));
+    lygu(B.KLAUSIMAI.length, 5);
+    lygu([s({}).budas, s({ dera: 'taip' }).budas, s({ pavojus: 'taip' }).budas, s({ privaloma: 'taip' }).budas, s({ matuojama: 'ne' }).budas, s({ keli: 'ne' }).budas],
+      ['rezultatas', 'misrus', 'misrus', 'misrus', 'technologija', 'technologija']);
+    lygu([s({ keli: 'nezinau' }).budas, s({ keli: 'nezinau' }).konsultacija], ['', true]);
+    lygu([B.siulyk({}).budas, B.siulyk({ matuojama: 'taip' }).truksta], ['', 4], 'be atsakymų - nesiūloma');
+    lygu(B.siulyk({ matuojama: 'ne' }).budas, 'technologija', 'vieno atsakymo užtenka');
+    turi(s({ dera: 'taip', pavojus: 'taip' }).kodel, 'tikti prie turimos įrangos ar sistemos ir klaida būtų pavojinga');
+  });
+
+  await testas('Formoje būdas be numatytojo: nepasirinkus DI nekviečiamas, fokusas - į pasirinkimą; siūlymas pažymėtas „Siūloma (nepatvirtinta)“ ir pats nepasirenkamas', async () => {
+    const origP = w.GP_AI_PROXY.uzduotis; let n = 0;
+    w.GP_AI_PROXY.uzduotis = UZ(async () => { n++; return atsakymas(JSON.stringify({ questions: [{ id: 'q1', question: 'Kiek?' }], cvpisSearchKeywords: [] })); });
+    try {
+      naujas();
+      lygu([d.querySelectorAll('input[name="genSpecBudas"]').length, d.querySelectorAll('input[name="genSpecBudas"]:checked').length, d.getElementById('metaBudas').value], [3, 0, ''], 'be numatytojo');
+      lygu([rodoma('budoRez'), rodoma('budoBut'), rodoma('budoPrim')], [false, false, false]);
+      d.getElementById('genTitle').value = 'Duomenų kaupimo įranga'; d.getElementById('genType').value = 'goods';
+      await M('App.startGeneration()');
+      lygu([n, d.activeElement && d.activeElement.name], [0, 'genSpecBudas'], 'be būdo negeneruojama');
+      ['taip', 'taip', 'taip', 'ne', 'ne'].forEach((v, i) => ivesk('budoK-' + B.KLAUSIMAI[i].id, v, 'change'));
+      turi(d.getElementById('budoSiulymas').textContent, 'Siūloma (nepatvirtinta)'); turi(d.getElementById('budoSiulymas').textContent, 'Mišrus');
+      lygu(d.querySelectorAll('input[name="genSpecBudas"]:checked').length, 0, 'siūlymas nepasirenka');
+      d.querySelector('#budoSiulymas [data-veiksmas="budoNaudok"]').click();
+      lygu([M('App.specBusena()').budas, rodoma('budoRez'), rodoma('budoBut'), d.getElementById('metaBudas').value], ['misrus', true, true, 'misrus']);
+      await M('App.startGeneration()');
+      lygu(n, 1, 'su būdu - klausimai');
+      ivesk('budoK-keli', 'nezinau', 'change'); turi(d.getElementById('budoSiulymas').textContent, 'rinkos konsultacijoje');
+      naujas();
+      lygu([M('App.specBusena()'), d.getElementById('budoK-keli').value, d.getElementById('budoSiulymas').textContent], [{ budas: '', rezultatai: [], butini: [] }, '', ''], 'naujas pirkimas - tuščia');
+    } finally { w.GP_AI_PROXY.uzduotis = origP; naujas(); }
+  });
+
+  await testas('Rezultatų eilutė: po ja - ko trūksta (riba, patikrinimas, neišmatuojamas žodis, aprašytas sprendimas); pilnai eilutei pastabų nėra; tuščia eilutė ir HTML iš lauko neįskaitomi', async () => {
+    const p = r => B.eilutesPastabos(B.rezultatai([r])[0]).map(x => x.laukas + ': ' + x.tekstas).join(' | ');
+    lygu(p(REZ), '');
+    turi(p({ kas: 'Sistema veikia patikimai' }), 'riba: nėra ribos'); turi(p({ kas: 'Sistema veikia patikimai' }), 'žodžio „patikimai“ neišmatuosite');
+    turi(p(Object.assign({}, REZ, { kaip: '' })), 'kaip: neįrašyta, kaip patikrinsite'); turi(p(Object.assign({}, REZ, { kada: '' })), 'kada: neįrašyta, kada');
+    turi(p(Object.assign({}, REZ, { riba: 'geriausia įmanoma' })), 'ribos negalima išmatuoti');
+    lygu(p(Object.assign({}, REZ, { riba: 'nė vieno praradimo' })), '', 'aiški sąlyga be skaičiaus');
+    turi(p(Object.assign({}, REZ, { kas: 'Vidinė atmintis ne mažiau kaip 64 MB' })), 'aprašyta, kaip padaryta');
+    lygu([B.rezultatai([{}, { kas: '  ' }, null]).length, B.butini([{ kodel: 'sauga' }]).length, B.butini([{ kas: 'x', kodel: 'constructor' }])[0].kodel], [0, 0, '']);
+    naujas(); rinkis('rezultatas');
+    eilute(0, { kas: '<img src=x onerror="window.__XB=1"> greitas atkūrimas' });
+    turi(d.getElementById('budoP-rezultatai-0').textContent, 'Nėra ribos'); turi(d.getElementById('budoP-rezultatai-0').textContent, 'Žodžio „greitas“');
+    d.querySelector('[data-veiksmas="budoPridek"][data-a1="rezultatai"]').click();
+    lygu([d.activeElement.id, d.getElementById('budoP-rezultatai-1').textContent, M('App.specBusena()').rezultatai.length], ['budo-rezultatai-1-kas', '', 1], 'nauja tuščia eilutė');
+    d.querySelector('#budoRezSar [data-veiksmas="budoSalink"][data-a2="0"]').click();
+    lygu([d.activeElement.id, M('App.specBusena()').rezultatai.length], ['budo-rezultatai-0-kas', 0], 'pašalinta, fokusas lieka');
+    tiesa(!w.__XB && !d.querySelector('#genBudas img'), 'HTML iš lauko');
+    naujas();
+  });
+
+  await testas('TS skyriai iš žmogaus eilučių: tais pačiais žodžiais, po pirkimo objekto, pernumeruota, DI to paties skyriaus nebelieka; neįrašytos vietos - „[įrašyti ...]“; technologijai skyrių nėra', async () => {
+    const spec = { budas: 'misrus', rezultatai: [REZ, { kas: 'Gedimas matomas dispečeriui.' }], butini: [{ kas: 'jungtis tinka esamam valdikliui', kodel: 'dera' }, { kas: 'Kabelis nedegus', kodel: 'kita' }] };
+    const K = ['Bendrosios nuostatos', 'Pirkimo objekto aprašymas', 'Norimi rezultatai', 'Privalomi techniniai reikalavimai', 'Rezultatų naudojimo sąlygos', 'Garantija'].map((t, i) => ({ number: String(i + 1), title: t }));
+    const s = B.iterpk(K, spec);
+    lygu(s.map(x => x.number + ' ' + x.title), ['1 Bendrosios nuostatos', '2 Pirkimo objekto aprašymas', '3 Norimi rezultatai', '4 Būtini techniniai reikalavimai', '5 Rezultatų naudojimo sąlygos', '6 Garantija']);
+    const t = s[2]._turinys('3'), b = s[3]._turinys('4');
+    turi(t, '3.2. Dingus ryšiui duomenys neprarandami. Rodiklis ir riba: ne trumpiau kaip 24 val. Kaip tikrinama: bandymas atjungus ryšį. Kada tikrinama: prieš pradedant naudoti.');
+    turi(t, '3.3. Gedimas matomas dispečeriui. Rodiklis ir riba: [įrašyti ribą].'); lygu(B.neirasyta(t), 3);
+    turi(b, '4.2. Jungtis tinka esamam valdikliui. Kodėl būtina: suderinamumas su turima įranga ar sistema.'); turi(b, '4.3. Kabelis nedegus. Kodėl būtina: [įrašyti priežastį].');
+    lygu(B.iterpk(K, { budas: 'technologija', rezultatai: [REZ], butini: spec.butini }).map(x => x.title), K.map(x => x.title), 'technologija - be pakeitimų');
+    lygu(B.iterpk(K, { budas: 'rezultatas', rezultatai: [], butini: spec.butini }).length, K.length, 'be eilučių - karkasas kaip DI');
+    lygu(B.iterpk([{ number: '1', title: 'Įvadas' }], spec).map(x => x.title), ['Įvadas', 'Norimi rezultatai', 'Būtini techniniai reikalavimai'], 'be objekto skyriaus');
+    lygu(B.atitiktis(spec, { rezultatai: '3', butini: '4' }).map(x => x.ref + ' ' + x.requirement), ['3.2 Dingus ryšiui duomenys neprarandami: ne trumpiau kaip 24 val', '3.3 Gedimas matomas dispečeriui', '4.2 Jungtis tinka esamam valdikliui', '4.3 Kabelis nedegus']);
+    lygu(B.atitiktis({ budas: 'technologija', rezultatai: [REZ] }, { rezultatai: '3' }), []);
+  });
+
+  await testas('Generavimas: rezultatų skyrius be DI (žyma „Jūsų įrašyta“, be DI žymos), atitikties eilutės jūsų žodžiais ir be pakartojimų; DI gauna būdą, rezultatus ir visą skyrių sąrašą; neįrašytos vietos pasakomos', async () => {
+    const G = w.TSGenerator, P = w.PriceEstimator, orig = { market: G.analyzeMarket, price: P.estimate }, origP = w.GP_AI_PROXY.uzduotis, kv = [];
+    P.estimate = async () => null; G.analyzeMarket = async () => null;
+    w.GP_AI_PROXY.uzduotis = UZ(async o => { kv.push(o);
+      if (o.uzduotis === 'pp-ts.klausimai') return atsakymas(JSON.stringify({ questions: [{ id: 'q1', question: 'Kiek?' }], cvpisSearchKeywords: [] }));
+      if (o.uzduotis === 'pp-ts.karkasas') return atsakymas(JSON.stringify({ title: 'TS', sectionTitles: [{ number: '1', title: 'Bendrosios nuostatos' }, { number: '2', title: 'Pirkimo objekto aprašymas' }, { number: '3', title: 'Norimi rezultatai' }, { number: '4', title: 'Garantija' }], keyElements: {}, recommendations: [] }));
+      if (o.uzduotis === 'pp-ts.skyrius') return atsakymas(o.duomenys.skNr + '.1. DI tekstas apie ' + o.duomenys.skPav + '.');
+      if (o.uzduotis === 'pp-ts.atitiktis') return atsakymas(JSON.stringify({ items: [{ ref: '2.1', requirement: 'Objektas', category: 'technical' }, { ref: '3.2', requirement: 'DI PERRAŠYTA', category: 'technical' }, { ref: '4.1', requirement: 'Garantija', category: 'technical' }] }));
+      return atsakymas('{}'); });
+    try {
+      naujas();
+      d.getElementById('genTitle').value = 'Duomenų kaupimo įranga'; d.getElementById('genType').value = 'goods';
+      rinkis('rezultatas'); eilute(0, REZ);
+      d.querySelector('[data-veiksmas="budoPridek"][data-a1="rezultatai"]').click(); eilute(1, { kas: 'Gedimas matomas dispečeriui' });
+      await M('App.startGeneration()'); await M('App.runFullGeneration()');
+      const S = M('App.genBusena().ts.sections');
+      lygu(S.map(x => x.number + ' ' + x.title + (x._saltinis ? ' [' + x._saltinis + ']' : '')), ['1 Bendrosios nuostatos', '2 Pirkimo objekto aprašymas', '3 Norimi rezultatai [zmogus]', '4 Garantija']);
+      turi(S[2].content, '3.2. Dingus ryšiui duomenys neprarandami.');
+      const sk = kv.filter(k => k.uzduotis === 'pp-ts.skyrius');
+      lygu(sk.map(k => k.duomenys.skPav), ['Bendrosios nuostatos', 'Pirkimo objekto aprašymas', 'Garantija'], 'žmogaus skyriui DI nekviečiamas');
+      tiesa(sk.every(k => k.duomenys.specBudas === 'rezultatas' && /1\) Dingus ryšiui/.test(k.duomenys.rezultatai) && k.duomenys.skyriai.join('|').indexOf('3. Norimi rezultatai') > 0 && !('butini' in k.duomenys)), 'DI skyriui - būdas ir rezultatai');
+      const kk = kv.filter(k => k.uzduotis === 'pp-ts.klausimai' || k.uzduotis === 'pp-ts.karkasas');
+      tiesa(kk.length === 2 && kk.every(k => k.duomenys.specBudas === 'rezultatas' && k.duomenys.rezultatai), 'klausimams ir karkasui');
+      tiesa(kv.filter(k => k.uzduotis === 'pp-ts.atitiktis').every(k => JSON.stringify(k.duomenys).indexOf('Dingus ryšiui') < 0), 'atitikčiai DI - be žmogaus skyriaus');
+      lygu(M('App.genBusena().ts.complianceTable').map(x => x.ref + ' ' + x.requirement), ['2.1 Objektas', '3.2 Dingus ryšiui duomenys neprarandami: ne trumpiau kaip 24 val', '3.3 Gedimas matomas dispečeriui', '4.1 Garantija']);
+      const z = d.querySelector('.ts-section-wrap[data-section-num="3"]');
+      lygu([z.dataset.saltinis, z.hasAttribute('data-di')], ['zmogus', false], 'be DI žymos'); turi(z.textContent, 'Jūsų įrašyta');
+      tiesa(d.querySelector('.ts-section-wrap[data-section-num="2"]').dataset.di === 'sugeneruota', 'DI skyrius - su žyma');
+      turi(d.body.textContent, 'liko neįrašytų vietų „[įrašyti ...]“: 3');
+      // nė vienas DI skyrius nepavyko - klaida, ne vien žmogaus skyriaus TS
+      w.GP_AI_PROXY.uzduotis = UZ(async o => o.uzduotis === 'pp-ts.karkasas' ? atsakymas(JSON.stringify({ title: 'TS', sectionTitles: [{ number: '1', title: 'Pirkimo objektas' }] })) : klaida500());
+      let kl = ''; try { await G.generateFullTs({ title: 'X', spec: { budas: 'rezultatas', rezultatai: [REZ] } }, [], [], { model: 'x' }, () => {}, []); } catch (e) { kl = e.message; }
+      turi(kl, 'nesugeneruotas nė vienas iš 1 skyrių');
+    } finally { w.GP_AI_PROXY.uzduotis = origP; G.analyzeMarket = orig.market; P.estimate = orig.price; naujas(); paruosk(); }
+  });
+
+  await testas('Be būdo DI užduotims naujų laukų nėra; technologijai - tik būdas; mišriam - ir būtini reikalavimai su priežastimi', async () => {
+    lygu([B.duomenysDi(undefined), B.duomenysDi({ budas: '__proto__' }), B.duomenysDi({ budas: 'technologija', rezultatai: [REZ], butini: [{ kas: 'x' }] })], [{}, {}, { specBudas: 'technologija' }]);
+    const m = B.duomenysDi({ budas: 'misrus', rezultatai: [REZ], butini: [{ kas: 'jungtis tinka', kodel: 'dera' }] });
+    lygu(m, { specBudas: 'misrus', rezultatai: '1) Dingus ryšiui duomenys neprarandami; rodiklis ir riba: ne trumpiau kaip 24 val.; kaip tikrinama: bandymas atjungus ryšį; kada: prieš pradedant naudoti', butini: '1) jungtis tinka (suderinamumas su turima įranga ar sistema)' });
+    lygu(B.duomenysDi({ budas: 'rezultatas', rezultatai: [], butini: [{ kas: 'x' }] }), { specBudas: 'rezultatas' });
+    lygu([M('diBudas({ spec: { budas: "misrus", rezultatai: [{ kas: "a" }] } }, true)'), M('diBudas({}, true)')], [{ specBudas: 'misrus' }, {}]);
+  });
+
+  await testas('„Tikrinti TS“: perkant rezultatą pažymima medžiaga, matmenys, vidinės dalys, programos, metodas ir kad nėra patikrinimo; technologijai ir be būdo - nieko; skerspjūvis, kiekis, terminas, IEC - ne pastaba', async () => {
+    const T = '2.1. Korpusas pagamintas iš nerūdijančio plieno.\n2.2. Matmenys 600x400x200 mm.\n2.3. Vidinė atmintis (buferis) ne mažiau kaip 64 MB.\n2.4. Programavimo kalba - Python.\n2.5. Darbai vykdomi pagal Scrum metodiką.';
+    const p = (t, b) => B.patikra(t, b).map(x => x.id);
+    lygu(p(T, 'rezultatas'), ['budas-medziaga', 'budas-matmenys', 'budas-vidus', 'budas-programos', 'budas-metodas', 'budas-tikrinimas']);
+    lygu([p(T, 'technologija'), p(T, ''), p('', 'rezultatas')], [[], [], []]);
+    lygu(p('2.1. Kabelis 3x100 m, gysla 1x1,2 mm2. Reaguojama per 4 val., garantija 36 mėn. Atitinka IEC 61850. Aukštis virš jūros lygio iki 1000 m. Tikrinama bandymu.', 'rezultatas'), []);
+    turi(B.patikra(T, 'rezultatas')[0].recommendation, 'pasirinkite mišrų būdą'); turi(B.patikra(T, 'misrus')[0].recommendation, 'nurodykite priežastį');
+    // modulyje: pastabos su teisės nuoroda iš registro, būdas - „Pirkimo duomenų“ lauke
+    paruosk(); ivesk('metaBudas', 'rezultatas', 'change');
+    d.getElementById('specText').value = T + ' Papildomas tekstas, kad būtų pakankamai simbolių.'; M('App.updateStats()'); M('App.runRulesOnly()');
+    const L = [...d.querySelectorAll('#issuesList .issue')].map(x => x.textContent);
+    lygu(L.filter(x => /Perkamas rezultatas/.test(x)).length, 6, 'pastabos sąraše');
+    tiesa(L.some(x => x.indexOf(M("teise('ts_budai')")) >= 0), 'teisės nuoroda');
+    ivesk('metaBudas', 'technologija', 'change'); M('App.runRulesOnly()');
+    tiesa(![...d.querySelectorAll('#issuesList .issue')].some(x => /Perkamas rezultatas/.test(x.textContent)), 'technologija - be pastabų');
+    ivesk('metaBudas', '', 'change'); paruosk();
+  });
+
+  await testas('Priminimai: rezultatas ir tik kaina - matomas įspėjimas; teisės nuoroda pagal pirkimo vykdytoją; technologijai priminimų nėra; rinkos konsultacijai pridedami klausimai (ir dėl neįrašytos ribos)', async () => {
+    naujas(); rinkis('rezultatas');
+    lygu([rodoma('budoPrim'), rodoma('budoKaina')], [true, false]);
+    ivesk('genCriteria', 'price', 'change');
+    tiesa(rodoma('budoKaina'), 'įspėjimas'); turi(d.getElementById('budoKaina').textContent, 'papildomų balų nebus');
+    turi(d.getElementById('budoPrimSar').textContent, M("teise('ts_rezultato_atitiktis')"));
+    rinkis('technologija'); lygu([rodoma('budoPrim'), rodoma('budoKaina'), rodoma('budoRez')], [false, false, false]);
+    lygu([B.priminimai('technologija', {}), B.priminimai('', {})], [[], []]);
+    lygu(B.priminimai('misrus', {}).map(x => x.id), ['konsultacija', 'vertinimas', 'atitiktis', 'sutartis']);
+    const spec = { budas: 'misrus', rezultatai: [REZ, { kas: 'Gedimas matomas dispečeriui' }], butini: [] };
+    const kl = B.konsultacijosKlausimai(spec).map(x => x.klausimas);
+    lygu(kl.length, 5); turi(kl[3], '„Gedimas matomas dispečeriui“: koks rodiklis'); turi(kl[4], 'būtinų techninių reikalavimų');
+    lygu(B.konsultacijosKlausimai({ budas: 'technologija', rezultatai: [REZ] }), []);
+    const rk = w.RinkosKonsultacija.taisykliuKlausimai('Perkama duomenų kaupimo įranga transformatorių pastotėms, 4 vienetai.', spec).map(x => x.klausimas || x.tekstas);
+    tiesa(kl.every(k => rk.indexOf(k) >= 0), 'konsultacijos klausimuose: ' + JSON.stringify(rk));
+    const be = w.RinkosKonsultacija.taisykliuKlausimai('Perkama duomenų kaupimo įranga transformatorių pastotėms, 4 vienetai.', { budas: 'technologija' }).map(x => x.klausimas || x.tekstas);
+    tiesa(!kl.some(k => be.indexOf(k) >= 0), 'technologijai klausimų nėra');
+    ivesk('genCriteria', '', 'change'); naujas();
+  });
+
+  await testas('Į pirkimo kortelę - tik paspaudus ir pasirinkus kortelę; antrą kartą atnaujinama, ne dubliuojama; konsultacijos priminimas nerašomas', async () => {
+    const { f, KW, KD } = await modulisSuKortele();
+    try {
+      const K = KW.GP_KORTELE, r = KD.querySelector('input[name="genSpecBudas"][value="rezultatas"]');
+      r.checked = true; r.dispatchEvent(new KW.Event('change', { bubbles: true }));
+      const mygt = () => KD.getElementById('budoKortele').click();
+      mygt(); turi(KD.getElementById('budoKorteleUz').textContent, 'Pirma pasirinkite pirkimo kortelę');
+      const k = K.issaugok(K.tuscia({ pavadinimas: 'Duomenų kaupimo įranga', vykdytojas: 'litgrid', rezimas: 'PI' })).kortele;
+      KW.KORTELE.atnaujink(); tiesa(await KW.KORTELE.pasirink(k.id), 'pasirinkta');
+      lygu((K.gauk(k.id).veiksmai || []).length, 0, 'pats nerašo');
+      mygt(); mygt();
+      const v = K.gauk(k.id).veiksmai;
+      lygu(v.map(x => [x.raktas, x.saltinis, x.atlikta]), ['vertinimas', 'atitiktis', 'sutartis'].map(x => ['pp-ts:budas:' + x, 'pp-ts', false]));
+      lygu(v[0].kontekstas, 'Specifikacijos būdas: Rezultatas'); turi(KD.getElementById('budoKorteleUz').textContent, 'Įrašyta į kortelę „Duomenų kaupimo įranga“');
+    } finally { f.remove(); }
+  });
+}
+
 async function viskas() {
   document.getElementById('paleisti').disabled = true;
   document.getElementById('rezultatai').innerHTML = '';
@@ -3273,6 +3470,7 @@ async function viskas() {
     await testaiNacsaugDi1123();
     await testaiCsp1124();
     await testaiLygiavertiskumas1203();
+    await testaiBudas1203();
 
     document.getElementById('busena').textContent =
       R.blogai === 0 ? 'Visi testai praėjo.' : R.blogai + ' test(-ai) krito - žr. žemiau.';

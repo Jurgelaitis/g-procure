@@ -949,6 +949,25 @@ async function testaiVeiksmai(){
     } finally { f.remove(); }
   });
 
+  await testas("Specifikacijos būdo priminimai iš PP-ts (2026-12-03) - atskira skiltis po rinkos veiksmų; rinkos grupės, skaičiaus ir indekso nekeičia; atlikti nerodomi; tekstai ekranuoti", async () => {
+    const { f, W, D } = await modulisSuKortele();
+    try {
+      const K = W.GP_KORTELE, api = W.eval("KORTELE"), b = (id, t, atl) => ({ raktas: "pp-ts:budas:" + id, saltinis: "pp-ts", tekstas: t, kontekstas: "Specifikacijos būdas: Rezultatas", atlikta: !!atl });
+      const k = K.issaugok(K.tuscia(KORTELE)).kortele;
+      K.pridekVeiksmus(k.id, [b("vertinimas", "Pasiūlymų vertinimas: <img src=x onerror=\"window.__xss3=1\">"), b("sutartis", "Sutartis: mokėjimas"), b("atitiktis", "ATLIKTAS", true)]);
+      api.atnaujink(); await api.pasirink(k.id); await W.iStep2();
+      const el = D.getElementById("lkVeiksmai"), sk = () => el.querySelector("section[aria-labelledby=lkvBH]");
+      lygu([el.querySelector("#lkvBH").textContent, [...sk().querySelectorAll(".lkv-t")].map(x => x.textContent)], ["Specifikacijos būdas: Rezultatas", ["Pasiūlymų vertinimas: <img src=x onerror=\"window.__xss3=1\">", "Sutartis: mokėjimas"]], "skiltis");
+      tiesa(/rinkos apžvalgos veiksmų dar neįrašyta/.test(el.textContent) && !el.querySelector("#lkvH"), "rinkos veiksmų nėra - taip ir sakoma: " + el.textContent);
+      tiesa(!el.querySelector("img") && !W.__xss3, "ekranuota"); tiesa(/Techninė specifikacija · įrašyta \d{4}-\d{2}-\d{2}/.test(sk().textContent), "kilmė ir data");
+      K.pridekVeiksmus(k.id, [{ raktas: "pp-market-kpi:statyba:red:0", saltinis: "pp-market-kpi", tekstas: "Veiksmas", kontekstas: "Statyba", atlikta: false }]);
+      await miegok(5); K.pridekVeiksmus(k.id, [b("sutartis", "Sutartis: mokėjimas (pakeista)")]);
+      W.veiksmaiPirkimui();
+      lygu([el.querySelector("#lkvH").textContent, el.querySelectorAll("details.lkv-kiti").length, sk().querySelectorAll(".lkv-item").length], ["Rinkos apžvalgos veiksmai šiam pirkimui (0 iš 1 atlikta)", 0, 2], "rinkos grupė nepakeista");
+      tiesa(el.querySelector("#lkvH").compareDocumentPosition(sk()) & W.Node.DOCUMENT_POSITION_FOLLOWING, "po rinkos veiksmų");
+    } finally { f.remove(); }
+  });
+
   await testas("Kortelė be veiksmų - viena eilutė su nuoroda; be kortelės ir atsiejus - blokas tuščias (nerodomas)", async () => {
     const { f, W, D } = await modulisSuKortele();
     try {

@@ -5958,6 +5958,19 @@ async function nziaDokBusena(w, d){
   if (!d.getElementById("nziaSk") || !d.getElementById("kiberSk")) throw new Error("4 žingsnio sąrašas nepasiektas");
   d.getElementById("nziaKiberH").scrollIntoView();
 }
+// Specifikacijos būdas (2026-12-03): mišrus, pagalba renkantis su siūlymu, eilutės su pastabomis, įspėjimas dėl kainos, priminimai
+function tsBudoBusena(w, d){
+  d.querySelector('.tab-btn[data-tab="generate"]').click(); w.eval("App.goToStep(1)");
+  w.eval("App.budoNaudok('misrus')");
+  d.getElementById("budoPagalba").open = true; d.getElementById("budoPrim").open = true;
+  const ivesk = (e, v, iv) => { e.value = v; e.dispatchEvent(new w.Event(iv, { bubbles: true })); };
+  d.querySelectorAll("[data-budo-k]").forEach((e, i) => ivesk(e, ["taip", "taip", "ne", "ne", "ne"][i], "change"));
+  ivesk(d.getElementById("budo-rezultatai-0-kas"), "Labai_ilgas_rezultatas_be_tarpu_kuris_gali_isplesti_puslapi_telefone patikimai", "input");
+  ivesk(d.getElementById("budo-butini-0-kas"), "Jungtis tinka esamam valdikliui", "input");
+  ivesk(d.getElementById("genCriteria"), "price", "change");
+  if (!d.getElementById("budoP-rezultatai-0").textContent || d.getElementById("budoKaina").classList.contains("hidden") || d.getElementById("budoBut").classList.contains("hidden")) throw new Error("specifikacijos būdo skiltis nepasiekta");
+  d.getElementById("genBudas").scrollIntoView();
+}
 /* PP-ts (2026-11-19): TS kūrimo vediklis - kibernetinio saugumo klausimai su ypatingos svarbos turtu ir „perkelkite“ sąrašais (atverti) */
 function tsKiberBusena(w, d){
   d.querySelector('.tab-btn[data-tab="generate"]').click(); w.eval("App.goToStep(1)");
@@ -6120,7 +6133,7 @@ function tsAtaskaitosBusena(w, d){ tsAnalizesBusena(w, d); d.querySelector('.tab
 const TS_BUSENOS = RK_BUSENOS.concat([["TS kūrimas: 3 žingsnis su CVP IS analogais (2026-10-27)", tsAnalogaiBusena], ["TS kūrimas: kibernetinio saugumo reikalavimai (2026-11-19)", tsKiberBusena],
   ["analizė su taisyklių pastabomis ir ilgu adresu (2026-10-27)", tsAnalizesBusena], ["ataskaita su ilgu adresu (2026-10-27)", tsAtaskaitosBusena],
   ["rinkos konsultacija: galimi adresatai su pažymėtu (2026-11-19)", rkAdresatuBusena], ["nacionalinio saugumo užtvara: patvirtinimo langas (2026-11-23)", nsDiBusena],
-  ["prekės ženklo pastabos langas su lygiavertiškumo kortele (2026-12-03)", tsLygiavertisBusena]]);
+  ["prekės ženklo pastabos langas su lygiavertiškumo kortele (2026-12-03)", tsLygiavertisBusena], ["TS kūrimas: specifikacijos būdas (2026-12-03)", tsBudoBusena]]);
 /* Viešų pirkimų sutarčių duomenys (2026-11-19): sutarčių žemėlapis (PP-plan), rinkos pajėgumas (PP-qual) ir galimi rinkos konsultacijos
    adresatai (PP-ts) - su ilgais pavadinimais be tarpų. Serverio atsakymai imituojami (shared/viesos-sutartys.js funkcijos pakeičiamos). */
 const VS_ILGAS = "UAB_Labai_ilgas_tiekejo_pavadinimas_be_tarpu_kuris_gali_isplesti_puslapi_telefone_ir_planseteje";
@@ -10508,7 +10521,7 @@ async function testaiSutikimas(){
       ["mažos vertės greitasis kelias (2026-10-24)", mvGreitasBusena], ["Dokumentai su CVP IS pildymo atmintine (2026-10-24)", atidetosSutartiesBusena],
       ["NZIA ir kibernetinio saugumo klausimai (2026-11-19)", nziaBusena], ["Dokumentai: NZIA ir kibernetinio saugumo sąrašas (2026-11-19)", nziaDokBusena]].concat(U4_BUSENOS),
     "../PP-qual/PP-QUAL.html": [["pradinis ir skirtukai", () => {}, true], ["DI vertimo peržiūra", qualVertimoBusena], ["nesutampantis su įklijuotu", qualNesutampaBusena], ["rinkos pajėgumas (2026-11-19)", qualPajegumoBusena]],
-    "../PP-ts/TS_Asistentas.html": [["pradinis ir skirtukai", () => {}, true], ["kibernetinio saugumo reikalavimai (2026-11-19)", tsKiberBusena], ["galimi rinkos konsultacijos adresatai (2026-11-19)", rkAdresatuBusena]],
+    "../PP-ts/TS_Asistentas.html": [["pradinis ir skirtukai", () => {}, true], ["kibernetinio saugumo reikalavimai (2026-11-19)", tsKiberBusena], ["specifikacijos būdas (2026-12-03)", tsBudoBusena], ["galimi rinkos konsultacijos adresatai (2026-11-19)", rkAdresatuBusena]],
     "../PP-plan/EPSO-G_pirkimu_planavimas_MVP.html": [["pavyzdiniai duomenys ir skirtukai", w => { w.confirm = () => true; w.loadDemo(); }, true], ["sutarčių žemėlapis (2026-11-19)", planSutarciuBusena],
       ["organizacijų langas (2026-11-29)", planOrgBusena], ["importo palyginimas (2026-11-29)", planImportoPalyginimoBusena]],
     "../PP-plan/bvpz-kodai.html": [["pradinis", () => {}]],
@@ -11973,15 +11986,15 @@ async function testaiApie1114(){
     } finally { f.remove(); }
   });
 
-  await testas("Pirkimo kortelės schema sako tai, ką daro kodas: kortelę papildo tik trys įrankiai (rinkos veiksmai, grafikas, vertinimo metodika - jų funkcijos yra shared/pirkimo-kortele.js ir kviečiamos tik tuose moduliuose), o taisyklė apie tuščius laukus parašyta", async () => {
+  await testas("Pirkimo kortelės schema sako tai, ką daro kodas: kortelę papildo tik keturi įrankiai (rinkos veiksmai, specifikacijos priminimai, grafikas, vertinimo metodika - jų funkcijos yra shared/pirkimo-kortele.js ir kviečiamos tik tuose moduliuose), o taisyklė apie tuščius laukus parašyta", async () => {
     const { f, d } = await atverk("lt");
     try {
-      lygu([...d.querySelectorAll("#shared .laukas--papildo")].map(txt), ["Grafikas", "Vertinimo metodika", "Rinkos apžvalgos veiksmai"], "įrankių įrašomi laukai");
+      lygu([...d.querySelectorAll("#shared .laukas--papildo")].map(txt), ["Grafikas", "Vertinimo metodika", "Rinkos apžvalgos veiksmai", "Specifikacijos priminimai"], "įrankių įrašomi laukai");
       tiesa(/Kortelė užpildo tik tuščius laukus\. Kitokia jau įvesta reikšmė parodoma šalia ir keičiama tik jums paspaudus „Taikyti“/.test(txt(d.querySelector(".hub__taisykle"))), "taisyklė apie tuščius laukus");
       lygu(d.querySelectorAll("#shared .hub .hub__col").length, 3, "schema iš trijų dalių");
     } finally { f.remove(); }
     // kodas: kas keičia esamą kortelę
-    const RASO = { pridekVeiksmus: ["PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html"], irasykGrafika: ["PP-graphs/Litgrid_Pirkimu_grafiku_generatorius.html"],
+    const RASO = { pridekVeiksmus: ["PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html", "PP-ts/TS_Asistentas.html"], irasykGrafika: ["PP-graphs/Litgrid_Pirkimu_grafiku_generatorius.html"],
                    irasykVertinima: ["PP-cost-benefit/ekonominio_naudingumo_skaiciuokle.html"] };
     const MODULIAI = ["PP-plan/EPSO-G_pirkimu_planavimas_MVP.html", "PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html", "PP-ts/TS_Asistentas.html", "PP-qual/PP-QUAL.html",
       "PP-salygos/PP-SALYGOS.html", "PP-cost-benefit/ekonominio_naudingumo_skaiciuokle.html", "PP-cost-benefit/kastu_naudos_analize.html", "PP-graphs/Litgrid_Pirkimu_grafiku_generatorius.html",
@@ -12610,8 +12623,8 @@ async function testaiIstorija1114(){
       lygu(e.laukai.map(x => [x.l, x.buvo, x.tapo]), [["veiksmai", { viso: 2, atlikta: 1 }, { viso: 2, atlikta: 1 }]], "atnaujinta");
       K.archyvuok(id, true, o); K.archyvuok(id, false, o);
       lygu(PAK(K.gauk(id, o)).slice(-2), [["archyvuota", "korteliu-puslapis", []], ["grazinta", "korteliu-puslapis", []]], "archyvavimas ir grąžinimas");
-      lygu([K.saltinioPav("pp-graphs", "lt"), K.saltinioPav("pp-graphs", "en"), K.saltinioPav("x-1", "lt"), K.saltinisIsModulio("PP-plan"), K.saltinisIsModulio("PP-market-KPI"), K.saltinisIsModulio("PP-protocols"), K.saltinisIsModulio("Testas"), K.laukoPav("veiksmai", "en")],
-        ["Pirkimo grafikas ir terminai", "Procurement schedule and deadlines", "Kitas šaltinis (x-1)", "pp-plan", "pp-market-kpi", "pp-protocol", "modulis", "Recommended actions"], "šaltinių pavadinimai");
+      lygu([K.saltinioPav("pp-graphs", "lt"), K.saltinioPav("pp-graphs", "en"), K.saltinioPav("x-1", "lt"), K.saltinisIsModulio("PP-plan"), K.saltinisIsModulio("PP-market-KPI"), K.saltinisIsModulio("PP-protocols"), K.saltinisIsModulio("Testas"), K.laukoPav("veiksmai", "en"), K.saltinioPav("pp-ts", "lt"), K.saltinioPav("pp-ts", "en")],
+        ["Pirkimo grafikas ir terminai", "Procurement schedule and deadlines", "Kitas šaltinis (x-1)", "pp-plan", "pp-market-kpi", "pp-protocol", "modulis", "Recommended actions", "Techninė specifikacija ir rinkos konsultacija", "Technical specification and market consultation"], "šaltinių pavadinimai");
       lygu([K.istorijosTekstas("verte", null, "lt"), K.istorijosTekstas("verte", 150000, "en"), K.istorijosTekstas("dalys", [], "lt"), K.istorijosTekstas("pasiulymuTerminas", "2026-12-01T10:00", "lt")],
         ["(nenurodyta)", "150 000 EUR", "neskaidomas į dalis", "2026-12-01 10:00"], "paprastos reikšmės");
     } finally { f.remove(); }
@@ -12787,6 +12800,11 @@ async function testaiPoveikis1114(){
       // indekso testo įrašas (2026-12-03) pasenusių rinkos veiksmų nepadaro peržiūrėtų
       K.pridekVeiksmus(id, [{ raktas: "pp-market-kpi:indekso-testas:pasirinkta", saltinis: "pp-market-kpi", tekstas: "Pasirinktas kainų indeksas", atlikta: true }], o);
       lygu(P.poveikis(K.gauk(id, o), { kalba: "lt" }).rezultatai.map(x => x.id), ["grafikas", "vertinimas", "veiksmai"], "po indekso įrašo veiksmai lieka paveikti");
+      // specifikacijos būdo priminimai (PP-ts, 2026-12-03) - taip pat ne rinkos apžvalga; vieni patys - rezultato nėra
+      K.pridekVeiksmus(id, [{ raktas: "pp-ts:budas:vertinimas", saltinis: "pp-ts", tekstas: "Pasiūlymų vertinimas", atlikta: false }], o);
+      lygu(P.poveikis(K.gauk(id, o), { kalba: "lt" }).rezultatai.map(x => x.id), ["grafikas", "vertinimas", "veiksmai"], "po specifikacijos būdo įrašo veiksmai lieka paveikti");
+      const tik = K.issaugok(K.tuscia({ pavadinimas: "Tik priminimai" }), o).kortele.id; K.pridekVeiksmus(tik, [{ raktas: "pp-ts:budas:sutartis", saltinis: "pp-ts", tekstas: "Sutartis", atlikta: false }], o);
+      lygu(P.poveikis(K.gauk(tik, o), { kalba: "lt" }).visi.map(x => x.id), [], "vien priminimai - ne rinkos apžvalgos rezultatas");
       // įrankio paties įrašai poveikiu nelaikomi: grafikas iš naujo -> nepaveiktas (ir paskelbimo data, kurią jis įrašo)
       K.irasykGrafika(id, { sudaryta: new Date().toISOString(), budas: "T-AK", pradzia: "2026-11-02", etapai: [{ pavadinimas: "Skelbimas", nuo: "2026-12-01", iki: "2026-12-05", stadija: "vykdymas" }] }, { paskelbimas: "2026-12-05" }, o);
       r = P.poveikis(K.gauk(id, o), { kalba: "lt" });

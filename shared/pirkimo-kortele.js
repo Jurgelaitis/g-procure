@@ -303,6 +303,7 @@
     "pp-graphs": { lt: "Pirkimo grafikas ir terminai", en: "Procurement schedule and deadlines" },
     "pp-cost-benefit": { lt: "Ekonominio naudingumo skaičiuoklė", en: "Economic advantage calculator" },
     "pp-market-kpi": { lt: "Rinkos rodikliai ir kainų indeksavimas", en: "Market indicators and price indexation" },
+    "pp-ts": { lt: "Techninė specifikacija ir rinkos konsultacija", en: "Technical specification and market consultation" },
     modulis: { lt: "Įrankis", en: "Tool" },
     byla: { lt: "Pirkimo bylos failas", en: "Procurement file" },          // 2026-11-14, 1.3 - shared/pirkimo-byla.js
     nezinomas: { lt: "Šaltinis nenurodytas", en: "Source not stated" }
