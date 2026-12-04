@@ -1736,10 +1736,10 @@ async function testaiSuvestine() {
     const ib = await RSv().kurkVidaus(RK_D, S, RK_KL2(), { verte: 0 });
     const idok = await docxDalys(ib, /^word\/document\.xml$/);
     lygu(idok.split('<w:tbl>').slice(1).map(t => [...t.split('</w:tblGrid>')[0].matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].reduce((a, m) => a + +m[1], 0)).filter(x => x !== 14286), [], 'kiekvienos vidaus lentelės plotis = teksto plotis (ir 25/25/50)');
-    turi(idok, '3. Pirkimo dokumentų pakeitimai', 'pakeitimų lentelė');
+    turi(idok, '4. Pirkimo dokumentų pakeitimai', 'pakeitimų lentelė');
     const itx = idok.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' ');
     ['RINKOS KONSULTACIJOS SUVESTINĖ (VIDAUS DOKUMENTAS)', 'Vidaus dokumentas - neskelbiamas', 'UAB „Alfa“', '1 250 000 Eur be PVM', 'Nagrinėta', 'Neįvertinta', 'konfidenciali - neskelbiama',
-     'Sprendimas: Atsižvelgta - pirkimo dokumentai bus patikslinti. Ką keisti: TS 2.1 p. - lygiaverčiai standartai', '3. Pirkimo dokumentų pakeitimai', '4. Pasirengimas pirkimui', 'tomas@alfa.lt']
+     'Sprendimas: Atsižvelgta - pirkimo dokumentai bus patikslinti. Ką keisti: TS 2.1 p. - lygiaverčiai standartai', '4. Pirkimo dokumentų pakeitimai', '5. Pasirengimas pirkimui', 'tomas@alfa.lt']
       .forEach(x => turi(itx, x, 'vidaus Word'));
     turi(await docxDalys(ib, /^customXml\/item\d+\.xml$/), 'https://g-procure.com/rinkos-konsultacija-suvestine/1', 'vertinimai faile');
     // atkūrimas: išvalius - įkelta vidaus ataskaita grąžina darbą
@@ -3438,6 +3438,156 @@ async function testaiBudas1203() {
   });
 }
 
+/* ==========================================================================
+   PUNKTAI, DĖL KURIŲ PASISAKĖ RINKOS DALYVIAI (2026-12-04, VP PRO): punktas iš dalyvio nuorodos ar teksto, siūlymas „ar įvykdytų“
+   su citata (tvirtina žmogus), kiek dalyvių neįvykdytų, sprendimas palikti ar keisti, vidaus ataskaita ir atkūrimas iš jos.
+   ========================================================================== */
+const PK_TS = '3. REIKALAVIMAI\n3.1. Bendrieji reikalavimai (dėl galios žr. 3.2 p.)\n  3.2. Galia ne mažesnė kaip 40 MVA.\n3.3. Žr. 3.2 p.\n4.1. Garantija - 5 metai.';
+async function pkIkelk(vardas, eilutes) {
+  return rkSvIkelk([await rkDocx(['Rinkos dalyvis: ' + vardas], [['Nuostata', 'Klausimas/siūloma redakcija', 'Teikiamas komentaras / siūlymas']].concat(eilutes), vardas.replace(/\W+/g, '_') + '.docx')]);
+}
+async function pkParuosk() {
+  rkParuosk({ tekstas: PK_TS }); M('App.rkZingsnis(4)');
+  await pkIkelk('UAB „Alfa“', [['TS 3.2 p.', 'Reikalavimas 40 MVA', 'Tokio galingumo pagaminti negalėtume.'], ['Sutarties 8.1 p.', '', 'Siūlome mažinti delspinigius iki 0,02 %.']]);
+  await pkIkelk('UAB „Beta“', [['3.2.', 'Galia', 'Siūlome leisti ir 25 MVA.'], ['TS 4.1 p.', '', 'Atitinkame šį reikalavimą.']]);
+  return pkIkelk('UAB „Gama“', [['TS 3.2 p.', '', 'Rinkoje tokių transformatorių nėra.'], ['TS 3.2 p.', 'Izoliacija', 'Kitus parametrus atitinkame.']]);
+}
+const pkTekstas = id => D().getElementById(id).textContent.replace(/\s+/g, ' ').trim();
+
+async function testaiPunktai1204() {
+  grupe('Punktai, dėl kurių pasisakė rinkos dalyviai (2026-12-04): kiek dalyvių neįvykdytų, siūlymas su citata, sprendimas palikti ar keisti');
+
+  await testas('Punktas iš nuorodos ar teksto: TS, Sutarties, Pirkimo sąlygų ir be dokumento; įstatymo straipsnis, klausimo numeris, suma, metai - ne punktai; nuorodos stulpelyje - ir vien numeris; žmogaus įrašas - vienoda forma', () => {
+    const P = (s, n) => RSv().punktasIs(s, n);
+    lygu(['TS 3.2 p. reikalavimas per griežtas', 'Techninės specifikacijos 4.1.2 punkte nurodyta', 'Sutarties 5.3 p. delspinigiai', 'Specialiųjų pirkimo sąlygų 12 punktas', 'Žr. 3.2 p. dėl galios',
+      'p. 7.4 nurodyta', 'TS 3 p.', 'TS 3.2 reikalaujama 40 MVA', 'Siūlome leisti 25 MVA (TS 2.1.)', 'TS, 3.2 punktas', 'Pirma sutarties 8.1 p., paskui TS 2.2 p.'].map(x => P(x)),
+      ['TS 3.2 p.', 'TS 4.1.2 p.', 'Sutarties 5.3 p.', 'Pirkimo sąlygų 12 p.', '3.2 p.', '7.4 p.', 'TS 3 p.', 'TS 3.2 p.', 'TS 2.1 p.', 'TS 3.2 p.', 'Sutarties 8.1 p.'], 'punktai (pirmas paminėtas)');
+    lygu(['sutarties 1.5 mln. Eur', 'VPĮ 47 str. 1 d. 3 p. numato', '1.2. Taip, ketiname pateikti pasiūlymą.', 'TS 3 skyriuje', 'Kaina 1.250.000 Eur', '2024 m. tiekėme', 'Reikalavimas 40 MVA', ''].map(x => P(x)),
+      ['', '', '', '', '', '', '', ''], 'ne punktai');
+    lygu(['3.2.', '5', 'TS 3.2 p.', 'Tekstas už lentelės ribų'].map(x => P(x, true)), ['3.2 p.', '5 p.', 'TS 3.2 p.', ''], 'nuorodos stulpelis');
+    lygu(['ts 3.2', ' TS 3.2 p. ', 'techninė specifikacija 3.2', '3.2.', 'Bendras reikalavimas', 'TS 9 p. ir 10 p.', ''].map(x => RSv().reikIrasas(x)),
+      ['TS 3.2 p.', 'TS 3.2 p.', 'TS 3.2 p.', '3.2 p.', 'Bendras reikalavimas', 'TS 9 p. ir 10 p.', ''], 'žmogaus įrašas: vien punktas - vienoda forma, kitaip - kaip įrašyta');
+    lygu(['TS 3.2 p.', '3.3 p.', 'Sutarties 3.2 p.', 'TS 9.9 p.'].map(x => RSv().punktoTekstas(x, PK_TS)).concat(RSv().punktoTekstas('TS 3.2 p.', '')),
+      ['Galia ne mažesnė kaip 40 MVA.', 'Žr. 3.2 p.', '', '', ''], 'TS punkto tekstas - tik eilutė, prasidedanti numeriu');
+  });
+
+  await testas('Ar įvykdytų - siūlymas su citata (sakiniu): neiginys svarbesnis už siūlymą keisti, šis - už patvirtinimą; be požymių ir „negalioja“ - nesiūloma', () => {
+    lygu(['Tokio įrenginio pagaminti negalėtume per 180 dienų. Siūlome 240.', 'Siūlome leisti ir 25 MVA galios variantą.', 'Atitinkame visus reikalavimus.', 'Rinkoje tokių transformatorių nėra.',
+      'Galime pasiūlyti 25 MVA. Mūsų gamykla 40 MVA nepajėgi pagaminti.', 'Prašome pratęsti terminą.', 'Reikalavimas aiškus.', 'Sertifikatas negalioja ES.'].map(x => RSv().ivykdSiulymas(x)),
+      [{ reiksme: 'neivykdytu', citata: 'Tokio įrenginio pagaminti negalėtume per 180 dienų.' }, { reiksme: 'keisti', citata: 'Siūlome leisti ir 25 MVA galios variantą.' }, { reiksme: 'ivykdytu', citata: 'Atitinkame visus reikalavimus.' },
+       { reiksme: 'neivykdytu', citata: 'Rinkoje tokių transformatorių nėra.' }, { reiksme: 'neivykdytu', citata: 'Mūsų gamykla 40 MVA nepajėgi pagaminti.' }, { reiksme: 'keisti', citata: 'Prašome pratęsti terminą.' }, null, null], 'siūlymai');
+  });
+
+  await testas('Įkėlus atsakymus: punktas atpažintas (žyma), siūlymas su citata, kol nepažymėta - neskaičiuojama; žmogaus pataisytas punktas jungia, pakeitus - pažymėjimas išvalomas; vienas dalyvis - vienas kartą; nenagrinėta - neskaičiuojama', async () => {
+    const S = await pkParuosk(), d = D(), ps = S.pastabos;
+    lygu(S.dalyviai.map(x => x.kodas + ':' + x.vardas), ['A:UAB „Alfa“', 'B:UAB „Beta“', 'C:UAB „Gama“'], 'dalyviai');
+    lygu(ps.map(p => [p.reik, p.reikAuto, p.ivykd]), [['TS 3.2 p.', true, null], ['Sutarties 8.1 p.', true, null], ['3.2 p.', true, null], ['TS 4.1 p.', true, null], ['TS 3.2 p.', true, null], ['TS 3.2 p.', true, null]], 'punktai iš nuorodos stulpelio');
+    const blokas = q => d.getElementById('rksv-' + q.id);
+    tiesa(/Punktas atpažintas - patikrinkite/.test(blokas(ps[0]).textContent) && blokas(ps[0]).querySelector('[data-veiksmas-change="rkSvReik"]').value === 'TS 3.2 p.', 'žyma ir laukas');
+    lygu(blokas(ps[0]).querySelector('.rk-sv-siul').textContent.replace(/\s+/g, ' ').trim(), 'Siūloma: Neįvykdytų Tokio galingumo pagaminti negalėtume.', 'siūlymas su citata');
+    tiesa(blokas(ps[0]).querySelectorAll('input[name="rksvi-' + ps[0].id + '"]').length === 4 && !blokas(ps[0]).querySelector('input[name="rksvi-' + ps[0].id + '"]:checked'), 'nepažymėta - be numatytojo');
+    lygu(d.getElementById(blokas(ps[0]).querySelector('[role="radiogroup"][aria-labelledby^="rksvi-l-"]').getAttribute('aria-labelledby')).textContent, 'Ar Dalyvis A įvykdytų TS 3.2 p.?', 'klausimo pavadinimas');
+    tiesa(!d.getElementById('rkSvReikKortele').hidden, 'kortelė rodoma');
+    turi(pkTekstas('rkSvReik'), 'TS 3.2 p. Galia ne mažesnė kaip 40 MVA. Pasisakė 2 iš 3: dar nepažymėta 2 (A, C).', 'kol nepažymėta - neskaičiuojama');
+    lygu(RSv().reikalavimai(S).map(r => r.pav), ['TS 3.2 p.', '3.2 p.', 'Sutarties 8.1 p.', 'TS 4.1 p.'], 'tvarka: daugiau pasisakiusių - aukščiau, toliau pagal dokumentą');
+    // dalyvis su dviem pastabomis: viena pažymėta „neįvykdytų“, kita dar ne - jau neįvykdytų
+    M(`App.rkSvIvykd('${ps[4].id}', 'neivykdytu')`);
+    lygu([RSv().reikalavimai(S)[0].kas.neivykdytu, RSv().reikalavimai(S)[0].kas.nepatvirtinta], [['C'], ['A']], 'C - neįvykdytų, nors kita jo pastaba nepažymėta');
+    // žmogus: Beta punktas „3.2 p.“ -> „ts 3.2“ (sujungiama su TS 3.2 p.), žymėjimai
+    M(`App.rkSvReik('${ps[2].id}', 'ts 3.2')`); lygu([ps[2].reik, ps[2].reikAuto], ['TS 3.2 p.', false], 'pataisytas punktas');
+    tiesa(!/Punktas atpažintas/.test(blokas(ps[2]).textContent), 'žmogaus įrašytas - be žymos');
+    [[0, 'neivykdytu'], [1, 'keisti'], [2, 'keisti'], [3, 'ivykdytu'], [4, 'neivykdytu'], [5, 'ivykdytu']].forEach(([i, v]) => M(`App.rkSvIvykd('${ps[i].id}', '${v}')`));
+    tiesa(!blokas(ps[0]).querySelector('.rk-sv-siul') && blokas(ps[0]).querySelector('input[name="rksvi-' + ps[0].id + '"][value="neivykdytu"]').checked, 'pažymėjus - siūlymas nerodomas');
+    const R = RSv().reikalavimai(S, PK_TS);
+    lygu(R.map(r => [r.pav, r.pasisake, r.kas.neivykdytu, r.kas.keisti, r.kas.ivykdytu, r.kas.neaisku, r.kas.nepatvirtinta]),
+      [['TS 3.2 p.', 3, ['A', 'C'], ['B'], [], [], []], ['Sutarties 8.1 p.', 1, [], ['A'], [], [], []], ['TS 4.1 p.', 1, [], [], ['B'], [], []]], 'C - dvi pastabos, vienas dalyvis (neįvykdytų); rikiuota pagal neįvykdytų');
+    turi(pkTekstas('rkSvReik'), 'TS 3.2 p. Galia ne mažesnė kaip 40 MVA. Pasisakė 3 iš 3: neįvykdytų 2 (A, C), įvykdytų, bet siūlo keisti 1 (B). Pastabos: Dalyvis A, Dalyvis B, Dalyvis C, Dalyvis C', 'kortelė');
+    tiesa(d.querySelector('#rkSvReik .rk-reik').classList.contains('yra-neivykdytu') && !d.querySelectorAll('#rkSvReik .rk-reik')[2].classList.contains('yra-neivykdytu'), 'paryškinta tik su neįvykdytų');
+    lygu(d.querySelector('#rkSvReik a').getAttribute('href'), '#rksv-' + ps[0].id, 'nuoroda į pastabą');
+    // nenagrinėta - neskaičiuojama ir klausimo nėra
+    M(`App.rkSvBusena('${ps[4].id}', 'nenagrineta')`);
+    lygu(RSv().reikalavimai(S)[0].kas.ivykdytu, ['C'], 'nenagrinėta neįskaičiuota');
+    tiesa(!blokas(ps[4]).querySelector('input[name="rksvi-' + ps[4].id + '"]'), 'nenagrinėtai - klausimo nėra');
+    M(`App.rkSvBusena('${ps[4].id}', 'nagrineta')`);
+    // pakeitus punktą - pažymėjimas išvalomas; ištrynus - klausimo nebėra
+    M(`App.rkSvReik('${ps[3].id}', 'TS 4.2')`); lygu([ps[3].reik, ps[3].ivykd], ['TS 4.2 p.', null], 'kitas punktas - iš naujo');
+    M(`App.rkSvReik('${ps[3].id}', '')`); lygu([ps[3].reik, !!blokas(ps[3]).querySelector('input[name="rksvi-' + ps[3].id + '"]'), !!blokas(ps[3]).querySelector('[data-veiksmas-change="rkSvReik"]')], ['', false, true], 'ištrintas - laukas lieka, klausimo nėra');
+    M(`App.rkSvReik('${ps[3].id}', 'TS 4.1 p.')`); M(`App.rkSvIvykd('${ps[3].id}', 'ivykdytu')`);
+    // dalyvavimo ir kainos pastabos - be punkto lauko
+    await rkSvIkelk([await rkForma(RK_ATS, { lydrastis: ['Rinkos dalyvis: UAB „Delta“'] })]);
+    const dal = S.pastabos.find(p => p.tema === 'dalyvavimas'), obj = S.pastabos.find(p => p.tema === 'objektas' && p.dalyvis === S.dalyviai[3].id);
+    tiesa(!blokas(dal).querySelector('[data-veiksmas-change="rkSvReik"]') && blokas(obj).querySelector('[data-veiksmas-change="rkSvReik"]').value === '', 'dalyvavimas - be lauko, objektas - tuščias laukas');
+    lygu(pkTekstas('rkSvReik').indexOf('Pasisakė 3 iš 4'), pkTekstas('rkSvReik').indexOf('TS 3.2 p.') + 'TS 3.2 p. Galia ne mažesnė kaip 40 MVA. '.length, 'iš 4 atsakymus pateikusių');
+  });
+
+  await testas('Sprendimas palikti ar keisti su pagrindimu; fokusas lieka; parengtis primena nepažymėtus ir be sprendimo; vidaus ataskaitoje - lentelė (kodai) ir keičiami punktai; viešoje - nėra', async () => {
+    const S = await pkParuosk(), d = D(), ps = S.pastabos;
+    let par = RSv().parengtis(M('App.rkDuomenys()'), S).map(x => x.lygis + ':' + x.tekstas);
+    tiesa(par.includes('warn:Nepažymėta, ar dalyvis įvykdytų punktą: 6') && !par.some(x => /Nepasirinkta, ar palikti/.test(x)), par.join(' | '));
+    [[0, 'neivykdytu'], [1, 'keisti'], [2, 'keisti'], [3, 'ivykdytu'], [4, 'neivykdytu'], [5, 'ivykdytu']].forEach(([i, v]) => M(`App.rkSvIvykd('${ps[i].id}', '${v}')`));
+    M(`App.rkSvReik('${ps[2].id}', 'TS 3.2 p.')`); M(`App.rkSvIvykd('${ps[2].id}', 'keisti')`);
+    par = RSv().parengtis(M('App.rkDuomenys()'), S).map(x => x.lygis + ':' + x.tekstas);
+    tiesa(par.includes('warn:Nepasirinkta, ar palikti punktą, kurio kas nors neįvykdytų: TS 3.2 p.') && !par.some(x => /Nepažymėta, ar dalyvis/.test(x)), par.join(' | '));
+    // fokusas po pažymėjimo lieka tame pačiame valdiklyje
+    d.querySelector('input[name="rksvi-' + ps[5].id + '"][value="neaisku"]').focus();
+    M(`App.rkSvIvykd('${ps[5].id}', 'neaisku')`);
+    tiesa(d.activeElement && d.activeElement.name === 'rksvi-' + ps[5].id && d.activeElement.value === 'neaisku' && d.activeElement.checked, 'fokusas: ' + (d.activeElement && d.activeElement.outerHTML.slice(0, 80)));
+    M(`App.rkSvIvykd('${ps[5].id}', 'ivykdytu')`);
+    const [r32, r81] = RSv().reikalavimai(S);
+    tiesa(!d.querySelector('#rkSvReik .rk-reik-pagr'), 'be sprendimo - pagrindimo lauko nėra');
+    d.querySelector('[data-veiksmas-change="rkSvReikSpr"][data-a2="palikti"]').focus();
+    M(`App.rkSvReikSpr(${JSON.stringify(r32.raktas)}, 'palikti')`);
+    tiesa(d.activeElement && d.activeElement.dataset.a1 === r32.raktas && d.activeElement.dataset.a2 === 'palikti', 'fokusas sprendime');
+    turi(d.querySelector('#rkSvReik .rk-reik-pagr').textContent, 'Kodėl punktas būtinas', 'palikti - kodėl būtinas');
+    M(`App.rkSvReikPagr(${JSON.stringify(r32.raktas)}, '40 MVA reikia dėl tinklo apkrovos piko.')`);
+    M(`App.rkSvPerziura('vidaus')`); turi(pkTekstas('rkSvPerziura'), 'Galia ne mažesnė kaip 40 MVA.', 'vidaus peržiūroje - TS punkto tekstas');
+    M(`App.rkSvReikSpr(${JSON.stringify(r81.raktas)}, 'keisti')`); M(`App.rkSvReikPagr(${JSON.stringify(r81.raktas)}, 'Delspinigiai - 0,02 % per dieną.')`);
+    turi(d.querySelectorAll('#rkSvReik .rk-reik-pagr')[1].textContent, 'Ką keisti', 'keisti - ką keisti');
+    lygu(S.reikSpr[r32.raktas], { sprendimas: 'palikti', pagrindimas: '40 MVA reikia dėl tinklo apkrovos piko.' }, 'sprendimas įrašytas');
+    par = RSv().parengtis(M('App.rkDuomenys()'), S).map(x => x.lygis + ':' + x.tekstas);
+    tiesa(!par.some(x => /Nepasirinkta, ar palikti/.test(x)), 'pasirinkus - nebeprimenama');
+    // vidaus ataskaita
+    const vid = RKo().tekstas(RSv().vidaus(RK_D, S, { ts: PK_TS })).replace(/ /g, ' ');
+    ['3. Punktai, dėl kurių pasisakė rinkos dalyviai', 'Atsakymus pateikė 3 rinkos dalyviai. Prie kiekvieno punkto skaičiuojami tik dėl jo pasisakę dalyviai - kitų nuomonė nežinoma. Nenagrinėtos pastabos neįskaičiuotos.',
+     'Galia ne mažesnė kaip 40 MVA.', '2 (A, C)', '40 MVA reikia dėl tinklo apkrovos piko.', '4. Pirkimo dokumentų pakeitimai', 'Keisti punktą', 'Delspinigiai - 0,02 % per dieną.', '5. Pasirengimas pirkimui']
+      .forEach(x => turi(vid, x, 'vidaus ataskaita'));
+    const ib = await RSv().kurkVidaus(RK_D, S, [], { ts: PK_TS }), idok = await docxDalys(ib, /^word\/document\.xml$/);
+    lygu(idok.split('<w:tbl>').slice(1).map(t => [...t.split('</w:tblGrid>')[0].matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].reduce((a, m) => a + +m[1], 0)).filter(x => x !== 14286), [], 'lentelių plotis');
+    const vie = RKo().tekstas(RSv().viesa(RK_D, S));
+    ['Punktai, dėl kurių', 'Neįvykdytų', '(A, C)', 'tinklo apkrovos'].forEach(x => tiesa(vie.indexOf(x) < 0, 'viešoje suvestinėje: ' + x));
+    lygu(RKo().tekstas(RSv().vidaus(RK_D, RSv().naujaBusena(), {})).indexOf('Pastabų, susietų su pirkimo dokumentų punktais, nėra.') > 0, true, 'be punktų - pasakoma');
+    // atsisiunčiamoje vidaus ataskaitoje - ir TS punkto tekstas
+    const w = W(), origC = w.HTMLAnchorElement.prototype.click, origU = w.URL.createObjectURL; let blob = null;
+    w.HTMLAnchorElement.prototype.click = function () {}; w.URL.createObjectURL = b => { blob = b; return 'blob:x'; };
+    try { await M(`App.rkSvEksportuok('vidaus')`); } finally { w.HTMLAnchorElement.prototype.click = origC; w.URL.createObjectURL = origU; }
+    tiesa(blob && (await docxDalys(blob, /^word\/document\.xml$/)).replace(/<[^>]+>/g, '').indexOf('Galia ne mažesnė kaip 40 MVA.') > 0, 'Word: TS punkto tekstas');
+  });
+
+  await testas('Atkūrimas iš vidaus ataskaitos: punktai, žymos, pažymėjimai ir sprendimai grįžta; senoje suvestinėje (be punktų) - atpažįstama iš naujo; suklastoti duomenys - atmetami, tekstas ekranuojamas', async () => {
+    const S = await pkParuosk(), w = W(), d = D(), ps = S.pastabos;
+    M(`App.rkSvReik('${ps[2].id}', 'TS 3.2 p.')`); M(`App.rkSvIvykd('${ps[0].id}', 'neivykdytu')`); M(`App.rkSvIvykd('${ps[2].id}', 'keisti')`); M(`App.rkSvReik('${ps[3].id}', '')`);
+    const r = RSv().reikalavimai(S)[0]; M(`App.rkSvReikSpr(${JSON.stringify(r.raktas)}, 'keisti')`); M(`App.rkSvReikPagr(${JSON.stringify(r.raktas)}, 'Leisti 25 MVA.')`);
+    const ib = await RSv().kurkVidaus(RK_D, S, [], {});
+    rkSvIsvalyk(); const S2 = await rkSvIkelk([new w.File([ib], 'vidaus.docx')]);
+    lygu(S2.pastabos.map(p => [p.reik, p.reikAuto, p.ivykd]), [['TS 3.2 p.', true, 'neivykdytu'], ['Sutarties 8.1 p.', true, null], ['TS 3.2 p.', false, 'keisti'], ['', false, null], ['TS 3.2 p.', true, null], ['TS 3.2 p.', true, null]], 'pastabos atkurtos');
+    lygu(S2.reikSpr[r.raktas], { sprendimas: 'keisti', pagrindimas: 'Leisti 25 MVA.' }, 'sprendimas atkurtas');
+    // senesnė suvestinė be punktų ir suklastoti duomenys
+    const sena = RSv().suvestine({ dalyviai: [{ id: 'd1', vardas: 'UAB „Alfa“' }], pastabos: [
+      { id: 'p2', dalyvis: 'd1', tema: 'objektas', nuoroda: 'TS 3.2 p.', tekstas: 'Negalėtume.' },
+      { id: 'p3', dalyvis: 'd1', tema: 'objektas', nuoroda: 'TS 3.3 p.', tekstas: 'Siūlome.', reik: '', reikAuto: true, ivykd: 'keisti' },
+      { id: 'p4', dalyvis: 'd1', tema: 'objektas', tekstas: 'Kita.', reik: 'TS 9 p.<img src=x data-xss=3>', reikAuto: 'taip', ivykd: 'blogas' }],
+      reikSpr: { 'ts 3.2 p': { sprendimas: 'x', pagrindimas: 7 }, '"><img src=x data-xss=4>': { sprendimas: 'palikti', pagrindimas: '<b>p</b>' }, kitas: 'ne objektas' } });
+    lygu(sena.S.pastabos.map(p => [p.reik, p.reikAuto, p.ivykd]), [['TS 3.2 p.', true, null], ['', false, null], ['TS 9 p.<img src=x data-xss=3>', true, null]], 'sena - atpažinta, ištrinta - lieka tuščia, netinkama reikšmė - atmesta');
+    lygu([sena.S.reikSpr['ts 3.2 p'], Object.keys(sena.S.reikSpr).length], [{ sprendimas: null, pagrindimas: '7' }, 2], 'sprendimai: tik žinomos reikšmės');
+    rkParuosk({ tekstas: null }); M('App.rkZingsnis(4)');
+    w.__pkSena = sena; M('App.rkSvPriimk([{ tipas: "suvestine", failas: "sena.docx", sv: window.__pkSena }])');
+    const S3 = M('App.rkBusena()').sv; S3.pastabos[2].ivykd = 'neivykdytu'; S3.reikSpr[RSv().reikRaktas('TS 9 p.<img src=x data-xss=3>')] = { sprendimas: 'palikti', pagrindimas: '"><b>p</b>' }; M('App.rkSvPiesk()'); M(`App.rkSvPerziura('vidaus')`);
+    const bT = [...d.querySelectorAll('#rkSvReik b, #rkSvTemos b, #rkSvPerziura b')].map(x => x.textContent);
+    tiesa(!d.querySelector('img, [data-xss]') && bT.indexOf('p') < 0 && d.querySelector('#rkSvReik .rk-reik-pav b').textContent === 'TS 9 p.<img src=x data-xss=3>'
+      && d.querySelector('#rkSvReik .rk-reik-pagr input').value === '"><b>p</b>', 'tekstas ekranuotas: ' + bT.join(' | '));
+  });
+}
+
 async function viskas() {
   document.getElementById('paleisti').disabled = true;
   document.getElementById('rezultatai').innerHTML = '';
@@ -3471,6 +3621,7 @@ async function viskas() {
     await testaiCsp1124();
     await testaiLygiavertiskumas1203();
     await testaiBudas1203();
+    await testaiPunktai1204();
 
     document.getElementById('busena').textContent =
       R.blogai === 0 ? 'Visi testai praėjo.' : R.blogai + ' test(-ai) krito - žr. žemiau.';

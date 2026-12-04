@@ -19,6 +19,10 @@ TS kūrimas ir patikra su DI, rinkos konsultacijos klausimynas ir suvestinė. Da
 - DI kainos įvertis - orientacinis, į vertės laukus neperkeliamas. DI citata rodoma tik jei yra tekste; teisės nuoroda - tik jei tokia instrukcijoje.
 - Ta pati taisyklių ir DI pastaba - viena. Žaliasis pirkimas be numatytojo. Objekto tipas privalomas.
 - Rinkos konsultacija: kvietimas LITGRID formos tekstu, klausimus įtraukia žmogus; vieša suvestinė be dalyvių pavadinimų, kainų ir konfidencialių pastabų.
+- Suvestinės 4 žingsnyje - punktai, dėl kurių pasisakė dalyviai (be DI): punktas pastabai atpažįstamas iš nuorodos ar teksto („TS 3.2 p.“, pažymima
+  „patikrinkite“), ar dalyvis įvykdytų - siūloma su citata, pažymi žmogus. Prie punkto skaičiuojami tik dėl jo pasisakę dalyviai, nenagrinėtos pastabos
+  neįskaičiuojamos. Kurio kas nors neįvykdytų - žmogus renkasi „Palikti“ (kodėl būtina) ar „Keisti“ (ką keisti); vidaus ataskaitoje - 3 skyrius, tik
+  vidaus dokumente.
 - Kibernetinio saugumo skyrius - taisyklėmis, be DI; tiekėjų atrankos ir sutarties reikalavimai į TS nerašomi.
 - Prekės ženklo pastaboje - lygiavertiškumo kortelė (`shared/lygiavertiskumas.js`, be DI): patvirtintas sakinys įrašomas į „Tikrinti TS“ tekstą pastabos
   vietoje ir į ataskaitą; lentelėje ar sąrašo punkte į tekstą nerašoma - pasakoma. Nauja analizė atsakymus išvalo.

@@ -87,3 +87,20 @@ Teisės registre - `ts_budai` ir `ts_rezultato_atitiktis` (perskaityta e-tar 202
 Bandymas su tikru DI (laiko sinchronizavimo įranga 6 pastotėms): technologija - 23 374 ženklai (DI pats nurodo 19 colių, 2U, -20..+55 °C, dvigubą maitinimą); rezultatas - iki sugriežtinimo DI prigalvojo PTP, IRIG-B, RJ-45, SMA, 110 V, po jo - 8 342 ženklai be šių detalių; mišrus - 7 082, PTP tik kaip žmogaus nurodytas.
 Tuo pačiu: DI pakartota skyriaus antraštė nuimama (`bePakartotosAntrastes`) - iki tol TS dalies skyrių antraštė buvo du kartus.
 Testai - `testaiBudas1203`, PP-ts 143.
+
+Nuo 2026-12-04 (naudotojo „pradėkime“, VP PRO konferencijos siūlymas) - RINKOS KONSULTACIJOS PUNKTAI: suvestinės 4 žingsnyje kortelė „Punktai,
+dėl kurių pasisakė rinkos dalyviai“ (`#rkSvReikKortele`, `RinkosSuvestine.reikalavimai`). Priežastis: iš konsultacijos reikia matyti, kurio TS ar
+sutarties punkto kiek dalyvių neįvykdytų, ir prieš skelbiant nuspręsti - palikti ar keisti.
+Punktas pastabai atpažįstamas be DI iš nuorodos ar teksto („TS 3.2 p.“, „Sutarties 8.1 p.“, „p. 3.2“; numeris be taško - tik nuorodos lauke) ir
+pažymimas „Punktas atpažintas - patikrinkite“; žmogus gali pataisyti. Ar dalyvis įvykdytų (neįvykdytų / įvykdytų, bet siūlo keisti / įvykdytų /
+neaišku) - siūloma su citata iš pastabos („negalėtume“, „siūlome“, „atitinkame“ ir pan.), pažymi žmogus. Prie punkto skaičiuojami tik dėl jo pasisakę
+dalyviai (kitų nuomonė nežinoma), nenagrinėtos pastabos neįskaičiuojamos; dalyvis su keliomis pastabomis - vienas (neįvykdytų, jei bent viena tokia).
+Rikiuojama: daugiau neįvykdytų, daugiau siūlo keisti, daugiau pasisakė. Prie punkto - jo eilutė iš TS teksto. Kurio kas nors neįvykdytų - „Palikti“
+(kodėl būtina) ar „Keisti“ (ką keisti); nepasirinkus - parengties įspėjimas. Vidaus ataskaitoje (ekrane ir Word) - 3 skyrius su lentele, „Keisti“ -
+ir 4 skyriuje „Pirkimo dokumentų pakeitimai“; viešoje suvestinėje nėra. Būsena įrašoma į Word customXml ir atkuriama; senuose failuose punktas
+atpažįstamas iš naujo, ivykd be punkto - išvalomas.
+Rasta ir ištaisyta: atpažįstant įklijuotą lentelę eilutė „Sutarties 8.1 p.“ buvo laikoma temos eilute ir nuoroda prarandama; kelių eilučių pastabos
+citata jungdavo eilutes.
+Testai - `testaiPunktai1204` (5), PP-ts 149; 40 kodo mutacijų: 34 pagautos iš karto, 5 - pridėjus tikrinimus, 1 lygiavertė (kodas
+supaprastintas). `shared/testai.html` - būsena `rkPunktuBusena` (telefonas 375 ir 320 px, prieinamumas, fokusas); telefono patikra pagauna CSS mutaciją
+(be `overflow-wrap` ilgas TS punkto tekstas išplečia puslapį iki 538 px).
