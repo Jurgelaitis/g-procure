@@ -854,7 +854,7 @@
     });
     var np = nepriimti(a);
     if (np.length) s += '<div class="ea-pastaba ea-pastaba--demesio"><strong>Nepriimti pasiūlymai ar jų pakeitimai</strong>' + np.map(esc).join("<br>") + '<br>Jie nurodomi pažymoje; tiekėjus informuokite, kad jų laiškai nepriimti.</div>';
-    s += '<div class="ea-eilej">';
+    s += sklaidosHtml(v) + '<div class="ea-eilej">';
     rik.forEach(function (e) {
       var p = pasiulymas(a, e.t), d = p && p.duomenys, zymos = "", pirmas = e.vieta === 1;
       if (e.busena === "negautas") { s += '<div class="ea-pas"><div class="ea-vieta" aria-hidden="true">-</div><div class="ea-pas-pav">' + esc(e.tiekejas) + '</div><div class="ea-pas-meta"><span class="ea-zyma">Pasiūlymo nepateikė</span></div></div>'; return; }
@@ -870,7 +870,7 @@
       if (e.nepatvirtinta && e.nepatvirtinta.length) zymos += '<span class="ea-zyma ea-zyma--demesio">Tiekėjas nepatvirtino: ' + esc(e.nepatvirtinta.map(function (x) { return PATV_PAV[x]; }).join(", ")) + '</span>';
       s += '<div class="ea-pas"' + (pirmas ? ' data-b="pirmas"' : '') + ' data-tiekejas="' + esc(e.t) + '"><div class="ea-vieta"' + (e.vieta ? ' aria-label="' + e.vieta + ' vieta"' : ' aria-hidden="true"') + '>' + (e.vieta || "-") + '</div>' +
         '<div class="ea-pas-pav">' + esc(e.tiekejas) + '</div><div class="ea-pas-kaina"><b>' + esc(eur(e.viso)) + '</b><span>be PVM' + (e.pvm ? " · su PVM" + (pvmKitas(e) ? " (" + esc(fmt(e.sumos.tarifas * 100, 0, 2)) + "\u00a0%)" : "") + " " + esc(eur(e.suPvm)) : " · PVM nepridedamas") + '</span></div>' +
-        '<div class="ea-pas-meta">' + zymos + '<span>gauta ' + esc(A.rodykLaika(e.gauta)) + '</span><span>antspaudas <span class="ea-antsp">' + esc(A.trumpas(p.h)) + '</span></span></div>';
+        '<div class="ea-pas-meta">' + zymos + nuoVidurinesHtml(e, v.sklaida) + '<span>gauta ' + esc(A.rodykLaika(e.gauta)) + '</span><span>antspaudas <span class="ea-antsp">' + esc(A.trumpas(p.h)) + '</span></span></div>';
       s += '<div class="ea-pas-sprend">';
       if (d) s += '<details><summary style="font-size:13px">Pasiūlymo sąlygos ir tiekėjo duomenys</summary><dl class="ea-dl" style="margin-top:8px">' +
         '<dt>Pasiūlymas galioja</dt><dd>' + (d.galioja ? kiek(d.galioja, "dieną", "dienas", "dienų") : "nenurodyta") + '</dd>' +
@@ -906,6 +906,23 @@
     }
     if (!baigta) s += sprendimoHtml(a, v);
     return s;
+  }
+  /* Kainų sklaida (2026-12-04): tik skaičiai, be ribos ir be vertinimo - vertina žmogus */
+  function proc(p) { return fmt(Math.abs(p), 0, 1) + "\u00a0%"; }
+  function sklaidosHtml(v) {
+    var x = v.sklaida;
+    if (!x) return "";
+    return '<div class="ea-pastaba ea-sklaida" id="ea-sklaida"><strong>Kainų sklaida (' + kiek(x.n, "pasiūlymas", "pasiūlymai", "pasiūlymų") + ' eilėje, be PVM)</strong>' +
+      '<dl class="ea-dl"><dt>Mažiausia</dt><dd>' + esc(eur(x.maziausia)) + '</dd><dt>Vidurinė</dt><dd>' + esc(eur(x.vidurine)) + '</dd>' +
+      '<dt>Didžiausia</dt><dd>' + esc(eur(x.didziausia)) + '</dd><dt>Skirtumas</dt><dd>' + esc(eur(x.skirtumas)) +
+      (x.skirtumasProc !== null ? ' (didžiausia ' + esc(proc(x.skirtumasProc)) + ' didesnė už mažiausią)' : '') + '</dd></dl>' +
+      '<span class="ea-sklaida-pg">Vidurinė kaina - ta, už kurią pusė kainų mažesnės, o pusė didesnės. Ribos, nuo kada skirtumas per didelis, nėra: ' +
+      'ar kaina per maža ar per didelė, vertinate patys.</span></div>';
+  }
+  function nuoVidurinesHtml(e, x) {
+    if (!x || typeof e.nuoVidurines !== "number") return "";
+    var p = e.nuoVidurines;
+    return '<span>' + (e.viso === x.vidurine ? "lygi vidurinei kainai" : p === 0 ? "beveik lygi vidurinei kainai" : proc(p) + (p < 0 ? " mažesnė" : " didesnė") + " už vidurinę") + '</span>';
   }
   function sprendimoKliutys(a, v) {
     var sp = a.sprendimas || { neatitinka: {}, atitinka: {} }, kl = [];

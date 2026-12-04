@@ -1879,6 +1879,54 @@ async function testaiApklausa() {
     const bs = U.gauk(b.id); b.tiekejai.forEach(x => { bs.sprendimas.atitinka[x.t] = true; }); U.issaugok(bs); await U.patvirtink(b.id); tiesa(/gautas \d{4}-\d\d-\d\d \d\d:\d\d:10/.test(U.pazymosDuomenys(U.gauk(b.id)).fields.kitaInfo), 'pažymoje - su sekundėmis');
   });
 
+  /* ---------- kainų sklaida (2026-12-04) ---------- */
+  await testas('Kainų sklaida (2026-12-04): mažiausia, vidurinė (mediana), didžiausia ir skirtumas - tik iš eilėje esančių pasiūlymų; kiekvienam - procentai nuo vidurinės; ribos nėra', async () => {
+    const k1 = { terminas: '2026-12-03T12:00:00Z', pozicijos: [{ pav: 'A', kiekis: 1 }] };
+    const tk = n => ['T1', 'T2', 'T3', 'T4', 'T5'].slice(0, n).map(t => ({ t, pav: t }));
+    const ps = (t, ik, gauta) => ({ t, gauta: gauta || '2026-12-03T10:00:00Z', duomenys: { tiekejas: { pav: t }, pvm: true, patvirtinta: A.PATVIRTINIMAI.slice(), eilutes: ik.map((x, i) => ({ i, ikainis: x, pastaba: '' })) } });
+    let v = A.vertink({ kvietimas: k1, tiekejai: tk(3), pasiulymai: [ps('T1', [2600]), ps('T2', [1400]), ps('T3', [2000])] });
+    lygu(v.sklaida, { n: 3, maziausia: 1400, didziausia: 2600, vidurine: 2000, skirtumas: 1200, skirtumasProc: 85.7 }, 'nelyginis skaičius - vidurinė kaina');
+    lygu(v.eilutes.map(e => e.nuoVidurines), [30, -30, 0], 'procentai nuo vidurinės (minusas - mažesnė)');
+    v = A.vertink({ kvietimas: k1, tiekejai: tk(4), pasiulymai: [ps('T1', [100]), ps('T2', [200]), ps('T3', [300]), ps('T4', [10000])] });
+    lygu([v.sklaida.vidurine, v.eilutes.map(e => e.nuoVidurines)], [250, [-60, -20, 20, 3900]], 'lyginis skaičius - dviejų vidurinių vidurkis, labai didelė kaina jos nepatraukia');
+    v = A.vertink({ kvietimas: k1, tiekejai: tk(5), lesos: 1500, neatitinka: { T4: 'x' }, pasiulymai: [ps('T1', [1000]), ps('T2', [2000]), ps('T3', [5], '2026-12-03T12:00:01Z'), ps('T4', [1]), ps('T5', [null])] });
+    lygu([v.sklaida.n, v.sklaida.maziausia, v.sklaida.didziausia, v.sklaida.vidurine, v.virsLesu], [2, 1000, 2000, 1500, ['T2']], 'pavėluotas, neatitinkantis ir nepilnas neskaičiuojami, lėšas viršijantis - skaičiuojamas');
+    lygu(v.eilutes.map(e => e.nuoVidurines), [-33.3, 33.3, null, null, null].map(x => x === null ? undefined : x), 'ne eilėje - be procentų');
+    v = A.vertink({ kvietimas: k1, tiekejai: tk(2), pasiulymai: [ps('T1', [10])] });
+    lygu([v.sklaida, v.eilutes[0].nuoVidurines], [null, undefined], 'vienas pasiūlymas - sklaidos nėra');
+    v = A.vertink({ kvietimas: k1, tiekejai: tk(2), pasiulymai: [ps('T1', [0]), ps('T2', [0])] });
+    lygu([v.sklaida.vidurine, v.sklaida.skirtumasProc === null, v.eilutes.map(e => e.nuoVidurines === null)], [0, true, [true, true]], 'nulinės kainos - procentų nėra (null, ne NaN)');
+    v = A.vertink({ kvietimas: k1, tiekejai: tk(2), pasiulymai: [ps('T1', [0]), ps('T2', [100])] });
+    lygu([v.sklaida.vidurine, v.sklaida.skirtumas, v.sklaida.skirtumasProc === null, v.eilutes.map(e => e.nuoVidurines)], [50, 100, true, [-100, 100]], 'mažiausia 0 - skirtumo procentų nėra (null, ne begalybė)');
+    v = A.vertink({ kvietimas: k1, tiekejai: tk(2), pasiulymai: [ps('T1', [1400.01]), ps('T2', [1400.02])] });
+    lygu([v.sklaida.vidurine, v.sklaida.skirtumas, v.eilutes.map(e => e.nuoVidurines)], [1400.02, 0.01, [0, 0]], 'apvalinimas: vidurinė - centais, procentai - dešimtosiomis');
+    lygu([A.kainuSklaida([]), A.kainuSklaida([{ viso: 5 }])], [null, null], 'mažiau kaip du - nėra');
+    lygu(A.kainuSklaida([{ viso: 300 }, { viso: 100 }, { viso: 200 }]), { n: 3, maziausia: 100, didziausia: 300, vidurine: 200, skirtumas: 200, skirtumasProc: 200 }, 'nerikiuotos kainos');
+  });
+
+  await testas('Kainų sklaida ekrane (2026-12-04): santrauka virš pasiūlymų sąrašo ir prie kiekvieno - skirtumas nuo vidurinės; neatitinkantis neskaičiuojamas; vienas pasiūlymas - santraukos nėra; be įspėjimo', async () => {
+    U.naudokSaugykla(atm());
+    const a = await kurk(); for (const [i, k] of [[100, 80], [125.5, 80], [150, 20]].entries()) await U.ikelkTeksta((await pasiulymas(a, i, k)).laiskas, '', a.id);
+    await U.atverkPasiulymus(true, a.id); await U.rodyk('apklausa', a.id);
+    const nb = x => x.replace(/[\u00a0\u202f]/g, ' '), meta = (b, i) => { const m = q('.ea-pas[data-tiekejas="' + b.tiekejai[i].t + '"] .ea-pas-meta'); if (!m) throw new Error('nėra pasiūlymo ' + i + ': ' + nb(q('#ea-vieta').textContent).slice(0, 300)); return nb(m.textContent); };
+    const vid = (b, i) => { const m = q('.ea-pas[data-tiekejas="' + b.tiekejai[i].t + '"] .ea-pas-meta'); return Array.from(m.children).map(x => nb(x.textContent)).filter(t => /vidurin/.test(t)).join(' | '); };
+    const sk = q('#ea-sklaida'); tiesa(sk, 'santrauka yra');
+    turi(nb(sk.querySelector('strong').textContent), 'Kainų sklaida (3 pasiūlymai eilėje, be PVM)', 'antraštė');
+    lygu(Array.from(sk.querySelectorAll('dt')).map(x => x.textContent), ['Mažiausia', 'Vidurinė', 'Didžiausia', 'Skirtumas'], 'eilutės');
+    lygu(Array.from(sk.querySelectorAll('dd')).map(x => nb(x.textContent)), ['1 280,00 Eur', '1 586,00 Eur', '1 820,00 Eur', '540,00 Eur (didžiausia 42,2 % didesnė už mažiausią)'], 'skaičiai');
+    turi(nb(sk.textContent), 'Ribos, nuo kada skirtumas per didelis, nėra', 'be ribos');
+    tiesa(!/ea-pastaba--/.test(sk.className) && sk.nextElementSibling.classList.contains('ea-eilej'), 'neutrali ir virš sąrašo: ' + sk.className);
+    lygu([0, 1, 2].map(i => vid(a, i)), ['19,3 % mažesnė už vidurinę', 'lygi vidurinei kainai', '14,8 % didesnė už vidurinę'], 'prie kiekvieno pasiūlymo');
+    const x = U.gauk(a.id); x.sprendimas.atitinka[a.tiekejai[0].t] = true; x.sprendimas.atitinka[a.tiekejai[1].t] = true; x.sprendimas.neatitinka[a.tiekejai[2].t] = 'be garantijos'; U.issaugok(x); await U.rodyk('apklausa', a.id);
+    turi(nb(q('#ea-sklaida strong').textContent), '(2 pasiūlymai eilėje', 'neatitinkantis neskaičiuojamas'); neturi(meta(a, 2), 'vidurin', 'neatitinkančiam - be procentų'); lygu(vid(a, 0), '10,7 % mažesnė už vidurinę', 'perskaičiuota');
+    lygu(await U.patvirtink(a.id), true, 'patvirtinta'); await U.rodyk('apklausa', a.id); tiesa(q('#ea-sklaida'), 'patvirtinus - lieka');
+    const b = await kurk({ poz: [{ pav: 'Kėdė', mat: 'vnt.', kiekis: 1, pastaba: '' }], tk: TK.slice(0, 2) });
+    await U.ikelkTeksta((await pasiulymas(b, 0, [1400.01])).laiskas, '', b.id); await U.ikelkTeksta((await pasiulymas(b, 1, [1400.02])).laiskas, '', b.id); await U.atverkPasiulymus(true, b.id); await U.rodyk('apklausa', b.id);
+    lygu([vid(b, 0), vid(b, 1)], ['beveik lygi vidurinei kainai', 'lygi vidurinei kainai'], 'beveik lygi ir tiksliai lygi');
+    const c = await kurk({ tk: TK.slice(0, 1) }); await U.ikelkTeksta((await pasiulymas(c, 0, [100, 80])).laiskas, '', c.id); await U.atverkPasiulymus(true, c.id); await U.rodyk('apklausa', c.id);
+    lygu([U.gauk(c.id).busena, q('#ea-sklaida')], ['atverta', null], 'vienas pasiūlymas - santraukos nėra'); neturi(meta(c, 0), 'vidurin', 'ir be procentų');
+  });
+
   } finally { W.confirm = buvo.confirm; W.prompt = buvo.prompt; U.naudokSaugykla(null); try { await U.rodyk(''); } catch (e) {} }
 }
 

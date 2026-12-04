@@ -12,6 +12,8 @@ taisyklės sudaro eilę -> žmogus įvertina atitiktį ir patvirtina -> pažyma 
 - Būsenos po sprendimo: rengiama, teikiama, patvirtinta, užbaigta (iki 5 000 Eur - be pažymos). Žurnalas su antspaudais, vientisumo patikra.
 - Laiku - tik gauta ANKSČIAU už terminą. Vienodos kainos - anksčiau gautas. Pavėluotas - nevertinamas. Kaina su PVM klausiama, ne spėjama.
 - Lėšos = numatoma vertė; kai laimėtojo kaina viršija, klausiama „Ar lėšos padidintos?“. 3 tiekėjai - tik patarimas.
+- Kainų sklaida (`kainuSklaida`, kai eilėje bent 2): mažiausia, vidurinė (mediana), didžiausia, skirtumas; prie kiekvieno pasiūlymo - kiek procentų
+  nuo vidurinės. Tik skaičiai, be ribos ir be įspėjimo; pažymoje neįrašoma. Neįprastai mažos kainos patikra - atskira (vidurkis, `nmk_riba`).
 - Nacionalinis saugumas - pagal BVPŽ sąrašą ir prieigą (virš 5 000 Eur). CPO klausimas nebūtinas, kai mažiau kaip 15 000 Eur.
 - Naujas kvietimo ar pasiūlymo laukas - ir į `kvietimoForma`, `pasiulymoForma`, `apklausosForma`; tik kai yra (antspaudai nesikeičia).
 

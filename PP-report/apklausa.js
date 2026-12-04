@@ -301,6 +301,19 @@
      ir sprendimą priima žmogus. Vidurkis neįprastai mažai kainai - iš eilėje esančių, skirtų lėšų neviršijančių pasiūlymų (registro „nmk_riba“). */
   /* Ar pasiūlymas gautas laiku (naudotojo sprendimas 2026-12-02): iki termino, pačios termino akimirkos neįskaitant - terminas 14:00, tai 13:59:59
      laiku, o 14:00:00 jau pavėluota (Aprašo 31.2 p. terminas; iki tol termino minutė buvo įskaitoma). */
+  /* Kainų sklaida (2026-12-04, naudotojo „pradėkime“, VP PRO konferencijos siūlymas): tik skaičiai, be ribos „kas per daug“ - ribą vertinant
+     sklaidą minėjo vienas pranešėjas, teisės aktuose jos nėra. Skaičiuojama iš eilėje esančių pasiūlymų (gauti laiku, visos kainos, nepažymėti
+     neatitinkančiais; lėšas viršijantys - taip pat), kai jų bent du. Vidurinė kaina - mediana (lyginiam skaičiui - dviejų vidurinių vidurkis), ne
+     vidurkis: vienas labai didelis ar labai mažas pasiūlymas jos nepatraukia. Neįprastai mažos kainos patikra lieka atskira (vidurkis, „nmk_riba“).
+     Kiekvienam pasiūlymui - kiek procentų jo kaina skiriasi nuo vidurinės (viena dešimtoji; minusas - mažesnė). */
+  function procentas(x) { var p = Math.round(Number((Math.abs(x) * 1000).toPrecision(13))) / 10; return x < 0 ? -p : p; }
+  function kainuSklaida(tinkami) {
+    if (tinkami.length < 2) return null;
+    var k = tinkami.map(function (e) { return e.viso; }).sort(function (a, b) { return a - b; }), n = k.length;
+    var vid = n % 2 ? k[(n - 1) / 2] : apvalink((k[n / 2 - 1] + k[n / 2]) / 2), maz = k[0], did = k[n - 1];
+    tinkami.forEach(function (e) { e.nuoVidurines = vid > 0 ? procentas((e.viso - vid) / vid) : null; });
+    return { n: n, maziausia: maz, didziausia: did, vidurine: vid, skirtumas: apvalink(did - maz), skirtumasProc: maz > 0 ? procentas((did - maz) / maz) : null };
+  }
   function laiku(gauta, terminas) { return new Date(gauta).getTime() < new Date(terminas).getTime(); }
   function vertink(o) {
     var k = o.kvietimas, pagalT = {}, lesos = typeof o.lesos === "number" && o.lesos > 0 ? o.lesos : null;
@@ -331,6 +344,7 @@
       vidurkis = apvalink(lyginami.reduce(function (s, e) { return s + e.viso; }, 0) / lyginami.length);
       lyginami.forEach(function (e) { if (vidurkis > 0 && (vidurkis - e.viso) / vidurkis >= NMK_DALIS) { e.nmk = true; nmk.push(e.t); } });
     }
+    var sklaida = kainuSklaida(tinkami);
     var palyginami = eil.filter(function (e) { return e.sumos && e.busena !== "pavėluotas"; });
     var matrica = k.pozicijos.map(function (poz, i) {
       var maz = null;
@@ -338,7 +352,7 @@
       return { i: i, maziausias: maz };
     });
     return { eilutes: eil, eile: tinkami.map(function (e) { return e.t; }), siulomas: tinkami.length ? tinkami[0].t : null,
-      virsLesu: virsLesu, nmk: nmk, vidurkis: vidurkis, matrica: matrica, lesos: lesos, lygios: lygios,
+      virsLesu: virsLesu, nmk: nmk, vidurkis: vidurkis, matrica: matrica, lesos: lesos, lygios: lygios, sklaida: sklaida,
       nmkNetikrinta: tinkami.length >= 2 && lyginami.length < 2,
       gauta: eil.filter(function (e) { return e.busena !== "negautas"; }).length, kviesta: eil.length };
   }
@@ -673,7 +687,7 @@
   }
 
   global.GP_APKLAUSA = {
-    RIBOS: RIBOS, PATVIRTINIMAI: PATVIRTINIMAI, NACSAUG: NACSAUG, reikiaPatvirtinti: reikiaPatvirtinti, kitasPavadinimas: kitasPavadinimas, NMK_DALIS: NMK_DALIS, ID_RE: ID_RE, ZETONO_RE: ZETONO_RE,
+    RIBOS: RIBOS, PATVIRTINIMAI: PATVIRTINIMAI, NACSAUG: NACSAUG, reikiaPatvirtinti: reikiaPatvirtinti, kitasPavadinimas: kitasPavadinimas, NMK_DALIS: NMK_DALIS, kainuSklaida: kainuSklaida, ID_RE: ID_RE, ZETONO_RE: ZETONO_RE,
     id: id, zetonas: zetonas, matEn: matEn, pavadinimas: pavadinimas, koduok: koduok, iskoduok: iskoduok, sarvas: sarvas, isSarvo: isSarvo, atkoduok: atkoduok,
     kvietimoForma: kvietimoForma, pasiulymoForma: pasiulymoForma, bendra: bendra, kanonas: kanonas, antspaudas: antspaudas, trumpas: trumpas,
     nuorodosTekstas: nuorodosTekstas,
