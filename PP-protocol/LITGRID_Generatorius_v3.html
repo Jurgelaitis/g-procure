@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kQdvkXWBR5ZRhUSUJTSr7cst4JxWrsd90n/+r+2OzCc=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-Wa47VMnXkM/33KwszLQ+0Y6YwqYb0SyoUdyFaKiuvfg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gfHLkaa38bhc3nHdSkA0TvCDYDnEt2BnYaRBVUzSBeM=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-Wa47VMnXkM/33KwszLQ+0Y6YwqYb0SyoUdyFaKiuvfg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -400,6 +400,7 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
 <script src="../shared/kopija.js"></script>
 <script src="../shared/vertinimo-priedas.js"></script>
 <script src="../shared/lygiavertiskumas.js"></script>
+<script src="../shared/garantija.js"></script>
 
 <!-- ══════════════════════════ ANTRAŠTĖ (shared/modulio-antraste.css) ══════════════════════════ -->
 <header class="app-header">
@@ -2469,6 +2470,7 @@ function atkurkForma(c, s){
     });
     // Pirmas kartas - su „change“ (atsiveria priklausomos dalys, kuriama balsavimo lentelė), antras - jų laukams
     dek(true); dek(false);
+    garAtnaujink();
     return true;
   } catch (e) { console.error('Formos atkūrimas:', e); return false; }
 }
@@ -2577,6 +2579,7 @@ function buildProtoForm(pk, proto) {
   else if (id === 'D9' || id === 'N9') html += buildForm_ProtoA5(pk);
   else html += `<div class="card"><div class="card-body"><div class="warn-box">Šio protokolo forma dar kuriama.</div></div></div>`;
 
+  if (GARANTIJOS_PROTOKOLAI[id]) html += garantijosKortele(GARANTIJOS_PROTOKOLAI[id]);
   if (EKSPERTU_PROTOKOLAI.includes(id)) html += ekspertuZyma();
   if (ATIDEJIMO_PROTOKOLAI.includes(id)) html += atidejimoZyma(id);
   if (VTEK_PROTOKOLAI.includes(id)) html += vtekZyma();
@@ -2950,6 +2953,68 @@ function lygPatikrinta(){
 }
 function lygLapoWord(){ const d = lygPatikrinta(); return d ? GP_LYGIAVERTIS.atsisiuskLapa('#lyg-busena', d) : null; }
 function lygKopijuokIsvada(){ const d = lygPatikrinta(); return d ? GP_KOPIJA.kopijuok(GP_LYGIAVERTIS.isvada(d), { sekme: 'Išvada nukopijuota' }) : null; }
+
+/* Užtikrinimo patikra (2026-12-04, shared/garantija.js): A4, D8, N8 - pasiūlymo galiojimo užtikrinimas, A5, D9, N9 - Sutarties įvykdymo
+   užtikrinimas. Žmogus įrašo, ko reikalaujama ir kas parašyta pateiktame dokumente; įrankis palygina ir parengia patikros lapą bei laišką
+   išdavėjui. Laukai įsimenami su protokolo forma, į protokolą nepatenka; pats užtikrinimo dokumentas niekur nekeliamas. */
+const GARANTIJOS_PROTOKOLAI = { A4: 'pasiulymo', D8: 'pasiulymo', N8: 'pasiulymo', A5: 'sutarties', D9: 'sutarties', N9: 'sutarties' };
+function garLaukas(x){
+  const id = 'gar-' + x.k, uz = x.uz ? `<p class="lyg-uzuomina" id="${id}-uz">${hx(x.uz)}</p>` : '', ar = x.uz ? ` aria-describedby="${id}-uz"` : '';
+  if (x.parinktys) return `<label class="lyg-l" for="${id}">${hx(x.pav)}</label>${uz}<select id="${id}"${ar}>${x.parinktys.map(p => `<option value="${hx(p[0])}">${hx(p[1])}</option>`).join('')}</select>`;
+  const pvz = x.tipas === 'suma' ? 'pvz., 12 500,00' : (x.pvz || '');
+  return `<label class="lyg-l" for="${id}">${hx(x.pav)}</label>${uz}<input type="${x.tipas === 'data' ? 'date' : 'text'}" id="${id}"${ar} autocomplete="off"${x.tipas === 'suma' ? ' inputmode="decimal"' : ''}${pvz ? ` placeholder="${hx(pvz)}"` : ''}>`;
+}
+function garantijosKortele(rusis){
+  GP_LYGIAVERTIS.stilius(); GP_GARANTIJA.stilius();
+  const G = GP_GARANTIJA, L = G.laukai(rusis), opt = a => a.map(p => `<option value="${hx(p[0])}">${hx(p[1])}</option>`).join('');
+  const kl = G.KLAUSIMAI.filter(q => !q.rusis || q.rusis === rusis).map(q => `<div data-gar-kl="${q.k}"${q.reikia ? ' hidden' : ''}><label class="lyg-l" for="gar-${q.k}">${hx(q.q)}</label><select id="gar-${q.k}">${opt(G.TNN)}</select></div>`).join('');
+  return `<details class="lyg" data-garantija="${rusis}"><summary>Užtikrinimo patikra <span class="lyg-zyma" id="gar-zyma">nepradėta</span></summary><div class="lyg-kunas">
+    <p class="lyg-uzuomina">${rusis === 'sutarties' ? 'Kai laimėjęs tiekėjas pateikia Sutarties įvykdymo užtikrinimą' : 'Jei pirkimo dokumentuose reikalautas pasiūlymo galiojimo užtikrinimas'}: įrašykite, ko reikalaujama ir kas parašyta pateiktame dokumente. Įrankis palygins. Pats dokumentas niekur nekeliamas.</p>
+    <label class="lyg-l" for="gar-tiekejoPav">Tiekėjas</label><input type="text" id="gar-tiekejoPav" autocomplete="off" placeholder="UAB „...“">
+    <fieldset class="lyg-f"><legend class="lyg-l">Ko reikalaujama</legend>${L.filter(x => x.grupe === 'reik').map(garLaukas).join('')}</fieldset>
+    <fieldset class="lyg-f"><legend class="lyg-l">Kas pateikta</legend>${L.filter(x => x.grupe === 'pat').map(garLaukas).join('')}</fieldset>
+    <fieldset class="lyg-f"><legend class="lyg-l">Sąlygos</legend>${kl}</fieldset>
+    <label class="lyg-l" for="gar-tikrumas">Ar išdavėjas patvirtino, kad dokumentą išdavė jis?</label><select id="gar-tikrumas">${opt(G.TIKRUMAS)}</select>
+    <label class="lyg-l" for="gar-tikrumoData">Atsakymo data</label><input type="date" id="gar-tikrumoData">
+    <div id="gar-rez" role="status" data-forma-ne>${G.rezultatuHtml({ eilutes: [] })}</div>
+    <div class="lyg-m"><button type="button" class="btn btn-secondary btn-sm" data-veiksmas="garWord" data-kuris="lapas">Patikros lapas (Word)</button><button type="button" class="btn btn-secondary btn-sm" data-veiksmas="garWord" data-kuris="laiskas">Laiškas išdavėjui (Word)</button><button type="button" class="btn btn-secondary btn-sm" data-veiksmas="garKopijuok">Kopijuoti laišką</button></div>
+    <div id="gar-busena" data-forma-ne></div></div></details>`;
+}
+function garDuomenys(){
+  const k = document.querySelector('[data-garantija]');
+  if (!k) return null;
+  const v = id => (document.getElementById('gar-' + id) || {}).value || '', d = { rusis: k.getAttribute('data-garantija') };
+  GP_GARANTIJA.LAUKAI.forEach(x => {
+    const el = document.getElementById('gar-' + x.k); if (!el) return;
+    if (x.tipas !== 'suma') { d[x.k] = el.value; return; }
+    const t = el.value.trim(), n = t ? GP_MONEY.sumaLauke(t) : null;
+    d[x.k] = n; t && n == null ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
+  });
+  GP_GARANTIJA.KLAUSIMAI.forEach(q => { d[q.k] = v(q.k); });
+  d.tikrumas = v('tikrumas'); d.tikrumoData = v('tikrumoData');
+  return d;
+}
+function garParinktys(){
+  const pk = getProcurement(currentPkId) || {};
+  return { rezimas: 'PI', tiekejas: (document.getElementById('gar-tiekejoPav') || {}).value || '', pirkejas: 'LITGRID AB', pirkimas: pk.name || '', numeris: currentPkId };
+}
+function garAtnaujink(){
+  const k = document.querySelector('[data-garantija]');
+  if (!k) return null;
+  const d = garDuomenys(), P = GP_GARANTIJA.patikra(d, garParinktys());
+  k.querySelectorAll('[data-gar-kl]').forEach(el => { const q = GP_GARANTIJA.KLAUSIMAI.find(x => x.k === el.getAttribute('data-gar-kl')); if (q && q.reikia) el.hidden = !String(d[q.reikia] || '').trim(); });
+  document.getElementById('gar-rez').innerHTML = GP_GARANTIJA.rezultatuHtml(P);
+  document.getElementById('gar-zyma').textContent = P.zyma;
+  return P;
+}
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('[data-garantija]')) garAtnaujink(); }));
+function garPradeta(d){
+  if (d && GP_GARANTIJA.pradeta(d)) return true;
+  if (d) GP_BUSENA.rodyk(document.getElementById('gar-busena'), { tipas: 'klaida', tekstas: 'Pirmiausia įrašykite užtikrinimo duomenis.' });
+  return false;
+}
+function garWord(el){ const d = garDuomenys(); return garPradeta(d) ? GP_GARANTIJA.atsisiusk('#gar-busena', el.getAttribute('data-kuris') === 'laiskas' ? 'laiskas' : 'lapas', d, garParinktys()) : null; }
+function garKopijuok(){ const d = garDuomenys(); return garPradeta(d) ? GP_KOPIJA.kopijuok(GP_GARANTIJA.laiskoTekstas(d, garParinktys()), { sekme: 'Laiško tekstas nukopijuotas' }) : null; }
 
 // ── PROTOCOL A5: Kvalifikacija ──
 function buildForm_ProtoA5(pk) {
@@ -7282,6 +7347,8 @@ GP_IVYKIAI.veiksmai({
   lygPridekEilute: () => { lygPridekEilute(); },
   lygLapoWord: () => { lygLapoWord(); },
   lygKopijuokIsvada: () => { lygKopijuokIsvada(); },
+  garWord: (el) => { garWord(el); },
+  garKopijuok: () => { garKopijuok(); },
   addKvalRow: (el, ev) => { addKvalRow(...ppArgai(el, ev)); },
   addMember: (el, ev) => { addMember(...ppArgai(el, ev)); },
   addNewPart: (el, ev) => { addNewPart(...ppArgai(el, ev)); },

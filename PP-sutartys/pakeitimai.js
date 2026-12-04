@@ -607,6 +607,11 @@
     return { busena: n.busena, data: dataISO(n.data), pranesta: dataISO(n.pranesta), pretenzijosData: dataISO(n.pretenzijosData), terminasIki: dataISO(n.terminasIki),
       pagrindas: laukas(n, "pagrindas", 120), esminis: n.esminis === true, priminimai: a.priminimai };
   }
+  function priedoForma(x, vardas, f) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+    var M = global[vardas];
+    return M ? f(M, x) : JSON.parse(JSON.stringify(x));
+  }
   /* Viešuose duomenyse nurodytas Sutarties tiekėjų skaičius (tiekėjų grupė - daugiau kaip 1) */
   function viesiTiekeju(n) { return typeof n === "number" && Math.floor(n) === n && n >= 1 && n <= 50 ? n : null; }
   function sutartiesForma(S) {
@@ -628,6 +633,10 @@
         viesiTiekejai: viesiTiekeju(s.viesiTiekejai) },
       ankstesni: (Array.isArray(S.ankstesni) ? S.ankstesni : []).slice(0, RIBOS.ankstesniu).map(ankstesnioForma),
       nutraukimas: nutraukimoForma(S.nutraukimas),
+      /* 2026-12-04: Sutarties įvykdymo užtikrinimo patikra (shared/garantija.js) ir tiekėjo prašymo pakeisti kainą patikra (prasymas.js).
+         Kol jų failas neįkeltas, įrašas paliekamas, koks buvo (nedingsta įrašant). */
+      garantija: priedoForma(S.garantija, "GP_GARANTIJA", function (G2, x) { return G2.forma(Object.assign({}, x, { rusis: "sutarties" })); }),
+      prasymas: priedoForma(S.prasymas, "GP_PRASYMAS", function (G2, x) { return G2.forma(x); }),
       rengiamas: { nr: laukas(r, "nr", 10), data: dataISO(r.data), regNr: laukas(r, "regNr", 40), vieta: laukas(r, "vieta", 60) || "Vilnius",
         blokai: (Array.isArray(r.blokai) ? r.blokai : []).slice(0, RIBOS.bloku).map(blokoForma).filter(Boolean) } };
   }
@@ -1475,6 +1484,10 @@
       if (b.kas !== "galiojimo" && s.galiojaIki && b.naujas && b.naujas > s.galiojaIki) out.push(P("tikrinti", "Nauja data vėlesnė už Sutarties galiojimo pabaigą (" + s.galiojaIki + "). VPT gairėse primenama, kad galiojimo terminas turi apimti įsipareigojimų įvykdymo terminą - įvertinkite, ar reikia pratęsti ir galiojimą."));
       if (!b.kainaNesikeicia) out.push(P("tikrinti", "Patvirtinkite, kad pratęsimas nekeičia Sutarties kainos. Jei keičia - tai atskiras pakeitimas su savo pagrindu.", L("kainaNesikeicia")));
       if (b.garantija === "") out.push(P("tikrinti", "Pasirinkite, ar Sutarties įvykdymo užtikrinimas ir draudimas galios pratęstu terminu. " + bylos("eA-227-415/2025") + ": pratęsus terminą nepratęstas užtikrinimas ir draudimas pakeitė pusiausvyrą rangovo naudai; bylose eA-636-821/2026 ir eA-570-556/2026 Sutarties vykdymas be galiojančio užtikrinimo vertintas kaip pažeidimas.", L("garantija")));
+      /* 2026-12-04: užtikrinimo patikroje (1 žingsnis) įrašyta galiojimo pabaiga ankstesnė už naują terminą */
+      var gIki = S.garantija ? dataISO(S.garantija.galiojaIki) : "";
+      if (gIki && b.naujas && b.naujas > gIki && b.garantija !== "taip" && b.garantija !== "netaikoma")
+        out.push(P("tikrinti", "1 žingsnyje įrašyta, kad Sutarties įvykdymo užtikrinimas galioja iki " + gIki + ", o nauja termino pabaiga - " + b.naujas + ". Paprašykite tiekėjo pratęsti užtikrinimą ir pasirinkite „Reikia pratęsti“.", L("garantija")));
       if (b.vertinimoKriterijus === "taip") out.push(P("tikrinti", "Terminas buvo pasiūlymų vertinimo kriterijus. " + bylos("e3K-3-220-969/2020") + ": toks pratęsimas iškreipė ekonominę pusiausvyrą rangovo naudai. Pagrįskite, kad pratęsiama dėl aplinkybių, už kurias kita Šalis neatsako, ir tik tiek, kiek jos lėmė vėlavimą.", L("vertinimoKriterijus")));
       else if (!b.vertinimoKriterijus) out.push(P("tikrinti", "Pasirinkite, ar terminas buvo pasiūlymų vertinimo kriterijus.", L("vertinimoKriterijus")));
       if (!b.rastoData) out.push(P("tikrinti", "Neįrašyta kreipimosi data - susitarime ji liks tuščia.", L("rastoData")));

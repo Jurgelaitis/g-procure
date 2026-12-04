@@ -112,6 +112,7 @@ Kross-modulinė logika gyvena `shared/`, moduliuose NEDUBLIUOJAMA. Išsamiai - `
 | `privalomi-elementai.js`, `sutarties-elementai.js` | Privalomi pirkimo dokumentų ir sutarties elementai |
 | `proporcingumas.js`, `kvalifikacija.js`, `specialistas.js` | Kvalifikacijos proporcingumas, specialisto atpažinimas |
 | `lygiavertiskumas.js` | `GP_LYGIAVERTIS`: lygiavertiškumo kortelė (PP-qual, PP-ts) ir vertinimo lapas (PP-protocol) |
+| `garantija.js` | `GP_GARANTIJA`: užtikrinimo patikra, patikros lapas ir laiškas išdavėjui (PP-protocol, PP-sutartys) |
 | `nuoseklumas.js`, `kalbu-sutikrinimas.js` | TS, SPS ir sutarties nuoseklumas; LT ir EN, skaičius ir žodžiai |
 | `teise-stebesena.js`, `teises-poveikis.js` | Teisės stebėsena ir jos poveikis pirkimams |
 | `ai-proxy.js` | `GP_AI_PROXY.uzduotis`: DI per serverį, ribos, klaidos, `taisykJson` |

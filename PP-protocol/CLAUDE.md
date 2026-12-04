@@ -9,6 +9,8 @@ Komisijos protokolai, raštai tiekėjams, terminai, auditas. Failas `LITGRID_Gen
 - DI užklausa tik užkoduota (`shared/uzkodavimas.js`), kopijuojama, niekur nesiunčiama.
 - A5, D4, D6 formose - lygiavertiškumo vertinimo lapas (Word, vidaus dokumentas; `shared/lygiavertiskumas.js`): išvada turi sutapti su eilutėmis,
   „Ne“ - tik su priežastimi. Į protokolą nepatenka, laukai įsimenami su forma.
+- A4, D8, N8 (pasiūlymo galiojimo) ir A5, D9, N9 (Sutarties įvykdymo) formose - užtikrinimo patikra (`shared/garantija.js`): suma, datos, sąlygos,
+  tikrumas; patikros lapas ir laiškas išdavėjui (Word). Į protokolą nepatenka, laukai įsimenami su forma; pats dokumentas nekeliamas.
 - Teisės numeriai tik iš registro (ir ilgoji forma tikrinama). Lietuviškas tekstas tikromis raidėmis, ne `\u` kodais.
 
 ## Sprendimai

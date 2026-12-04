@@ -131,11 +131,24 @@
         if (p[4] === "pb") e.pbS = v == null ? "" : "ranka";
         if (p[4] === "suma") e.sumaS = "";
       } else b[p[2]] = v;
+    } else if (p[0] === "g" && global.GP_GARANTIJA) {
+      /* Sutarties įvykdymo užtikrinimo patikra (1 žingsnis) */
+      if (!S.garantija) S.garantija = global.GP_GARANTIJA.forma({ rusis: "sutarties" });
+      S.garantija[p[1]] = v;
+    } else if (p[0] === "pr" && global.GP_PRASYMAS) {
+      /* Tiekėjo prašymo pakeisti kainą patikra (2 žingsnis) */
+      var q = S.prasymas = S.prasymas || global.GP_PRASYMAS.naujas();
+      if (p[1] === "e" && q.eilutes[+p[2]]) q.eilutes[+p[2]][p[3]] = v;
+      else if (p[1] === "ir") q.irodymai[p[2]] = !!v;
+      else { q[p[1]] = v; if (p[1] === "indNuo" || p[1] === "indIki") q.indS = ""; }
     } else if (kelias === "x.pasirasyta") PASIRASYTA = v;
   }
   /* Po reikšmės pakeitimo - priklausomi pakeitimai (kiti laukai, kurie seka šį). */
   function pasekmes(kelias, v, pakito) {
     var p = kelias.split("."), I = global.GP_OSP_INDEKSAI;
+    if (p[0] === "pr" && (p[1] === "indeksas" || p[1] === "nuo" || p[1] === "iki") && pakito && S.prasymas && S.prasymas.indS === "osp") {
+      S.prasymas.indNuo = S.prasymas.indIki = null; S.prasymas.indS = ""; S.prasymas.indGauta = "";
+    }
     if (kelias === "s.vykdytojas") {
       var O = global.GP_ORG, o = O && O.pagalId(v), rk = O && O.rekvizitai(v);
       if (o) { S.sutartis.pirkejoPav = TEISINIS[v] || o.pavadinimas || S.sutartis.pirkejoPav; S.sutartis.pirkejoKodas = rk ? rk.kodas : ""; S.sutartis.pirkejoAdresas = rk ? rk.adresas : ""; }
@@ -496,7 +509,162 @@
           (vp && a.pokytis == null && vp.siulomas != null ? '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psPokytis" data-i="' + i + '">Įrašyti kainos pokytį: ' + (vp.siulomas > 0 ? "+" : "") + esc(G.eur(vp.siulomas)) + " Eur be PVM</button>" : "") + '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psSalinkAnkstesni" data-i="' + i + '" aria-label="Pašalinti ' + (i + 1) + ' pakeitimą iš sąrašo">Pašalinti</button></div></div>';
       }).join("");
     }
-    return h + "</section>";
+    return h + "</section>" + garHtml();
+  }
+
+  /* ---------- Sutarties įvykdymo užtikrinimas (2026-12-04, shared/garantija.js) ----------
+     Žmogus įrašo, ko reikalauja Sutartis ir kas parašyta pateiktoje banko garantijoje ar draudimo bendrovės laidavime; įrankis palygina,
+     parengia patikros lapą ir laišką išdavėjui. Pats dokumentas niekur nekeliamas. */
+  function garParinktys() {
+    var s = S.sutartis;
+    return { rezimas: G.rezimas(S), tiekejas: s.tiekejoPav, pirkejas: s.pirkejoPav, numeris: s.nr, pirkimas: s.viesaPav || s.pavadinimasKilm,
+      sutartis: [s.nr ? "Nr. " + s.nr : "", s.data ? "sudaryta " + s.data : ""].filter(Boolean).join(", ") };
+  }
+  function garDuom() { var GA = global.GP_GARANTIJA; return S.garantija || GA.forma({ rusis: "sutarties" }); }
+  function garHtml() {
+    var GA = global.GP_GARANTIJA, s = S.sutartis;
+    if (!GA) return "";
+    GA.stilius();
+    var d = garDuom(), R = GA.patikra(d, garParinktys());
+    var f = function (x) {
+      var o = { k: "g." + x.k, pav: x.pav, v: d[x.k], uz: x.uz, pvz: x.pvz };
+      if (x.tipas === "suma") { o.tipas = "suma"; o.pvz = "pvz., 12 500,00"; }
+      else if (x.tipas === "data") o.tipas = "data";
+      if (x.parinktys) o.parinktys = x.parinktys;
+      if (x.k === "reikSusieta") { o.perpiesk = true; o.klase = "ps-lauk--plati"; }
+      if (x.k === "reikIki" && s.galiojaIki) o.uz = (x.uz ? x.uz + " " : "") + "Sutartis galioja iki " + s.galiojaIki + ".";
+      return lauk(o);
+    };
+    var L = GA.laukai("sutarties"), gr = function (g) { return L.filter(function (x) { return x.grupe === g; }).map(f).join(""); };
+    var vidus = '<p class="ps-uz">Kai tiekėjas pateikia banko garantiją ar draudimo bendrovės laidavimą, įrašykite, ko reikalauja Sutartis ir kas parašyta pateiktame dokumente. Įrankis palygins. Pats dokumentas niekur nekeliamas.</p>' +
+      '<h3 class="ps-h4">Ko reikalauja Sutartis</h3><div class="ps-tink">' + gr("reik") + "</div>" +
+      '<h3 class="ps-h4">Kas pateikta</h3><div class="ps-tink">' + gr("pat") + "</div>" +
+      '<h3 class="ps-h4">Sąlygos</h3><div class="ps-tink">' + GA.klausimai(d).map(function (q) { return lauk({ k: "g." + q.k, pav: q.q, v: d[q.k], parinktys: GA.TNN, klase: "ps-lauk--plati" }); }).join("") + "</div>" +
+      '<h3 class="ps-h4">Ar dokumentas tikras</h3><div class="ps-tink">' + lauk({ k: "g.tikrumas", pav: "Ar išdavėjas patvirtino, kad dokumentą išdavė jis?", v: d.tikrumas, parinktys: GA.TIKRUMAS }) +
+      lauk({ k: "g.tikrumoData", pav: "Atsakymo data", tipas: "data", v: d.tikrumoData }) + "</div>" +
+      '<div id="psGarRez" aria-live="polite">' + GA.rezultatuHtml(R) + "</div>" +
+      '<div class="ps-mygt"><button type="button" class="ps-btn" data-veiksmas="psGarWord" data-kuris="lapas">Patikros lapas (Word)</button>' +
+      '<button type="button" class="ps-btn" data-veiksmas="psGarWord" data-kuris="laiskas">Laiškas išdavėjui (Word)</button>' +
+      '<button type="button" class="ps-btn" data-veiksmas="psGarKopijuok">Kopijuoti laišką</button></div><div id="psGarBusena" class="ps-busena" hidden></div>';
+    return '<section class="ps-card" aria-labelledby="psZ1g"><h2 id="psZ1g">Sutarties įvykdymo užtikrinimas</h2>' + dalis("garantija", "Užtikrinimo patikra", R.zyma, vidus, false) + "</section>";
+  }
+  function garWord(kuris) {
+    var GA = global.GP_GARANTIJA, d = garDuom();
+    if (!GA) return Promise.resolve(null);
+    if (!GA.pradeta(d)) { busena("#psGarBusena", "klaida", "Pirmiausia įrašykite užtikrinimo duomenis."); return Promise.resolve(null); }
+    if (global.GP_BIBLIOTEKOS && !global.GP_BIBLIOTEKOS.yra("docx", "Word dokumentų biblioteka")) return Promise.resolve(null);
+    var k = kuris === "laiskas" ? "laiskas" : "lapas", o = garParinktys(), fv = GA.vardas(k, o);
+    return GA.word(k, d, o).then(function (blob) {
+      if (global.saveAs) global.saveAs(blob, fv);
+      busena("#psGarBusena", "gerai", (k === "laiskas" ? "Laiškas išdavėjui" : "Patikros lapas") + " parengtas: " + fv);
+      return { blob: blob, vardas: fv };
+    }, function (e) { busena("#psGarBusena", "klaida", "Word failo parengti nepavyko: " + ((e && e.message) || "nežinoma klaida")); return null; });
+  }
+
+  /* ---------- Tiekėjo prašymas pakeisti kainą (2026-12-04, prasymas.js) ----------
+     Kas pabrango, kokią kainos dalį tai sudaro ir kiek pabrango -> poveikis visai Sutarčiai; viešas indeksas, trūkstami įrodymai, atsakymo projektas.
+     Sprendžia žmogus; jei Sutartyje yra kainos peržiūros sąlyga, kaina perskaičiuojama pagal ją. */
+  function prDuom() { return S.prasymas || global.GP_PRASYMAS.naujas(); }
+  function prVisoHtml(R) {
+    return R.proc == null ? '<span class="ps-viso-s">Įrašius dalį ir pabrangimą čia matysite, kiek pasikeistų visa Sutarties kaina.</span>'
+      : '<span class="ps-viso-p">Poveikis visai Sutarčiai</span><span class="ps-viso-v">+' + esc(G.proc(R.proc)) + " %</span>" +
+        '<span class="ps-viso-s">' + (R.eur != null ? esc(G.eur(R.eur)) + " Eur be PVM nuo " + esc(G.eur(R.baze)) + " Eur" + (R.bazeKilme === "likutis" ? " (neįvykdyta dalis)" : " (Sutarties kaina)") : "Sumai eurais įrašykite Sutarties kainą 1 žingsnyje") + "</span>";
+  }
+  function prSantrauka(p, R) {
+    var PR = global.GP_PRASYMAS;
+    if (!PR.pradeta(p)) return "nepradėta";
+    var sp = PR.SPRENDIMAI.filter(function (x) { return x[0] && x[0] === p.sprendimas; })[0];
+    return [R.proc != null ? "+" + G.proc(R.proc) + " %" + (R.eur != null ? " (" + G.eur(R.eur) + " Eur)" : "") : "", sp ? sp[1].toLocaleLowerCase("lt") : "atsakymas nepasirinktas"].filter(Boolean).join(" · ");
+  }
+  function prHtml() {
+    var PR = global.GP_PRASYMAS, I = global.GP_OSP_INDEKSAI, s = S.sutartis;
+    if (!PR) return "";
+    var p = prDuom(), R = PR.skaiciuok(p, S), sal = PR.salyga(S), dab = G.dabartine(S), K = "pr.";
+    var obj = G.objektas(s) === "prekes" ? "Prekės" : G.objektas(s) === "paslaugos" ? "Paslaugos" : "Darbai";
+    var h = '<p class="ps-uz">Tiekėjas prašo padidinti kainą, nes kažkas pabrango? Įrašykite, kas pabrango, kokią Sutarties kainos dalį tai sudaro ir kiek pabrango. Įrankis apskaičiuos, kiek pasikeistų visa Sutarties kaina, ir parengs atsakymo projektą. Ar prašymas pagrįstas, sprendžiate jūs.</p>' +
+      '<div class="ps-tink">' + lauk({ k: K + "gauta", pav: "Prašymo data", tipas: "data", v: p.gauta }) + lauk({ k: K + "nr", pav: "Prašymo rašto Nr.", v: p.nr }) +
+      lauk({ k: K + "prasoma", pav: "Kiek prašo padidinti, Eur be PVM (jei nurodyta)", tipas: "suma", v: p.prasoma, pvz: "pvz., 25 000,00" }) + "</div>";
+    h += '<h3 class="ps-h4">Kas pabrango</h3>';
+    p.eilutes.forEach(function (e, i) {
+      var r = R.eilutes[i];
+      h += '<div class="ps-ank ps-ank--pr" role="group" aria-label="Kas pabrango, ' + (i + 1) + ' eilutė">' + lauk({ k: K + "e." + i + ".kas", pav: "Kas pabrango", v: e.kas, pvz: "pvz., plienas" }) +
+        lauk({ k: K + "e." + i + ".dalis", pav: "Dalis Sutarties kainoje, %", tipas: "skaicius", v: e.dalis, pvz: "pvz., 5" }) +
+        lauk({ k: K + "e." + i + ".pabrango", pav: "Kiek pabrango, %", tipas: "skaicius", v: e.pabrango, pvz: "pvz., 40" }) +
+        '<div class="ps-ank-v"><span class="ps-uz" data-pr-pov="' + i + '">' + (r && r.poveikis != null ? "Visa kaina padidėtų " + esc(G.proc(r.poveikis)) + " %" : "") + "</span>" +
+        (p.eilutes.length > 1 ? '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psPrSalink" data-i="' + i + '" aria-label="Pašalinti ' + (i + 1) + ' eilutę">Pašalinti</button>' : "") + "</div></div>";
+    });
+    if (p.eilutes.length < PR.RIBOS.eiluciu) h += '<div class="ps-mygt ps-pr-m"><button type="button" class="ps-btn" data-veiksmas="psPrEilute">Pridėti eilutę</button></div>';
+    h += '<div class="ps-tink">' + lauk({ k: K + "likutis", pav: "Dar neįvykdytos Sutarties dalies vertė, Eur be PVM (jei dalis įvykdyta)", tipas: "suma", v: p.likutis, klase: "ps-lauk--plati",
+      uz: "Kaina keičiama tik neįvykdytai daliai. Neįrašius skaičiuojama nuo visos Sutarties kainos" + (dab != null ? " (" + G.eur(dab) + " Eur)" : "") + "." }) + "</div>";
+    h += '<div class="ps-viso" data-pr-viso role="status">' + prVisoHtml(R) + "</div>";
+    var opt = [["", "- nepasirinkta -"]].concat(I ? Object.keys(I.KATALOGAS).map(function (k) { return [k, I.KATALOGAS[k].pav]; }) : []);
+    h += '<h3 class="ps-h4">Viešas kainų indeksas</h3><div class="ps-tink">' +
+      lauk({ k: K + "indeksas", pav: "Su kuriuo indeksu palyginti", v: p.indeksas, parinktys: opt, perpiesk: true, klase: "ps-lauk--plati", uz: sal.yra && sal.indeksai.length ? "Sutartyje naudojam" + (sal.indeksai.length > 1 ? "i: " : "as: ") + sal.indeksai.join("; ") + "." : "" }) +
+      lauk({ k: K + "nuo", pav: "Nuo mėnesio", tipas: "menuo", v: p.nuo, pvz: "pvz., 2025-03", uz: s.pasiulymuData ? "Pasiūlymų pateikimo terminas baigėsi " + s.pasiulymuData + "." : "" }) +
+      lauk({ k: K + "iki", pav: "Iki mėnesio", tipas: "menuo", v: p.iki, pvz: "pvz., 2026-10" }) + "</div>" +
+      '<div class="ps-mygt ps-pr-m"><button type="button" class="ps-btn" data-veiksmas="psPrGauk">Gauti reikšmes iš Oficialiosios statistikos portalo</button></div>' +
+      '<p class="ps-uz">Paspaudus į portalą siunčiamas tik indekso rinkinio kodas ir laikotarpis.</p><div id="psPrIndBusena" class="ps-busena" hidden></div>' +
+      '<div class="ps-tink">' + lauk({ k: K + "indNuo", pav: "Indekso reikšmė pradžioje", tipas: "indeksas", v: p.indNuo, uz: p.indS === "osp" && p.indGauta ? "Gauta iš portalo " + p.indGauta + "." : "" }) +
+      lauk({ k: K + "indIki", pav: "Indekso reikšmė pabaigoje", tipas: "indeksas", v: p.indIki }) + "</div>";
+    h += '<h3 class="ps-h4">Ką pateikė tiekėjas</h3><div class="ps-tink">' + PR.IRODYMAI.map(function (x) { return lauk({ k: K + "ir." + x.k, pav: x.pav, tipas: "bool", v: p.irodymai[x.k], klase: "ps-lauk--plati" }); }).join("") + "</div>";
+    h += '<h3 class="ps-h4">Ar Sutartis jau įvykdyta</h3><div class="ps-tink">' + lauk({ k: K + "priimta", pav: obj + " jau galutinai priimti", tipas: "bool", v: p.priimta }) +
+      lauk({ k: K + "saskaita", pav: "Išrašyta galutinė sąskaita", tipas: "bool", v: p.saskaita }) + "</div>";
+    h += '<div class="ps-pat" id="psPrPat" aria-live="polite">' + patikruHtml(PR.patikra(p, S)) + "</div>";
+    var mot = p.sprendimas === "atmesti" ? "Kodėl prašymas netenkinamas" : p.sprendimas === "papildyti" ? "Ko dar prašote (jei reikia)" : "Papildoma informacija rašte (jei reikia)";
+    h += '<h3 class="ps-h4">Atsakymas tiekėjui</h3><div class="ps-tink">' + lauk({ k: K + "sprendimas", pav: "Ką atsakyti", v: p.sprendimas, parinktys: PR.SPRENDIMAI, perpiesk: true, klase: "ps-lauk--plati" }) +
+      (p.sprendimas === "papildyti" ? lauk({ k: K + "terminas", pav: "Iki kada pateikti", tipas: "data", v: p.terminas }) : "") +
+      (p.sprendimas && !(sal.yra && sal.punktas) ? lauk({ k: K + "punktas", pav: "Sutarties punktas, kuriame nustatyta kainos peržiūra", v: p.punktas, pvz: "pvz., bendrųjų sąlygų 7.3" }) : "") +
+      (p.sprendimas ? lauk({ k: K + "motyvai", pav: mot, v: p.motyvai, eil: 3, klase: "ps-lauk--plati" }) : "") + "</div>" +
+      '<div class="ps-mygt"><button type="button" class="ps-btn ps-btn--pagr" data-veiksmas="psPrWord">Atsakymas tiekėjui (Word)</button><button type="button" class="ps-btn" data-veiksmas="psPrKopijuok">Kopijuoti tekstą</button>' +
+      (sal.yra && !S.rengiamas.blokai.some(function (b) { return b.tipas === "ind"; }) ? '<button type="button" class="ps-btn" data-veiksmas="psPridekBloka" data-tipas="ind">Pridėti kainos perskaičiavimą pagal indeksą</button>' : "") +
+      '</div><div id="psPrBusena" class="ps-busena" hidden></div>';
+    return '<section class="ps-card" aria-labelledby="psPrH"><h2 id="psPrH">Tiekėjo prašymas pakeisti kainą</h2>' + dalis("prasymas", "Patikra ir atsakymas tiekėjui", prSantrauka(p, R), h, PR.pradeta(p)) + "</section>";
+  }
+  function prDokumentas() {
+    var PR = global.GP_PRASYMAS, p = prDuom(), sel = "#psPrBusena";
+    if (!PR) return null;
+    if (!p.sprendimas) { busena(sel, "klaida", "Pasirinkite, ką atsakyti tiekėjui."); return null; }
+    var kl = PR.patikra(p, S).filter(function (x) { return x.lygis === "klaida"; });
+    if (kl.length) { busena(sel, "klaida", "Pirmiausia pataisykite: " + kl.map(function (x) { return x.tekstas; }).join(" ")); return null; }
+    return PR.atsakymas(p, S);
+  }
+  function prWord() {
+    var dok = prDokumentas(), s = S.sutartis, sel = "#psPrBusena";
+    if (!dok) return Promise.resolve(null);
+    if (global.GP_BIBLIOTEKOS && !global.GP_BIBLIOTEKOS.yra("docx", "Word dokumentų biblioteka")) return Promise.resolve(null);
+    return DK.docx(dok, { pastaba: "Atsakymo projektas parengtas G-Procure įrankiu pagal įvestus duomenis; sprendžia ir pasirašo pirkimo vykdytojas." }).then(function (blob) {
+      var fv = global.GP_EKSPORTAS ? global.GP_EKSPORTAS.failoVardas({ numeris: s.nr, dokumentas: "Atsakymas-del-kainos", data: siandien(), pletinys: "docx" }) : "Atsakymas-del-kainos.docx";
+      if (global.saveAs) global.saveAs(blob, fv);
+      busena(sel, "gerai", "Parengta: " + fv);
+      return { blob: blob, vardas: fv };
+    }, function (e) { busena(sel, "klaida", "Word failo parengti nepavyko: " + ((e && e.message) || "nežinoma klaida")); return null; });
+  }
+  function gaukPrIndeksa(o) {
+    var I = global.GP_OSP_INDEKSAI, sel = "#psPrIndBusena", p = S && S.prasymas;
+    if (!I || !global.GP_BUSENA || !S) return Promise.resolve(null);
+    if (!p || !p.indeksas) { busena(sel, "klaida", "Pasirinkite indeksą."); return Promise.resolve(null); }
+    if (!p.nuo || !p.iki || p.nuo > p.iki) { busena(sel, "klaida", I.klaidosTekstas("laikotarpis")); return Promise.resolve(null); }
+    var sid = S.id, id = p.indeksas, nuo = p.nuo, iki = p.iki;
+    return global.GP_BUSENA.vykdyk(sel, { tekstas: "Gaunamos indekso reikšmės iš Oficialiosios statistikos portalo...", atsaukiama: true, kartoti: function () { return gaukPrIndeksa(o); },
+      veiksmas: function (signal) {
+        return I.gauk(id, nuo, iki, { signal: signal, fetch: o && o.fetch }).then(function (r) {
+          if (r.rusis === "atsaukta") throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+          if (!r.ok) throw new Error(I.klaidosTekstas(r.rusis, "lt", id));
+          return r;
+        });
+      } }).then(function (rez) {
+      var q = S && S.prasymas;
+      if (!rez || !rez.ok || !q || S.id !== sid || q.indeksas !== id || q.nuo !== nuo || q.iki !== iki) return rez;
+      var v = rez.reiksme.reiksmes, tr = [];
+      q.indNuo = v[nuo] != null ? v[nuo] : null; q.indIki = v[iki] != null ? v[iki] : null;
+      if (v[nuo] == null) tr.push(nuo); if (v[iki] == null) tr.push(iki);
+      q.indS = "osp"; q.indGauta = siandien();
+      issaugok(); piesk();
+      busena(sel, tr.length ? "nezinoma" : "gerai", tr.length ? "Šių mėnesių reikšmės šaltinyje dar nepaskelbtos arba jų nėra: " + tr.map(I.menuoZodziais).join(", ") + ". Naujausia paskelbta - " + I.menuoZodziais(rez.reiksme.paskutinis) + "."
+        : "Reikšmės gautos " + q.indGauta + ".");
+      var m = doc.querySelector('[data-veiksmas="psPrGauk"]'); if (m) m.focus();
+      return rez;
+    });
   }
 
   /* ---------- 2 žingsnis ---------- */
@@ -922,6 +1090,7 @@
       : '<section class="ps-card" aria-labelledby="psZ2a"><h2 id="psZ2a">Rengiamas susitarimas</h2><div class="ps-tink">' +
       lauk({ k: "r.nr", pav: "Susitarimo eilės numeris", v: r.nr, klase: "ps-lauk--siaura", privalomas: true, pvz: "pvz., " + (S.ankstesni.length + 1) }) + "</div>" +
       '<p class="ps-uz">Pagal ankstesnių pakeitimų sąrašą eilės numeris būtų ' + (S.ankstesni.length + 1) + ". Vienas susitarimas gali jungti kelis pakeitimus - kiekvienas turi savo pagrindą ir patikras.</p></section>";
+    if (!nb) h += prHtml();
     if (S.nutraukimas && S.nutraukimas.busena === "nutraukta") h = '<p class="ps-pastaba ps-pastaba--klaida">Sutartis pažymėta nutraukta' + (S.nutraukimas.data ? " nuo " + esc(G.dataZ(S.nutraukimas.data)) : "") + " - keisti galima tik galiojančią Sutartį.</p>" + h;
     h += r.blokai.map(function (b, i) {
       var tp = G.TIPAI[b.tipas];
@@ -1016,6 +1185,18 @@
       var np = $("psNarPast"); if (np) np.outerHTML = narPastaba(S.sutartis);
       var ss = doc.querySelector('[data-dalis="salys"] .ps-dalis-s'); if (ss) ss.textContent = saliuSantrauka(S.sutartis);
       var tk = $("psTruk"), th = tk ? trukstaHtml() : ""; if (tk && tk.innerHTML !== th) tk.innerHTML = th;
+      var GA = global.GP_GARANTIJA, gr = $("psGarRez");
+      if (GA && gr) {
+        var GR = GA.patikra(garDuom(), garParinktys()), gh = GA.rezultatuHtml(GR); if (gr.innerHTML !== gh) gr.innerHTML = gh;
+        var gs = doc.querySelector('[data-dalis="garantija"] .ps-dalis-s'); if (gs) gs.textContent = GR.zyma;
+      }
+    }
+    if (ZING === 2 && global.GP_PRASYMAS && $("psPrPat")) {
+      var PR = global.GP_PRASYMAS, pp = prDuom(), PRR = PR.skaiciuok(pp, S), pv = doc.querySelector("[data-pr-viso]"), ph2 = prVisoHtml(PRR);
+      if (pv && pv.innerHTML !== ph2) pv.innerHTML = ph2;
+      PRR.eilutes.forEach(function (e) { var el = doc.querySelector('[data-pr-pov="' + e.i + '"]'); if (el) el.textContent = e.poveikis != null ? "Visa kaina padidėtų " + G.proc(e.poveikis) + " %" : ""; });
+      var pt = $("psPrPat"), pth = patikruHtml(PR.patikra(pp, S)); if (pt.innerHTML !== pth) pt.innerHTML = pth;
+      var ps = doc.querySelector('[data-dalis="prasymas"] .ps-dalis-s'); if (ps) ps.textContent = prSantrauka(pp, PRR);
     }
     /* 3 žingsnis: susitarimo data, registracijos numeris ir sudarymo vieta įrašomi čia pat - peržiūra turi rodyti tai, kas bus Word faile. */
     if (ZING === 3) { var pz = $("psPerziura"), ph = DK.html(G.susitarimas(S)); if (pz && pz.innerHTML !== ph) pz.innerHTML = ph; return; }
@@ -1475,12 +1656,30 @@
     psJar: function (el) { jarTikrink(+el.getAttribute("data-b")); },
     psEik: function (el) {
       var l = el.getAttribute("data-laukas"), m = /^b(\d+)\.(.+)$/.exec(l), k = m ? "b." + m[1] + "." + m[2] : /^a(\d+)$/.test(l) ? "a." + l.slice(1) + ".data" : l;
-      var z = /^b/.test(k) ? 2 : /^(s|a)\./.test(k) ? 1 : /^r\.nr/.test(k) ? 2 : 3;
+      var z = /^b/.test(k) ? 2 : /^(s|a|g)\./.test(k) ? 1 : /^(r\.nr|pr\.)/.test(k) ? 2 : 3;
       if (z !== ZING) { ZING = z; piesk(); }
       var n = doc.querySelector('[data-kelias="' + k + '"]') || (m ? doc.querySelector('[data-kelias="b.' + m[1] + ".t." + m[2] + '"]') : null) || doc.querySelector('[data-kelias^="' + k + '"]');
       if (n) { var d = n.closest("details"); if (d) { d.open = true; if (d.hasAttribute("data-dalis")) ATVERTA[d.getAttribute("data-dalis")] = true; } n.focus(); if (n.scrollIntoView) n.scrollIntoView({ block: "center" }); }
     },
     psWord: function (el) { word(el.getAttribute("data-dok")); },
+    psGarWord: function (el) { garWord(el.getAttribute("data-kuris")); },
+    psGarKopijuok: function () {
+      var GA = global.GP_GARANTIJA, d = garDuom();
+      if (!GA.pradeta(d)) { busena("#psGarBusena", "klaida", "Pirmiausia įrašykite užtikrinimo duomenis."); return; }
+      if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(GA.laiskoTekstas(d, garParinktys()), { sekme: "Laiško tekstas nukopijuotas" });
+    },
+    psPrWord: function () { prWord(); },
+    psPrKopijuok: function () { var dok = prDokumentas(); if (dok && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(DK.tekstas(dok), { sekme: "Atsakymo tekstas nukopijuotas" }); },
+    psPrEilute: function () {
+      var p = S.prasymas = S.prasymas || global.GP_PRASYMAS.naujas();
+      if (p.eilutes.length >= global.GP_PRASYMAS.RIBOS.eiluciu) return;
+      p.eilutes.push({ kas: "", dalis: null, pabrango: null }); issaugok(); piesk("#" + lid("pr.e." + (p.eilutes.length - 1) + ".kas"));
+    },
+    psPrSalink: function (el) {
+      var p = S.prasymas; if (!p || p.eilutes.length < 2) return;
+      p.eilutes.splice(+el.getAttribute("data-i"), 1); issaugok(); piesk('[data-veiksmas="psPrEilute"]');
+    },
+    psPrGauk: function () { gaukPrIndeksa(); },
     psKopijuok: function () { if (G.kliuciu(S)) { busena("#psWordBusena", "klaida", "Pirmiausia pataisykite patikroje nurodytas vietas."); return; } if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(DK.tekstas(G.susitarimas(S)), { sekme: G.nutrisBlokas(S) ? "Tekstas nukopijuotas." : "Susitarimo tekstas nukopijuotas." }); },
     psUzbaik: function () {
       if (G.patikros(S).some(function (p) { return p.lygis === "klaida"; })) return;
@@ -1516,6 +1715,7 @@
   }
 
   global.GP_PAKEITIMAI_UI = { pradek: pradek, piesk: piesk, busena: function () { return { S: S, zingsnis: ZING, visos: B.visos, nezinoma: B.nezinoma, paieska: P, pasirinkta: PASIRINKTA }; }, atverk: atverk, gaukIndeksus: gaukIndeksus, rask: rask, word: word,
+    garWord: garWord, prWord: prWord, gaukPrIndeksa: gaukPrIndeksa,
     jarTikrink: jarTikrink, jarIsvalyk: function () { JAR = {}; },
     gaukSarasa: gaukSarasa, ieskokDabar: ieskokDabar, pasirink: pasirink, naudokFetch: function (f) { P.fetch = f; P.sar = {}; P.rasta = []; P.kraunama = ""; },
     importuok: importuok, issaugokDabar: issaugokDabar, zinSkaityk: zinSkaityk, zinExcel: zinExcel, naudokSaugykla: function (s) { B.saugykla = s; skaityk(); S = null; piesk(); }, veiksmai: VEIKSMAI, isLauko: isLauko };

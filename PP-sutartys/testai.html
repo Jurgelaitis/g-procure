@@ -51,6 +51,9 @@ Sąsajos testai dirba su saugykla tik atmintyje (?saugykla=testine); į Oficiali
 <script src="../PP-salygos/variklis.js"></script>
 <script src="pakeitimai.js"></script>
 <script src="dokumentas.js"></script>
+<script src="../shared/vertinimo-priedas.js"></script>
+<script src="../shared/garantija.js"></script>
+<script src="prasymas.js"></script>
 <script src="../shared/pdf-darbininkas.js"></script>
 <script src="../shared/dokumentai.js"></script>
 <script src="../shared/kalbu-sutikrinimas.js"></script>
@@ -4150,6 +4153,268 @@ async function testaiPatikra1201(){
   });
 }
 
+/* 2026-12-04 (naudotojo sprendimas „Darome abu“): tiekėjo prašymo pakeisti kainą patikra (prasymas.js) ir Sutarties įvykdymo užtikrinimo
+   patikra (shared/garantija.js). Sutartis - eksploatavimo darbų forma, kaina 5 000 000 Eur; plienas sudaro 40 % kainos ir pabrango 5 % -> +2 %. */
+const PR = window.GP_PRASYMAS, GA = window.GP_GARANTIJA;
+function prasymas(forma, keisk){
+  const S = sutartis(forma), p = { gauta: "2026-11-20", nr: "R-15", eilutes: [{ kas: "plienas", dalis: 40, pabrango: 5 }] };
+  if (keisk) keisk(p, S);
+  return [S, PR.forma(p)];
+}
+function nbsp(t){ return String(t).replace(/[  ]/g, " "); }
+function prYra(sar, lygis, re, laukas){ return sar.some(x => x.lygis === lygis && re.test(nbsp(x.tekstas)) && (laukas === undefined || x.laukas === laukas)); }
+function prTekstai(sar){ return JSON.stringify(sar.map(x => x.lygis + " [" + x.laukas + "]: " + nbsp(x.tekstas))); }
+const SU_IND = p => Object.assign(p, { indeksas: "sski_visos", nuo: "2024-10", iki: "2026-09", indNuo: 126.868, indIki: 135.4079, indS: "osp" });
+async function docXml(blob){ return nbsp(await (await JSZip.loadAsync(blob)).file("word/document.xml").async("string")).replace(/\u2060/g, ""); }
+
+async function testaiPrasymas1204(){
+  grupe("Tiekėjo prašymas pakeisti kainą (2026-12-04)");
+  await testas("Poveikis visai Sutarčiai: dalis × pabrangimas, kelios eilutės, neįvykdyta dalis, nepilna eilutė, be Sutarties kainos", () => {
+    let [S, p] = prasymas("EKS"), R = PR.skaiciuok(p, S);
+    lygu([R.eilutes[0].poveikis, R.proc, R.baze, R.bazeKilme, R.eur, R.dalisViso], [2, 2, 5000000, "kaina", 100000, 40], "40 % × 5 % = 2 % nuo 5 000 000 Eur");
+    [S, p] = prasymas("EKS", p => { p.likutis = 1000000; });
+    R = PR.skaiciuok(p, S); lygu([R.baze, R.bazeKilme, R.eur], [1000000, "likutis", 20000], "nuo neįvykdytos dalies");
+    [S, p] = prasymas("EKS", p => { p.eilutes.push({ kas: "kuras", dalis: 10, pabrango: 20 }, { kas: "darbo užmokestis", dalis: 30 }); });
+    R = PR.skaiciuok(p, S);
+    lygu([R.eilutes.map(e => e.poveikis), R.proc, R.dalisViso, R.eur], [[2, 2, null], 4, 50, 200000], "nepilna eilutė neskaičiuojama");
+    [S, p] = prasymas("EKS", p => { p.eilutes[0].dalis = 12.5; p.eilutes[0].pabrango = 7.3; });
+    R = PR.skaiciuok(p, S); lygu([R.proc, R.eur], [0.9125, 45625], "trupmenos");
+    [S, p] = prasymas("EKS", (p, S) => { S.sutartis.pradineVerte = null; });
+    R = PR.skaiciuok(p, S); lygu([R.proc, R.eur, R.bazeKilme], [2, null, ""], "be Sutarties kainos - tik procentai");
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Įrašykite Sutarties kainą 1 žingsnyje arba neįvykdytos dalies vertę/, "pr.likutis"), "prašoma įrašyti kainą");
+    lygu(PR.skaiciuok(PR.naujas(), sutartis("EKS")).proc, null, "tuščias - be poveikio");
+  });
+  await testas("Kainos peržiūros sąlyga pagal Sutarties formą; be sąlygos - įstatymo pagrindas iš registro (PĮ ir VPĮ)", () => {
+    const tekstas = f => { const [S, p] = prasymas(f), x = PR.patikra(p, S).find(y => /kainos peržiūros sąlyga/.test(y.tekstas)); return x && [x.lygis, x.tekstas]; };
+    lygu(tekstas("EKS"), ["info", "Sutartyje yra kainos peržiūros sąlyga (bendrųjų sąlygų 7.3 punktas): kaina perskaičiuojama pagal Sutartyje nurodytus kainų indeksus, kai pokytis ne mažesnis kaip 5 %, ne dažniau kaip kartą per 6 mėn. Tiekėjo skaičiavimas šios tvarkos nepakeičia. Kainą perskaičiuokite pakeitimu „" + G.TIPAI.ind.pav + "“ (žemiau)."], "eksploatavimo darbai");
+    tiesa(/^Sutartyje yra kainos peržiūros sąlyga \(specialiųjų sąlygų 5\.3\.1\.2 punktas\): .*kai pokytis didesnis už 5 %, ne dažniau kaip kartą per 6 mėn\./.test(tekstas("PREKES")[1]), "prekės - griežta riba");
+    tiesa(/kai pokytis didesnis už 5 %\. Tiekėjo/.test(tekstas("VPT_PASLAUGOS")[1]), "VPT forma - be laikotarpio");
+    lygu(tekstas("KITA"), ["tikrinti", "Patikrinkite, ar Sutartyje yra kainos peržiūros sąlyga. Jei yra, kaina perskaičiuojama pagal ją. Jei nėra, kainą keisti galima tik įstatyme nustatytais pagrindais, pvz., dėl aplinkybių, kurių nebuvo galima numatyti (" + T.cit("keitimas_nenumatytos", "PI") + "). Pasirinkite pakeitimą žemiau - įrankis patikrins pagrindą."], "kita forma");
+    const [S, p] = prasymas("KITA", (p, S) => Object.assign(S.sutartis, { vykdytojas: "epso-g", pirkejoPav: "UAB „EPSO-G“" }));
+    tiesa(PR.patikra(p, S).some(x => x.tekstas.includes("(" + T.cit("keitimas_nenumatytos", "VPI") + ")")) && T.cit("keitimas_nenumatytos", "VPI") !== T.cit("keitimas_nenumatytos", "PI"), "EPSO-G - VPĮ");
+    lygu([PR.salyga(sutartis("EKS")).indeksai[0], PR.salyga(sutartis("KITA")).yra], [I.KATALOGAS.sski_visos.pav, false], "sąlygos indeksai");
+  });
+  await testas("Sutartis įvykdyta: priimta ir galutinė sąskaita - klaida su formos sąlyga; tik viena - patikrinkite; kita forma - be formos teksto", () => {
+    let [S, p] = prasymas("EKS", p => { p.priimta = true; p.saskaita = true; }), P = PR.patikra(p, S);
+    tiesa(prYra(P, "klaida", /^Darbai galutinai priimti ir išrašyta galutinė sąskaita - Sutartis įvykdyta\. Pagal Sutarties formą perskaičiuojama tik neįvykdyta dalis: „Perskaičiuoti įkainiai taikomi už tuos Darbus.*“ Perskaičiuoti nebėra ko\.$/, "pr.priimta"), prTekstai(P));
+    [S, p] = prasymas("EKS", p => { p.priimta = true; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Darbai galutinai priimti\. Pagal Sutarties formą/, "pr.priimta") && !prYra(PR.patikra(p, S), "klaida", /galutinai priimti/), "tik priimta");
+    [S, p] = prasymas("PREKES", p => { p.saskaita = true; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Išrašyta galutinė sąskaita\. Pagal Sutarties formą perskaičiuojama tik neįvykdyta dalis: „Perskaičiuota kaina \(įkainiai\) taikoma tik tai Sutarties daliai/, "pr.saskaita"), "tik sąskaita");
+    [S, p] = prasymas("KITA", p => { p.priimta = true; p.saskaita = true; }); P = PR.patikra(p, S);
+    tiesa(prYra(P, "klaida", /^Darbai galutinai priimti ir išrašyta galutinė sąskaita - Sutartis įvykdyta\. Patikrinkite Sutartyje, ar kaina gali būti keičiama jau priimtai daliai\.$/), "kita forma: " + prTekstai(P));
+    [S, p] = prasymas("PREKES", p => { p.priimta = true; p.saskaita = true; });
+    tiesa(prYra(PR.patikra(p, S), "klaida", /^Prekės galutinai priimti/), "prekių objektas");
+  });
+  await testas("Eilutės, dalys virš 100 %, neįvykdyta dalis didesnė už kainą, tiekėjas prašo daugiau nei apskaičiuota", () => {
+    let [S, p] = prasymas("EKS", p => { p.eilutes = [{ dalis: 10, pabrango: 5 }, { kas: "kuras" }]; }), P = PR.patikra(p, S);
+    tiesa(prYra(P, "tikrinti", /^1 eilutė: įrašykite, kas pabrango\.$/, "pr.e.0.kas") && prYra(P, "tikrinti", /^2 eilutė: įrašykite, kokią Sutarties kainos dalį sudaro kuras\.$/, "pr.e.1.dalis") &&
+      prYra(P, "tikrinti", /^2 eilutė: įrašykite, kiek procentų pabrango kuras\.$/, "pr.e.1.pabrango"), prTekstai(P));
+    [S, p] = prasymas("EKS", p => { p.eilutes = [{}]; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Įrašykite, kas pabrango, kokią Sutarties kainos dalį tai sudaro ir kiek procentų pabrango\.$/, "pr.e.0.kas"), "tuščia eilutė");
+    [S, p] = prasymas("EKS", p => { p.eilutes.push({ kas: "kuras", dalis: 70, pabrango: 5 }); });
+    tiesa(prYra(PR.patikra(p, S), "klaida", /^Įrašytos dalys kartu sudaro 110,00 % Sutarties kainos - daugiau nei visa kaina\.$/, "pr.e.0.dalis"), "110 %");
+    [S, p] = prasymas("EKS", p => { p.eilutes.push({ kas: "kuras", dalis: 60, pabrango: 5 }); });
+    tiesa(!prYra(PR.patikra(p, S), "klaida", /daugiau nei visa kaina/), "100 % - ne klaida");
+    [S, p] = prasymas("EKS", p => { p.likutis = 6000000; });
+    tiesa(prYra(PR.patikra(p, S), "klaida", /^Neįvykdytos dalies vertė \(6 000 000,00 Eur\) didesnė už Sutarties kainą \(5 000 000,00 Eur\)\.$/, "pr.likutis"), "likutis");
+    [S, p] = prasymas("EKS", p => { p.prasoma = 150000; }); P = PR.patikra(p, S);
+    tiesa(prYra(P, "tikrinti", /^Tiekėjas prašo 150 000,00 Eur - 50 000,00 Eur daugiau, nei apskaičiuota pagal jo nurodytas dalis ir pabrangimą \(100 000,00 Eur\)\. Paprašykite paaiškinti skirtumą\.$/, "pr.prasoma"), prTekstai(P));
+    tiesa(prYra(P, "ok", /^Poveikis visai Sutarčiai: \+2,00 % \(100 000,00 Eur be PVM nuo 5 000 000,00 Eur Sutarties kainos\)\.$/) && prYra(P, "info", /^Skaičiuota nuo visos Sutarties kainos\./, "pr.likutis"), "poveikis");
+    [S, p] = prasymas("EKS", p => { p.prasoma = 100000; });
+    tiesa(!prYra(PR.patikra(p, S), "tikrinti", /^Tiekėjas prašo/), "prašo tiek, kiek apskaičiuota");
+    lygu(PR.patikra(PR.naujas(), sutartis("EKS")), [], "nepradėtas - be radinių");
+  });
+  await testas("Viešas indeksas: pokytis, didesnis tiekėjo pabrangimas, laikotarpis, reikšmės; neįrašytas - pasiūlomas Sutarties indeksas", () => {
+    let [S, p] = prasymas("EKS", SU_IND), R = PR.skaiciuok(p, S), P = PR.patikra(p, S);
+    lygu([R.indeksas.id, R.indeksas.pokytis, R.indeksas.nuo, R.indeksas.iki], ["sski_visos", 6.7313, "2024-10", "2026-09"]);
+    lygu(P.filter(x => /pakito/.test(x.tekstas)).map(x => [x.lygis, x.tekstas]), [["info", I.KATALOGAS.sski_visos.pav + " (nuo 2024 m. spalio mėn. iki 2026 m. rugsėjo mėn.) pakito +6,73 %."]], "5 % < 6,73 % - informacija");
+    [S, p] = prasymas("EKS", p => { SU_IND(p); p.eilutes[0].pabrango = 10; p.eilutes.push({ kas: "kuras", dalis: 5, pabrango: 6 }); });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /pakito \+6,73 %\. Tiekėjas nurodo didesnį pabrangimą: plienas \+10,00 %\. Paprašykite tai pagrįsti\.$/), "didesnis: " + prTekstai(PR.patikra(p, S)));
+    [S, p] = prasymas("EKS", p => { SU_IND(p); p.indIki = 120; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /pakito -5,41 %\. Tiekėjas nurodo didesnį pabrangimą: plienas \+5,00 %/), "indeksas sumažėjo");
+    [S, p] = prasymas("EKS", p => { SU_IND(p); p.nuo = "2026-10"; });
+    tiesa(prYra(PR.patikra(p, S), "klaida", /^Laikotarpio pradžia vėlesnė už pabaigą\.$/, "pr.nuo"), "pradžia po pabaigos");
+    [S, p] = prasymas("EKS", p => { SU_IND(p); p.iki = ""; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Pasirinkite laikotarpį, už kurį lyginti indeksą/, "pr.iki"), "be pabaigos");
+    [S, p] = prasymas("EKS", p => { SU_IND(p); p.indNuo = null; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Gaukite indekso reikšmes arba įrašykite jas ranka\.$/, "pr.indNuo"), "be reikšmių");
+    [S, p] = prasymas("EKS");
+    tiesa(prYra(PR.patikra(p, S), "info", new RegExp("^Pasirinkite viešą indeksą.*Sutartyje naudojamas: " + I.KATALOGAS.sski_visos.pav.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\.$"), "pr.indeksas"), "pasiūlomas Sutarties indeksas");
+    [S, p] = prasymas("KITA");
+    tiesa(prYra(PR.patikra(p, S), "info", /^Pasirinkite viešą indeksą, kad būtų galima palyginti tiekėjo nurodytą pabrangimą su rinkos pokyčiu\.$/), "kita forma - be pasiūlymo");
+  });
+  await testas("Įrodymai ir sprendimas: trūkstami, visi; be sprendimo, papildyti, netenkinti, perskaičiuoti (su punktu ir be)", () => {
+    let [S, p] = prasymas("EKS"), P = PR.patikra(p, S);
+    lygu(P.filter(x => /^Trūksta įrodymų/.test(x.tekstas)).map(x => [x.lygis, x.tekstas, x.laukas]), [["tikrinti", "Trūksta įrodymų: sąskaitos ar kainoraščiai, rodantys kainą prieš pabrangimą ir po jo; skaičiavimas, kokią Sutarties kainos dalį sudaro tai, kas pabrango (pvz., iš pasiūlymo sąmatos); įrodymas, kad pabrango po pasiūlymo pateikimo.", "pr.ir.saskaitos"]]);
+    tiesa(prYra(P, "tikrinti", /^Pasirinkite, ką atsakyti tiekėjui\. Sprendžia žmogus/, "pr.sprendimas"), "be sprendimo");
+    [S, p] = prasymas("EKS", p => { p.irodymai = { saskaitos: true, kada: true }; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Trūksta įrodymų: skaičiavimas, kokią Sutarties kainos dalį sudaro tai, kas pabrango \(pvz\., iš pasiūlymo sąmatos\)\.$/, "pr.ir.dalis"), "vienas trūksta");
+    const visi = { saskaitos: true, dalis: true, kada: true }, kl = P => P.filter(x => x.lygis === "klaida").map(x => x.laukas);
+    [S, p] = prasymas("EKS", p => { p.irodymai = visi; p.sprendimas = "papildyti"; }); P = PR.patikra(p, S);
+    tiesa(prYra(P, "ok", /^Pažymėta, kad visi įrodymai pateikti\.$/) && prYra(P, "klaida", /^Visi įrodymai pažymėti kaip pateikti - įrašykite, ko dar prašote\.$/, "pr.motyvai"), prTekstai(P));
+    [S, p] = prasymas("EKS", p => { p.irodymai = visi; p.sprendimas = "papildyti"; p.motyvai = "darbo laiko apskaitos"; }); lygu(kl(PR.patikra(p, S)), [], "papildyti su motyvais");
+    [S, p] = prasymas("EKS", p => { p.sprendimas = "papildyti"; }); lygu(kl(PR.patikra(p, S)), [], "papildyti - trūksta įrodymų");
+    [S, p] = prasymas("EKS", p => { p.sprendimas = "atmesti"; }); lygu(kl(PR.patikra(p, S)), ["pr.motyvai"], "netenkinti be motyvų");
+    [S, p] = prasymas("EKS", p => { p.sprendimas = "atmesti"; p.motyvai = "Pabrangimas neįrodytas"; }); lygu(kl(PR.patikra(p, S)), [], "netenkinti su motyvais");
+    [S, p] = prasymas("KITA", p => { p.sprendimas = "perskaiciuoti"; }); lygu(kl(PR.patikra(p, S)), ["pr.punktas"], "kita forma - reikia punkto");
+    [S, p] = prasymas("KITA", p => { p.sprendimas = "perskaiciuoti"; p.punktas = "specialiųjų sąlygų 5.4"; }); lygu(kl(PR.patikra(p, S)), [], "su punktu");
+    [S, p] = prasymas("EKS", p => { p.sprendimas = "perskaiciuoti"; }); lygu(kl(PR.patikra(p, S)), [], "punktas iš formos");
+    [S, p] = prasymas("EKS", p => { p.sprendimas = "perskaiciuoti"; p.priimta = true; p.saskaita = true; });
+    tiesa(prYra(PR.patikra(p, S), "tikrinti", /^Pasirinkta perskaičiuoti kainą, nors Sutartis įvykdyta/, "pr.sprendimas"), "perskaičiuoti įvykdytą");
+  });
+  await testas("Saugykla: nepatikimi duomenys, ribos, brūkšniai, eilučių skaičius", () => {
+    lygu([PR.forma(null), PR.forma("x"), PR.forma(5)], [null, null, null], "ne objektas");
+    const f = PR.forma({ gauta: "2026-02-30", nr: "R—1 <b>", eilutes: Array.from({ length: 9 }, (_, i) => ({ kas: "a\n–b" + i, dalis: i === 0 ? 150 : i === 1 ? -1 : i === 2 ? "5" : 10, pabrango: i === 2 ? 1001 : 10 })),
+      prasoma: "100", likutis: 1e12, indeksas: "toString", nuo: "2026-13", iki: "2026-09", indNuo: -5, indIki: 2e6, indS: "kita", indGauta: "x",
+      irodymai: { saskaitos: "true", dalis: true, kada: 1, kita: true }, priimta: "taip", saskaita: true, sprendimas: "toString", punktas: "x".repeat(100), motyvai: "m—".repeat(1500), terminas: "2026-12-15" });
+    lygu(f.eilutes.length, PR.RIBOS.eiluciu, "ne daugiau kaip 6 eilutės");
+    lygu(f.eilutes.slice(0, 4).map(e => [e.kas, e.dalis, e.pabrango]), [["a -b0", null, 10], ["a -b1", null, 10], ["a -b2", null, null], ["a -b3", 10, 10]], "ribos ir brūkšniai");
+    lygu([f.gauta, f.nr, f.prasoma, f.likutis, f.indeksas, f.nuo, f.iki, f.indNuo, f.indIki, f.indS, f.indGauta, f.irodymai, f.priimta, f.saskaita, f.sprendimas, f.punktas.length, f.motyvai.length, /[–—]/.test(f.motyvai), f.terminas],
+      ["", "R-1 <b>", null, null, "", "", "2026-09", null, null, "", "", { saskaitos: false, dalis: true, kada: false }, false, true, "", 60, 2000, false, "2026-12-15"], "laukai");
+    lygu(PR.forma({}).eilutes, [{ kas: "", dalis: null, pabrango: null }], "visada bent viena eilutė");
+    lygu([PR.pradeta(PR.naujas()), PR.pradeta(PR.forma({ nr: "1" })), PR.pradeta(PR.forma({ irodymai: { kada: true } })), PR.pradeta(PR.forma({ eilutes: [{ pabrango: 3 }] })), PR.pradeta(null)],
+      [false, true, true, true, false], "pradėta");
+  });
+  await testas("Atsakymas tiekėjui: įrodymų prašymas, perskaičiavimas pagal Sutarties punktą, netenkinimas; lentelė, indeksas, be ilgų brūkšnių; Word failas", async () => {
+    let [S, p] = prasymas("EKS", p => { SU_IND(p); p.prasoma = 100000; p.sprendimas = "papildyti"; p.terminas = "2026-12-15"; p.irodymai = { dalis: true }; p.motyvai = "darbo laiko apskaitą;"; });
+    const dok = PR.atsakymas(p, S); let t = nbsp(tekstas(dok));
+    tiesa(t.startsWith("UAB „Pavyzdinė ranga“, juridinio asmens kodas 300000001, Pavyzdžio g. 1, Vilnius\n20__ m. ____________ d. Nr. __________\nDĖL SUTARTIES NR. 24VP-SUT-001 KAINOS KEITIMO\n"), "pradžia: " + t.slice(0, 300));
+    tiesa(t.includes("\nGavome Jūsų 2026 m. lapkričio 20 d. raštą Nr. R-15, kuriuo prašote padidinti 2024 m. lapkričio 20 d. Elektros perdavimo linijų eksploatavimo darbų pirkimo sutarties Nr. 24VP-SUT-001 (toliau - Sutartis) kainą 100 000,00 Eur be PVM, nes pabrango plienas.\n"), "įžanga: " + t.slice(0, 700));
+    tiesa(t.includes("\nPagal Jūsų nurodytas dalis Sutarties kainoje ir pabrangimą Sutarties kaina padidėtų 2,00 % (100 000,00 Eur be PVM):\nKas pabrango\tDalis Sutarties kainoje, %\tPabrango, %\tSutarties kaina padidėtų, %\nplienas\t40,00\t5,00\t2,00\n"), "lentelė: " + t);
+    tiesa(!t.includes("Iš viso"), "viena eilutė - be sumos eilutės");
+    tiesa(t.includes("\nPagal Valstybės duomenų agentūros Oficialiosios statistikos portalo duomenis " + I.KATALOGAS.sski_visos.pav + " nuo 2024 m. spalio mėn. iki 2026 m. rugsėjo mėn. pakito +6,73 %.\n"), "indeksas");
+    tiesa(t.includes("\nPrašymui įvertinti prašome iki 2026 m. gruodžio 15 d. pateikti:\n- sąskaitas ar kainoraščius, rodančius kainą prieš pabrangimą ir po jo;\n- įrodymus, kad kainos padidėjo po pasiūlymo pateikimo;\n- darbo laiko apskaitą.\nGavę dokumentus, prašymą įvertinsime ir atsakysime.\nAtkreipiame dėmesį, kad Sutarties bendrųjų sąlygų 7.3 punkte nustatyta kainos peržiūros tvarka: Sutarties kaina perskaičiuojama pagal joje nurodytus kainų indeksus.\n"), "papildyti: " + t);
+    tiesa(/\nUžsakovo vardu:\t$/.test(t), "parašas: " + JSON.stringify(t.slice(-60)));
+    tiesa(!/[–—]/.test(t), "be ilgų brūkšnių");
+    const x = await docXml(await DK.docx(dok, { pastaba: "testas" }));
+    for (const dalis of ["DĖL SUTARTIES NR. 24VP-SUT-001 KAINOS KEITIMO", "Prašymui įvertinti prašome iki 2026 m. gruodžio 15 d. pateikti:", "Kas pabrango"]) tiesa(x.includes(dalis), "Word faile nėra: " + dalis + " | " + x.replace(/<[^>]+>/g, "").slice(0, 1500));
+    [S, p] = prasymas("EKS", p => { p.eilutes.push({ kas: "kuras", dalis: 10, pabrango: 20 }); p.sprendimas = "perskaiciuoti"; p.motyvai = "Skaičiavimą pateiksime per 10 darbo dienų"; });
+    t = nbsp(tekstas(PR.atsakymas(p, S)));
+    tiesa(t.includes(", nes pabrango plienas, kuras.") && t.includes("\nIš viso\t50,00\t\t4,00\n"), "dvi eilutės: " + t);
+    tiesa(t.includes("\nSutarties kaina perskaičiuojama pagal Sutarties bendrųjų sąlygų 7.3 punkte nustatytą kainos peržiūros tvarką. Pagal šią tvarką parengsime kainos perskaičiavimą ir susitarimo dėl Sutarties pakeitimo projektą. Skaičiavimą pateiksime per 10 darbo dienų.\n"), "perskaičiuoti: " + t);
+    tiesa(!t.includes("Pagal Valstybės duomenų agentūros"), "be indekso - be sakinio");
+    [S, p] = prasymas("KITA", p => { p.sprendimas = "perskaiciuoti"; p.punktas = "Sutarties specialiųjų sąlygų 5.4 punktas"; });
+    tiesa(nbsp(tekstas(PR.atsakymas(p, S))).includes("pagal Sutarties specialiųjų sąlygų 5.4 punkte nustatytą"), "žmogaus įrašytas punktas");
+    [S, p] = prasymas("KITA", p => { p.sprendimas = "papildyti"; });
+    t = nbsp(tekstas(PR.atsakymas(p, S)));
+    tiesa(!t.includes("Atkreipiame dėmesį") && t.includes("iki 20__ m. ____________ d. pateikti:") && t.includes("\n- įrodymus, kad kainos padidėjo po pasiūlymo pateikimo.\n"), "kita forma, be termino: " + t);
+    [S, p] = prasymas("EKS", p => { p.sprendimas = "atmesti"; p.motyvai = "Pabrangimas neviršija Sutartyje nustatytos ribos"; p.priimta = true; p.saskaita = true; });
+    t = nbsp(tekstas(PR.atsakymas(p, S)));
+    tiesa(t.includes("\nĮvertinę pateiktą informaciją, prašymo patenkinti negalime: Pabrangimas neviršija Sutartyje nustatytos ribos.\nDarbai galutinai priimti ir išrašyta galutinė sąskaita - Sutartis įvykdyta.\n"), "netenkinti: " + t);
+    [S, p] = prasymas("EKS");
+    t = nbsp(tekstas(PR.atsakymas(p, S)));
+    tiesa(t.includes("\n__________\n"), "nepasirinkus - tuščia vieta");
+  });
+  await testas("Įrašas su Sutartimi: prašymas ir užtikrinimas išsaugomi švarūs; pratęsiant terminą - priminimas pratęsti užtikrinimą", () => {
+    const S = sutartis("EKS");
+    S.prasymas = { nr: "R—1", eilutes: [{ kas: "plienas", dalis: 40, pabrango: 5 }], sprendimas: "x", irodymai: { kada: true } };
+    S.garantija = { rusis: "pasiulymo", reikSuma: 500000, suma: "1", galiojaIki: "2027-03-31", mazeja: "taip", tikrumas: "kita" };
+    const x = G.sutartiesForma(JSON.parse(JSON.stringify(S)));
+    lygu(x.prasymas, PR.forma(S.prasymas), "prašymas");
+    lygu([x.prasymas.nr, x.prasymas.sprendimas, x.prasymas.irodymai.kada], ["R-1", "", true]);
+    lygu([x.garantija.rusis, x.garantija.reikSuma, x.garantija.suma, x.garantija.galiojaIki, x.garantija.mazeja, x.garantija.tikrumas], ["sutarties", 500000, null, "2027-03-31", "taip", ""], "užtikrinimas - visada Sutarties");
+    const y = G.sutartiesForma(Object.assign(sutartis("EKS"), { prasymas: [1], garantija: "x" })), z = G.sutartiesForma(sutartis("EKS"));
+    lygu([y.prasymas, y.garantija, z.prasymas, z.garantija], [null, null, null, null], "ne objektai ir nėra");
+    const S2 = sutartis("EKS"); S2.garantija = GA.forma({ rusis: "sutarties", galiojaIki: "2027-03-31" });
+    const t = G.naujasBlokas("ter", S2); Object.assign(t, { pagrindas: "perziuros_salygos", kas: "galiojimo", dabartinis: "2027-01-31", naujas: "2027-06-30", garantija: "ne" }); S2.rengiamas.blokai.push(t);
+    const prim = () => G.blokoPatikros(t, S2, 0).filter(p => /užtikrinimas galioja iki/.test(p.tekstas));
+    lygu(prim().map(p => [p.lygis, p.tekstas, p.laukas]), [["tikrinti", "1 žingsnyje įrašyta, kad Sutarties įvykdymo užtikrinimas galioja iki 2027-03-31, o nauja termino pabaiga - 2027-06-30. Paprašykite tiekėjo pratęsti užtikrinimą ir pasirinkite „Reikia pratęsti“.", "b0.garantija"]], "priminimas");
+    t.garantija = "taip"; lygu(prim().length, 0, "pasirinkta pratęsti");
+    t.garantija = "ne"; t.naujas = "2027-03-01"; lygu(prim().length, 0, "naujas terminas trumpesnis");
+    t.naujas = "2027-06-30"; S2.garantija = null; lygu(prim().length, 0, "užtikrinimas neįrašytas");
+  });
+  await testas("Sąsaja: kortelė 2 žingsnyje, poveikis gyvai be perpiešimo, eilutės, indeksas iš portalo (netikras atsakymas), Word tik pasirinkus atsakymą", async () => {
+    await modulis(); await uzpildykSutarti(); spausk("#psToliau");
+    const h2 = [...D.querySelectorAll("#psDarbas h2")].map(h => h.textContent), iP = h2.indexOf("Tiekėjo prašymas pakeisti kainą");
+    tiesa(iP > 0 && h2.indexOf("Rengiamas susitarimas") === iP - 1 && h2.indexOf("Pridėti pakeitimą") > iP, "vieta 2 žingsnyje: " + JSON.stringify(h2));
+    const det = q('[data-dalis="prasymas"]');
+    tiesa(det && !det.open && det.querySelector(".ps-dalis-s").textContent === "nepradėta", "nepradėtas - suskleistas");
+    det.open = true;
+    rasyk("pr.e.0.kas", "plienas"); rasyk("pr.e.0.dalis", "40");
+    const lk = q('[data-kelias="pr.e.0.pabrango"]'); lk.focus(); rasyk("pr.e.0.pabrango", "5");
+    tiesa(D.activeElement === lk && lk.isConnected, "fokusas lieka tame pačiame lauke");
+    lygu([q('[data-pr-pov="0"]').textContent, tarpai(q("[data-pr-viso]").textContent)], ["Visa kaina padidėtų 2,00 %", "Poveikis visai Sutarčiai+2,00 %100 000,00 Eur be PVM nuo 5 000 000,00 Eur (Sutarties kaina)"]);
+    lygu(tarpai(q('[data-dalis="prasymas"] .ps-dalis-s').textContent), "+2,00 % (100 000,00 Eur) · atsakymas nepasirinktas");
+    tiesa(/Trūksta įrodymų/.test(q("#psPrPat").textContent), "patikra gyvai");
+    rasyk("pr.likutis", "1 000 000,00");
+    tiesa(tarpai(q("[data-pr-viso]").textContent).includes("20 000,00 Eur be PVM nuo 1 000 000,00 Eur (neįvykdyta dalis)"), "neįvykdyta dalis");
+    spausk('[data-veiksmas="psPrEilute"]'); lygu(ui().S.prasymas.eilutes.length, 2);
+    rasyk("pr.e.1.kas", "kuras"); rasyk("pr.e.1.dalis", "10"); rasyk("pr.e.1.pabrango", "20");
+    tiesa(/\+4,00 %/.test(q("[data-pr-viso]").textContent), "dvi eilutės");
+    spausk('[data-veiksmas="psPrSalink"][data-i="1"]'); lygu(ui().S.prasymas.eilutes.map(e => e.kas), ["plienas"], "eilutė pašalinta");
+    rasyk("pr.indeksas", "sski_visos"); rasyk("pr.nuo", "2024-10"); rasyk("pr.iki", "2026-09");
+    const z = [];
+    await W.GP_PAKEITIMAI_UI.gaukPrIndeksa({ fetch: netikrasOsp(sdmx(Object.keys(SSKI), ["2024-10", "2026-09"], SSKI), z) });
+    lygu(z.length, 1); tiesa(/S7R287_M2020424_2\?startPeriod=2024-10&endPeriod=2026-09$/.test(z[0].u), "užklausoje tik rinkinio kodas ir laikotarpis: " + z[0].u);
+    lygu([ui().S.prasymas.indNuo, ui().S.prasymas.indIki, ui().S.prasymas.indS], [126.868, 135.4079, "osp"]);
+    tiesa(/pakito \+6,73 %/.test(q("#psPrPat").textContent) && /Reikšmės gautos/.test(q("#psPrIndBusena").textContent), "indeksas patikroje");
+    rasyk("pr.nuo", "2024-11");
+    lygu([ui().S.prasymas.indNuo, ui().S.prasymas.indIki, ui().S.prasymas.indS], [null, null, ""], "pakeitus laikotarpį - gautos reikšmės išvalomos");
+    rasyk("pr.nuo", "2024-10");
+    await W.GP_PAKEITIMAI_UI.gaukPrIndeksa({ fetch: netikrasOsp(sdmx(Object.keys(SSKI), ["2024-10", "2026-08"], { "Visos statybos sąnaudos": { "2024-10": 126.868, "2026-08": 135.1 } })) });
+    tiesa(/2026 m\. rugsėjo mėn\./.test(q("#psPrIndBusena").textContent) && ui().S.prasymas.indIki === null && ui().S.prasymas.indNuo === 126.868, "nepaskelbtas mėnuo: " + q("#psPrIndBusena").textContent);
+    const n0 = W.__failai.length;
+    lygu(await W.GP_PAKEITIMAI_UI.prWord(), null); lygu(W.__failai.length, n0);
+    tiesa(/Pasirinkite, ką atsakyti tiekėjui/.test(q("#psPrBusena").textContent), "be sprendimo - Word nerengiamas");
+    rasyk("pr.sprendimas", "atmesti");
+    lygu(await W.GP_PAKEITIMAI_UI.prWord(), null);
+    tiesa(/Pirmiausia pataisykite: Įrašykite, kodėl prašymas netenkinamas/.test(q("#psPrBusena").textContent) && q('[data-kelias="pr.motyvai"]'), "su klaida - Word nerengiamas");
+    rasyk("pr.sprendimas", "papildyti"); rasyk("pr.terminas", "2026-12-15");
+    const r = await W.GP_PAKEITIMAI_UI.prWord();
+    tiesa(r && /Atsakymas-del-kainos.*\.docx$/.test(r.vardas) && W.__failai.length === n0 + 1 && W.__failai[n0].vardas === r.vardas, "Word failas: " + (r && r.vardas));
+    tiesa((await docXml(W.__failai[n0].blob)).includes("Prašymui įvertinti prašome iki 2026 m. gruodžio 15 d. pateikti:"), "Word turinys");
+    spausk('#psPrPat [data-veiksmas="psEik"][data-laukas="pr.ir.saskaitos"]');
+    await kol(() => D.activeElement && D.activeElement.getAttribute("data-kelias") === "pr.ir.saskaitos");
+    spausk('[data-dalis="prasymas"] [data-veiksmas="psPridekBloka"][data-tipas="ind"]');
+    lygu(ui().S.rengiamas.blokai.map(b => b.tipas), ["ind"], "kainos perskaičiavimas pridėtas");
+    tiesa(!q('[data-dalis="prasymas"] [data-veiksmas="psPridekBloka"]') && ui().S.prasymas.eilutes[0].kas === "plienas", "mygtuko nebeliko, prašymas lieka");
+  });
+  await testas("Sąsaja: rengiant vienašalį nutraukimą prašymo kortelės nėra; telefone (375 px) kortelė telpa", async () => {
+    await modulis(375); await uzpildykSutarti(); spausk("#psToliau");
+    const det = q('[data-dalis="prasymas"]'); det.open = true;
+    rasyk("pr.e.0.kas", "plienas"); rasyk("pr.e.0.dalis", "40"); rasyk("pr.e.0.pabrango", "5"); rasyk("pr.sprendimas", "papildyti");
+    q('[data-dalis="prasymas"]').open = true;
+    tiesa(D.documentElement.scrollWidth <= 375, "telefone neslenka: " + D.documentElement.scrollWidth);
+    await modulis(); await uzpildykSutarti(); spausk("#psToliau");
+    spausk('.ps-tipas[data-tipas="nutr"]');
+    tiesa(!q("#psPrH") && ui().S.rengiamas.blokai.some(b => b.tipas === "nutr"), "nutraukimui - be prašymo kortelės");
+  });
+}
+
+async function testaiGarantija1204(){
+  grupe("Sutarties įvykdymo užtikrinimas 1 žingsnyje (2026-12-04)");
+  await testas("Kortelė suskleista, neatitikimai gyvai, Sutarties atvejų klausimas, Word failai (patikros lapas ir laiškas išdavėjui), nepradėjus - klaida", async () => {
+    await modulis(); await uzpildykSutarti();
+    const det = q('[data-dalis="garantija"]');
+    tiesa(q("#psZ1g").textContent === "Sutarties įvykdymo užtikrinimas" && det && !det.open && det.querySelector(".ps-dalis-s").textContent === "nepradėta", "kortelė");
+    lygu(await W.GP_PAKEITIMAI_UI.garWord("lapas"), null);
+    tiesa(/Pirmiausia įrašykite užtikrinimo duomenis/.test(q("#psGarBusena").textContent), "nepradėjus - klaida");
+    det.open = true;
+    tiesa(!q('[data-kelias="g.susieta"]') && q('[data-kelias="g.mazeja"]') && q('[data-kelias="g.tiesioginiai"]'), "be Sutarties atvejų - jų klausimo nėra");
+    const lk = q('[data-kelias="g.suma"]'); rasyk("g.reikSuma", "50 000,00"); lk.focus(); rasyk("g.suma", "40 000,00");
+    tiesa(D.activeElement === lk, "fokusas lieka");
+    lygu([ui().S.garantija.reikSuma, ui().S.garantija.suma, ui().S.garantija.rusis], [50000, 40000, "sutarties"]);
+    tiesa(/Neatitinka: Suma 40 000 Eur mažesnė už reikalaujamą 50 000 Eur/.test(tarpai(q("#psGarRez").textContent)), tarpai(q("#psGarRez").textContent));
+    lygu(q('[data-dalis="garantija"] .ps-dalis-s').textContent, "1 neatitikimas");
+    rasyk("g.mazeja", "taip"); lygu(q('[data-dalis="garantija"] .ps-dalis-s').textContent, "2 neatitikimai");
+    rasyk("g.reikSusieta", "kai delspinigiai pasiekia 0,7 % Sutarties kainos");
+    tiesa(q('[data-kelias="g.susieta"]'), "įrašius atvejus - klausimas atsiranda");
+    rasyk("g.susieta", "ne"); lygu(q('[data-dalis="garantija"] .ps-dalis-s').textContent, "3 neatitikimai");
+    rasyk("g.forma", "garantija"); rasyk("g.davejas", "AB „Pavyzdžio“ bankas"); rasyk("g.nr", "G-77");
+    const n0 = W.__failai.length;
+    let r = await W.GP_PAKEITIMAI_UI.garWord("laiskas");
+    tiesa(r && /Uztikrinimo-tikrumo-uzklausa.*\.docx$/.test(r.vardas) && W.__failai.length === n0 + 1, "laiškas: " + (r && r.vardas));
+    let x = await docXml(W.__failai[n0].blob);
+    tiesa(x.includes("DĖL BANKO GARANTIJOS TIKRUMO PATVIRTINIMO") && x.includes("Kam: AB „Pavyzdžio“ bankas.") && x.includes("LITGRID AB gavo UAB „Pavyzdinė ranga“ pateiktą Sutarties įvykdymo užtikrinimo dokumentą") && x.includes("G-77") && x.includes("UAB „Pavyzdinė ranga“") && x.includes("LITGRID AB") && x.includes("Nr. 24VP-SUT-001, sudaryta 2024-11-20"), "laiško turinys");
+    spausk('[data-veiksmas="psGarWord"][data-kuris="lapas"]');
+    await kol(() => W.__failai.length === n0 + 2);
+    tiesa(/Uztikrinimo-patikra.*\.docx$/.test(W.__failai[n0 + 1].vardas), W.__failai[n0 + 1].vardas);
+    x = await docXml(W.__failai[n0 + 1].blob);
+    tiesa(x.includes("UŽTIKRINIMO PATIKROS LAPAS") && x.includes("Neatitikimai: suma 40 000 Eur mažesnė už reikalaujamą 50 000 Eur; suma mažėja vykdant Sutartį, nors Sutartis to nenumato; apimti ne visi atvejai, kuriems Sutartis numato užtikrinimą."), "lapo turinys");
+  });
+}
+
 (async function(){
   try {
     await testaiSkaiciavimas();
@@ -4181,6 +4446,7 @@ async function testaiPatikra1201(){
     await testaiPradineVerte1201();
     await testaiNutraukimas1201();
     await testaiPatikra1201(); await testaiPapVykdymas1201();
+    await testaiPrasymas1204(); await testaiGarantija1204();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {
     document.getElementById("busena").textContent = "Nepavyko paleisti: " + ((e && e.message) || e);

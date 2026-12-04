@@ -646,6 +646,107 @@ async function testaiLygiavertiskumas1203(){
   });
 }
 
+/* 2026-12-04 (naudotojo sprendimas „Darome abu“): užtikrinimo patikra (shared/garantija.js) - A4, D8, N8 pasiūlymo galiojimo, A5, D9, N9 Sutarties
+   įvykdymo užtikrinimas. Žmogus įrašo, ko reikalaujama ir kas pateikta; įrankis palygina, parengia patikros lapą ir laišką išdavėjui. */
+async function testaiGarantija1204(){
+  grupe("Užtikrinimo patikra (2026-12-04)");
+  const g = id => D.getElementById(id), rasyk = (el, v) => { el.value = v; el.dispatchEvent(new W.Event("input", { bubbles: true })); el.dispatchEvent(new W.Event("change", { bubbles: true })); };
+  const t = el => el.textContent.replace(/[  ]/g, " ");
+  const atverk = async (id, tipas) => { await modulis(); const pk = "TEST-GAR-" + id; W.saveProcurementData(pk, kalbosPirkimas(pk, tipas || "atviras_tarptautinis")); W.openProtocol(pk, id); };
+  const pildyk = () => {
+    rasyk(g("gar-tiekejoPav"), "UAB „Užtikrintas“"); rasyk(g("gar-reikSuma"), "10 000,00"); rasyk(g("gar-reikIki"), "2027-06-30");
+    rasyk(g("gar-forma"), "laidavimas"); rasyk(g("gar-davejas"), "ADB „Testo draudimas“"); rasyk(g("gar-nr"), "L-2026-77"); rasyk(g("gar-data"), "2026-11-25");
+    rasyk(g("gar-suma"), "8 000"); rasyk(g("gar-galiojaIki"), "2027-06-30");
+  };
+  await testas("Kortelė A4, D8, N8 (pasiūlymo) ir A5, D9, N9 (Sutarties); kitose (A1) - nėra; suskleista", async () => {
+    await modulis();
+    W.saveProcurementData("TEST-GAR-A", kalbosPirkimas("TEST-GAR-A", "atviras_tarptautinis"));
+    W.saveProcurementData("TEST-GAR-D", kalbosPirkimas("TEST-GAR-D", "derybos_tarptautinis", { eval_criteria: "kainą" }));
+    W.saveProcurementData("TEST-GAR-N", kalbosPirkimas("TEST-GAR-N", "neskelbiamos_supaprastintas", { eval_criteria: "kainą" }));
+    const yra = (pk, id) => { W.openProtocol(pk, id); const x = D.querySelectorAll("[data-garantija]"); return x.length ? x[0].getAttribute("data-garantija") + (x[0].open ? " atverta" : "") + (x.length > 1 ? " x" + x.length : "") : "-"; };
+    const ids = id => { W.openProtocol("TEST-GAR-A", id); return [...D.querySelectorAll("[data-garantija] [id]")].map(e => e.id); };
+    for (const id of ["A4", "A5"]) { const x = ids(id), dvi = x.filter((v, i) => x.indexOf(v) !== i); lygu(dvi, [], id + ": kortelėje id nesikartoja"); }
+    lygu([yra("TEST-GAR-A", "A4"), yra("TEST-GAR-A", "A5"), yra("TEST-GAR-D", "D8"), yra("TEST-GAR-D", "D9"), yra("TEST-GAR-N", "N8"), yra("TEST-GAR-N", "N9"), yra("TEST-GAR-A", "A1")],
+      ["pasiulymo", "sutarties", "pasiulymo", "sutarties", "pasiulymo", "sutarties", "-"]);
+  });
+  await testas("Pasiūlymo užtikrinimas (A4): neatitikimai ir žyma rašant, be Sutarties klausimų, pratęsimas pagal registrą, neperskaityta suma pažymima", async () => {
+    await atverk("A4");
+    lygu([t(g("gar-zyma")), !!g("gar-mazeja"), !!g("gar-tiesioginiai"), !!g("gar-reikSusieta")], ["nepradėta", false, false, false], "pradžia");
+    pildyk();
+    lygu(t(g("gar-zyma")), "1 neatitikimas");
+    const rez = t(g("gar-rez"));
+    tiesa(rez.includes("Neatitinka: Suma 8 000 Eur mažesnė už reikalaujamą 10 000 Eur.") && rez.includes("Atitinka: Galioja iki 2027-06-30 - ne trumpiau, nei reikia."), rez);
+    tiesa(rez.includes("Pratęsus pasiūlymų galiojimą, prašykite pratęsti ir užtikrinimą. Tiekėjas gali atsisakyti pratęsti pasiūlymo galiojimą neprarasdamas teisės į užtikrinimą (" + W.GP_TEISE.cit("galiojimo_pratesimas", "PI") + ")."), "pratęsimas: " + rez);
+    tiesa(!/Sutarties terminą|Sutartyje/.test(rez), "pasiūlymo užtikrinimui - be Sutarties sakinių");
+    rasyk(g("gar-suma"), "10 000"); lygu(t(g("gar-zyma")), "nebaigta", "suma lygi - atitinka; neatsakyta į klausimus");
+    tiesa(!/Neatitinka: Suma/.test(t(g("gar-rez"))) && t(g("gar-rez")).includes("Atitinka: Suma 10 000 Eur ne mažesnė už reikalaujamą."), t(g("gar-rez")));
+    rasyk(g("gar-gavejas"), "ne"); rasyk(g("gar-salygos"), "neaisku");
+    lygu(t(g("gar-zyma")), "1 neatitikimas");
+    rasyk(g("gar-tiekejas"), "ne"); lygu([W.garDuomenys().tiekejas, W.garParinktys().tiekejas, t(g("gar-zyma"))], ["ne", "UAB „Užtikrintas“", "2 neatitikimai"], "klausimas „už kurį tiekėją“ ir tiekėjo pavadinimas - atskiri laukai"); tiesa(t(g("gar-rez")).includes("Patikrinkite: Neaišku: išmokėjimo sąlygos. Paklauskite tiekėjo ar išdavėjo."), "neaišku");
+    rasyk(g("gar-suma"), "abc");
+    lygu([g("gar-suma").getAttribute("aria-invalid"), t(g("gar-rez")).includes("Įrašykite užtikrinimo sumą.")], ["true", true], "neperskaityta suma - ne nulis");
+  });
+  await testas("Sutarties užtikrinimas (A5): Sutarties klausimai, atvejų klausimas atsiranda įrašius atvejus, LVAT bylos, tikrumas", async () => {
+    await atverk("A5"); pildyk();
+    const kl = D.querySelector('[data-gar-kl="susieta"]');
+    tiesa(g("gar-mazeja") && g("gar-tiesioginiai") && kl && kl.hidden, "be atvejų - klausimas paslėptas");
+    rasyk(g("gar-reikSusieta"), "delspinigiai pasiekia 0,7 % Sutarties kainos");
+    tiesa(!kl.hidden && t(g("gar-rez")).includes("Atsakykite: Ar apimti visi atvejai"), "įrašius - klausiama");
+    rasyk(g("gar-mazeja"), "taip"); rasyk(g("gar-tiesioginiai"), "taip"); rasyk(g("gar-susieta"), "ne");
+    lygu(t(g("gar-zyma")), "4 neatitikimai");
+    const rez = t(g("gar-rez"));
+    tiesa(rez.includes("Neatitinka: Suma mažėja vykdant Sutartį, nors Sutartis to nenumato. Tai laikyta esminiu pirkimo sąlygų pakeitimu (LVAT 2026-10-28 nutartis Nr. eA-382-968/2026, byla pagal VPĮ).") &&
+      rez.includes("Pratęsus Sutarties terminą, užtikrinimas turi galioti ir naujam terminui. Nepratęstas užtikrinimas pripažintas pažeidimu (LVAT 2026-10-28 sprendimas Nr. eA-636-821/2026, byla pagal VPĮ)."), rez);
+    tiesa(rez.includes("Tikrumą patvirtina tik išdavėjas. Parenkite laišką išdavėjui (mygtukas žemiau). Adresą imkite iš išdavėjo oficialios svetainės, ne iš paties dokumento."), "tikrumas");
+    rasyk(g("gar-tikrumas"), "neisdave"); lygu(t(g("gar-zyma")), "5 neatitikimai");
+    rasyk(g("gar-tikrumas"), "patvirtino"); rasyk(g("gar-tikrumoData"), "2026-11-27");
+    tiesa(t(g("gar-rez")).includes("Atitinka: Išdavėjas patvirtino, kad dokumentą išdavė (2026-11-27)."), "patvirtino");
+  });
+  await testas("Word: nepradėjus - klaida; patikros lapas ir laiškas išdavėjui su įrašytais duomenimis; „Kopijuoti laišką“ - tas pats tekstas", async () => {
+    await atverk("A5");
+    const failai = [], C = W.HTMLAnchorElement.prototype.click;
+    W.HTMLAnchorElement.prototype.click = function(){ if (this.download) failai.push(this.download); else return C.call(this); };
+    let kop = null; const K = W.GP_KOPIJA.kopijuok; W.GP_KOPIJA.kopijuok = x => { kop = x; };
+    try {
+      D.querySelector('[data-garantija] [data-veiksmas="garWord"][data-kuris="lapas"]').click();
+      D.querySelector('[data-garantija] [data-veiksmas="garKopijuok"]').click();
+      await lauk(100);
+      lygu([failai.length, kop], [0, null], "nepradėjus - nieko nerengiama");
+      tiesa(/Pirmiausia įrašykite užtikrinimo duomenis/.test(t(g("gar-busena"))), t(g("gar-busena")));
+      pildyk(); rasyk(g("gar-mazeja"), "taip");
+      D.querySelector('[data-garantija] [data-veiksmas="garWord"][data-kuris="lapas"]').click();
+      for (let i = 0; i < 80 && !failai.length; i++) await lauk(50);
+      tiesa(failai.length === 1 && /Uztikrinimo-patikra/.test(failai[0]) && /TEST-GAR-A5/.test(failai[0]) && /\.docx$/.test(failai[0]), "lapo failas: " + failai);
+      tiesa(/Patikros lapas parengtas/.test(t(g("gar-busena"))), t(g("gar-busena")));
+      D.querySelector('[data-garantija] [data-veiksmas="garWord"][data-kuris="laiskas"]').click();
+      for (let i = 0; i < 80 && failai.length < 2; i++) await lauk(50);
+      tiesa(/Uztikrinimo-tikrumo-uzklausa/.test(failai[1] || ""), "laiško failas: " + failai);
+      D.querySelector('[data-garantija] [data-veiksmas="garKopijuok"]').click();
+    } finally { W.HTMLAnchorElement.prototype.click = C; W.GP_KOPIJA.kopijuok = K; }
+    const d = W.garDuomenys(), o = W.garParinktys();
+    lygu(kop, W.GP_GARANTIJA.laiskoTekstas(d, o), "kopija - laiško tekstas");
+    tiesa(typeof kop === "string" && kop.split("\n").length > 8 && !kop.includes(",DĖL"), "kopijuojamas tekstas eilutėmis: " + kop);
+    tiesa(kop.includes("LITGRID AB gavo UAB „Užtikrintas“ pateiktą Sutarties įvykdymo užtikrinimo dokumentą") && kop.includes("ADB „Testo draudimas“") && kop.includes("L-2026-77"), "laiškas: " + kop);
+    const ist = x => x.split(/<\/w:p>/).map(y => y.replace(/<[^>]+>/g, "")).join("\n").replace(/[  ⁠]/g, " ");
+    const lapas = ist(await docxDalis(await W.GP_GARANTIJA.word("lapas", d, o), /^word\/document\.xml$/));
+    ["UŽTIKRINIMO PATIKROS LAPAS", "Kas tikrinta: Sutarties įvykdymo užtikrinimas (draudimo bendrovės laidavimas).", "Tiekėjas: UAB „Užtikrintas“. Išdavė: ADB „Testo draudimas“, Nr. L-2026-77, 2026-11-25.",
+      "Neatitikimai: suma 8 000 Eur mažesnė už reikalaujamą 10 000 Eur; suma mažėja vykdant Sutartį, nors Sutartis to nenumato.", "Galios transformatorių pirkimas"].forEach(x => tiesa(lapas.includes(x), "lape nėra: " + x + "\n" + lapas.slice(0, 1500)));
+    const laiskas = ist(await docxDalis(await W.GP_GARANTIJA.word("laiskas", d, o), /^word\/document\.xml$/));
+    ["DĖL LAIDAVIMO DRAUDIMO RAŠTO TIKRUMO PATVIRTINIMO", "Kam: ADB „Testo draudimas“.", "L-2026-77", "Atsakymą prašome atsiųsti el. paštu"].forEach(x => tiesa(laiskas.includes(x), "laiške nėra: " + x + "\n" + laiskas.slice(0, 1500)));
+  });
+  await testas("Įsimenama su protokolo forma, į protokolo Word nepatenka; atkūrus - rezultatai ir atvejų klausimas", async () => {
+    await atverk("A5"); pildyk(); rasyk(g("gar-reikSusieta"), "delspinigiai"); rasyk(g("gar-susieta"), "ne");
+    const pk = W.getProcurement("TEST-GAR-A5"), proto = W.getSequence(pk.type).find(p => p.id === "A5");
+    const x = await docxDalis(await W.buildDocx(pk, proto, "2026-12-04", "P-1", true), /^word\/document\.xml$/);
+    tiesa(x.indexOf("Testo draudimas") < 0 && x.indexOf("Užtikrintas") < 0 && x.indexOf("L-2026-77") < 0, "protokole - užtikrinimo duomenys");
+    W.irasykForma();
+    W.openProtocol("TEST-GAR-A5", "A4"); lygu(g("gar-davejas").value, "", "kitame protokole - tuščia");
+    W.openProtocol("TEST-GAR-A5", "A5");
+    lygu([g("gar-tiekejoPav").value, g("gar-davejas").value, g("gar-suma").value, g("gar-reikIki").value, g("gar-susieta").value, D.querySelector('[data-gar-kl="susieta"]').hidden, t(g("gar-zyma"))],
+      ["UAB „Užtikrintas“", "ADB „Testo draudimas“", "8 000", "2027-06-30", "ne", false, "2 neatitikimai"], "atkurta");
+  });
+}
+
 async function testaiKvalifikacija(){
   grupe("Neskelbiamos derybos: kvalifikacija tikrinama su pirminiais pasiūlymais (N6), N9 - pasirenkamas");
   await testas("N6 Word: kiekvieno tiekėjo pašalinimo pagrindų ir kvalifikacijos patikros rezultatas, sprendimas dėl kvalifikacijos, darbotvarkė", async () => {
@@ -2616,6 +2717,7 @@ async function testaiPatikra1025b(){
     await testaiPatikra1025c();
     await testaiLygiaverciai1111();
     await testaiLygiavertiskumas1203();
+    await testaiGarantija1204();
     await testaiSaugumas1121();
     document.getElementById("busena").textContent = R.blogai === 0 ? "Visi testai praėjo." : R.blogai + " test(-ai) krito - žr. žemiau.";
   } catch (e) {

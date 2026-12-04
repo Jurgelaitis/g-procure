@@ -525,6 +525,16 @@ Naudoja PP-qual (taisyklės R1, R5, R12, R14 - `specialistoSakinys` tik perduoda
 Savų specialistų sąrašų moduliuose nerašyk (sargas `shared/testai.html` grupė „Specialisto reikalavimo atpažinimas“).
 Grynos funkcijos
 
+## `shared/garantija.js`
+
+Užtikrinimo patikra (`window.GP_GARANTIJA`, 2026-12-04, naudotojo „Darome abu.“ - VP PRO siūlymas „Garantijos patikra“). Naudoja PP-protocol (pasiūlymo ir Sutarties užtikrinimas) ir PP-sutartys (Sutarties užtikrinimas).
+Žmogus įrašo, ko reikalaujama (suma, iki kada, Sutartyje numatyti atvejai) ir kas pateikta (forma, išdavėjas, Nr., datos, suma); atsako Taip / Ne / Neaišku į klausimus (naudos gavėjas, tiekėjas, pirkimas,
+išmokėjimo sąlygos, o Sutarties užtikrinimui - ar suma mažėja, ar tik tiesioginiai nuostoliai, ar apimti Sutarties atvejai). `patikra` grąžina eilutes (neatitinka / patikrinkite / dar reikia / atitinka / žinokite) ir žymą.
+Tikrumą patvirtina tik išdavėjas: laiške - priminimas adresą imti iš oficialios svetainės, ne iš dokumento. Pats dokumentas nekeliamas ir nesaugomas; failas be tinklo, DI ir saugyklos.
+Teismų praktika - perskaityti LVAT sprendimai (`BYLOS`): eA-382-968/2026, eA-406-629/2026, eA-570-556/2026, eA-636-821/2026; pasiūlymo galiojimo pratęsimas - registro `galiojimo_pratesimas` (tik PĮ). Naujų registro raktų nėra, serverio kopijų diegti nereikia.
+Rasta testuojant: kopijuojamas laiškas buvo eilučių sąrašas (būtų įklijuota per kablelius) - dabar tekstas eilutėmis; laiške rūšis kilmininku („pateiktą pasiūlymo galiojimo užtikrinimo dokumentą“); datos tikrinamos, ar tokia diena yra.
+Testai: `shared/testai.html` `testaiGarantija1204` (7), būsenos `protGarantijaBusena` ir `sutBusena` (užtikrinimas 1 žingsnyje, prašymas 2 žingsnyje).
+
 ## `shared/lygiavertiskumas.js`
 
 Lygiavertiškumo kortelė ir vertinimo lapas (`window.GP_LYGIAVERTIS`, 2026-12-03, naudotojo „sukurkite trečią veiksmą“). Grynos funkcijos: `busena`, `sakinys`, `iTeksta`, `pilnasPavadinimas`, `lapoPatikra`, `isvada`, `lapoTurinys`; sąsaja: `blokas`, `nustatyk({ patvirtinus, lapas })`, `isvalyk`. Be DI, be serverio, be saugyklos (būsena - tik atmintyje). Naudoja PP-qual (rūšis `dokumentas`), PP-ts (`zenklas`) ir PP-protocol (lapas).

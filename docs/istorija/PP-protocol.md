@@ -71,3 +71,9 @@ Testai - `PP-protocol/testai.html` (98; 2026-11-11 - `testaiLygiaverciai1111` (2
 
 Nuo 2026-12-03 (naudotojo „sukurkite trečią veiksmą“) - LYGIAVERTIŠKUMO VERTINIMO LAPAS A5, D4 ir D6 formose po užuomina apie lygiaverčius dokumentus (`lygiavertisLapas`, `shared/lygiavertiskumas.js`): ko reikalauta, tiekėjas, ką pateikė, eilutės (ką turi patvirtinti, kur matyti, atitinka, kodėl), ar prašyta paaiškinti, išvada. `lapoPatikra`: „Ne“ be priežasties, išvada, nesutampanti su eilutėmis, ir neužpildyti laukai stabdo; motyvas tik apie formą ar pavadinimą - „Patikrinkite“. Word - gulsčias vidaus dokumentas (`GP_VERTINIMO_PRIEDAS`), „Kopijuoti išvadą“ - tekstas protokolui ar raštui. Į protokolo Word pats nepatenka; laukai įsimenami su protokolo forma (`formosBusena`: id ir unikalios klasės, sąrašas `lyg-eil-list` su „+ Pridėti eilutę“). Teisės pagrindas - LAT e3K-3-125-933/2026 (30-31, 43-45, 48 p.).
 Testai - `testaiLygiavertiskumas1203` (4).
+
+Nuo 2026-12-04 (naudotojo „Darome abu.“ - VP PRO siūlymas „Garantijos patikra“) - UŽTIKRINIMO PATIKRA A4, D8, N8 (pasiūlymo galiojimo) ir A5, D9, N9 (Sutarties įvykdymo) formose (`GARANTIJOS_PROTOKOLAI`, `garantijosKortele`, `shared/garantija.js`):
+tiekėjas, ko reikalaujama, kas pateikta, sąlygų klausimai, tikrumas; rezultatai ir žyma rašant; patikros lapas ir laiškas išdavėjui (Word), „Kopijuoti laišką“. Nepradėjus - klaida, Word nerengiamas.
+Laukai įsimenami su protokolo forma (`atkurkForma` perskaičiuoja rezultatus), į protokolo Word nepatenka; pats užtikrinimo dokumentas niekur nekeliamas.
+Rasta testuojant: tiekėjo pavadinimo laukas ir klausimas „už kurį tiekėją“ turėjo tą patį `id` („gar-tiekejas“) - atsakymas būtų neperskaitytas; pavadinimo laukas - `gar-tiekejoPav`, testas tikrina, kad `id` nesikartoja.
+Testai `testaiGarantija1204` (5) - `PP-protocol/testai.html` (109).

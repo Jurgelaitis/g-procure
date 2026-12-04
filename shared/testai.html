@@ -779,6 +779,7 @@ const TEISE_FAILAI = [
   "../PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html",
   "../PP-sutartys/index.html", "../PP-sutartys/pakeitimai.js", "../PP-sutartys/dokumentas.js", "../PP-sutartys/pakeitimai-ui.js",   // sutarties pakeitimai (2026-11-28)
   "../PP-sutartys/patikra.js", "../PP-sutartys/patikra-ui.js",   // parengto susitarimo patikra (2026-11-29)
+  "../PP-sutartys/prasymas.js", "garantija.js",   // tiekėjo prašymas ir užtikrinimo patikra (2026-12-04)
   "../CLAUDE.md"
 ];
 /* Projekto aprašas (2026-12-02, naudotojo „pradėkite nuo projekto aprašo“): iki tol vienas 1,1 MB CLAUDE.md. Trumpas - CLAUDE.md ir <modulis>/CLAUDE.md,
@@ -4526,6 +4527,110 @@ async function testaiLygiavertiskumas(){
   } finally { f.remove(); }
 }
 
+/* Užtikrinimo patikra (2026-12-04, naudotojo sprendimas „Darome abu“): shared/garantija.js - PP-protocol (pasiūlymo ir Sutarties užtikrinimas) ir
+   PP-sutartys (Sutarties užtikrinimas). Žmogus įrašo, ko reikalaujama ir kas pateikta; failas palygina ir parengia patikros lapą bei laišką išdavėjui. */
+async function testaiGarantija1204(){
+  dabartine = grupe("Užtikrinimo patikra (garantija.js, 2026-12-04)");
+  const { f, d, w } = await ramas('<script src="money.js"><\/script><script src="teises-nuorodos.js"><\/script><script src="eksportas.js"><\/script><script src="busena.js"><\/script><script src="vertinimo-priedas.js"><\/script><script src="garantija.js"><\/script>');
+  const G = w.GP_GARANTIJA, V = w.GP_VERTINIMO_PRIEDAS, turi = (a, b, ka) => tiesa(String(a).indexOf(b) >= 0, (ka || "tekstas") + ": turi „" + b + "“, gauta: " + String(a).slice(0, 1500));
+  const nb = s => String(s).replace(/[  ]/g, " ");
+  const pilna = (r, kita) => Object.assign({ rusis: r || "sutarties", reikSuma: 50000, reikIki: "2027-06-30", forma: "garantija", davejas: "AB bankas", nr: "G-1", data: "2026-11-25", suma: 50000, galiojaIki: "2027-06-30",
+    gavejas: "taip", tiekejas: "taip", pirkimas: "taip", salygos: "taip", mazeja: "ne", tiesioginiai: "ne", tikrumas: "patvirtino", tikrumoData: "2026-11-27" }, kita || {});
+  const yra = (P, lygis, tekstas) => P.eilutes.some(x => x.lygis === lygis && nb(x.tekstas) === tekstas);
+  try {
+    await testas("Suma ir galiojimas: lygu reikalaujamai - atitinka; centu mažiau, diena trumpiau, pabaiga prieš išdavimą - neatitinka", () => {
+      let P = G.patikra(pilna());
+      lygu([P.busena, P.zyma, P.neatitikimu], ["atitinka", "atitinka", 0], "viskas atitinka");
+      tiesa(yra(P, "gerai", "Suma 50 000 Eur ne mažesnė už reikalaujamą.") && yra(P, "gerai", "Galioja iki 2027-06-30 - ne trumpiau, nei reikia."), "atitinka: " + JSON.stringify(P.eilutes));
+      P = G.patikra(pilna(null, { suma: 49999.99 }));
+      lygu([P.busena, P.zyma], ["neatitinka", "1 neatitikimas"]);
+      tiesa(yra(P, "klaida", "Suma 49 999,99 Eur mažesnė už reikalaujamą 50 000 Eur. Sąlygų neatitinkanti suma laikyta pažeidimu (LVAT 2026-09-30 nutartis Nr. eA-406-629/2026).") &&
+        P.eilutes.some(x => nb(x.trumpai) === "suma 49 999,99 Eur mažesnė už reikalaujamą 50 000 Eur"), JSON.stringify(P.eilutes));
+      tiesa(yra(G.patikra(pilna(null, { galiojaIki: "2027-06-29" })), "klaida", "Galioja iki 2027-06-29, o turi galioti bent iki 2027-06-30. Sutarties vykdymą be galiojančio užtikrinimo teismas laikė esminiu pakeitimu (LVAT 2026-10-21 nutartis Nr. eA-570-556/2026, byla pagal VPĮ)."), "Sutarties - su byla");
+      tiesa(yra(G.patikra(pilna("pasiulymo", { galiojaIki: "2027-06-29" })), "klaida", "Galioja iki 2027-06-29, o turi galioti bent iki 2027-06-30."), "pasiūlymo - be Sutarties bylos");
+      tiesa(yra(G.patikra(pilna(null, { data: "2027-07-01" })), "klaida", "Galiojimo pabaiga (2027-06-30) ankstesnė už išdavimo datą (2027-07-01)."), "išdavimo data");
+      P = G.patikra(pilna(null, { suma: null, reikIki: "" }));
+      tiesa(yra(P, "truksta", "Įrašykite užtikrinimo sumą.") && yra(P, "truksta", "Įrašykite, iki kada užtikrinimas turi galioti.") && P.busena === "nebaigta", "trūksta");
+    });
+    await testas("Žyma: 1 neatitikimas, 2-9 neatitikimai, 10 ir 11 neatitikimų; nebaigta, laukiama patvirtinimo, yra neaiškumų, nepradėta", () => {
+      const blogi = { suma: 1, galiojaIki: "2027-01-01", data: "2027-02-01", gavejas: "ne", tiekejas: "ne", pirkimas: "ne", salygos: "ne", mazeja: "taip", tiesioginiai: "taip", reikSusieta: "delspinigiai", susieta: "ne", tikrumas: "neisdave" };
+      lygu(G.patikra(pilna(null, blogi)).zyma, "11 neatitikimų");
+      lygu(G.patikra(pilna(null, Object.assign({}, blogi, { tikrumas: "patvirtino" }))).zyma, "10 neatitikimų");
+      lygu(G.patikra(pilna(null, { gavejas: "ne", tiekejas: "ne", pirkimas: "ne", salygos: "ne", mazeja: "taip", tiesioginiai: "taip", reikSusieta: "x", susieta: "ne", suma: 1, galiojaIki: "2027-01-01" })).zyma, "9 neatitikimai");
+      lygu(G.patikra(pilna(null, { mazeja: "taip", tiesioginiai: "taip" })).zyma, "2 neatitikimai");
+      lygu(G.patikra(pilna(null, { davejas: " " })).zyma, "nebaigta");
+      lygu(G.patikra(pilna(null, { tikrumas: "laukiama" })).zyma, "laukiama patvirtinimo");
+      lygu(G.patikra(pilna(null, { tikrumas: "" })).zyma, "laukiama patvirtinimo");
+      lygu(G.patikra(pilna(null, { salygos: "neaisku" })).zyma, "yra neaiškumų");
+      lygu(G.patikra({ rusis: "sutarties" }), { eilutes: [], neatitikimu: 0, busena: "nepradeta", zyma: "nepradėta" });
+      lygu(G.patikra(null).busena, "nepradeta");
+    });
+    await testas("Klausimai ir laukai pagal rūšį; Sutarties atvejų klausimas - tik įrašius atvejus; LVAT bylos ir PĮ nuoroda iš registro", () => {
+      lygu(G.klausimai({ rusis: "pasiulymo", reikSusieta: "x" }).map(q => q.k), ["gavejas", "tiekejas", "pirkimas", "salygos"]);
+      lygu(G.klausimai({ rusis: "sutarties" }).map(q => q.k), ["gavejas", "tiekejas", "pirkimas", "salygos", "mazeja", "tiesioginiai"]);
+      lygu([G.klausimai({ rusis: "sutarties", reikSusieta: "  " }).length, G.klausimai({ rusis: "sutarties", reikSusieta: "delspinigiai" }).length], [6, 7]);
+      lygu(G.laukai("pasiulymo").map(x => x.k), ["reikSuma", "reikIki", "forma", "davejas", "nr", "data", "suma", "galiojaIki"]);
+      lygu(G.laukai("sutarties").map(x => x.k), ["reikSuma", "reikIki", "reikSusieta", "forma", "davejas", "nr", "data", "suma", "galiojaIki"]);
+      tiesa(/pasiūlymo galiojimo terminas/.test(G.laukai("pasiulymo")[1].uz) && /vykdymo laikotarpį/.test(G.laukai("sutarties")[1].uz), "užuomina pagal rūšį");
+      let P = G.patikra(pilna(null, { tiesioginiai: "taip" }));
+      tiesa(yra(P, "klaida", "Atlyginami tik tiesioginiai nuostoliai, nors dokumentai to neriboja. Tai laikyta esminiu pirkimo sąlygų pakeitimu (LVAT 2026-10-28 nutartis Nr. eA-382-968/2026, byla pagal VPĮ).") &&
+        yra(P, "info", "Prašykite tiekėjo pateikti reikalavimus atitinkantį užtikrinimą. Priėmus neatitinkantį, teismas tai laikė esminiu pirkimo sąlygų pakeitimu (LVAT 2026-10-28 nutartis Nr. eA-382-968/2026, byla pagal VPĮ).") &&
+        yra(P, "info", "Pratęsus Sutarties terminą, užtikrinimas turi galioti ir naujam terminui. Nepratęstas užtikrinimas pripažintas pažeidimu (LVAT 2026-10-28 sprendimas Nr. eA-636-821/2026, byla pagal VPĮ)."), JSON.stringify(P.eilutes));
+      P = G.patikra(pilna("pasiulymo", { gavejas: "ne" }), { rezimas: "PI" });
+      tiesa(yra(P, "info", "Sprendimą dėl pasiūlymo, kurio užtikrinimas neatitinka reikalavimų, komisija priima pagal pirkimo dokumentus.") &&
+        yra(P, "info", "Pratęsus pasiūlymų galiojimą, prašykite pratęsti ir užtikrinimą. Tiekėjas gali atsisakyti pratęsti pasiūlymo galiojimą neprarasdamas teisės į užtikrinimą (" + w.GP_TEISE.cit("galiojimo_pratesimas", "PI") + ").") &&
+        !P.eilutes.some(x => /Sutart/.test(x.tekstas)), JSON.stringify(P.eilutes));
+      tiesa(yra(G.patikra(pilna("pasiulymo"), { rezimas: "VPI" }), "info", "Pratęsus pasiūlymų galiojimą, prašykite pratęsti ir užtikrinimą."), "VPĮ - be PĮ nuorodos");
+      tiesa(yra(G.patikra(pilna(null, { salygos: "neaisku" })), "tikrinti", "Neaišku: išmokėjimo sąlygos. Paklauskite tiekėjo ar išdavėjo."), "neaišku");
+      tiesa(yra(G.patikra(pilna(null, { tikrumas: "" })), "tikrinti", "Tikrumą patvirtina tik išdavėjas. Parenkite laišką išdavėjui (mygtukas žemiau). Adresą imkite iš išdavėjo oficialios svetainės, ne iš paties dokumento."), "tikrumas");
+    });
+    await testas("Saugykla: tik žinomi laukai, ribos, neegzistuojančios datos, brūkšniai", () => {
+      lygu([G.forma(null), G.forma("x")], [null, null]);
+      const x = G.forma({ rusis: "kita", reikSuma: -1, reikIki: "2027-13-01", reikSusieta: "a—b ".repeat(200), forma: "toString", davejas: "<b>Bankas</b>", nr: "x".repeat(100), data: "2026-02-30", suma: 1e13, galiojaIki: "2027-06-30",
+        gavejas: "TAIP", mazeja: "taip", susieta: "neaisku", tikrumas: "toString", tikrumoData: "vakar", kita: "x" });
+      lygu([x.rusis, x.reikSuma, x.reikIki, x.reikSusieta.length, /[–—]/.test(x.reikSusieta), x.forma, x.davejas, x.nr.length, x.data, x.suma, x.galiojaIki, x.gavejas, x.mazeja, x.susieta, x.tikrumas, x.tikrumoData, "kita" in x],
+        ["sutarties", null, "", 300, false, "", "<b>Bankas</b>", 60, "", null, "2027-06-30", "", "taip", "neaisku", "", "", false]);
+      lygu(G.forma({ rusis: "pasiulymo" }).rusis, "pasiulymo");
+      lygu([G.pradeta(G.forma({ rusis: "pasiulymo" })), G.pradeta(G.forma({ rusis: "pasiulymo", reikSusieta: "x" })), G.pradeta(G.forma({ nr: "1" })), G.pradeta(G.forma({ mazeja: "ne" })), G.pradeta(G.forma({ tikrumas: "laukiama" }))],
+        [false, false, true, true, true], "pradėta (pasiūlymui Sutarties laukas nesiskaito)");
+    });
+    await testas("Patikros lapas ir laiškas išdavėjui: turinys, rūšis sakinyje, tušti laukai, failo vardas; be ilgų brūkšnių", () => {
+      const o = { tiekejas: "UAB „Tiekėjas“", pirkejas: "LITGRID AB", pirkimas: "Transformatorių pirkimas", sutartis: "Nr. 25-1, sudaryta 2026-01-10", numeris: "T-1" };
+      const lap = nb(V.tekstas(G.lapoTurinys(pilna(null, { forma: "laidavimas", mazeja: "taip", reikSusieta: "delspinigiai", susieta: "taip" }), o)).join("\n"));
+      ["UŽTIKRINIMO PATIKROS LAPAS", "Transformatorių pirkimas", "1. Kas tikrinta: Sutarties įvykdymo užtikrinimas (draudimo bendrovės laidavimas).", "2. Tiekėjas: UAB „Tiekėjas“. Išdavė: AB bankas, Nr. G-1, 2026-11-25.",
+        "Kas tikrinta | Reikalaujama | Užtikrinime | Išvada", "Suma | 50 000 Eur | 50 000 Eur | Atitinka", "Galioja iki | 2027-06-30 | 2027-06-30 | Atitinka",
+        "Ar suma mažėja vykdant Sutartį, nors Sutartis to nenumato? | - | Taip | Neatitinka", "Ar apimti visi atvejai, kuriems Sutartis numato užtikrinimą? | delspinigiai | Taip | Atitinka",
+        "Neatitikimai: suma mažėja vykdant Sutartį, nors Sutartis to nenumato.", "Tikrumas: išdavėjas patvirtino (2026-11-27). Tikrumą patvirtina tik išdavėjas.", "Tikrino (vardas, pavardė, data)"].forEach(x => turi(lap, x, "lapas"));
+      const lapP = nb(V.tekstas(G.lapoTurinys(pilna("pasiulymo", { tikrumas: "" }), o)).join("\n"));
+      turi(lapP, "1. Kas tikrinta: pasiūlymo galiojimo užtikrinimas (banko garantija)."); turi(lapP, "Neatitikimų nerasta."); turi(lapP, "Tikrumas: nepatikrinta.");
+      const ls = nb(G.laiskoTekstas(pilna(), o));
+      ["DĖL BANKO GARANTIJOS TIKRUMO PATVIRTINIMO", "Kam: AB bankas.", "LITGRID AB gavo UAB „Tiekėjas“ pateiktą Sutarties įvykdymo užtikrinimo dokumentą, kurį, kaip jame nurodyta, išdavėte Jūs.",
+        "Dokumento Nr. | G-1", "Suma | 50 000 Eur", "Sutartis | Nr. 25-1, sudaryta 2026-01-10", "Jei šio dokumento neišdavėte, prašome apie tai pranešti kuo skubiau."].forEach(x => turi(ls, x, "laiškas"));
+      tiesa(typeof ls === "string" && ls.split("\n").length > 10, "laiškas - tekstas eilutėmis");
+      const lsP = nb(G.laiskoTekstas(G.forma({ rusis: "pasiulymo", forma: "laidavimas" }), {}));
+      ["DĖL LAIDAVIMO DRAUDIMO RAŠTO TIKRUMO PATVIRTINIMO", "Kam: ____________.", "____________ gavo ____________ pateiktą pasiūlymo galiojimo užtikrinimo dokumentą", "Pirkimas | ____________", "Suma | ____________"].forEach(x => turi(lsP, x, "tuščias laiškas"));
+      tiesa(!/[–—]/.test(lap + lapP + ls + lsP), "be ilgų brūkšnių");
+      tiesa(/Uztikrinimo-tikrumo-uzklausa/.test(G.vardas("laiskas", o)) && /Uztikrinimo-patikra/.test(G.vardas("lapas", o)) && /T-1/.test(G.vardas("lapas", o)) && /\.docx$/.test(G.vardas("laiskas", o)), G.vardas("laiskas", o));
+    });
+    await testas("Rezultatų sąrašas: neatitikimai pirmi, tekstas ekranuojamas; tuščias - užuomina", () => {
+      const h = G.rezultatuHtml({ eilutes: [{ lygis: "info", tekstas: "i" }, { lygis: "gerai", tekstas: "g" }, { lygis: "klaida", tekstas: "<b>k</b>" }, { lygis: "truksta", tekstas: "t" }, { lygis: "tikrinti", tekstas: "p" }] });
+      lygu([...h.matchAll(/<li class="gar-(\w+)"/g)].map(m => m[1]), ["klaida", "tikrinti", "truksta", "gerai", "info"]);
+      tiesa(h.includes("&lt;b&gt;k&lt;/b&gt;") && !h.includes("<b>k"), "ekranuota");
+      tiesa(h.includes("<strong>Neatitinka:</strong>") && h.includes("<strong>Dar reikia:</strong>"), "žodžiai");
+      tiesa(/Įrašius duomenis/.test(G.rezultatuHtml({ eilutes: [] })), "tuščias");
+    });
+    await testas("Sargas: abu įrankiai jungia bendrą failą; failas be tinklo, DI ir saugyklos; užtikrinimo dokumentas nekeliamas", async () => {
+      for (const [m, po] of [["../PP-protocol/LITGRID_Generatorius_v3.html", "vertinimo-priedas"], ["../PP-sutartys/index.html", "vertinimo-priedas"]]) {
+        const s = await (await fetch(m + "?cb=" + Date.now())).text(), vt = x => s.indexOf('<script src="../shared/' + x + '.js">');
+        tiesa(vt("garantija") > 0 && vt(po) > 0 && vt(po) < vt("garantija") && vt("busena") > 0, m + ": bendri failai");
+        tiesa(!/type="file"[^>]*gar|gar[^>]*type="file"/.test(s), m + ": užtikrinimo dokumento įkėlimo nėra");
+      }
+      const s = (await (await fetch("garantija.js?cb=" + Date.now())).text()).replace(/\/\*[\s\S]*?\*\//g, "");
+      tiesa(!/localStorage|sessionStorage|fetch\(|XMLHttpRequest|uzduotis|FileReader/.test(s), "be tinklo, DI ir saugyklos");
+    });
+  } finally { f.remove(); }
+}
+
 async function testaiNuoseklumas(){
   dabartine = grupe("Pirkimo dokumentų nuoseklumas: TS, SPS ir sutartis (nuoseklumas.js, 2026-11-10)");
   const turi = (a, b) => tiesa(String(a).indexOf(b) >= 0, "turi „" + b + "“, gauta: " + String(a).slice(0, 300));
@@ -6560,6 +6665,16 @@ function protLygiavertisBusena(w, d){
   w.lygPatikrinta();
   if (!/Dar reikia/.test(d.getElementById("lyg-patikra").textContent) || !/Patikrinkite/.test(d.getElementById("lyg-patikra").textContent)) throw new Error("lapo patikros nėra");
 }
+/* Užtikrinimo patikra (2026-12-04): A5 kortelė atverta, ilgas tiekėjo pavadinimas, neatitikimai ir neaiškus atsakymas */
+function protGarantijaBusena(w, d){
+  w.openProtocol("AK-1", "A5");
+  d.querySelector("[data-garantija]").open = true;
+  const s = (id, v) => { const el = d.getElementById("gar-" + id); el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true })); };
+  s("tiekejoPav", "UAB „Labai ilgas tiekėjo pavadinimas su daugybe žodžių ir skaičių 1234567890“"); s("reikSuma", "50 000,00"); s("reikIki", "2027-06-30");
+  s("reikSusieta", "kai delspinigiai pasiekia 0,7 % Sutarties kainos"); s("forma", "laidavimas"); s("davejas", "ADB „Draudimas“"); s("suma", "40000"); s("galiojaIki", "2027-05-31");
+  s("mazeja", "taip"); s("susieta", "neaisku");
+  if (!/Neatitinka/.test(d.getElementById("gar-rez").textContent) || d.querySelector('[data-gar-kl="susieta"]').hidden) throw new Error("užtikrinimo neatitikimų nėra");
+}
 async function qualNesutampaBusena(w, d){
   qualPirkimas(w);
   const src = "1. Tiekėjas per paskutinius 3 metus yra įvykdęs bent vieną sutartį, kurios vertė ne mažesnė kaip 900 000 EUR be PVM.";
@@ -6789,6 +6904,10 @@ function sutBusena(zingsnis) {
     rasyk("s.nr", "24VP-SUT-001"); rasyk("s.data", "2024-11-20"); rasyk("s.forma", "EKS"); rasyk("s.pavadinimasKilm", "Elektros perdavimo linijų eksploatavimo darbų pirkimo sutarties");
     rasyk("s.tiekejoPav", "UAB „Pavyzdinė ranga“"); rasyk("s.tiekejoKodas", "300000001"); rasyk("s.tiekejoAdresas", "Pavyzdžio g. 1, Vilnius"); rasyk("s.pradineVerte", "5000000");
     d.querySelector('[data-veiksmas="psPridekAnkstesni"]').click(); rasyk("a.0.data", "2025-03-10"); rasyk("a.0.regNr", "25VP-SUTP-7"); rasyk("a.0.esme", "darbų atlikimo termino pratęsimo"); rasyk("a.0.pokytis", "0");
+    // užtikrinimo patikra (2026-12-04): atverta, su neatitikimais
+    rasyk("g.reikSuma", "500 000,00"); rasyk("g.reikIki", "2027-12-31"); rasyk("g.reikSusieta", "kai delspinigiai pasiekia 0,7 % Sutarties kainos"); rasyk("g.forma", "laidavimas");
+    rasyk("g.davejas", "ADB „Labai ilgas draudimo bendrovės pavadinimas“"); rasyk("g.suma", "400 000,00"); rasyk("g.galiojaIki", "2027-06-30"); rasyk("g.mazeja", "taip");
+    const gd = d.querySelector('[data-dalis="garantija"]'); if (gd) gd.open = true;
     if (zingsnis === 1) return;
     d.querySelector("#psToliau").click();
     ["ind", "sub", "asm"].forEach(t => d.querySelector('[data-veiksmas="psPridekBloka"][data-tipas="' + t + '"]').click());
@@ -6797,6 +6916,12 @@ function sutBusena(zingsnis) {
     rasyk("b.1.pav", "UAB „Ryšių darbai“"); rasyk("b.1.rastoData", "2026-11-10"); rasyk("b.1.ivertinta", true); rasyk("b.1.pajegumai", "taip");
     rasyk("b.2.kieno", "pirkejo"); rasyk("b.2.redakcija", "17.1. Užsakovo atstovas - projektų vadovas.");
     d.querySelectorAll("#psTurinys details").forEach(x => { x.open = true; });
+    // tiekėjo prašymas pakeisti kainą (2026-12-04): atvertas, dvi eilutės, indeksas, sprendimas
+    const pd = d.querySelector('[data-dalis="prasymas"]'); if (pd) pd.open = true;
+    rasyk("pr.e.0.kas", "plienas ir kiti juodieji metalai"); rasyk("pr.e.0.dalis", "40"); rasyk("pr.e.0.pabrango", "12,5");
+    const pe = d.querySelector('[data-veiksmas="psPrEilute"]'); if (pe) pe.click();
+    rasyk("pr.e.1.kas", "kuras"); rasyk("pr.e.1.dalis", "10"); rasyk("pr.e.1.pabrango", "20"); rasyk("pr.prasoma", "300 000,00");
+    rasyk("pr.indeksas", "sski_visos"); rasyk("pr.nuo", "2024-10"); rasyk("pr.iki", "2026-09"); rasyk("pr.indNuo", "126,868"); rasyk("pr.indIki", "135,4079"); rasyk("pr.sprendimas", "papildyti");
     if (zingsnis === 2) return;
     d.querySelector("#psToliau").click();
     rasyk("x.pasirasyta", "2026-12-18"); d.querySelector('[data-veiksmas="psUzbaik"]').click();
@@ -7253,6 +7378,7 @@ const PRIEINAMUMO_BUSENOS = {
     ["D6 forma", w => w.openProtocol("SD-1", "D6")], ["D8 forma", w => w.openProtocol("SD-1", "D8")],
     ["N1 forma", w => w.openProtocol("ND-1", "N1")], ["N6 forma", w => w.openProtocol("ND-1", "N6")],
     ["A4 forma", w => w.openProtocol("AK-1", "A4")], ["A5 forma: lygiavertiškumo vertinimo lapas su pastabomis (2026-12-03)", protLygiavertisBusena],
+    ["A5 forma: užtikrinimo patikra su neatitikimais (2026-12-04)", protGarantijaBusena],
     ["protokolo peržiūra", async w => { w.openProtocol("SD-1", "D6"); await w.previewProtocol(); }],
     // 2026-10-25 (V2): pranešimų puslapis - skirtukai telefone slenka savo juostoje (iki tol puslapis 375 px buvo 429 px)
     ["pranešimų puslapis", w => { w.openProtocol("SD-1", "D6"); w.openPranesimaiPage(); }]]
@@ -8382,7 +8508,7 @@ function kodoFailai(){
     "../PP-salygos/variklis.js", "../PP-salygos/laukai.js", "../PP-tiekejams/asistentas.js", "../PP-tiekejams/cvpis.js", "../PP-tiekejams/paieska.js", "../PP-tiekejams/zinios.js",
     "../PP-ts/ts_asistentas_modules.js", "palyginimas.js", "privalomi-elementai.js", "proporcingumas.js", "kvalifikacija.js", "../PP-salygos/tikrinimas.js",
     "../PP-salygos/sutartys.js", "../PP-salygos/sutarties-blokas.js", "../PP-salygos/sutarciu-generatorius.js", "../PP-salygos/sutarties-forma.js",
-    "../PP-salygos/kvalifikacijos-lentele.js", "sutikimas.js", "analitika.js", "../PP-salygos/juodrastis.js", "specialistas.js", "lygiavertiskumas.js", "vertinimo-priedas.js", "ivykiai.js",
+    "../PP-salygos/kvalifikacijos-lentele.js", "sutikimas.js", "analitika.js", "../PP-salygos/juodrastis.js", "specialistas.js", "lygiavertiskumas.js", "vertinimo-priedas.js", "garantija.js", "../PP-sutartys/prasymas.js", "ivykiai.js",
     "../PP-report/apklausa.js", "../PP-report/apklausa-ui.js", "../PP-report/pasiulymas.js"]);
 }
 
@@ -15232,7 +15358,7 @@ async function testaiPilotas3Kortele1120(){
      testaiNacsaugBvpz, testaiBusena, testaiSaugykla, testaiKortele, testaiSkelbimasDarbastalis, testaiKortele2, testaiTaisykles, testaiParengtis,
      testaiKalbuSutikrinimas, testaiNuoseklumas, testaiPrivalomi, testaiKvalifikacija, testaiSutartiesElementai, testaiPalyginimas, testaiDi, testaiSutikimas, testaiAnalitika, testaiSaugumas,
      testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiLygiavertiskumas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128],
-    [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125, testaiWordNumeracija1201]
+    [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125, testaiWordNumeracija1201, testaiGarantija1204]
   ]);
   await GP_TESTU_DALYS.vykdyk(GRUPES);
   document.getElementById("busena").textContent =
