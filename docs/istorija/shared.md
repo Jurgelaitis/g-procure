@@ -985,3 +985,17 @@ Testai - `shared/testai.html`: `testaiDerybos1205` (2), kortelės laukų sąraš
 derybų apimtimi pagal schemą (`testaiByla1114`), telefono, prieinamumo ir dydžių skalės būsena „derybų apimtis: tik dėl kainos su mainais patikrai“.
 40 kodo mutacijų (kortelė, kortelių puslapis, projekto puslapis, abu įrankiai) - visos pagaunamos (dvi - tik papildžius testus). Rasta testuojant:
 kortelių puslapyje pakeitus kalbą derybų apimtis likdavo lietuviškai.
+
+## 2026-12-05 teisės pokyčiai savaitės plane („Mano pirkimai“)
+
+Naudotojo „Sutvarkome - teisės pokyčiai“ (paskutinis VP PRO sąrašo „pirmadienio santraukos“ papildymas): savaitės planas Word faile buvo, bet be
+teisės pokyčių, nors darbo stalas juos rodo prie kiekvieno pirkimo. `mano-pirkimai.js` - `teisesPlanui(sar, te, dabar, kalba)` (eksportuojama):
+tie patys pokyčiai kaip darbo stale (`GP_TEISES_POVEIKIS.kortelei` - įsigalios ir pasikeitė pirkimo metu), sugrupuoti pagal pokytį su pirkimais,
+kuriuos jis liečia; įsigalios - pirmi, artimiausi pirmi, pasikeitę - naujausi pirmi; svarstomi projektai - tik skaičius. `planoDuomenys` - laukas
+`teise`; Word - skyrius „Teisės pokyčiai“ po kitų aktyvių pirkimų (informacija, ne dėmesys): lentelė Kada / Pokytis / Pirkimai (2400 / 3838 / 3400
+DXA), per plano dvi savaites įsigaliojantys paryškinti, santraukoje „teisės pokyčių: N“, pastabos - dalinis įkėlimas, projektų skaičius, šaltinis
+(tik registre esantys pokyčiai; prieš sprendimą skaityti aktą). Registrai neįkelti - plane „patikrinti nepavyko“, santraukoje skaičiaus nėra (ne
+„pokyčių nėra“); be aktyvių pirkimų ar be teisės stebėsenos skriptų - skyriaus nėra (kaip darbo stale). `kraukTeise` grąžina pažadą: planas,
+paspaustas kol registrai dar kraunami, jų laukia. `mano-pirkimai.html` informacinė skiltis (LT ir EN) - plano turinys su teisės pokyčiais.
+Testai - `shared/testai.html` grupė `testaiTeisePlane1205` (3: duomenys ir eilė, Word skyrius visomis būsenomis LT ir EN, darbo stalas laukia
+registrų). 26 kodo mutacijos - visos pagaunamos (viena - tik papildžius testą atveju, kai pirmasis pirkimas turi tik pasikeitusį pokytį).

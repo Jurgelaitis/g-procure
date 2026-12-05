@@ -92,6 +92,10 @@
       planSuv: "Aktyvių pirkimų: {a} · terminų per dvi savaites: {n} · reikia dėmesio: {d}", planSi: "Ši savaitė", planKita: "Kita savaitė",
       planBeTerm: "Terminų nėra.", planCData: "Data", planCTerm: "Terminas", planCPirk: "Pirkimas", planCBus: "Būsena", planCLiko: "Liko",
       planDem: "Reikia dėmesio", planDem0: "Pirkimų, kuriems reikia dėmesio, nėra.", planCKa: "Ką padaryti", planKiti: "Kiti aktyvūs pirkimai", planCArt: "Artimiausias terminas",
+      planTeise: "Teisės pokyčiai", planCKada: "Kada", planCPokytis: "Pokytis", planCPirkimai: "Pirkimai", planSuvTeise: " · teisės pokyčių: {n}",
+      planTeise0: "Teisės stebėsenoje šiems pirkimams aktualių pokyčių, kurie įsigalios ar pasikeitė pirkimo metu, nėra.",
+      planTeiseProj: "Dar svarstomi projektai, kurie gali paliesti šiuos pirkimus: {n} (žr. teisės stebėsenoje).",
+      planTeiseSalt: "Šaltinis - G-Procure teisės stebėsena: tik jos registre esantys pokyčiai, atrinkti pagal pirkimo kortelę. Prieš sprendimą perskaitykite teisės aktą.",
       demPoveikisKa: "Peržiūrėkite įrankių rezultatus - jie sudaryti pagal ankstesnius kortelės duomenis.", demCvpKa: "Kortelės duomenys skiriasi nuo CVP IS - atnaujinkite kortelę.",
       dienos: ["sekmadienis", "pirmadienis", "antradienis", "trečiadienis", "ketvirtadienis", "penktadienis", "šeštadienis"],
       pinOn: "Prisegti portale", pinOff: "Atsegti nuo portalo", pinZyma: "Prisegta", pinKlaida: "Prisegti nepavyko",
@@ -158,6 +162,10 @@
       planSuv: "Active procurements: {a} · dates within two weeks: {n} · need attention: {d}", planSi: "This week", planKita: "Next week",
       planBeTerm: "No dates.", planCData: "Date", planCTerm: "Date type", planCPirk: "Procurement", planCBus: "Status", planCLiko: "Left",
       planDem: "Need attention", planDem0: "No procurements need attention.", planCKa: "What to do", planKiti: "Other active procurements", planCArt: "Nearest date",
+      planTeise: "Legal changes", planCKada: "When", planCPokytis: "Change", planCPirkimai: "Procurements", planSuvTeise: " · legal changes: {n}",
+      planTeise0: "The law monitoring register has no relevant changes for these procurements that enter into force later or took effect during the procurement.",
+      planTeiseProj: "Drafts still under discussion that may affect these procurements: {n} (see law monitoring).",
+      planTeiseSalt: "Source - G-Procure law monitoring: only the changes in its register, selected by the procurement card. Read the legal act before deciding.",
       demPoveikisKa: "Review the tool results - they were prepared with earlier card data.", demCvpKa: "The card data differ from CVP IS - update the card.",
       dienos: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       pinOn: "Pin to the portal", pinOff: "Unpin from the portal", pinZyma: "Pinned", pinKlaida: "Could not pin",
@@ -387,8 +395,40 @@
       : d === "demPraejo" ? t.zingsnis + t.paskelbtasPraejo + "."
       : d === "demPoveikis" ? t.demPoveikisKa : d === "demCvp" ? t.demCvpKa : (t[d] || d);
   }
+  /* Teisės pokyčiai savaitės planui (2026-12-05): tie patys kaip darbo stale (shared/teises-poveikis.js - įsigalios ir pasikeitė pirkimo
+     metu), sugrupuoti pagal pokytį su pirkimais, kuriuos jis liečia; įsigalios - artimiausi pirmi, pasikeitę - naujausi pirmi. te - darbo
+     stalo įkelti registrai { busena, registrai, nepavyko }. Neįkelti - klaida su priežastimi, niekada „pokyčių nėra“. Be registrų modulio
+     ar be aktyvių pirkimų - null (skyrius nerodomas, kaip ir darbo stale). */
+  function teisesPlanui(sar, te, dabar, l) {
+    var TP = global.GP_TEISES_POVEIKIS, SS = global.GP_STEBESENA, t = T[l];
+    if (!te || !TP || !SS || !(sar || []).length) return null;
+    if (te.busena !== "yra") return { klaida: t.teiseNepavyko, pokyciai: [], projektai: 0, dalinis: "" };
+    var d = SS.dienaISO(dabar), m = {}, out = [], proj = {};
+    sar.forEach(function (x) {
+      var tp = TP.kortelei(x.k, { registrai: te.registrai, dabar: d, kalba: l });
+      ["busimi", "pirkimoMetu"].forEach(function (g) {
+        tp[g].forEach(function (y) {
+          var id = y.irasas.id, e = m[id];
+          if (!e) {
+            e = m[id] = { id: id, grupe: g, data: y.data, kada: TP.laikoTekstas(y, d, l), pokytis: SS.trumpasPavadinimas(y.irasas), pirkimai: [] };
+            out.push(e);
+          }
+          e.pirkimai.push({ pirkimas: x.k.pavadinimas || "?", numeris: x.k.numeris || "" });
+        });
+      });
+      tp.projektai.forEach(function (y) { proj[y.irasas.id] = 1; });
+    });
+    out.sort(function (a, b) {
+      if (a.grupe !== b.grupe) return a.grupe === "busimi" ? -1 : 1;
+      if (a.data !== b.data) return (a.data < b.data ? -1 : 1) * (a.grupe === "busimi" ? 1 : -1);
+      return String(a.id).localeCompare(String(b.id));
+    });
+    var nep = te.nepavyko || [];
+    return { klaida: "", pokyciai: out, projektai: Object.keys(proj).length, dalinis: nep.length ? (nep[0] === 1 ? t.teiseBeEs : t.teiseBeLt) : "" };
+  }
   /* Savaitės planas (2026-11-25): ši ir kita savaitė (nuo pirmadienio), reikia dėmesio, kiti aktyvūs pirkimai - tik iš kortelių ir jau
-     apskaičiuoto dėmesio. sar - [{ k, t, dem }] (darbo stalo aktyvūs pirkimai); o - { kalba, dabar }. */
+     apskaičiuoto dėmesio; nuo 2026-12-05 - ir teisės pokyčiai (teisesPlanui). sar - [{ k, t, dem }] (darbo stalo aktyvūs pirkimai);
+     o - { kalba, dabar, teise }. */
   function planoDuomenys(sar, o) {
     o = o || {};
     var l = o.kalba === "en" ? "en" : "lt", t = T[l], dabar = o.dabar ? new Date(o.dabar) : new Date(), K = global.GP_KORTELE;
@@ -422,7 +462,8 @@
       kiti: (sar || []).filter(function (x) { return !su[x.k.id]; }).map(function (x) {
         return { pirkimas: x.k.pavadinimas || "?", numeris: x.k.numeris || "", busena: bus(x.k),
           artimiausias: x.t ? t[x.t.laukas] + " " + x.t.tekstas + (x.t.praejo ? " (" + t.praejo + ")" : "") : t.beTerminu };
-      })
+      }),
+      teise: teisesPlanui(sar, o.teise, dabar, l)
     };
   }
   /* Word (docx.js ir shared/docx-stiliai.js - įkeliami tik prireikus): A4, lentelės DXA ir FIXED per teksto plotį. Skyriaus antraštė prieš
@@ -457,7 +498,8 @@
     var pirk = function (x) { var a = [par([run(x.pirkimas, { bold: true, size: 18 })])]; if (x.numeris) a.push(par([run(x.numeris, { size: 16, color: PILKA })])); return a; };
     var ch = [par([run(t.planTitle, { bold: true, size: 32 })], { spacing: { after: 60 } }),
       par([run(P.nuo + " - " + P.iki, { bold: true, size: 24 })], { spacing: { after: 60 } }),
-      par([run(fmt(t.planSuv, { a: P.aktyvios, n: P.terminu, d: P.demesys.length }), { size: 18, color: PILKA })], { spacing: { after: 120 } })];
+      par([run(fmt(t.planSuv, { a: P.aktyvios, n: P.terminu, d: P.demesys.length }) + (P.teise && !P.teise.klaida ? fmt(t.planSuvTeise, { n: P.teise.pokyciai.length }) : ""),
+        { size: 18, color: PILKA })], { spacing: { after: 120 } })];
     /* Stulpelis „Liko“ - 1300 DXA: angliškai „in 7 working days“ 1000 DXA langelyje lūždavo į tris eilutes */
     P.savaites.forEach(function (s) {
       if (s.eil.length) ch.push.apply(ch, lent(s.pav, [2000, 1600, 3338, 1400, 1300], [t.planCData, t.planCTerm, t.planCPirk, t.planCBus, t.planCLiko],
@@ -468,6 +510,20 @@
       P.demesys.map(function (x) { return [pirk(x), x.ka.map(function (y) { return par([run(y, { size: 18 })]); })]; })));
     else ch.push(antr(t.planDem), par(t.planDem0));
     if (P.kiti.length) ch.push.apply(ch, lent(t.planKiti, [4300, 3300, 2038], [t.planCPirk, t.planCArt, t.planCBus], P.kiti.map(function (x) { return [pirk(x), x.artimiausias, x.busena]; })));
+    /* Teisės pokyčiai (2026-12-05) - informacija, ne dėmesys, todėl po pirkimų; įsigaliojantys per plano dvi savaites - paryškinti */
+    var TE = P.teise, mazas = function (tx) { return par([run(tx, { size: 16, color: PILKA })], { spacing: { before: 60 } }); };
+    if (TE) {
+      if (TE.klaida) ch.push(antr(t.planTeise), par(TE.klaida));
+      else if (TE.pokyciai.length) ch.push.apply(ch, lent(t.planTeise, [2400, 3838, 3400], [t.planCKada, t.planCPokytis, t.planCPirkimai],
+        TE.pokyciai.map(function (x) {
+          return [par([run(x.kada, { size: 18, bold: x.grupe === "busimi" && x.data <= P.iki })]), par([run(x.pokytis, { size: 18, bold: true })]),
+            x.pirkimai.reduce(function (a, y) { return a.concat(pirk(y)); }, [])];
+        })));
+      else ch.push(antr(t.planTeise), par(t.planTeise0));
+      if (TE.dalinis) ch.push(mazas(TE.dalinis));
+      if (TE.projektai) ch.push(mazas(fmt(t.planTeiseProj, { n: TE.projektai })));
+      ch.push(mazas(t.planTeiseSalt));
+    }
     ch.push(par([run(fmt(t.planParengta, { d: P.parengta }), { size: 16, color: PILKA })], { spacing: { before: 280 } }));
     var doc = new D.Document({ creator: "G-Procure", title: t.planTitle + " " + P.nuo + " - " + P.iki,
       externalStyles: ST.xml({ font: "Arial", size: 20, oficialus: true }),
@@ -646,17 +702,17 @@
     var teise = { busena: "", registrai: [], nepavyko: [] };
     function kraukTeise() {
       var S = global.GP_STEBESENA;
-      if (teise.busena || !S || !global.GP_TEISES_POVEIKIS) return;
+      if (teise.busena || !S || !global.GP_TEISES_POVEIKIS) return teise.pazadas;
       teise.busena = "kraunama";
       var keliai = o.teisesKeliai || [saknis + "PP-teise/duomenys/registras.json", saknis + "PP-teise/duomenys/registras-es.json"];
-      Promise.all(keliai.map(function (u) {
+      return (teise.pazadas = Promise.all(keliai.map(function (u) {
         return (o.teisesKeliai ? S.ikelk(u) : S.ikelkKarta(u)).then(null, function (e) { return { ok: false, klaida: String((e && e.message) || e) }; });
       })).then(function (rs) {
         teise.registrai = rs.filter(function (r) { return r && r.ok; }).map(function (r) { return r.tikrinta; });
         teise.nepavyko = rs.map(function (r, i) { return r && r.ok ? -1 : i; }).filter(function (i) { return i >= 0; });
         teise.busena = teise.registrai.length ? "yra" : "klaida";
         piesk();
-      });
+      }));
     }
     vieta.innerHTML = "";
     var juosta = el("div", "gpmp gpmp-cvpis");
@@ -1128,11 +1184,16 @@
         .then(function () { BIB = null; }, function (e) { BIB = null; throw e; });
       return BIB;
     }
+    /* Planas sudaromas tik įkėlus teisės pokyčių registrus (jei dar kraunami - laukiama), kad skyrius nebūtų tuščias dėl laiko */
     function planAtsisiusk() {
-      var l = kalba(o), t = T[l], B = global.GP_BUSENA, P = planoDuomenys(paskutines, { kalba: l, dabar: dabarD() }), vardas = failoVardas(t.planFailas, "docx");
+      var l = kalba(o), t = T[l], B = global.GP_BUSENA, vardas = failoVardas(t.planFailas, "docx");
       if (!B) return Promise.resolve(null);
       return B.vykdyk(S.ekspBus, { tipas: "eiga", tekstas: t.planEiga, klaidosPriesdelis: t.planKlaida, kartoti: function () { planAtsisiusk(); },
-        veiksmas: function () { return biblioteka().then(function () { return planoDocx(P); }); },
+        veiksmas: function () {
+          return Promise.all([biblioteka(), paskutines.length ? kraukTeise() : null]).then(function () {
+            return planoDocx(planoDuomenys(paskutines, { kalba: l, dabar: dabarD(), teise: teise }));
+          });
+        },
         sekme: function () { return fmt(t.planOk, { f: vardas }); } }).then(function (r) { if (r && r.ok) atsisiusk(r.reiksme, vardas); return r; });
     }
     function perjunkPin(id) {
@@ -1304,9 +1365,9 @@
     if (typeof MutationObserver !== "undefined") {
       new MutationObserver(piesk).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     }
-    return { atnaujink: piesk, tikrinkCvp: tikrinkCvp, ics: icsAtsisiusk, planas: planAtsisiusk, planoDuomenys: function () { return planoDuomenys(paskutines, { kalba: kalba(o), dabar: dabarD() }); } };
+    return { atnaujink: piesk, tikrinkCvp: tikrinkCvp, ics: icsAtsisiusk, planas: planAtsisiusk, planoDuomenys: function () { return planoDuomenys(paskutines, { kalba: kalba(o), dabar: dabarD(), teise: teise }); } };
   }
 
   global.GP_MANO_PIRKIMAI = { mount: mount, terminas: terminas, darboDienos: darboDienos, forma: forma, etapai: etapai, langas: langas,
-    icsTekstas: icsTekstas, icsLankstyk: icsLankstyk, planoDuomenys: planoDuomenys, planoDocx: planoDocx, PRISEGTI: PRISEGTI, KRUVIS_DAUG: KRUVIS_DAUG };
+    icsTekstas: icsTekstas, icsLankstyk: icsLankstyk, planoDuomenys: planoDuomenys, planoDocx: planoDocx, teisesPlanui: teisesPlanui, PRISEGTI: PRISEGTI, KRUVIS_DAUG: KRUVIS_DAUG };
 })(typeof window !== "undefined" ? window : this);

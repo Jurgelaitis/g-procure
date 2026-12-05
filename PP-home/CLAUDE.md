@@ -5,7 +5,8 @@ Puslapiai gyvena SVETAINĖS ŠAKNYJE, ne čia: `PP-home/` liko tik trys nukreipi
 ## Failai (šaknyje)
 - `index.html` - portalas (katalogas, „Mano pirkimai“ santrauka, teisės stebėsenos blokas); `G-Procure_Project.html` - „Apie G-Procure“;
   `kryptis.html` - „Vizija“ (adresas nekeičiamas); `G-Procure_About.html` - „Kontaktai“ (pasiūlymų forma).
-- `mano-pirkimai.html` - darbo stalas (terminai, laiko juosta, CVP IS patikra, prisegti); `pirkimu-korteles.html` - pirkimų kortelės (`noindex`).
+- `mano-pirkimai.html` - darbo stalas (terminai, laiko juosta, CVP IS patikra, prisegti, .ics ir savaitės planas Word su teisės pokyčiais);
+  `pirkimu-korteles.html` - pirkimų kortelės (`noindex`).
 - `privatumas.html`, `slapukai.html`, `ai-valdymas.html`, `saugumas.html`, `prieinamumas.html`, `atsargine-kopija.html` (LT / EN du blokai);
   `skelbimo-parengtis.html` - tik nukreipimas į PP-salygos „Tikrinti“.
 
@@ -22,4 +23,5 @@ Puslapiai gyvena SVETAINĖS ŠAKNYJE, ne čia: `PP-home/` liko tik trys nukreipi
 - YouTube nuoroda - tik poraštėse; įterptų grotuvų nėra. PP-esg kataloge nėra (nebevystomas).
 - Ekrano vaizdai kortelėms - `.github/testai/miniaturos.py` (tik išgalvoti duomenys); pasikeitus išvaizdai sugeneruok iš naujo.
 
-Testai: `shared/testai.html` (grupės `testaiApie1114`, `testaiKryptis1114`, `testaiKontaktai1128`, `testaiManoPirkimai1125`, `testaiPaieska1114` ir kt.).
+Testai: `shared/testai.html` (grupės `testaiApie1114`, `testaiKryptis1114`, `testaiKontaktai1128`, `testaiManoPirkimai1125`, `testaiTeisePlane1205`,
+`testaiPaieska1114` ir kt.).

@@ -14469,6 +14469,105 @@ async function testaiDerybos1205(){
   });
 }
 
+/* Teisės pokyčiai savaitės plane (2026-12-05, naudotojo „Sutvarkome - teisės pokyčiai“): „Mano pirkimai“ Word plane - aktualūs
+   teisės pokyčiai (įsigalios ir pasikeitė pirkimo metu) pagal pokytį su pirkimais; registras neįkeltas - pasakoma; planas laukia registrų. */
+async function testaiTeisePlane1205(){
+  dabartine = grupe("Teisės pokyčiai savaitės plane (2026-12-05)");
+  const FAILAI = '<div id="mp"></div>' + KORTELES_FAILAI + '<script src="workdays.js"><\/script>' + TEISES_POV_FAILAI
+    + '<script src="eksportas.js"><\/script><script src="busena.js"><\/script><script src="mano-pirkimai.js"><\/script>';
+  const korteles = K => [tKortele(K, { id: "k-a", pavadinimas: "Remonto darbų pirkimas", numeris: "LG-1" }),
+    tKortele(K, { id: "k-b", pavadinimas: "Prekių pirkimas", objektas: "prekes", pradzia: tDiena(-1), sukurta: new Date().toISOString() })];
+
+  await testas("Plano duomenys: pokyčiai pagal pokytį su pirkimais (įsigalios - artimiausi pirmi, pasikeitę - naujausi pirmi), projektai suskaičiuoti; dalinis įkėlimas ir klaida pasakomi; be aktyvių pirkimų ar registrų - skyriaus nėra; EN", async () => {
+    const { f, w } = await ramas(FAILAI);
+    try {
+      const K = w.GP_KORTELE, M = w.GP_MANO_PIRKIMAI, S = w.GP_STEBESENA;
+      const sar = korteles(K).map(k => ({ k })), reg = S.tikrink(tRegistras()), te = { busena: "yra", registrai: [reg], nepavyko: [] };
+      let r = M.teisesPlanui(sar, te, new Date(), "lt");
+      lygu(r.pokyciai.map(x => x.id), ["busimas-taikoma", "dvynys-pi", "busimas", "nezinomas", "nutartis", "pirkimo-metu"], "eilė");
+      lygu(r.pokyciai.map(x => x.pirkimai.map(y => y.pirkimas).sort().join(" + ")),
+        ["Remonto darbų pirkimas", "Prekių pirkimas + Remonto darbų pirkimas", "Prekių pirkimas + Remonto darbų pirkimas", "Remonto darbų pirkimas", "Remonto darbų pirkimas", "Remonto darbų pirkimas"], "pirkimai");
+      lygu([r.pokyciai[0].kada, r.pokyciai[0].pokytis, r.pokyciai[0].pirkimai[0].numeris, r.pokyciai[4].kada, r.projektai, r.klaida, r.dalinis],
+        ["Bus taikoma nuo " + tDiena(10) + " (po 10 d.)", "Trumpai busimas-taikoma", "LG-1", "Nutartis " + tDiena(-3), 1, "", ""], "laukai");
+      // pirmasis pirkimas turi tik pasikeitusį, antrasis - tik įsigaliosiantį: vis tiek įsigaliosiantys pirmi
+      const reg2 = S.tikrink({ meta: { versija: "t" }, irasai: [tIrasas("pm", { datos: { isigalioja: tDiena(-2) }, aktualumas: { proceduros: null, objektai: ["darbai"], etapai: null, nezinomas: false } }),
+        tIrasas("bus", { datos: { isigalioja: tDiena(5) }, aktualumas: { proceduros: null, objektai: ["prekes"], etapai: null, nezinomas: false } })] });
+      lygu(M.teisesPlanui(sar, { busena: "yra", registrai: [reg2], nepavyko: [] }, new Date(), "lt").pokyciai.map(x => x.id + ": " + x.pirkimai.map(y => y.pirkimas).join()),
+        ["bus: Prekių pirkimas", "pm: Remonto darbų pirkimas"], "įsigalios - pirmi");
+      lygu(M.teisesPlanui(sar, Object.assign({}, te, { nepavyko: [1] }), new Date(), "lt").dalinis, "ES teisės pokyčių sąrašo įkelti nepavyko - rodomi tik nacionalinės teisės pokyčiai.", "be ES");
+      lygu(M.teisesPlanui(sar, Object.assign({}, te, { nepavyko: [0] }), new Date(), "lt").dalinis, "Nacionalinės teisės pokyčių sąrašo įkelti nepavyko - rodomi tik ES teisės pokyčiai.", "be nacionalinio");
+      r = M.teisesPlanui(sar, { busena: "klaida", registrai: [], nepavyko: [0, 1] }, new Date(), "lt");
+      lygu([r.klaida, r.pokyciai.length], ["Teisės pokyčių šiems pirkimams patikrinti nepavyko - teisės pokyčių sąrašo įkelti nepavyko.", 0], "klaida - ne „nėra“");
+      lygu(M.teisesPlanui(sar, { busena: "kraunama", registrai: [], nepavyko: [] }, new Date(), "lt").klaida !== "", true, "neįkeltas - ne „nėra“");
+      lygu([M.teisesPlanui([], te, new Date(), "lt"), M.teisesPlanui(sar, undefined, new Date(), "lt")], [null, null], "be aktyvių pirkimų ar registrų");
+      lygu(M.teisesPlanui(sar, { busena: "yra", registrai: [S.tikrink({ meta: { versija: "t" }, irasai: [] })], nepavyko: [] }, new Date(), "lt").pokyciai, [], "tuščias registras");
+      r = M.teisesPlanui(sar, te, new Date(), "en");
+      lygu([r.pokyciai[0].kada, M.teisesPlanui(sar, { busena: "klaida", registrai: [], nepavyko: [0, 1] }, new Date(), "en").klaida],
+        ["Applies from " + tDiena(10) + " (in 10 days)", "The legal changes for these procurements could not be checked - the law monitoring register was not loaded."], "EN");
+    } finally { f.remove(); }
+  });
+
+  await testas("Word planas: skyrius „Teisės pokyčiai“ - lentelė Kada / Pokytis / Pirkimai (DXA, FIXED, antraštė - pirmoji eilutė), įsigaliojantys per plano dvi savaites paryškinti, projektų skaičius ir šaltinis; nėra - pasakoma; klaida - be skaičiaus santraukoje; EN", async () => {
+    const { f, w } = await ramas(FAILAI + '<script src="vendor/docx-8.5.0/index.umd.js"><\/script><script src="docx-stiliai.js"><\/script><script src="vendor/jszip-3.10.1/jszip.min.js"><\/script>');
+    try {
+      const M = w.GP_MANO_PIRKIMAI;
+      const xml = async P => (await (await w.JSZip.loadAsync(await (await M.planoDocx(P)).arrayBuffer())).file("word/document.xml").async("string"));
+      const P0 = { kalba: "lt", parengta: "2026-12-07", nuo: "2026-12-07", iki: "2026-12-20", aktyvios: 2, terminu: 0, demesys: [],
+        savaites: [{ pav: "Ši savaitė (2026-12-07 - 2026-12-13)", eil: [] }, { pav: "Kita savaitė (2026-12-14 - 2026-12-20)", eil: [] }], kiti: [] };
+      const pok = [{ id: "a", grupe: "busimi", data: "2026-12-15", kada: "Įsigalioja 2026-12-15 (po 8 d.)", pokytis: "Artimas pokytis", pirkimai: [{ pirkimas: "Pirkimas A", numeris: "N-1" }] },
+        { id: "b", grupe: "busimi", data: "2027-01-01", kada: "Įsigalioja 2027-01-01 (po 25 d.)", pokytis: "Tolimas pokytis", pirkimai: [{ pirkimas: "Pirkimas A", numeris: "" }, { pirkimas: "Pirkimas B", numeris: "" }] },
+        { id: "c", grupe: "pirkimoMetu", data: "2026-12-01", kada: "Įsigaliojo 2026-12-01", pokytis: "Jau galioja", pirkimai: [{ pirkimas: "Pirkimas B", numeris: "" }] }];
+      let x = await xml(Object.assign({}, P0, { teise: { klaida: "", pokyciai: pok, projektai: 2, dalinis: "" } }));
+      const lent = x.split("<w:tbl>").slice(1).map(l => l.split("</w:tbl>")[0]);
+      lygu(lent.length, 1, "viena lentelė");
+      const l0 = lent[0], eil = l0.split(/<w:tr[ >]/).slice(1), tekstas = e => e.replace(/<w:p[ >]/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      lygu([...l0.split("</w:tblGrid>")[0].matchAll(/<w:gridCol w:w="(\d+)"/g)].map(m => +m[1]), [2400, 3838, 3400], "stulpeliai");
+      tiesa(/<w:tblLayout w:type="fixed"\/>/.test(l0) && !/w:type="pct"|w:type="auto"/.test(l0), "FIXED ir DXA");
+      lygu(eil.map(tekstas), ["Teisės pokyčiai", "Kada Pokytis Pirkimai", "Įsigalioja 2026-12-15 (po 8 d.) Artimas pokytis Pirkimas A N-1",
+        "Įsigalioja 2027-01-01 (po 25 d.) Tolimas pokytis Pirkimas A Pirkimas B", "Įsigaliojo 2026-12-01 Jau galioja Pirkimas B"], "eilutės");
+      tiesa(/<w:tblHeader\/>/.test(eil[0]) && /<w:tblHeader\/>/.test(eil[1]) && !/<w:tblHeader\/>/.test(eil[2]), "antraštė kartojama");
+      const bold = t => { const m = new RegExp("<w:r>(?:(?!</w:r>)[\\s\\S])*?<w:t[^>]*>" + t.replace(/[()]/g, "\\$&") + "</w:t>").exec(x); return !!m && /<w:b\/>/.test(m[0].split("<w:r>").pop()); };
+      lygu([bold("Įsigalioja 2026-12-15 (po 8 d.)"), bold("Įsigalioja 2027-01-01 (po 25 d.)"), bold("Įsigaliojo 2026-12-01"), bold("Artimas pokytis")], [true, false, false, true], "paryškinta: per plano savaites įsigaliojantys ir pokyčių pavadinimai");
+      tiesa(/Aktyvių pirkimų: 2 · terminų per dvi savaites: 0 · reikia dėmesio: 0 · teisės pokyčių: 3/.test(x), "santrauka su teisės pokyčiais");
+      tiesa(/Dar svarstomi projektai, kurie gali paliesti šiuos pirkimus: 2 \(žr\. teisės stebėsenoje\)\./.test(x) && /Šaltinis - G-Procure teisės stebėsena: tik jos registre esantys pokyčiai/.test(x), "projektai ir šaltinis");
+      tiesa(!/[–—]/.test(x), "be ilgųjų brūkšnių");
+      x = await xml(Object.assign({}, P0, { teise: { klaida: "", pokyciai: [], projektai: 0, dalinis: "ES teisės pokyčių sąrašo įkelti nepavyko - rodomi tik nacionalinės teisės pokyčiai." } }));
+      tiesa(/Teisės stebėsenoje šiems pirkimams aktualių pokyčių, kurie įsigalios ar pasikeitė pirkimo metu, nėra\./.test(x) && /ES teisės pokyčių sąrašo įkelti nepavyko/.test(x)
+        && /teisės pokyčių: 0/.test(x) && !/Dar svarstomi/.test(x) && !/<w:tbl>/.test(x), "nėra - pasakoma, dalinis įkėlimas - pastaba");
+      x = await xml(Object.assign({}, P0, { teise: { klaida: "Teisės pokyčių šiems pirkimams patikrinti nepavyko - teisės pokyčių sąrašo įkelti nepavyko.", pokyciai: [], projektai: 0, dalinis: "" } }));
+      tiesa(/>Teisės pokyčiai</.test(x) && /Teisės pokyčių šiems pirkimams patikrinti nepavyko/.test(x) && !/teisės pokyčių: /.test(x) && !/aktualių pokyčių, kurie įsigalios/.test(x), "klaida - ne „nėra“, santraukoje be skaičiaus");
+      x = await xml(Object.assign({}, P0, { teise: null }));
+      tiesa(!/Teisės pokyčiai|teisės pokyčių|teisės stebėsena/.test(x), "be skyriaus");
+      x = await xml(Object.assign({}, P0, { kalba: "en", teise: { klaida: "", pokyciai: pok, projektai: 0, dalinis: "" } }));
+      tiesa(/>Legal changes</.test(x) && />When</.test(x) && />Change</.test(x) && />Procurements</.test(x) && /legal changes: 3/.test(x) && /Source - G-Procure law monitoring/.test(x), "EN");
+    } finally { f.remove(); }
+  });
+
+  await testas("Darbo stalas: planas laukia teisės registrų (paspaudus iškart po atvėrimo skyrius pilnas), santraukoje skaičius; registrai neįkelti - plane pasakoma; be aktyvių pirkimų - be skyriaus", async () => {
+    for (const [kel, tikr] of [["ok", x => /teisės pokyčių: 6/.test(x) && />Trumpai busimas-taikoma</.test(x) && /Dar svarstomi projektai, kurie gali paliesti šiuos pirkimus: 1/.test(x) && !/patikrinti nepavyko/.test(x)],
+      ["ne", x => /Teisės pokyčių šiems pirkimams patikrinti nepavyko/.test(x) && !/teisės pokyčių: /.test(x)], ["be", x => !/Teisės pokyčiai|teisės pokyčių/.test(x)]]) {
+      // Word bibliotekos įkeltos iš anksto - planas sudaromas iškart, kol registrai dar kraunami (be laukimo skyrius būtų „nepavyko“)
+      const { f, w, d } = await ramas(FAILAI + '<script src="vendor/docx-8.5.0/index.umd.js"><\/script><script src="docx-stiliai.js"><\/script><script src="vendor/jszip-3.10.1/jszip.min.js"><\/script>');
+      try {
+        const K = w.GP_KORTELE, M = w.GP_MANO_PIRKIMAI; K.naudokSaugykla(netikraSaugykla({}));
+        if (kel === "be") K.issaugok(tKortele(K, { id: "k-s", busena: "sutartis" }), { saltinis: "korteliu-puslapis" });
+        else korteles(K).forEach(k => K.issaugok(k, { saltinis: "korteliu-puslapis" }));
+        const u = x => w.URL.createObjectURL(new w.Blob([JSON.stringify(x)], { type: "application/json" }));
+        const keliai = kel === "ok" ? [u(tRegistras()), u({ meta: { versija: "es" }, irasai: [] })] : ["x-nera-1.json", "x-nera-2.json"];
+        let blob = null; const tikras = w.URL.createObjectURL.bind(w.URL);
+        const api = M.mount({ target: "#mp", saknis: "../", rezimas: "stalas", teisesKeliai: keliai });
+        w.URL.createObjectURL = x => { if (x && /wordprocessingml/.test(x.type)) { blob = x; return "blob:testas"; } return tikras(x); };
+        w.HTMLAnchorElement.prototype.click = function () {};
+        const r = await api.planas();
+        tiesa(r && r.ok && blob, kel + ": Word sudarytas " + JSON.stringify(r && r.klaida));
+        const x = blob ? await (await w.JSZip.loadAsync(await blob.arrayBuffer())).file("word/document.xml").async("string") : "";
+        tiesa(tikr(x), kel + ": " + x.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(-600));
+        K.naudokSaugykla(null);
+      } finally { f.remove(); }
+    }
+  });
+}
+
 async function testaiKontaktai1128(){
   dabartine = grupe("„Kontaktai“ ir vienodas portalo puslapių meniu (2026-11-28): meniu, pasiūlymų siuntimas (nuo 2026-11-29 - tiesiogiai per Web3Forms) ir laiško ruošinys, nuorodos iš įrankių, poraščių ir paieškos");
   const PUSL = ["index.html", "G-Procure_Project.html", "kryptis.html", "G-Procure_About.html"];
@@ -15469,7 +15568,7 @@ async function testaiPilotas3Kortele1120(){
      testaiDatos, testaiDalys, testaiBudai, testaiAiProxy, testaiDocxStiliai, testaiSkydelis, testaiAntraste, testaiLaukuBusena, testaiDarbas, testaiTeise,
      testaiNacsaugBvpz, testaiBusena, testaiSaugykla, testaiKortele, testaiSkelbimasDarbastalis, testaiKortele2, testaiTaisykles, testaiParengtis,
      testaiKalbuSutikrinimas, testaiNuoseklumas, testaiPrivalomi, testaiKvalifikacija, testaiSutartiesElementai, testaiPalyginimas, testaiDi, testaiSutikimas, testaiAnalitika, testaiSaugumas,
-     testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiLygiavertiskumas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128, testaiDerybos1205],
+     testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiLygiavertiskumas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128, testaiDerybos1205, testaiTeisePlane1205],
     [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125, testaiWordNumeracija1201, testaiGarantija1204]
   ]);
   await GP_TESTU_DALYS.vykdyk(GRUPES);
