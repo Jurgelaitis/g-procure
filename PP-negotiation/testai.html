@@ -250,6 +250,85 @@ async function testaiKortele(){
   });
 }
 
+/* Derybų apimtis pagal pirkimo sąlygas (2026-12-05, naudotojo „pradėkime“): pirkimo sąlygų įrankis ją įrašo į kortelę, derybų įrankis
+   rodo strategijoje ir sesijoje; kai deramasi tik dėl kainos - parodo mainus ir pageidaujamas sąlygas patikrinti. Kortelės - tik atmintyje. */
+async function testaiDerybuApimtis1205(){
+  grupe("Derybų apimtis pagal pirkimo sąlygas (2026-12-05)");
+  const KORT = { pavadinimas: "Skirstyklos rekonstrukcija", vykdytojas: "litgrid", rezimas: "PI", budas: "T-SD",
+    derybos: { sudaryta: "2026-12-05T08:00:00.000Z", vykdomos: true, apimtis: "kaina", salygos: "Pasiūlymo kainos", punktai: "2.3-2.8 ir 10.1" } };
+  const tx = id => D.getElementById(id).textContent.replace(/\s+/g, " ").trim();
+  const ivesk = (id, v) => { const e = D.getElementById(id); e.value = v; e.dispatchEvent(new W.Event("input", { bubbles: true })); };
+
+  await testas("Iš kortelės: naujam projektui užpildoma (šaltinis - kortelė), strategijoje - pasirinkimas, laukai ir kilmė; sesijoje - viena eilutė; tušti sąrašai - be įspėjimo", async () => {
+    await modulisSuKortele();
+    W.eval("APP.state = defaultState(); render.all();");
+    const k = W.GP_KORTELE.issaugok(W.GP_KORTELE.tuscia(KORT)).kortele;
+    W.KORTELE.atnaujink();
+    tiesa(await W.KORTELE.pasirink(k.id), "pasirinkta");
+    lygu(W.eval("APP.state.project.derybos"), { vykdomos: true, apimtis: "kaina", salygos: "Pasiūlymo kainos", punktai: "2.3-2.8 ir 10.1", saltinis: "kortele", sudaryta: "2026-12-05T08:00:00.000Z" }, "projekte");
+    tiesa(/Iš kortelės užpildyta:.*derybų apimtis/.test(tx("gpk-zin")), tx("gpk-zin"));
+    lygu([D.getElementById("derApimtis").value, D.getElementById("derSalygos").value, D.getElementById("derPunktai").value, D.getElementById("derSalygos").disabled],
+      ["kaina", "Pasiūlymo kainos", "2.3-2.8 ir 10.1", false], "strategijos laukai");
+    lygu(tx("derybuKilme"), "Iš pirkimo kortelės (įrašyta 2026-12-05): Tik dėl Pasiūlymo kainos; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1.", "kilmė");
+    lygu([tx("derybuPastaba"), D.getElementById("derybuApimtisSesija").hidden, tx("derybuApimtisSesija")],
+      ["", false, "Dėl ko deramasi pagal pirkimo sąlygas: Tik dėl Pasiūlymo kainos; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1."], "be įspėjimo; sesija");
+    tiesa(D.querySelector('#derybuApimtis label[for="derApimtis"]') && D.querySelector('#derybuApimtis label[for="derSalygos"]') && D.querySelector('#derybuApimtis label[for="derPunktai"]'), "laukai su pavadinimais");
+  });
+
+  await testas("Tik dėl kainos: mainai ir pageidaujamos sąlygos išvardijami įspėjime (įvedant - iškart, pašalinus - dingsta); būtinos sąlygos - ne; DI užklausoje - apimtis", async () => {
+    W.eval("APP.state.strategy.mustHaves = ['Garantija 60 mėn.']; APP.state.strategy.niceToHaves = ['', 'Ilgesnė garantija']; APP.state.strategy.concessions = [{ label: 'Avansas 10 %', weCanGive: '', weWant: 'Trumpesnis terminas', value: 0 }, { label: '', weCanGive: '', weWant: '', value: 0 }]; render.strategyView();");
+    const p = D.getElementById("derybuPastaba");
+    tiesa(p.querySelector(".card--warning[role=note]"), "įspėjimas");
+    lygu([...p.querySelectorAll("li")].map(l => l.textContent), ["Avansas 10 % / Trumpesnis terminas", "Ilgesnė garantija"], "išvardyti tik užpildyti, be būtinų");
+    tiesa(/^Pirkimo sąlygose nurodyta, kad deramasi tik dėl Pasiūlymo kainos\. Kitų sąlygų derybose aptarti pirkimo sąlygos neleidžia\. Patikrinkite, ar šie punktai liečia tik kainą:/.test(tx("derybuPastaba")), tx("derybuPastaba"));
+    const inp = D.querySelector('#niceHavesList [data-list="niceToHaves|0"]');
+    inp.value = "Mokėjimas per 30 d."; inp.dispatchEvent(new W.Event("input"));
+    lygu([...p.querySelectorAll("li")].map(l => l.textContent), ["Avansas 10 % / Trumpesnis terminas", "Mokėjimas per 30 d.", "Ilgesnė garantija"], "įvedus - iškart");
+    D.querySelector('#concessionsList [data-del-conc="0"]').click();
+    lygu([...p.querySelectorAll("li")].map(l => l.textContent), ["Mokėjimas per 30 d.", "Ilgesnė garantija"], "pašalinus mainus");
+    tiesa(/- Dėl ko deramasi pagal pirkimo sąlygas: Tik dėl Pasiūlymo kainos; sutarties specialiųjų sąlygų punktai 2\.3-2\.8 ir 10\.1\n/.test(W.generatePrompt("strategy")), "DI užklausa");
+  });
+
+  await testas("Ranka: pakeitus - šaltinis „ranka“, juostoje skirtumas su „Taikyti“ (grąžina kortelės); „Nenumatytos“ - laukai išjungti ir įspėjimas; platesnė apimtis - priminimas su sąlygomis; „Nenurodyta“ be teksto - nieko", async () => {
+    ivesk("derApimtis", "kita"); ivesk("derSalygos", "Pasiūlymo kainos, atlikimo terminų");
+    lygu(W.eval("APP.state.project.derybos"), { vykdomos: true, apimtis: "kita", salygos: "Pasiūlymo kainos, atlikimo terminų", punktai: "2.3-2.8 ir 10.1", saltinis: "ranka", sudaryta: "" }, "ranka");
+    lygu(tx("derybuKilme"), "Įvesta ranka: Kita (platesnė) apimtis: Pasiūlymo kainos, atlikimo terminų; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1.", "kilmė");
+    lygu(tx("derybuPastaba"), "Mainai ir pageidaujamos sąlygos turi atitikti derėtinas sąlygas („Pasiūlymo kainos, atlikimo terminų“) ir sutarties specialiųjų sąlygų punktus 2.3-2.8 ir 10.1.", "priminimas");
+    tiesa(!D.querySelector("#derybuPastaba .card--warning"), "ne įspėjimas");
+    W.KORTELE.skirtumai();
+    tiesa(/Derybų apimtis: įrankyje „Kita \(platesnė\) apimtis: Pasiūlymo kainos, atlikimo terminų; sutarties specialiųjų sąlygų punktai 2\.3-2\.8 ir 10\.1“, kortelėje „Tik dėl Pasiūlymo kainos; sutarties specialiųjų sąlygų punktai 2\.3-2\.8 ir 10\.1“/.test(tx("gpk-zin")), tx("gpk-zin"));
+    D.querySelector('#gpk button[aria-label="Taikyti: Derybų apimtis"]').click();
+    lygu([W.eval("APP.state.project.derybos.saltinis"), W.eval("APP.state.project.derybos.apimtis"), D.getElementById("derApimtis").value], ["kortele", "kaina", "kaina"], "pritaikyta iš kortelės");
+    ivesk("derApimtis", "ne");
+    lygu([W.eval("APP.state.project.derybos"), D.getElementById("derSalygos").disabled, D.getElementById("derPunktai").disabled, D.getElementById("derSalygos").value],
+      [{ vykdomos: false, apimtis: "", salygos: "", punktai: "", saltinis: "ranka", sudaryta: "" }, true, true, ""], "nenumatytos");
+    lygu(tx("derybuPastaba"), "Pirkimo sąlygose nurodyta, kad derybos nevykdomos. Tada derybų strategija ir sesija šiam pirkimui netaikomos.", "įspėjimas");
+    lygu(tx("derybuApimtisSesija"), "Dėl ko deramasi pagal pirkimo sąlygas: Derybos nevykdomos.", "sesija");
+    ivesk("derApimtis", "");
+    lygu([W.eval("APP.state.project.derybos"), tx("derybuPastaba"), D.getElementById("derybuApimtisSesija").hidden], [null, "", true], "nenurodyta");
+    tiesa(/^Nenurodyta\. Pasirinkite pirkimo kortelę/.test(tx("derybuKilme")), tx("derybuKilme"));
+  });
+
+  await testas("Projekto kopija: netinkama apimtis - nenurodyta; tekstas su HTML - tik tekstas; EN tekstai; kortelės forma - be šaltinio", async () => {
+    const N = W.eval("derybuProjektui");
+    lygu([N(null), N([]), N({ apimtis: "kaina" }), N({ vykdomos: "taip", apimtis: "kaina" }), N({ vykdomos: true, apimtis: "bet kas" }).apimtis, N({ vykdomos: false, apimtis: "kaina", salygos: "x" }).salygos],
+      [null, null, null, null, "", ""], "netinkamos reikšmės");
+    lygu(N({ vykdomos: true, apimtis: "kita", salygos: "  a \n  b  ", punktai: 7, saltinis: "kortele" }), { vykdomos: true, apimtis: "kita", salygos: "a b", punktai: "", saltinis: "kortele", sudaryta: "" }, "tarpai, tipai");
+    const ilga = N({ vykdomos: true, apimtis: "kita", salygos: "ž".repeat(1500), punktai: "1".repeat(500), sudaryta: "x".repeat(60) });
+    lygu([ilga.salygos.length, ilga.punktai.length, ilga.sudaryta.length], [1000, 300, 40], "ilgio ribos - kaip kortelės");
+    W.eval("APP.state = suNumatytosiomis({ project: { name: 'X', derybos: { vykdomos: true, apimtis: 'kaina', salygos: '<img src=x data-x=1>' } }, strategy: { niceToHaves: ['<b>y</b>'] } }); render.all();");
+    tiesa(!D.querySelector("#derybuPastaba img, #derybuPastaba b, #derybuKilme img") && /<b>y<\/b>/.test(tx("derybuPastaba")), "tekstas, ne HTML");
+    W.eval("setLang('en')");
+    W.eval("render.all()");
+    lygu(tx("derybuKilme"), "Entered manually: Tender price only.", "kilmė EN");
+    tiesa(/^The procurement conditions state that only the tender price is negotiated/.test(tx("derybuPastaba")) && !/[ąčęėįšųūž]/i.test(tx("derybuPastaba").replace("<b>y</b>", "")), tx("derybuPastaba"));
+    lygu(tx("derybuApimtisSesija"), "What is negotiated under the procurement conditions: Tender price only.", "sesija EN");
+    tiesa(/What is negotiated under the procurement conditions: Tender price only\n/.test(W.generatePrompt("strategy")), "EN užklausa");
+    W.eval("setLang('lt')");
+    lygu(W.eval("derybuKortelei(APP.state.project.derybos)"), { vykdomos: true, apimtis: "kaina", salygos: "<img src=x data-x=1>", punktai: "", sudaryta: "" }, "kortelės forma be šaltinio");
+  });
+}
+
 /* 2026-09-28 (mutacijų auditas): statistika, scenarijai ir importas su tekstiniais skaičiais - iki tol netikrinta.
    Rasta ir ištaisyta: tekstinis langelis „1.500,50“ ar „1,500.50“ virsdavo 1,5 (kaina ir kiekis), „0,125“ - teisingai tik atsitiktinai. */
 async function testaiSkaiciai(){
@@ -1741,6 +1820,7 @@ async function testaiSaugumas1121(){
     await testaiLogika();
     await testaiBusenos();
     await testaiKortele();
+    await testaiDerybuApimtis1205();
     await testaiSkaiciai();
     await testaiKopija();
     await testaiDI();

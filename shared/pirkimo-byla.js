@@ -39,12 +39,12 @@
 
   /* Kortelės laukai byloje „pirkimas“ (tvarka - kaip faile). Istorija, kilmė ir peržiūros žymos - atskiri bylos laukai. */
   var PIRKIMO_LAUKAI = ["id", "sukurta", "atnaujinta", "pavadinimas", "numeris", "cvpisNr", "vykdytojas", "rezimas", "objektas", "bvpz",
-    "verte", "budas", "dalys", "trukmeMen", "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "grafikas", "vertinimas",
+    "verte", "budas", "dalys", "trukmeMen", "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "grafikas", "vertinimas", "derybos",
     "iniciatorius", "organizatorius", "organizatoriausKontaktai", "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo",
     "esLesos", "kilmesReikalavimas", "pedsakoReikalavimas", "pasoReikalavimas", "nziaTaikymas", "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis",
     "veiksmai", "busena", "archyvuota"];
   /* Laukai, kurių reikšmė - kodas ar sudėtinė: byloje dar ir tekstas žmogui (`reiksmes`). */
-  var SKAITOMI = ["vykdytojas", "rezimas", "objektas", "verte", "budas", "dalys", "trukmeMen", "pasiulymuTerminas", "grafikas", "vertinimas",
+  var SKAITOMI = ["vykdytojas", "rezimas", "objektas", "verte", "budas", "dalys", "trukmeMen", "pasiulymuTerminas", "grafikas", "vertinimas", "derybos",
     "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo", "esLesos", "kilmesReikalavimas", "pedsakoReikalavimas", "pasoReikalavimas",
     "nziaTaikymas", "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis", "busena"];
 

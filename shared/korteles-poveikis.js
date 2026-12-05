@@ -50,7 +50,7 @@
     "pp-protocol": { lt: "Pirkimo komisijos protokolai ir pranešimai", en: "Procurement committee minutes and notices", kelias: "PP-protocol/LITGRID_Generatorius_v3.html",
       laukai: ["budas", "cpo", "cvpisNr", "dalys", "iniciatorius", "kriterijus", "kvalifikacija", "numeris", "objektas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas"] },
     "pp-negotiation": { lt: "Pasiūlymų analizė ir derybos", en: "Bid analysis and negotiation", kelias: "PP-negotiation/EPSO-G_Derybu_Pasirengimo_Irankis.html",
-      laukai: ["budas", "nacsaugumas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas"] }
+      laukai: ["budas", "nacsaugumas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "derybos"] }
   };
 
   /* Rezultatai, susieti su kortele. laukai - kortelės laukai, nuo kurių rezultatas priklauso (ne visi, kuriuos įrankis skaito:

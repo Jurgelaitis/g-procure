@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mlUlU0XSdVOCqjvsRmXSO3hZGTqhpvNROlWoskSetaA=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hqPf492sS6BH5uKW5tUBcV1gvIinxgJj6lG6VrsYe+A=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimo sąlygos ir sutarties projektas · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3363,6 +3363,19 @@ const derybuSalyguTekstas = d => d ? Object.values((d.zemelapis || {}).paras || 
 const apimtiesKodel = (ap, v) => `pagal 1 žingsnio atsakymą „Dėl ko bus deramasi?“ - ${APIMTIS_VARD[ap] || ap} (${v.kodel}); pakeitus atsakymą, pasikeis ir formuluotė`;
 /* „Patikrinkite“: įrašyta formuluotė „tik dėl kainos“, o 1 žingsnyje - kitokia apimtis (pvz., ankstesnio juodraščio ar įrašyta ranka) */
 const apimtiesNetinka = (apX, reiksme) => !!(apX && apX.ap && apX.ap !== 'kaina' && apX.kaina && String(reiksme || '').trim() && norm(reiksme) === norm(apX.kaina.tekstas));
+/* Derybų apimtis pirkimo kortelei (2026-12-05, naudotojo „pradėkime“: pirkimo sąlygų ir derybų įrankiai nebuvo susieti). Iš atsakymų (ATS),
+   ne iš failų: ar derybos vykdomos, 1 žingsnio „Dėl ko bus deramasi?“, SPS „... derėsis dėl šių sąlygų: ___“ (MVP SPS - laukas, kitų SPS -
+   formuluotė; ND SPS 1.6 „derasi dėl ___“) ir derybų formos sutarties specialiųjų sąlygų punktai, kurių korekcijas tiekėjai gali siūlyti. Angliški laukai neimami.
+   Įrašo GP_KORTELE.irasykDerybas tik paspaudus „Įrašyti į pirkimo kortelę“ (4 žingsnis, „Kas toliau“); derybų įrankis ją rodo strategijoje. */
+function derybuKortelei(){
+  if (!derybosTaip()) return { vykdomos: false };
+  const tus = (window.__K || {}).tuscios || {}, pirmas = rr => rr.map(x => String(x == null ? '' : x).trim()).find(Boolean) || '';
+  const pagalTipa = t => pirmas(Object.keys(tus).filter(r => tus[r] && tus[r].lk && tus[r].lk.tipas === t && !/will negotiate|minimum requirements/.test(r))
+    .map(r => (ATS['B_' + r] || [])[0]));
+  const formuluote = pirmas(Object.keys(ATS).filter(k => /^I_perkantysis subjektas deresis del siu salygu/.test(k)).map(k => ATS[k]));
+  return { vykdomos: true, apimtis: apimtis() || '', salygos: pagalTipa('derybu-salygos') || formuluote || pagalTipa('derybu-dalykas'),
+    punktai: pagalTipa('deretinu-punktai') };
+}
 
 /* Rezimo eilute "Vykdomas [Pasirinkite]." (AK ir kt. seimos) - formuluotes
    PAZODZIUI is TSD/SSD sablonu 1.2 punktu, parenkama pagal REZIMO POZYMI.     */
@@ -8169,7 +8182,7 @@ function zingsnis2Busena(S){
   ZB_LIKO = nb;
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('[data-z1-suolis],[data-zi-auto],[data-lk-pabaiga],[data-kt-naujas]');
+  const t = e.target.closest && e.target.closest('[data-z1-suolis],[data-zi-auto],[data-lk-pabaiga],[data-kt-naujas],[data-kt-derybos]');
   if (!t) return;
   e.preventDefault();
   if (t.dataset.z1Suolis !== undefined){ z1Suolis(t.dataset.z1Suolis); return; }
@@ -8186,6 +8199,15 @@ document.addEventListener('click', e => {
     return;
   }
   if (t.dataset.ktNaujas !== undefined) $('#naujasPirkimas').click();
+  if (t.dataset.ktDerybos !== undefined){
+    const k = pasirinktaKortele();
+    if (!k || !window.GP_KORTELE) return;
+    const r = GP_KORTELE.irasykDerybas(k.id, derybuKortelei());
+    if (!r.ok){ GP_PRANESIMAS.rodyk('Įrašyti į pirkimo kortelę nepavyko: ' + (window.GP_SAUGYKLA ? GP_SAUGYKLA.pranesimas(r.r) : (r.r && r.r.klaida) || ''), { tipas: 'klaida' }); return; }
+    KT_HTML = ''; kasToliau();
+    const z = $('#ktDerybos'); if (z) z.focus();
+    GP_PRANESIMAS.rodyk('Derybų apimtis įrašyta į pirkimo kortelę', { tipas: 'gerai' });
+  }
 });
 /* Sutarties projekto žingsnio įžanga (U3) ir klaidų santrauka su nuorodomis (K4) - tas pats modelis kaip 2 žingsnyje */
 let ZIS_HTML = '', SF_KLAIDOS = false, SFK_HTML = '';
@@ -8238,6 +8260,18 @@ document.addEventListener('click', e => {
 $('#lkLegenda').addEventListener('toggle', () => { if (window.JD) window.JD.pakeista(); });   // suskleista - lieka suskleista (juodraštyje)
 /* Kas toliau (U9): trys žingsniai su būsena; ZIP ar visi failai atsisiųsti - pirmas pažymimas atliktu (poAtsisiuntimo) */
 let ATSISIUSTA = false, KT_HTML = '';
+/* „Kas toliau“: derybų apimtis į pirkimo kortelę (2026-12-05) - tik kai derybos vykdomos ir pasirinkta kortelė. Kortelėje jau tokia pati -
+   pažymėta atlikta; kitokia - parodoma, kas įrašyta dabar. */
+function ktDerybos(li){
+  const k0 = pasirinktaKortele(), G = window.GP_KORTELE;
+  if (!k0 || !G || !G.irasykDerybas || !derybosTaip()) return '';
+  const d = G.derybuForma(derybuKortelei()), k = G.gauk(k0.id) || k0, dab = G.derybuForma(k.derybos);
+  const tas = x => x ? JSON.stringify([x.vykdomos, x.apimtis, x.salygos, x.punktai]) : '', irasyta = !!dab && tas(dab) === tas(d);
+  return li(irasyta, `<b>Įrašykite derybų apimtį į pirkimo kortelę.</b> Derybų įrankis ją parodys derybų strategijoje: „${esc(G.reiksmesTekstas('derybos', d, 'lt'))}“.`
+    + (irasyta ? ' <span class="rz rz--ok" id="ktDerybos" tabindex="-1">įrašyta</span>'
+      : (dab ? ` Kortelėje dabar įrašyta: „${esc(G.reiksmesTekstas('derybos', dab, 'lt'))}“.` : '')
+        + ' <button type="button" class="sec" id="ktDerybos" data-kt-derybos>Įrašyti į pirkimo kortelę</button>'));
+}
 function kasToliau(){
   const el = $('#kasToliau'), R = window.__R, G = window.__GEN || {};
   if (!el) return;
@@ -8263,6 +8297,7 @@ function kasToliau(){
       const ka = nki.nzia && nki.kiber ? 'Poveikio klimatui neutralizavimo pramonės akto sąlygas ir kibernetinio saugumo reikalavimus' : nki.nzia ? 'Poveikio klimatui neutralizavimo pramonės akto sąlygas' : 'kibernetinio saugumo reikalavimus';
       const kur = nki.nzia && nki.kiber ? 'sąlygos, Komisijos gairių pavyzdžiai ir reikalavimų sąrašas su kopijavimu' : nki.nzia ? 'sąlygos ir Komisijos gairių pavyzdžiai su kopijavimu' : 'reikalavimų sąrašas su kopijavimu';
       return li(false, `<b>Įrašykite ${ka}.</b> Šablonų tekstas jų neturi - ${kur} - <a href="#nziaKiberH">žemiau</a>.`); })()}
+    ${ktDerybos(li)}
     ${li(false, `<b>Įkelkite į CVP IS.</b> Peržiūrėtus ir patvirtintus pirkimo dokumentus${R.some(r => r.atideta) ? ' (su sutarties projektu)' : ''} įkelkite rengiamame pirkime CVP IS${ndRodomas() ? ' ir pakvieskite pasirinktus tiekėjus' : ''}. Prieš tai peržiūrėkite <a href="#paketoPatikraH">paketo patikros</a> rezultatus žemiau, o pildydami pirkimo duomenis CVP IS - <a href="#cvpisAtmH">CVP IS pildymo atmintinę</a>.`)}
     </ol><div class="actions"><button type="button" class="sec" data-kt-naujas>Pradėti naują pirkimą</button></div>`;
   if (h !== KT_HTML){ el.innerHTML = h; KT_HTML = h; }

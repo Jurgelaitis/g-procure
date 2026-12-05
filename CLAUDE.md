@@ -156,7 +156,8 @@ Išsamiai (su priežastimis) - `docs/istorija/konvencijos.md`.
 - Siūloma (sistemos ar DI) reikšmė niekada neatrodo kaip žmogaus įvesta: „Siūloma (nepatvirtinta)“ su kilme; tvirtina žmogus. Jokių tylių numatytųjų
   ir tylių praleidimų. Kas aišku iš dokumentų - užpildoma pati, klausiama tik dilemų. Pirminė forma kompaktiška.
 - Ilga užuomina - atskira eilute, ne siaurame stulpelyje. Tekstas nekerpamas pagal ženklų skaičių.
-- Pirkimo kortelė pildo tik tuščius laukus; esamą kortelę moduliai keičia tik per `pridekVeiksmus`, `irasykGrafika`, `irasykVertinima`.
+- Pirkimo kortelė pildo tik tuščius laukus; esamą kortelę moduliai keičia tik per `pridekVeiksmus`, `irasykGrafika`, `irasykVertinima`,
+  `irasykDerybas`.
 - Nepavykęs įkėlimas, dalinis rezultatas ar neperskaitytas įrašas NIEKADA nerodomas kaip „duomenų nėra“ ar sėkmė - sakoma priežastis (`GP_BUSENA`).
 - Prie DI mygtuko - kas ir kur siunčiama. DI tekstas - su `data-di` ir `GP_DI` (DI akto 50 str.). DI siūlo, sprendžia žmogus.
 

@@ -28,6 +28,8 @@ Juodraštis naršyklėje (`gprocure.salygos.juodrastis.<id>`): atsakymai, ne fai
 
 ## Svarbiausi sprendimai
 - Pasiūlymo galiojimas - visada 90 kalendorinių dienų, be klausimo. Pirkimo grafikas - iš kortelės arba žmogus įterpia pats.
+- Derybų apimtis į kortelę - tik paspaudus „Įrašyti į pirkimo kortelę“ 4 žingsnio „Kas toliau“ (kai derybos vykdomos ir pasirinkta kortelė;
+  `derybuKortelei`, `GP_KORTELE.irasykDerybas`). Ją rodo derybų įrankis.
 - Centralizuotas pirkimas pagal VPĮ (AKV) - tik LITGRID + EPSO-G, tik LT. DPS LITGRID - kol kas tarptautinės vertės.
 - Sutarties klausimas 1 žingsnyje: „Ar taikomos tipinės LITGRID AB sutarties standartinės sąlygos?“; „Ne“ - esminės sąlygos SPS.
 - Netaikomas punktas - „Punktas netaikomas.“ (numeriai nesikeičia); pirkimo numeris neprivalomas; pavadinimas „X pirkimo sutartis“.

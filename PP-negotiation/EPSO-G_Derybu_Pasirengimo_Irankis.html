@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dWo1phx01B4JxNlhl7yKuiom6TtTSznh4ZFsSYatYBQ=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-4K3ylMhp8gz09wWnmvoSt0slPaJTnguZLFXXSzBrUMk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rdXb3M3ePgxNNbb8jDghcJSMYE80Ez4bf/xsaXwCS2Q=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-AiDks/Rq92L+yrOtPN5TPK1s8NgvRxt8f0sqF73M1qg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1046,6 +1046,7 @@ function defaultState() {
       priceWeight: 100,
       qualityWeight: 0,
       contractTermMonths: 12,
+      derybos: null,   // derybų apimtis pagal pirkimo sąlygas (2026-12-05) - žr. derybuProjektui
       objective: '',
       backgroundNotes: '',
       createdAt: new Date().toISOString(),
@@ -1129,6 +1130,29 @@ function suNumatytosiomis(d) {
    Dabar: skaičiai - skaičiai (kitaip numatytoji ar null), spalva - tik #RRGGBB, identifikatoriai - tik saugūs ženklai (kitaip naujas, o jo
    įkainiai ir balai perkeliami), sąrašų reikšmės - tik žinomos, tekstai - eilutės. Šablonuose - ir escapeHtml (dviguba apsauga). */
 const SAUGUS_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/* Derybų apimtis pagal pirkimo sąlygas (2026-12-05, naudotojo „pradėkime“: pirkimo sąlygų ir derybų įrankiai nebuvo susieti). Iš pirkimo
+   kortelės (ją įrašo pirkimo sąlygų įrankis, GP_KORTELE.irasykDerybas) arba įvesta ranka. Įrankis nieko nedraudžia: strategijoje parodo, kas
+   nurodyta pirkimo sąlygose, o kai deramasi tik dėl kainos - mainus ir pageidaujamas sąlygas, kuriuos reikia patikrinti.
+     { vykdomos: true | false, apimtis: 'kaina' | 'kaina_kitos' | 'kita' | '', salygos, punktai, saltinis: 'kortele' | 'ranka', sudaryta } arba null */
+const DERYBU_APIMTYS = ['kaina', 'kaina_kitos', 'kita'];
+function derybuProjektui(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.vykdomos !== 'boolean') return null;
+  const t = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+  return { vykdomos: d.vykdomos, apimtis: d.vykdomos && DERYBU_APIMTYS.includes(d.apimtis) ? d.apimtis : '',
+    salygos: d.vykdomos ? t(d.salygos, 1000) : '', punktai: d.vykdomos ? t(d.punktai, 300) : '',
+    saltinis: d.saltinis === 'kortele' ? 'kortele' : 'ranka', sudaryta: t(d.sudaryta, 40) };
+}
+/* Kortelės forma (be šaltinio) - juostai palyginti ir naujai kortelei */
+function derybuKortelei(d) { return d ? { vykdomos: d.vykdomos, apimtis: d.apimtis, salygos: d.salygos, punktai: d.punktai, sudaryta: d.sudaryta } : null; }
+const derybuTurinys = d => d ? JSON.stringify([d.vykdomos, d.vykdomos ? d.apimtis || '' : '', d.vykdomos ? d.salygos || '' : '', d.vykdomos ? d.punktai || '' : '']) : '';
+function derybuApimtiesTekstas(d, kalba) {
+  const en = kalba === 'en';
+  if (!d) return '';
+  if (!d.vykdomos) return en ? 'No negotiation' : 'Derybos nevykdomos';
+  const ap = { kaina: en ? 'Tender price only' : 'Tik dėl Pasiūlymo kainos', kaina_kitos: en ? 'Price and other tender terms' : 'Dėl kainos ir kitų pasiūlymo sąlygų',
+    kita: en ? 'Other (wider) scope' : 'Kita (platesnė) apimtis' }[d.apimtis] || (en ? 'Negotiation, scope not stated' : 'Derybos vykdomos, apimtis nenurodyta');
+  return ap + (d.apimtis === 'kita' && d.salygos ? ': ' + d.salygos : '') + (d.punktai ? (en ? '; special contract conditions, clauses ' : '; sutarties specialiųjų sąlygų punktai ') + d.punktai : '');
+}
 const PROCEDUROS = ['derybos_skelb', 'derybos_neskelb', 'konkurencinis_dialogas', 'inovaciju_partneryste', 'atviras', 'ribotas', 'mv_derybos'];
 function normalizuokProjekta(st) {
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -1143,7 +1167,7 @@ function normalizuokProjekta(st) {
     procedureType: PROCEDUROS.includes(P.procedureType) ? P.procedureType : D.project.procedureType, law: P.law === 'VPI' ? 'VPI' : 'PSI',
     plannedValue: sk(P.plannedValue, 0, 0), currency: /^[A-Z]{3}$/.test(P.currency) ? P.currency : 'EUR', vatIncluded: P.vatIncluded === true,
     criteriaModel: P.criteriaModel === 'meat' ? 'meat' : 'price', priceWeight: sk(P.priceWeight, 100, 0, 100), qualityWeight: sk(P.qualityWeight, 0, 0, 100),
-    contractTermMonths: sk(P.contractTermMonths, null, 0, 1200), objective: tx(P.objective), backgroundNotes: tx(P.backgroundNotes),
+    contractTermMonths: sk(P.contractTermMonths, null, 0, 1200), derybos: derybuProjektui(P.derybos), objective: tx(P.objective), backgroundNotes: tx(P.backgroundNotes),
     createdAt: tx(P.createdAt, D.project.createdAt), updatedAt: tx(P.updatedAt, D.project.updatedAt) });
   const PALETE = ['#00A072', '#00667D', '#00A5C4', '#85BC28', '#459D54', '#FAB03B', '#DB354A', '#737483'];
   // be identifikatoriaus - kiekvienam savas (ne vienas bendras visiems)
@@ -1893,6 +1917,37 @@ const views = {
       </div>
     </div>
 
+    <div class="card" id="derybuApimtis">
+      <div class="card__header">
+        <div>
+          <h3 class="card__title" id="derybuApimtisH">${L('Dėl ko deramasi pagal pirkimo sąlygas', 'What is negotiated under the procurement conditions')}</h3>
+          <p class="card__subtitle">${L('Paimama iš pirkimo kortelės (ją įrašo pirkimo sąlygų įrankis) arba įveskite patys pagal SPS. Kai deramasi tik dėl kainos, žemiau parodomi mainai ir pageidaujamos sąlygos, kuriuos reikia patikrinti.', 'Taken from the procurement card (saved by the procurement conditions tool) or enter it yourself from the SPS. When only the price is negotiated, the trade-offs and nice-to-haves to check are shown below.')}</p>
+        </div>
+      </div>
+      <div class="grid grid--3">
+        <div class="field">
+          <label class="field__label" for="derApimtis">${L('Dėl ko deramasi', 'What is negotiated')}</label>
+          <select class="select" id="derApimtis" data-derybos="apimtis">
+            <option value="">${L('Nenurodyta', 'Not stated')}</option>
+            <option value="kaina">${L('Tik dėl Pasiūlymo kainos', 'Tender price only')}</option>
+            <option value="kaina_kitos">${L('Dėl kainos ir kitų pasiūlymo sąlygų', 'Price and other tender terms')}</option>
+            <option value="kita">${L('Kita (platesnė) apimtis', 'Other (wider) scope')}</option>
+            <option value="ne">${L('Pirkimo sąlygose derybos nenumatytos', 'The procurement conditions provide for no negotiation')}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="derSalygos">${L('Derėtinos sąlygos (kaip SPS)', 'Negotiable terms (as in the SPS)')}</label>
+          <input class="input" id="derSalygos" data-derybos="salygos" placeholder="${L('pvz., Pasiūlymo kainos, atlikimo terminų', 'e.g. tender price, completion deadlines')}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="derPunktai">${L('Sutarties specialiųjų sąlygų punktai, kuriuos tiekėjai gali siūlyti keisti', 'Special contract conditions: clauses suppliers may propose to change')}</label>
+          <input class="input" id="derPunktai" data-derybos="punktai" placeholder="${L('pvz., 2.3-2.8 ir 10.1', 'e.g. 2.3-2.8 and 10.1')}">
+        </div>
+      </div>
+      <p class="muted" id="derybuKilme" style="font-size: 13px; margin: 8px 0 0;"></p>
+      <div id="derybuPastaba" aria-live="polite"></div>
+    </div>
+
     <div class="card">
       <div class="card__header">
         <div>
@@ -1957,6 +2012,7 @@ const views = {
         <p class="view__subtitle">${L('Derybų eiga: derybų metu fiksuokite siūlymus, ribas ir sprendimus.', 'Real-time negotiation management: track offers, limits and decisions.')}</p>
       </div>
     </div>
+    <p id="derybuApimtisSesija" class="card" style="font-size: 14px;" hidden></p>
 
     <div id="sessionHud" class="hud"></div>
 
@@ -2674,6 +2730,7 @@ const render = {
   },
 
   strategyView() {
+    renderDerybuApimtis();
     renderRekomendacijos();
     renderList('mustHavesList', APP.state.strategy.mustHaves, 'mustHaves');
     renderList('niceHavesList', APP.state.strategy.niceToHaves, 'niceToHaves');
@@ -2688,6 +2745,7 @@ const render = {
     const sel = $('#sessionSupplier');
     if (sel) sel.innerHTML = s.suppliers.length ? s.suppliers.map(sup => `<option value="${escapeHtml(sup.id)}">${escapeHtml(sup.name)}</option>`).join('') : '<option value="">' + L('Pridėkite tiekėjų', 'Add suppliers') + '</option>';
     renderSessionHud(); renderSessionRound(); renderSessionLog();
+    renderDerybuSesija();
   },
 
   aiView() {
@@ -2861,12 +2919,56 @@ function renderList(elId, arr, key) {
     const [k, i] = inp.dataset.list.split('|');
     APP.state.strategy[k][Number(i)] = inp.value;
     storage.save();
+    if (k === 'niceToHaves') renderDerybuPastaba();
   });
   $$('[data-del-list]', c).forEach(b => b.onclick = () => {
     const [k, i] = b.dataset.delList.split('|');
     APP.state.strategy[k].splice(Number(i), 1);
     storage.save(); render.strategyView();
   });
+}
+
+/* Derybų apimtis strategijoje ir sesijoje (2026-12-05) - žr. derybuProjektui */
+function renderDerybuApimtis() {
+  const d = APP.state.project.derybos, sel = $('#derApimtis');
+  if (!sel) return;
+  sel.value = !d ? '' : !d.vykdomos ? 'ne' : d.apimtis;
+  ['salygos', 'punktai'].forEach(f => { const el = $('[data-derybos="' + f + '"]'); el.value = d && d.vykdomos ? d[f] : ''; el.disabled = !!d && !d.vykdomos; });
+  const k = $('#derybuKilme');
+  k.textContent = !d ? L('Nenurodyta. Pasirinkite pirkimo kortelę, kurioje pirkimo sąlygų įrankis įrašė derybų apimtį, arba įveskite patys.', 'Not stated. Select a procurement card where the procurement conditions tool saved the negotiation scope, or enter it yourself.')
+    : (d.saltinis === 'kortele' ? L('Iš pirkimo kortelės', 'From the procurement card') + (d.sudaryta ? L(' (įrašyta ', ' (saved ') + (window.GP_KORTELE && GP_KORTELE.irasoData ? GP_KORTELE.irasoData(d.sudaryta) : d.sudaryta.slice(0, 10)) + ')' : '') : L('Įvesta ranka', 'Entered manually'))
+      + ': ' + derybuApimtiesTekstas(d, LANG) + '.';
+  renderDerybuPastaba();
+}
+function renderDerybuPastaba() {
+  const el = $('#derybuPastaba');
+  if (!el) return;
+  const d = APP.state.project.derybos, S = APP.state.strategy;
+  const mainai = S.concessions.map(c => [c.label, c.weCanGive, c.weWant].map(x => String(x || '').trim()).filter(Boolean).join(' / ')).filter(Boolean);
+  const pageid = S.niceToHaves.map(x => String(x || '').trim()).filter(Boolean);
+  const sar = (pav, a) => a.length ? `<p style="margin: 6px 0 2px;"><strong>${pav}</strong></p><ul style="margin: 0 0 0 18px;">${a.map(x => '<li>' + escapeHtml(x) + '</li>').join('')}</ul>` : '';
+  const ispejimas = h => `<div class="card card--warning" role="note" style="margin: 10px 0 0;">${h}</div>`;
+  if (d && !d.vykdomos) {
+    el.innerHTML = ispejimas(L('Pirkimo sąlygose nurodyta, kad derybos nevykdomos. Tada derybų strategija ir sesija šiam pirkimui netaikomos.', 'The procurement conditions state that there is no negotiation. Then the negotiation strategy and session do not apply to this procurement.'));
+  } else if (d && d.apimtis === 'kaina' && (mainai.length || pageid.length)) {
+    el.innerHTML = ispejimas(`<p style="margin: 0;">${L('Pirkimo sąlygose nurodyta, kad deramasi tik dėl Pasiūlymo kainos. Kitų sąlygų derybose aptarti pirkimo sąlygos neleidžia. Patikrinkite, ar šie punktai liečia tik kainą:', 'The procurement conditions state that only the tender price is negotiated, so other terms cannot be discussed in the negotiation. Check that these items concern the price only:')}</p>`
+      + sar(L('Mainai', 'Trade-offs'), mainai) + sar(L('Pageidaujamos sąlygos', 'Nice-to-haves'), pageid));
+  } else if (d && (d.apimtis === 'kaina_kitos' || d.apimtis === 'kita') && (mainai.length || pageid.length)) {
+    el.innerHTML = `<p class="muted" style="font-size: 13px; margin: 6px 0 0;">${L('Mainai ir pageidaujamos sąlygos turi atitikti derėtinas sąlygas', 'Trade-offs and nice-to-haves must fall within the negotiable terms')}${d.salygos ? ' („' + escapeHtml(d.salygos) + '“)' : ''}${d.punktai ? L(' ir sutarties specialiųjų sąlygų punktus ', ' and the special contract conditions, clauses ') + escapeHtml(d.punktai) : ''}.</p>`;
+  } else el.innerHTML = '';
+}
+function renderDerybuSesija() {
+  const el = $('#derybuApimtisSesija'), d = APP.state.project.derybos;
+  if (!el) return;
+  el.hidden = !d;
+  el.textContent = d ? L('Dėl ko deramasi pagal pirkimo sąlygas: ', 'What is negotiated under the procurement conditions: ') + derybuApimtiesTekstas(d, LANG) + '.' : '';
+}
+/* Ranka pakeista apimtis - šaltinis „ranka“; „Nenurodyta“ be tekstų - null */
+function derybuIsFormos() {
+  const ap = $('#derApimtis').value, sal = $('#derSalygos').value, pu = $('#derPunktai').value;
+  if (ap === 'ne') return derybuProjektui({ vykdomos: false, saltinis: 'ranka' });
+  if (!ap && !sal.trim() && !pu.trim()) return null;
+  return derybuProjektui({ vykdomos: true, apimtis: ap, salygos: sal, punktai: pu, saltinis: 'ranka' });
 }
 
 function renderConcessions() {
@@ -2888,10 +2990,11 @@ function renderConcessions() {
     const [i, f] = inp.dataset.conc.split('|');
     APP.state.strategy.concessions[Number(i)][f] = inp.value;
     storage.save();
+    renderDerybuPastaba();
   });
   $$('[data-del-conc]', c).forEach(b => b.onclick = () => {
     APP.state.strategy.concessions.splice(Number(b.dataset.delConc), 1);
-    storage.save(); renderConcessions();
+    storage.save(); renderConcessions(); renderDerybuPastaba();
   });
 }
 
@@ -4038,6 +4141,7 @@ function generatePrompt(template) {
 - ${p.law === 'PSI' ? 'Perkantysis subjektas' : 'Perkančioji organizacija'}: ${p.contractingEntity}
 - Taikomas įstatymas: ${p.law === 'PSI' ? 'PĮ (Pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymas)' : 'VPĮ (Viešųjų pirkimų įstatymas)'}${derybuDraudimasTekstas('lt') ? '\n- DĖMESIO: ' + derybuDraudimasTekstas('lt') + ' Derybų taktikos nesiūlyk.' : ''}
 - Procedūra: ${(metodas && metodas.label) || p.procedureType}
+${p.derybos ? '- Dėl ko deramasi pagal pirkimo sąlygas: ' + sl(derybuApimtiesTekstas(p.derybos, 'lt')) : ''}
 - Vertinimo kriterijus: ${p.criteriaModel === 'meat' ? 'MEAT (kaina ' + p.priceWeight + '% / kokybė ' + p.qualityWeight + '%)' : 'Mažiausia kaina'}
 - Numatoma vertė (PV): ${pv > 0 ? '100 % (absoliuti suma neįtraukta; ' + (p.vatIncluded ? 'su PVM' : 'be PVM') + ')' : 'nenurodyta'}
 - Sutarties trukmė: ${p.contractTermMonths} mėn.
@@ -4204,6 +4308,7 @@ function generatePromptEn(template, x) {
 - ${p.law === 'PSI' ? 'Contracting entity' : 'Contracting authority'}: ${p.contractingEntity}
 - Applicable law: ${istatymas}${derybuDraudimasTekstas('en') ? '\n- NOTE: ' + derybuDraudimasTekstas('en') + ' Do not suggest negotiation tactics.' : ''}
 - Procedure: ${(metodas && (GP_METHODS.label(metodas.id, { kalba: 'en' }) || metodas.label)) || p.procedureType}
+${p.derybos ? '- What is negotiated under the procurement conditions: ' + sl(derybuApimtiesTekstas(p.derybos, 'en')) : ''}
 - Award criterion: ${p.criteriaModel === 'meat' ? 'MEAT (price ' + p.priceWeight + '% / quality ' + p.qualityWeight + '%)' : 'Lowest price'}
 - Planned value (PV): ${pv > 0 ? '100 % (absolute amount not included; ' + (p.vatIncluded ? 'incl. VAT' : 'excl. VAT') + ')' : 'not specified'}
 - Contract duration: ${p.contractTermMonths} months
@@ -4715,6 +4820,15 @@ function bindGlobalEvents() {
   $('#btnPrint').onclick = () => window.print();
 
   document.addEventListener('input', (e) => {
+    if (e.target.dataset && e.target.dataset.derybos) {
+      APP.state.project.derybos = derybuIsFormos();
+      APP.state.project.updatedAt = new Date().toISOString();
+      storage.save();
+      if (e.target.id === 'derApimtis') renderDerybuApimtis(); else { const k = $('#derybuKilme'), d = APP.state.project.derybos;
+        k.textContent = d ? L('Įvesta ranka', 'Entered manually') + ': ' + derybuApimtiesTekstas(d, LANG) + '.' : ''; renderDerybuPastaba(); }
+      renderDerybuSesija();
+      return;
+    }
     const f = e.target.dataset && e.target.dataset.pf;
     if (!f) return;
     const sk = e.target.hasAttribute('data-skaicius');
@@ -5006,6 +5120,11 @@ document.addEventListener('DOMContentLoaded', init);
         i: function (v) { return String(v); }, is: function (s) { return parseInt(s, 10) > 0 ? parseInt(s, 10) : undefined; },
         numatyta: sviezias, dek: function (v) { dek('contractTermMonths', Number(v)); } },
       { kortele: 'pavadinimas', gauk: function () { return P().name || ''; }, dek: function (v) { dek('name', v); } },
+      // Derybų apimtis pagal pirkimo sąlygas (2026-12-05): įrašo pirkimo sąlygų įrankis, čia - strategijoje (šaltinis „kortele“)
+      { kortele: 'derybos', gauk: function () { return derybuKortelei(P().derybos) || ''; },
+        i: function (v) { return v && typeof v === 'object' ? v : null; }, is: function (s) { return s && typeof s === 'object' ? s : undefined; },
+        lygu: function (s, v) { return derybuTurinys(s || null) === derybuTurinys(derybuProjektui(v)); },
+        dek: function (v) { dek('derybos', derybuProjektui(Object.assign({}, v, { saltinis: 'kortele' }))); } },
       // Nacionalinis saugumas (G-06, 2026-11-23): kortelės atsakymas -> DI užtvaros klausimas
       { kortele: 'nacsaugumas', gauk: function () { return window.GP_NS_DI ? (GP_NS_DI.ats() || '') : ''; },
         i: function (v) { return v === 'taip' || v === 'ne' ? v : null; }, is: function (s) { return s === 'taip' || s === 'ne' ? s : undefined; },

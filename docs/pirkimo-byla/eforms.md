@@ -53,6 +53,7 @@ Kortelės laukai, kurie susiejami tik tam tikru atveju (pasiūlymų terminas - t
 | `paskelbimas` | Kortelėje - diena, nuo kurios skaičiuojami terminai: tarptautiniam pirkimui - skelbimo išsiuntimo diena (eForms BT-05), supaprastintam - paskelbimo CVP IS diena (eForms atitikmens nėra). Nesusiejama, nes kortelėje data gali būti planuojama, o BT-05 įrašoma siunčiant skelbimą (patikslinta 2026-11-20). |
 | `sutartiesData` | Planuojama data; eForms sutarties sudarymo data (BT-145) - tik sutarties skyrimo skelbime. |
 | `grafikas`, `veiksmai` | eForms jų neturi. |
+| `derybos` | Derybų apimtis pagal pirkimo sąlygas - G-Procure derybų įrankiui; su eForms nesiejama (nuo 2026-12-05). |
 | `iniciatorius`, `organizatorius`, `organizatoriausKontaktai` | Asmens duomenys - sąmoningai neperkeliami. |
 | `nacsaugumas` | eForms leidimo dirbti su įslaptinta informacija laukas (BT-578) - kita sąvoka. |
 | `kvalifikacija` | eForms atrankos kriterijai aprašomi kiekvienas atskirai; kortelėje - tik kas tikrinama. |

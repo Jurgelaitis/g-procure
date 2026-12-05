@@ -142,6 +142,7 @@
     sutartiesData: { lt: "Planuojama sutarties sudarymo data", en: "Planned contract signing date" },
     grafikas: { lt: "Pirkimo grafikas", en: "Procurement schedule" },
     vertinimas: { lt: "Vertinimo metodika", en: "Evaluation methodology" },
+    derybos: { lt: "Derybų apimtis", en: "Negotiation scope" },
     pasiulymuTerminas: { lt: "Pasiūlymų ar paraiškų terminas", en: "Tender deadline" },
     iniciatorius: { lt: "Iniciatorius", en: "Initiator" },
     organizatorius: { lt: "Organizatorius", en: "Organiser" },
@@ -206,6 +207,7 @@
       trukmeMen: null, pradzia: "", paskelbimas: "", sutartiesData: "",   // sutartiesData - planuojama sutarties sudarymo data (2026-11-09)
       grafikas: null,                      // pirkimo grafikas iš PP-graphs (2026-11-09; rašo tik irasykGrafika) - žr. grafikoForma
       vertinimas: null,                    // pasiūlymų vertinimo metodika iš ekonominio naudingumo skaičiuoklės (2026-11-13; rašo tik irasykVertinima) - žr. vertinimoForma
+      derybos: null,                       // derybų apimtis pagal pirkimo sąlygas (2026-12-05; rašo tik irasykDerybas) - žr. derybuForma
       pasiulymuTerminas: "",               // pasiūlymų ar paraiškų terminas „2026-10-02T15:00“ (Vilniaus laikas)
       iniciatorius: "", organizatorius: "", organizatoriausKontaktai: "",
       kriterijus: "", zaliasis: "", nacsaugumas: "", kvalifikacija: "", cpo: "",   // 2026-11-09 - žr. SPRENDIMAI
@@ -254,6 +256,7 @@
     o.archyvuota = o.archyvuota === true;
     o.grafikas = grafikoForma(o.grafikas);
     o.vertinimas = vertinimoForma(o.vertinimas);
+    o.derybos = derybuForma(o.derybos);
     o.veiksmai = Array.isArray(o.veiksmai) ? o.veiksmai.filter(function (v) { return v && typeof v === "object" && tekstas(v.raktas); })
       .map(function (v) { return Object.assign({}, v, { raktas: tekstas(v.raktas), saltinis: tekstas(v.saltinis), tekstas: tekstas(v.tekstas),
         kontekstas: tekstas(v.kontekstas), atlikta: v.atlikta === true, data: tekstas(v.data) || o.atnaujinta }); }) : [];
@@ -304,6 +307,7 @@
     "pp-cost-benefit": { lt: "Ekonominio naudingumo skaičiuoklė", en: "Economic advantage calculator" },
     "pp-market-kpi": { lt: "Rinkos rodikliai ir kainų indeksavimas", en: "Market indicators and price indexation" },
     "pp-ts": { lt: "Techninė specifikacija ir rinkos konsultacija", en: "Technical specification and market consultation" },
+    "pp-salygos": { lt: "Pirkimo sąlygos ir sutarties projektas", en: "Procurement conditions and draft contract" },   // 2026-12-05 - irasykDerybas
     modulis: { lt: "Įrankis", en: "Tool" },
     byla: { lt: "Pirkimo bylos failas", en: "Procurement file" },          // 2026-11-14, 1.3 - shared/pirkimo-byla.js
     nezinomas: { lt: "Šaltinis nenurodytas", en: "Source not stated" }
@@ -375,6 +379,11 @@
       }
       var kn = sveikas(v.kriterijai), dn = sveikas(v.dalys), sm = skaicius(v.suma);
       return kn > 0 ? { kriterijus: kod2, kriterijai: Math.min(kn, 99), suma: sm, dalys: dn >= 2 ? Math.min(dn, 12) : 0, sudaryta: dataReiksme(v.sudaryta) } : null;
+    }
+    if (f === "derybos") {
+      var dv = derybuForma(v);
+      return dv ? { vykdomos: dv.vykdomos, apimtis: dv.apimtis, salygos: trumpink(dv.salygos, 200), punktai: trumpink(dv.punktai, 100),
+        sudaryta: dataReiksme(dv.sudaryta) || irasoData(dv.sudaryta) } : null;
     }
     if (f === "veiksmai") {
       if (Array.isArray(v)) return { viso: v.length, atlikta: v.filter(function (x) { return x && x.atlikta === true; }).length };
@@ -478,6 +487,9 @@
         + (v.dalys >= 2 ? (en ? ", " + v.dalys + " lots" : ", " + v.dalys + " " + linksnis(v.dalys, "dalis", "dalys", "dalių")) : "")
         + (v.suma !== null && v.suma !== undefined && v.kriterijai > 1 && !(v.dalys >= 2) ? (en ? " (weights total " : " (svorių suma ") + String(v.suma).replace(".", en ? "." : ",") + ")" : "")
         + (v.sudaryta ? (en ? ", saved " : ", įrašyta ") + v.sudaryta : "");
+    }
+    if (f === "derybos" && typeof v === "object" && !Array.isArray(v)) {
+      return (reiksmesTekstas("derybos", v, l) || String(v)) + (v.sudaryta ? (en ? ", saved " : ", įrašyta ") + v.sudaryta : "");
     }
     if (f === "veiksmai" && typeof v === "object" && !Array.isArray(v)) {
       return en ? v.viso + (v.viso === 1 ? " action" : " actions") + ", " + v.atlikta + " done"
@@ -714,6 +726,38 @@
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     k.vertinimas = null;
     return issaugok(k, su(o, { saltinis: "korteliu-puslapis", laukoSaltinis: "ranka" }));
+  }
+
+  /* Derybų apimtis pagal pirkimo sąlygas (2026-12-05, naudotojo „pradėkime“, VP PRO siūlymas „derybų krepšelis“: pirkimo sąlygų ir derybų
+     įrankiai nebuvo susieti, todėl derybų strategijoje nebuvo matyti, dėl ko pirkimo sąlygos leidžia derėtis). Sudaro pirkimo sąlygų įrankis
+     iš savo atsakymų, įrašo tik žmogui paspaudus (irasykDerybas); derybų įrankis rodo strategijoje ir parodo mainus, kurie išeina už apimties.
+       { sudaryta: ISO, vykdomos: true | false, apimtis: APIMTYS id | "" (1 žingsnio „Dėl ko bus deramasi?“),
+         salygos: SPS tekstas po „derėsis dėl šių sąlygų:“, punktai: sutarties specialiųjų sąlygų punktai, kurių korekcijas tiekėjai gali siūlyti (derybų forma) }
+     Be loginės `vykdomos` - null (nenurodyta). Kai derybos nevykdomos, apimtis ir tekstai tušti. */
+  var APIMTYS = [
+    { id: "kaina", lt: "Tik dėl Pasiūlymo kainos", en: "Tender price only" },
+    { id: "kaina_kitos", lt: "Dėl kainos ir kitų pasiūlymo sąlygų", en: "Price and other tender terms" },
+    { id: "kita", lt: "Kita (platesnė) apimtis", en: "Other (wider) scope" }
+  ];
+  function derybuForma(d) {
+    if (!d || typeof d !== "object" || Array.isArray(d) || typeof d.vykdomos !== "boolean") return null;
+    var ap = tekstas(d.apimtis), su0 = tekstas(d.sudaryta).slice(0, 40);
+    if (!d.vykdomos) return { sudaryta: su0, vykdomos: false, apimtis: "", salygos: "", punktai: "" };
+    return { sudaryta: su0, vykdomos: true, apimtis: APIMTYS.some(function (x) { return x.id === ap; }) ? ap : "",
+      salygos: tekstas(d.salygos).replace(/\s+/g, " ").slice(0, 1000), punktai: tekstas(d.punktai).replace(/\s+/g, " ").slice(0, 300) };
+  }
+  /* Ketvirta vieta (po pridekVeiksmus, irasykGrafika ir irasykVertinima), kur įrankis keičia esamą kortelę: tik derybų apimtis.
+     Ta pati apimtis (be įrašymo laiko) - neįrašoma (`nepakeista`), kad istorijoje nebūtų tuščių įrašų. Kviečiama tik žmogui paspaudus. */
+  function irasykDerybas(id, derybos, o) {
+    var k = gauk(id, o);
+    if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
+    var d = derybuForma(derybos);
+    if (!d) return { ok: false, r: { ok: false, kodas: "kita", klaida: "nenurodyta, ar derybos vykdomos" } };
+    var be = function (x) { return x ? JSON.stringify([x.vykdomos, x.apimtis, x.salygos, x.punktai]) : ""; };
+    if (be(k.derybos) === be(d)) return { ok: true, kortele: k, nauja: false, pakeista: [], nepakeista: true };
+    if (!d.sudaryta) d.sudaryta = new Date().toISOString();
+    k.derybos = d;
+    return issaugok(k, su(o, { saltinis: "pp-salygos" }));
   }
 
   /* Įrankio rekomenduoti veiksmai kortelėje (2026-10-06, naudotojo sprendimas: „Priskirti pirkimui“ - į bendrą kortelę, ne į modulio
@@ -960,6 +1004,13 @@
       var pr = vk.length ? vk[0].nuo || vk[0].iki : "", pb = vk.length ? vk[vk.length - 1].iki || vk[vk.length - 1].nuo : "";
       return (l === "en" ? v.etapai.length + " stages" : v.etapai.length + " etap" + (v.etapai.length % 10 === 1 && v.etapai.length % 100 !== 11 ? "as" : v.etapai.length % 10 >= 2 && v.etapai.length % 10 <= 9 && (v.etapai.length % 100 < 10 || v.etapai.length % 100 >= 20) ? "ai" : "ų"))
         + (pr && pb ? " (" + pr + " - " + pb + ")" : "");
+    }
+    if (laukas === "derybos") {
+      if (typeof v !== "object" || typeof v.vykdomos !== "boolean") return "";
+      if (!v.vykdomos) return l === "en" ? "No negotiation" : "Derybos nevykdomos";
+      return (v.apimtis ? pav(APIMTYS, v.apimtis, l) : (l === "en" ? "Negotiation, scope not stated" : "Derybos vykdomos, apimtis nenurodyta"))
+        + (v.apimtis === "kita" && v.salygos ? ": " + v.salygos : "")
+        + (v.punktai ? (l === "en" ? "; special contract conditions, clauses " : "; sutarties specialiųjų sąlygų punktai ") + v.punktai : "");
     }
     if (laukas === "pasiulymuTerminas") return String(v).replace("T", " ");
     if (laukas === "dalys") {
@@ -1673,6 +1724,7 @@
     skaityk: skaityk, aktyvios: aktyvios, gauk: gauk, issaugok: issaugok, archyvuok: archyvuok, pridekVeiksmus: pridekVeiksmus,
     irasykGrafika: irasykGrafika, grafikoForma: grafikoForma,
     irasykVertinima: irasykVertinima, salinkVertinima: salinkVertinima, vertinimoForma: vertinimoForma, irasoData: irasoData,
+    irasykDerybas: irasykDerybas, derybuForma: derybuForma, APIMTYS: APIMTYS,
     pradekIsNaujo: pradekIsNaujo, pazymekPerziureta: pazymekPerziureta, importuok: importuok,
     saugykla: function () { return saug({}); },
     SALTINIAI: SALTINIAI, ISTORIJOS_RIBA: ISTORIJOS_RIBA, ISTORIJOS_NUO: ISTORIJOS_NUO, ISTORIJOS_LAUKAI: ISTORIJOS_LAUKAI,

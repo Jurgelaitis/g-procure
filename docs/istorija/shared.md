@@ -971,3 +971,17 @@ Outlook ir Teams peržiūrą įsimena: anksčiau įklijuota nuoroda gali rodyti 
 `teises-nuorodos.js` - `ts_budai` ir `ts_rezultato_atitiktis` (PĮ ir VPĮ, perskaityta e-tar; serverio kopija įdiegta tą pačią dieną). `pirkimo-kortele.js` - šaltinio „pp-ts“ pavadinimas.
 `korteles-poveikis.js` - `pp-ts:*` priminimai nėra rinkos apžvalgos veiksmai: jų poveikis netikrinamas, pasenusių rinkos veiksmų jie nepadaro peržiūrėtų. `di-funkcijos.js` - kas siunčiama (būdas ir eilutės), `privatumas.html` LT ir EN.
 Testai - `shared/testai.html` (telefono būsena „specifikacijos būdas su rezultatais“ ir kt.), `PP-salygos/testai.html`.
+
+## 2026-12-05 derybų apimtis pirkimo kortelėje (PP-salygos ir PP-negotiation)
+
+Naudotojo „pradėkime“ (VP PRO sąrašo „derybų ryšys“): pirkimo sąlygų ir derybų įrankiai nebuvo susieti - derybų įrankyje nebuvo matyti, dėl ko pirkimo
+sąlygos leidžia derėtis. `pirkimo-kortele.js` - laukas `derybos` (`sudaryta`, `vykdomos`, `apimtis`: `kaina`, `kaina_kitos`, `kita`; `salygos` iki 1000,
+`punktai` iki 300 ženklų), `derybuForma`, `APIMTYS`, šaltinis „pp-salygos“ ir penkta rašymo funkcija `irasykDerybas` (tik paspaudus; tas pats turinys -
+nepakeista, istorija nepasipildo). `punktai` - sutarties specialiųjų sąlygų punktai, kurių korekcijas tiekėjai gali siūlyti derybose (derybų formos
+klausimas), ne SPS punktai. Tekstas žmogui LT ir EN, istorijos santrauka (tekstas trumpinamas iki 200 ženklų).
+`korteles-poveikis.js` - `pp-negotiation` laukuose ir `derybos`; `pirkimo-byla.js` ir schema - laukas ir `$defs.derybos`; `eforms-susiejimas.js` -
+nesusietas. `pirkimu-korteles.html` - santrauka formoje (`rodykDerybas`); `G-Procure_Project.html` - schemoje „Derybų apimtis“ ir kas ją įrašo.
+Testai - `shared/testai.html`: `testaiDerybos1205` (2), kortelės laukų sąrašas, schemos sargas (`testaiApie1114` - penki rašantys įrankiai), byla su
+derybų apimtimi pagal schemą (`testaiByla1114`), telefono, prieinamumo ir dydžių skalės būsena „derybų apimtis: tik dėl kainos su mainais patikrai“.
+40 kodo mutacijų (kortelė, kortelių puslapis, projekto puslapis, abu įrankiai) - visos pagaunamos (dvi - tik papildžius testus). Rasta testuojant:
+kortelių puslapyje pakeitus kalbą derybų apimtis likdavo lietuviškai.

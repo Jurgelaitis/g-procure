@@ -2285,7 +2285,8 @@ async function testaiKortele(){
         "nacsaugumas","numeris","objektas","organizatoriausKontaktai","organizatorius","pasiulymuTerminas","paskelbimas","pavadinimas","pradzia","rezimas","sukurta","sutartiesData","trukmeMen",
         "veiksmai","verte","vertinimas","vykdytojas","zaliasis","istorija","kilme","istorijaPraleista","poveikisPerziureta",
         "kilmesReikalavimas","pedsakoReikalavimas","pasoReikalavimas","nziaTaikymas",   // 2026-11-19 - prekių duomenų reikalavimai
-        "kiberIrt","kiberSkaitmeniniai","kiberKritinis"].sort(), "laukai");   // 2026-11-20 - kibernetinis saugumas
+        "kiberIrt","kiberSkaitmeniniai","kiberKritinis",   // 2026-11-20 - kibernetinis saugumas
+        "derybos"].sort(), "laukai");   // 2026-12-05 - derybų apimtis (įrašo pirkimo sąlygų įrankis)
       // Pirkimo sprendimai (2026-11-09, kelio patikra): tik žodyno reikšmės, kitokia - nenurodyta; tekstas žmogui - iš žodyno
       const sp = K.normalizuok({ id: "k-s", kriterijus: "kaina", zaliasis: "taip", nacsaugumas: "ne", kvalifikacija: "pasalinimas", cpo: "nenaudojama", organizatoriausKontaktai: " tel. 1 " });
       lygu([sp.kriterijus, sp.zaliasis, sp.nacsaugumas, sp.kvalifikacija, sp.cpo, sp.organizatoriausKontaktai], ["kaina", "taip", "ne", "pasalinimas", "nenaudojama", "tel. 1"], "sprendimai");
@@ -5733,6 +5734,11 @@ const NEG_BUSENOS = [["tiekėjai ir pasiūlymai su įkainiais", w => { negProjek
   ["įkainių matrica su langelio paaiškinimu", async (w, d) => { negProjektas(w); w.go("analysis"); await new Promise(r => setTimeout(r, 150));
     d.querySelector('[data-mc="b|p1"]').dispatchEvent(new w.MouseEvent("mouseover", { bubbles: true })); }],
   ["rekomendacijos tiekėjui", w => { negProjektas(w); w.go("strategy"); }],
+  // 2026-12-05: derybų apimtis iš kortelės - tik dėl kainos, mainai ir pageidaujamos sąlygos patikrai (ilgi tekstai siaurame ekrane)
+  ["derybų apimtis: tik dėl kainos su mainais patikrai", w => { negProjektas(w); w.eval(`APP.state.project.derybos = { vykdomos: true, apimtis: 'kaina', salygos: '',
+    punktai: '2.3-2.8 ir 10.1', saltinis: 'kortele', sudaryta: '2026-12-05T08:00:00.000Z' };
+    APP.state.strategy.niceToHaves = ['Ilgesnė garantija - 36 mėnesiai vietoje 24 mėnesių visai įrangai ir montavimo darbams'];
+    APP.state.strategy.concessions = [{ id: 'c1', label: 'Mokėjimo terminas', weCanGive: '30 dienų vietoje 60 dienų', weWant: 'Kainos sumažinimas 3 procentais', value: 0 }];`); w.go("strategy"); }],
   ["importo peržiūra su DI skaitymu ir DI pasiūlymu", w => negDiPerziura(w)]];
 /* PP-negotiation angliškai (2026-10-14): kalbos jungiklis antraštėje, ilgesni angliški tekstai matricoje ir rekomendacijose.
    setLang įsimena kalbą (ppnegotiation.lang) - todėl tik prieinamumo būsenose (jų saugykla atkuriama visa). */
@@ -12145,16 +12151,16 @@ async function testaiApie1114(){
     } finally { f.remove(); }
   });
 
-  await testas("Pirkimo kortelės schema sako tai, ką daro kodas: kortelę papildo tik keturi įrankiai (rinkos veiksmai, specifikacijos priminimai, grafikas, vertinimo metodika - jų funkcijos yra shared/pirkimo-kortele.js ir kviečiamos tik tuose moduliuose), o taisyklė apie tuščius laukus parašyta", async () => {
+  await testas("Pirkimo kortelės schema sako tai, ką daro kodas: kortelę papildo tik penki įrankiai (rinkos veiksmai, specifikacijos priminimai, grafikas, vertinimo metodika, derybų apimtis - jų funkcijos yra shared/pirkimo-kortele.js ir kviečiamos tik tuose moduliuose), o taisyklė apie tuščius laukus parašyta", async () => {
     const { f, d } = await atverk("lt");
     try {
-      lygu([...d.querySelectorAll("#shared .laukas--papildo")].map(txt), ["Grafikas", "Vertinimo metodika", "Rinkos apžvalgos veiksmai", "Specifikacijos priminimai"], "įrankių įrašomi laukai");
+      lygu([...d.querySelectorAll("#shared .laukas--papildo")].map(txt), ["Grafikas", "Vertinimo metodika", "Rinkos apžvalgos veiksmai", "Specifikacijos priminimai", "Derybų apimtis"], "įrankių įrašomi laukai");
       tiesa(/Kortelė užpildo tik tuščius laukus\. Kitokia jau įvesta reikšmė parodoma šalia ir keičiama tik jums paspaudus „Taikyti“/.test(txt(d.querySelector(".hub__taisykle"))), "taisyklė apie tuščius laukus");
       lygu(d.querySelectorAll("#shared .hub .hub__col").length, 3, "schema iš trijų dalių");
     } finally { f.remove(); }
     // kodas: kas keičia esamą kortelę
     const RASO = { pridekVeiksmus: ["PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html", "PP-ts/TS_Asistentas.html"], irasykGrafika: ["PP-graphs/Litgrid_Pirkimu_grafiku_generatorius.html"],
-                   irasykVertinima: ["PP-cost-benefit/ekonominio_naudingumo_skaiciuokle.html"] };
+                   irasykVertinima: ["PP-cost-benefit/ekonominio_naudingumo_skaiciuokle.html"], irasykDerybas: ["PP-salygos/PP-SALYGOS.html"] };
     const MODULIAI = ["PP-plan/EPSO-G_pirkimu_planavimas_MVP.html", "PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html", "PP-ts/TS_Asistentas.html", "PP-qual/PP-QUAL.html",
       "PP-salygos/PP-SALYGOS.html", "PP-cost-benefit/ekonominio_naudingumo_skaiciuokle.html", "PP-cost-benefit/kastu_naudos_analize.html", "PP-graphs/Litgrid_Pirkimu_grafiku_generatorius.html",
       "PP-protocol/LITGRID_Generatorius_v3.html", "PP-negotiation/EPSO-G_Derybu_Pasirengimo_Irankis.html", "PP-report/PP-report.html", "PP-esg/index.html", "PP-carbon/index.html", "PP-tiekejams/index.html"];
@@ -12164,7 +12170,7 @@ async function testaiApie1114(){
     for (const m of MODULIAI) { const src = await saltinis("../" + m);
       for (const fn of Object.keys(RASO)) { const kviecia = new RegExp("GP_KORTELE\\." + fn + "\\(|KORTELE\\." + fn + "\\(|\\." + fn + "\\(").test(src);
         if (kviecia !== RASO[fn].includes(m)) blogi.push(m + (kviecia ? " kviečia " : " nebekviečia ") + fn + " - atnaujinti schemą „Kas ją naudoja ir papildo“"); } }
-    // ketvirta rašymo funkcija kortelėje - schema turi apie ją sužinoti
+    // nauja rašymo funkcija kortelėje - schema turi apie ją sužinoti
     const kitos = [...kortele.matchAll(/\b(irasyk[A-ZĄČĘĖĮŠŲŪŽ]\w*|pridek[A-ZĄČĘĖĮŠŲŪŽ]\w*)\s*:\s*(?:function|\w+)/g)].map(x => x[1]).filter(x => !RASO[x]);
     if (kitos.length) blogi.push("pirkimo kortelė turi naują rašymo funkciją (" + [...new Set(kitos)].join(", ") + ") - papildyti schemą");
     tiesa(!blogi.length, blogi.join("\n  "));
@@ -13281,6 +13287,7 @@ async function testaiByla1114(){
       const id = poveikioKortele(K, o, { numeris: "VPP-1", dalys: [{ pavadinimas: "I", verte: 1 }, { pavadinimas: "II", verte: null }], trukmeMen: 24, esLesos: "taip", zaliasis: "taip" });
       K.irasykVertinima(id, { sudaryta: "2026-11-12T10:00:00.000Z", kriterijus: "", kriterijai: [{ zymuo: "C", pavadinimas: "Kaina", svoris: 100 }], minKokybe: 20, priedas: { pavadinimas: "X", blokai: [{ t: "p", x: "a" }] },
         dalys: [{ nr: "I", pavadinimas: "A", kriterijus: "kaina", kriterijai: [{ zymuo: "C", pavadinimas: "Kaina", svoris: 100 }] }, { nr: "II", pavadinimas: "B", kriterijus: "kainos_kokybe", kriterijai: [{ zymuo: "C", pavadinimas: "Kaina", svoris: 60 }, { zymuo: "T1", pavadinimas: "Terminas", svoris: 40 }], minKokybe: 10 }] }, o);
+      K.irasykDerybas(id, { sudaryta: "2026-12-05T08:00:00.000Z", vykdomos: true, apimtis: "kita", salygos: "Kainos, terminų", punktai: "2.3-2.8" }, o);   // 2026-12-05
       const kP = K.gauk(id, o);
       const imp = K.importuok(B.skaityk(B.tekstas(B.sudaryk(kP))).kortele, { saugykla: st, naujas: true, failas: "b.json" }).kortele;
       const arch = K.archyvuok(id, true, o).kortele;
@@ -13290,7 +13297,9 @@ async function testaiByla1114(){
       const b = B.sudaryk(kP);
       const blogi = [Object.assign({}, b, { x: 1 }), Object.assign({}, b, { versija: 2 }), Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { kitas: 1 }) }),
         Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { verte: "1000" }) }), Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { kriterijus: "Kaina" }) }),
-        Object.assign({}, b, { istorija: [{ laikas: "x", saltinis: "Ranka!", veiksmas: "pakeista", laukai: [] }] }), Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { grafikas: { etapai: [{}] } }) })];
+        Object.assign({}, b, { istorija: [{ laikas: "x", saltinis: "Ranka!", veiksmas: "pakeista", laukai: [] }] }), Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { grafikas: { etapai: [{}] } }) }),
+        Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { derybos: Object.assign({}, b.pirkimas.derybos, { apimtis: "visa" }) }) }),
+        Object.assign({}, b, { pirkimas: Object.assign({}, b.pirkimas, { derybos: { apimtis: "kaina" } }) })];
       blogi.forEach((x, i) => tiesa(schemosKlaidos(x, S).length, "neteisinga byla " + i + " praėjo"));
       tiesa(schemosKlaidos(1, { minLength: 1 }).length, "nežinomas žodis");
     } finally { f.remove(); }
@@ -14374,6 +14383,92 @@ async function testaiKiberKortele1120(){
 
 /* Nacionalinio saugumo užtvara DI siuntimui (shared/nacsaug-di.js, saugumo auditas G-06, naudotojo sprendimai 2026-11-23): „Taip“ - DI tik
    patvirtinus vieną kartą pirkimui, DI į klausimą neatsako, PP-tiekejams - tik paties įkeltiems failams. Tikrinama per tikrą ai-proxy.js uzduotis(). */
+/* Derybų apimtis pirkimo kortelėje (2026-12-05, naudotojo „pradėkime“): įrašo tik pirkimo sąlygų įrankis (irasykDerybas, paspaudus),
+   rodo kortelių puslapis ir derybų įrankis (PP-negotiation testai), pirkimo sąlygų įrankio mygtukas - PP-salygos testai. */
+const DERYBOS = () => ({ sudaryta: "2026-12-05T08:00:00.000Z", vykdomos: true, apimtis: "kaina_kitos", salygos: "Pasiūlymo kainos, kitų Pasiūlymo sąlygų", punktai: "2.3-2.8 ir 10.1" });
+async function testaiDerybos1205(){
+  dabartine = grupe("Derybų apimtis pirkimo kortelėje (2026-12-05)");
+
+  await testas("Kortelė: irasykDerybas įrašo tik derybų apimtį (kiti laukai ir kita kortelė nepaliesti); istorijoje ir kilmėje - pirkimo sąlygų įrankis; tas pats turinys - nepakeista; derybuForma - tik žinomi laukai ir ribos; tekstas žmogui LT ir EN; istorijos santrauka", async ()=>{
+    const { f, K } = await korteleRemas('<div class="container"></div>');
+    try {
+      const o = { saugykla: netikraSaugykla({}) };
+      const a = K.issaugok(K.tuscia({ pavadinimas: "Transformatorių priežiūra", verte: 250000, budas: "T-SD" }), o).kortele;
+      const b = K.issaugok(K.tuscia({ pavadinimas: "Kita" }), o).kortele;
+      lygu([K.tuscia().derybos, K.LAUKAI.derybos && K.LAUKAI.derybos.lt, K.LAUKAI.derybos && K.LAUKAI.derybos.en, K.saltinioPav("pp-salygos", "lt"), K.saltinioPav("pp-salygos", "en")],
+        [null, "Derybų apimtis", "Negotiation scope", "Pirkimo sąlygos ir sutarties projektas", "Procurement conditions and draft contract"], "naujas laukas ir šaltinis");
+      const r = K.irasykDerybas(a.id, Object.assign(DERYBOS(), { papildomas: "x", saltinis: "kortele" }), o);
+      lygu(r.ok, true, "įrašyta");
+      const k = K.gauk(a.id, o);
+      lygu(k.derybos, DERYBOS(), "tik žinomi laukai");
+      lygu([k.pavadinimas, k.verte, k.budas, K.gauk(b.id, o).derybos], ["Transformatorių priežiūra", 250000, "T-SD", null], "kiti laukai ir kita kortelė nepaliesti");
+      const e = k.istorija[k.istorija.length - 1];
+      lygu([e.saltinis, e.laukai.map(x => x.l), k.kilme.derybos && k.kilme.derybos.saltinis], ["pp-salygos", ["derybos"], "pp-salygos"], "istorija ir kilmė");
+      lygu(e.laukai[0].tapo, { vykdomos: true, apimtis: "kaina_kitos", salygos: "Pasiūlymo kainos, kitų Pasiūlymo sąlygų", punktai: "2.3-2.8 ir 10.1", sudaryta: K.irasoData("2026-12-05T08:00:00.000Z") }, "istorijos santrauka");
+      // tas pats turinys su kita data - nepakeista, istorija nepasipildo, data lieka
+      const n = k.istorija.length, r2 = K.irasykDerybas(a.id, Object.assign(DERYBOS(), { sudaryta: "2026-12-06T08:00:00.000Z" }), o);
+      lygu([r2.ok, r2.nepakeista, K.gauk(a.id, o).istorija.length, K.gauk(a.id, o).derybos.sudaryta], [true, true, n, "2026-12-05T08:00:00.000Z"], "nepakeista");
+      // be datos - įrašoma dabartinė
+      const r3 = K.irasykDerybas(a.id, { vykdomos: true, apimtis: "kaina" }, o), k3 = K.gauk(a.id, o), e3 = k3.istorija[k3.istorija.length - 1];
+      tiesa(r3.ok && !r3.nepakeista && !isNaN(Date.parse(k3.derybos.sudaryta)) && k3.derybos.sudaryta !== "2026-12-05T08:00:00.000Z" && e3.laukai.some(x => x.l === "derybos" && x.tapo && x.tapo.apimtis === "kaina"),
+        "be datos: " + JSON.stringify([k3.derybos, e3]));
+      // netinkama - neįrašoma; nerasta kortelė - klaida
+      const ne = K.irasykDerybas(a.id, { apimtis: "kaina_kitos" }, o);
+      lygu([ne.ok, ne.r.klaida, K.gauk(a.id, o).derybos.apimtis], [false, "nenurodyta, ar derybos vykdomos", "kaina"], "be „vykdomos“ - neįrašoma");
+      lygu([K.irasykDerybas("nera", DERYBOS(), o).ok, K.irasykDerybas("nera", DERYBOS(), o).r.klaida], [false, "kortelė nerasta"], "nerasta kortelė");
+      // derybuForma
+      lygu([K.derybuForma(null), K.derybuForma("taip"), K.derybuForma([]), K.derybuForma({ vykdomos: "taip" }), K.normalizuok({ id: "z", derybos: "ne" }).derybos, K.normalizuok({ id: "z" }).derybos],
+        [null, null, null, null, null, null], "netinkama sandara - nenurodyta");
+      const ilga = K.derybuForma({ vykdomos: true, apimtis: "viskas", salygos: "a  \n b ".repeat(600), punktai: "1".repeat(400), sudaryta: "x".repeat(60) });
+      lygu([ilga.apimtis, ilga.salygos.length, /\s\s|\n/.test(ilga.salygos), ilga.punktai.length, ilga.sudaryta.length], ["", 1000, false, 300, 40], "nežinoma apimtis, ribos ir tarpai");
+      lygu(K.derybuForma({ vykdomos: false, apimtis: "kaina", salygos: "x", punktai: "1", sudaryta: "2026-12-05" }), { sudaryta: "2026-12-05", vykdomos: false, apimtis: "", salygos: "", punktai: "" }, "nevykdomos - be apimties");
+      lygu(K.APIMTYS.map(x => x.id), ["kaina", "kaina_kitos", "kita"], "apimtys");
+      // tekstas žmogui
+      const T = (v, l) => K.reiksmesTekstas("derybos", v, l);
+      lygu([T(DERYBOS(), "lt"), T(DERYBOS(), "en")],
+        ["Dėl kainos ir kitų pasiūlymo sąlygų; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1", "Price and other tender terms; special contract conditions, clauses 2.3-2.8 ir 10.1"], "dėl kainos ir kitų sąlygų");
+      lygu([T({ vykdomos: true, apimtis: "kaina" }, "lt"), T({ vykdomos: true, apimtis: "kita", salygos: "terminų" }, "lt"), T({ vykdomos: true, apimtis: "kita", salygos: "terms" }, "en"),
+            T({ vykdomos: true, apimtis: "kaina", salygos: "nerodoma" }, "en"), T({ vykdomos: true }, "lt"), T({ vykdomos: true }, "en"), T({ vykdomos: false }, "lt"), T({ vykdomos: false }, "en"),
+            T({ apimtis: "kaina" }, "lt"), T("kaina", "lt")],
+        ["Tik dėl Pasiūlymo kainos", "Kita (platesnė) apimtis: terminų", "Other (wider) scope: terms", "Tender price only", "Derybos vykdomos, apimtis nenurodyta", "Negotiation, scope not stated",
+         "Derybos nevykdomos", "No negotiation", "", ""], "kiti variantai");
+      lygu([K.istorijosTekstas("derybos", e.laukai[0].tapo, "lt"), K.istorijosTekstas("derybos", e.laukai[0].tapo, "en"), K.istorijosTekstas("derybos", null, "lt")],
+        ["Dėl kainos ir kitų pasiūlymo sąlygų; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1, įrašyta " + K.irasoData("2026-12-05T08:00:00.000Z"),
+         "Price and other tender terms; special contract conditions, clauses 2.3-2.8 ir 10.1, saved " + K.irasoData("2026-12-05T08:00:00.000Z"), "(nenurodyta)"], "istorijos tekstas");
+      // istorijos santrauka - ir nepatikimai (atsarginės kopijos) reikšmei
+      const sant = K.istorijaiReiksme("derybos", { vykdomos: true, apimtis: "kita", salygos: "žodis ".repeat(100), sudaryta: "2026-12-05" });
+      lygu([K.istorijaiReiksme("derybos", "x"), K.istorijaiReiksme("derybos", { apimtis: "kaina" }), sant.salygos.length <= 201, /…$/.test(sant.salygos), sant.sudaryta],
+        [null, null, true, true, "2026-12-05"], "santrauka: netinkama - null, ilgas tekstas trumpinamas, data lieka");
+    } finally { f.remove(); }
+  });
+
+  await testas("Kortelių puslapis: derybų apimtis - tekstas, data ir kas ją rodo; be jos - kur ją įrašyti; išsaugojus formą lieka; EN", async ()=>{
+    const fr = document.createElement("iframe");
+    fr.style.width = "1280px"; fr.style.height = "900px";
+    const w = await new Promise(res => { fr.addEventListener("load", () => res(fr.contentWindow), { once: true }); fr.src = "../pirkimu-korteles.html?saugykla=testine&lang=lt"; document.body.appendChild(fr); });
+    try {
+      const d = w.document, $ = id => d.getElementById(id), K = w.GP_KORTELE;
+      const k = K.issaugok(K.tuscia({ pavadinimas: "Transformatorių priežiūra" })).kortele, be = K.issaugok(K.tuscia({ pavadinimas: "Be derybų apimties" })).kortele;
+      K.irasykDerybas(k.id, DERYBOS());
+      tiesa(w.GP_KORTELIU_PUSLAPIS.atverkKortele(k.id), "atverta");
+      const data = K.irasoData("2026-12-05T08:00:00.000Z");
+      lygu([$("k-derybos").textContent, $("k-derybos").getAttribute("aria-labelledby"), $("k-derybos-pav").textContent],
+        ["Dėl kainos ir kitų pasiūlymo sąlygų; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1, įrašyta " + data + ". Ją rodo derybų įrankis (derybų strategijoje).", "k-derybos-pav", "Derybų apimtis pagal pirkimo sąlygas"], "santrauka");
+      // išsaugojus formą (pakeistas kitas laukas) apimtis lieka
+      $("k-numeris").value = "VPP-88";
+      $("formaForm").requestSubmit();
+      lygu([K.gauk(k.id).numeris, K.gauk(k.id).derybos && K.gauk(k.id).derybos.punktai], ["VPP-88", "2.3-2.8 ir 10.1"], "išsaugojus formą apimtis lieka");
+      tiesa(w.GP_KORTELIU_PUSLAPIS.atverkKortele(be.id), "atverta kita");
+      lygu($("k-derybos").textContent, "Dar neįrašyta. Įrankyje „Pirkimo sąlygos ir sutarties projektas“ sugeneruokite dokumentus ir spauskite „Įrašyti į pirkimo kortelę“.", "be apimties - kur ją įrašyti");
+      tiesa(w.GP_KORTELIU_PUSLAPIS.atverkKortele(k.id), "atverta su apimtimi");
+      const en = Array.from(d.querySelectorAll("button, a")).find(x => /^(EN|English)$/i.test(x.textContent.trim()));
+      tiesa(en, "kalbos jungiklis"); en.click();
+      lygu([$("k-derybos").textContent, $("k-derybos-pav").textContent],
+        ["Price and other tender terms; special contract conditions, clauses 2.3-2.8 ir 10.1, saved " + data + ". The negotiation tool shows it in the negotiation strategy.", "Negotiation scope under the procurement conditions"], "EN");
+    } finally { fr.remove(); }
+  });
+}
+
 async function testaiKontaktai1128(){
   dabartine = grupe("„Kontaktai“ ir vienodas portalo puslapių meniu (2026-11-28): meniu, pasiūlymų siuntimas (nuo 2026-11-29 - tiesiogiai per Web3Forms) ir laiško ruošinys, nuorodos iš įrankių, poraščių ir paieškos");
   const PUSL = ["index.html", "G-Procure_Project.html", "kryptis.html", "G-Procure_About.html"];
@@ -15374,7 +15469,7 @@ async function testaiPilotas3Kortele1120(){
      testaiDatos, testaiDalys, testaiBudai, testaiAiProxy, testaiDocxStiliai, testaiSkydelis, testaiAntraste, testaiLaukuBusena, testaiDarbas, testaiTeise,
      testaiNacsaugBvpz, testaiBusena, testaiSaugykla, testaiKortele, testaiSkelbimasDarbastalis, testaiKortele2, testaiTaisykles, testaiParengtis,
      testaiKalbuSutikrinimas, testaiNuoseklumas, testaiPrivalomi, testaiKvalifikacija, testaiSutartiesElementai, testaiPalyginimas, testaiDi, testaiSutikimas, testaiAnalitika, testaiSaugumas,
-     testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiLygiavertiskumas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128],
+     testaiVendor, testaiKortelesPatikra1106, testaiPilotas1110, testaiSpecialistas, testaiLygiavertiskumas, testaiPilotas1112, testaiVertinimas1113, testaiApie1114, testaiMiniaturos1114, testaiKryptis1114, testaiPaieska1114, testaiIstorija1114, testaiPoveikis1114, testaiByla1114, testaiTeisesPoveikis1115, testaiDiFunkcijos1115, testaiPrekes1119, testaiNzia1119, testaiViesosSutartys1119, testaiPilotas3Kortele1120, testaiKiberKortele1120, testaiNacsaugDi1123, testaiKontaktai1128, testaiDerybos1205],
     [testaiTelefonas, testaiPrieinamumas, testaiFokusas, testaiTestuAplinka1123, testaiNarsykle1124, testaiIvykiai1124, testaiManoPirkimai1125, testaiWordNumeracija1201, testaiGarantija1204]
   ]);
   await GP_TESTU_DALYS.vykdyk(GRUPES);

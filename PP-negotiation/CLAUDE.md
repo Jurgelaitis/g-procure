@@ -9,6 +9,8 @@ Istorija: `docs/istorija/PP-negotiation.md`.
 - Nepilnas pasiūlymas nerikiuojamas; rizikingai žemas įkainis tikslui nenaudojamas. „Rinkos vidurkio“ nėra - mediana.
 - „Skaityti su DI“ - tik PDF, kurio įrankis neperskaitė, tik mygtuku; priima žmogus, reikšmės su DI žyma, Excel - DI lapas ir požymiai.
 - DI užklausos tik užkoduotos (procentai, kodai); kitų tiekėjų informacijos tiekėjui neatskleisti.
+- Derybų apimtis (dėl ko deramasi pagal pirkimo sąlygas) - strategijos viršuje: iš pirkimo kortelės (įrašo pirkimo sąlygų įrankis) arba ranka.
+  Kai deramasi tik dėl kainos, parodomi mainai ir pageidaujamos sąlygos, kuriuos reikia patikrinti. Įrankis nieko nedraudžia, tik parodo.
 
 ## Sprendimai
 - Derybų ribos - įrankio prielaidos; rezervinė riba - dabartinis pasiūlymas, ne daugiau už PV; PV - numatoma pirkimo vertė.

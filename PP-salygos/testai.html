@@ -19314,6 +19314,65 @@ async function testaiNacsaugDi1123(){
     lygu(W.GP_NS_DI.galima(), false, "suklastota reikšmė - nepatvirtinta");
   });
 }
+/* Derybų apimtis į pirkimo kortelę (2026-12-05, naudotojo „pradėkime“: pirkimo sąlygų ir derybų įrankiai nebuvo susieti). „Kas toliau“ siūlo
+   įrašyti, kai derybos vykdomos ir pasirinkta kortelė; įrašo tik paspaudus; derybų įrankis apimtį rodo strategijoje (PP-negotiation testai). */
+async function testaiDerybuApimtis1205(){
+  dabartine = grupe("Derybų apimtis į pirkimo kortelę (2026-12-05): „Kas toliau“, įrašymas, kortelės istorija; be kortelės ir be derybų - nesiūloma");
+  const kt = () => D.getElementById("kasToliau").textContent.replace(/\s+/g, " ");
+  const tipoLaukas = t => Object.keys(W.__K.tuscios).find(r => W.__K.tuscios[r].lk && W.__K.tuscios[r].lk.tipas === t && !/will negotiate|minimum requirements/.test(r));
+  const pildyk = (t, v) => () => { const r = tipoLaukas(t); tiesa(r, "nėra lauko " + t); if (r) W.uAtsArr("B_" + r, 0, v); };
+  const nesiuloma = kas => tiesa(!/Įrašykite derybų apimtį/.test(kt()) && !D.querySelector("#kasToliau [data-kt-derybos]") && !D.getElementById("ktDerybos"), kas + ": " + kt());
+  await testas("Su kortele ir derybomis (T-SD, dėl kainos ir kitų sąlygų): „Kas toliau“ siūlo įrašyti; paspaudus - kortelėje apimtis, derėtinos sąlygos ir sutarties specialiųjų sąlygų punktai, istorijoje ir kilmėje - pirkimo sąlygų įrankis, „įrašyta“ su fokusu; pakeitus atsakymą - vėl siūloma ir parodoma, kas kortelėje; nepavykus - priežastis", async () => {
+    await generuokSu({ budas: "T-SD", kalba: "LT", tipas: "paslaugos", energ: "ne", apimtis: "kaina_kitos", kortele: { budas: "T-SD" }, pries: pildyk("deretinu-punktai", "2.3-2.8 ir 10.1") });
+    const d = W.eval("derybuKortelei")();
+    lygu([d.vykdomos, d.apimtis, d.punktai], [true, "kaina_kitos", "2.3-2.8 ir 10.1"], "iš atsakymų: " + JSON.stringify(d));
+    tiesa(d.salygos, "derėtinos sąlygos (SPS formuluotė): " + JSON.stringify(d));
+    tiesa(kt().includes("Įrašykite derybų apimtį į pirkimo kortelę. Derybų įrankis ją parodys derybų strategijoje: „Dėl kainos ir kitų pasiūlymo sąlygų; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1“."), "„Kas toliau“: " + kt());
+    const id = W.eval("pasirinktaKortele")().id;
+    let zin = []; const senas = W.GP_PRANESIMAS.rodyk; W.GP_PRANESIMAS.rodyk = (m, o) => { zin.push([m, o && o.tipas]); };
+    try {
+      const b = D.querySelector("#kasToliau [data-kt-derybos]");
+      lygu(b && b.textContent, "Įrašyti į pirkimo kortelę", "mygtukas");
+      b.click();
+      const k = W.GP_KORTELE.gauk(id);
+      lygu([k.derybos.vykdomos, k.derybos.apimtis, k.derybos.salygos, k.derybos.punktai], [true, "kaina_kitos", d.salygos, "2.3-2.8 ir 10.1"], "kortelėje");
+      tiesa(/^\d{4}-\d\d-\d\dT/.test(k.derybos.sudaryta), "įrašymo laikas: " + k.derybos.sudaryta);
+      const e = k.istorija[k.istorija.length - 1];
+      tiesa(e.saltinis === "pp-salygos" && e.laukai.some(p => p.l === "derybos") && k.kilme.derybos.saltinis === "pp-salygos", "istorija ir kilmė: " + JSON.stringify([e, k.kilme.derybos]));
+      lygu(zin, [["Derybų apimtis įrašyta į pirkimo kortelę", "gerai"]], "pranešimas");
+      const z = D.getElementById("ktDerybos");
+      tiesa(z && z.tagName === "SPAN" && z.textContent === "įrašyta" && D.activeElement === z && !D.querySelector("#kasToliau [data-kt-derybos]"), "po įrašymo: " + kt());
+      // tas pats dar kartą - nepakeista, istorija nepasipildo
+      const n = k.istorija.length;
+      lygu(W.GP_KORTELE.irasykDerybas(id, W.eval("derybuKortelei")()).nepakeista, true, "antrą kartą - nepakeista");
+      lygu(W.GP_KORTELE.gauk(id).istorija.length, n, "istorija nepasipildė");
+      // pakeitus atsakymą - siūloma iš naujo ir parodoma, kas kortelėje dabar
+      W.uAtsArr("B_" + tipoLaukas("deretinu-punktai"), 0, "2.3-2.9");
+      W.eval("KT_HTML = ''"); W.eval("kasToliau")();
+      tiesa(kt().includes("„Dėl kainos ir kitų pasiūlymo sąlygų; sutarties specialiųjų sąlygų punktai 2.3-2.9“. Kortelėje dabar įrašyta: „Dėl kainos ir kitų pasiūlymo sąlygų; sutarties specialiųjų sąlygų punktai 2.3-2.8 ir 10.1“.")
+        && D.querySelector("#kasToliau [data-kt-derybos]"), "pakeitus: " + kt());
+      // nepavyko įrašyti - priežastis, kortelė nepakeista
+      const ir = W.GP_KORTELE.irasykDerybas;
+      W.GP_KORTELE.irasykDerybas = () => ({ ok: false, r: { ok: false, kodas: "kita", klaida: "bandymas" } });
+      zin = [];
+      try { D.querySelector("#kasToliau [data-kt-derybos]").click(); } finally { W.GP_KORTELE.irasykDerybas = ir; }
+      tiesa(zin.length === 1 && /^Įrašyti į pirkimo kortelę nepavyko: ./.test(zin[0][0]) && zin[0][1] === "klaida", "klaida: " + JSON.stringify(zin));
+      lygu(W.GP_KORTELE.gauk(id).derybos.punktai, "2.3-2.8 ir 10.1", "kortelė nepakeista");
+    } finally { W.GP_PRANESIMAS.rodyk = senas; }
+  });
+  await testas("Nesiūloma be pasirinktos kortelės ir kai derybų nėra (T-AK - atviras konkursas); MV apklausa su derybomis, „Kita (platesnė) apimtis“ - derėtinos sąlygos iš SPS lauko", async () => {
+    await generuokSu({ budas: "T-SD", kalba: "LT", tipas: "paslaugos", energ: "ne", apimtis: "kaina" });
+    lygu(W.eval("pasirinktaKortele")(), null, "kortelė nepasirinkta");
+    nesiuloma("be kortelės");
+    await generuokSu({ budas: "T-AK", kalba: "LT", kortele: {} });
+    lygu(W.eval("derybuKortelei")(), { vykdomos: false }, "atviras konkursas");
+    nesiuloma("atviras konkursas");
+    await generuokSu({ budas: "MV-SAD", kalba: "LT", apimtis: "kita", kortele: { budas: "MV-SAD", verte: 60000 }, pries: pildyk("derybu-salygos", "Pasiūlymo kainos, atlikimo terminų") });
+    const d = W.eval("derybuKortelei")();
+    lygu([d.vykdomos, d.apimtis, d.salygos], [true, "kita", "Pasiūlymo kainos, atlikimo terminų"], JSON.stringify(d));
+    tiesa(kt().includes("„Kita (platesnė) apimtis: Pasiūlymo kainos, atlikimo terminų") && D.querySelector("#kasToliau [data-kt-derybos]"), "„Kas toliau“: " + kt());
+  });
+}
 async function testaiGrafikas1109(){
   dabartine = grupe("Pirkimo grafikas iš pirkimo kortelės į SPS (2026-11-09): LT ir LT/EN lentelė, tik vykdymo etapai, kitas būdas, be grafiko, palyginimas su forma");
   await testas("AK LT: po sakinio - tuščia pastraipa ir lentelė „Eil. Nr. | Etapas | Planuojama data“ (tik vykdymo etapai, viena data arba „nuo - iki“); DXA, fixed, teksto plotis, antraštė F2F2F2 CLEAR, be raudonos ir žalios; sakinys nepakitęs; 2 žingsnis, 4 žingsnis, paketo patikra, Word struktūra; palyginimas su forma be paso - be nukrypimų dėl lentelės", async () => {
@@ -19527,7 +19586,7 @@ async function testaiSaugumas1121(){
        testaiNaujiSablonai, testaiSablonuTaisymai, testaiNumeracija, testaiForma, testaiKriterijus, testaiLenteles, testaiTeise, testaiTikrinimas,
        testaiSutartys, testaiRangosSablonai, testaiProjektavimoSablonai, testaiDarbuSablonai, testaiStatybosRangosSablonai,
        testaiEksploatavimoSablonai, testaiParinkimas, testaiSutartiesBlokas, testaiSutarciuGeneravimas, testaiSutartiesForma, testaiSutartisSPS,
-       testaiWord, testaiSprendimai1025c, testaiPastabos1027, testaiPrivalomos, testaiFokusas1105, testaiKainuLentele, testaiNuoseklumas1110, testaiPilotas1110],
+       testaiWord, testaiSprendimai1025c, testaiPastabos1027, testaiPrivalomos, testaiFokusas1105, testaiKainuLentele, testaiNuoseklumas1110, testaiPilotas1110, testaiDerybuApimtis1205],
       [testaiSutarciuTikrinimas, testaiRangosGeneravimas, testaiRangosPages, testaiStatybosRangosGeneravimas, testaiProjektavimoGeneravimas,
        testaiDarbuGeneravimas, testaiEksploatavimoGeneravimas, testaiVidausRiba, testaiSutartysPages, testaiSutarciuNuorodos, testaiPataisos,
        testaiAmber, testaiAmberRanga, testaiPrieduSarasas, testaiEtapuLentele, testaiKvalLentele, testaiKvalDps, testaiDokumentai, testaiJuodrastis, testaiPastabos1016,

@@ -48,6 +48,7 @@ Lietuvos laiku.
 | `trukmeMen`, `pradzia`, `paskelbimas`, `sutartiesData`, `pasiulymuTerminas` | Sutarties trukmė mėnesiais ir datos. |
 | `grafikas` | Pirkimo grafikas iš Pirkimų grafikų generatoriaus (etapai su datomis). |
 | `vertinimas` | Pasiūlymų vertinimo metodika iš Ekonominio naudingumo skaičiuoklės (kriterijai, svoriai, priedo turinys; dalims - atskiri rinkiniai). |
+| `derybos` | Nuo 2026-12-05: derybų apimtis, kurią įrašė pirkimo sąlygų įrankis - ar derybos vykdomos (`vykdomos`), dėl ko deramasi (`apimtis`: `kaina`, `kaina_kitos`, `kita`), derėtinų sąlygų tekstas (`salygos`) ir sutarties specialiųjų sąlygų punktai, kurių korekcijas tiekėjai gali siūlyti (`punktai`). |
 | `iniciatorius`, `organizatorius`, `organizatoriausKontaktai` | Atsakingi asmenys. |
 | `kriterijus`, `zaliasis`, `nacsaugumas`, `kvalifikacija`, `cpo`, `esLesos` | Pirkimo sprendimai (žodynai - schemoje). |
 | `kilmesReikalavimas`, `pedsakoReikalavimas`, `pasoReikalavimas`, `nziaTaikymas` | Nuo 2026-11-19: prekių duomenų reikalavimai - ar iš tiekėjų reikalaujama nurodyti prekių kilmės šalį, anglies pėdsako deklaracijos (EPD ar GWP), skaitmeninio gaminio paso nuorodos ar identifikatoriaus (`taip`, `ne`, `netaikoma`) ir ar pirkimui taikomi Reglamento (ES) 2024/1735 (nulinio balanso technologijos) pirkimų reikalavimai (`taikoma`, `netaikoma`, `neivertinta`). Tai sprendimai rengiant pirkimą, ne pasiūlymuose gauti duomenys. |
