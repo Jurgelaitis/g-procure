@@ -1,0 +1,55 @@
+# G-Procure svetainė g-procure.com (vieša saugykla, 2026-12-06). Šioje saugykloje - tik svetainės failai: juos čia skelbia kūrimo
+# saugyklos .github/svetaine/skelbk.py ir tik patikrintus (testai ir saugumo patikra prieš skelbimą). Svetainę surenka ir diegia tas pats
+# Jekyll veiksmas kaip anksčiau, todėl rezultatas tas pats. Pages šaltinis - „GitHub Actions“ (Settings - Pages - Build and deployment).
+# Veiksmai prisegti prie konkrečių versijų (commit SHA), kad pakeista žymė negalėtų pakeisti vykdomo kodo.
+name: Svetainė
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  diegimas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.diegti.outputs.page_url || steps.diegti2.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Tik svetainės failai (kūrėjų aprašai, testai, serverio kodas čia neskelbiami)
+        run: |
+          blogi=$(find . -path ./.git -prune -o \( -name CLAUDE.md -o -name testai.html -o -path ./docs -o -path ./serveris -o -path ./worker -o -path ./.github/testai -o -name .claude \) -print)
+          if [ -n "$blogi" ]; then echo "::error::Viešoje saugykloje - ne svetainės failai: $blogi"; exit 1; fi
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b   # v5.0.0
+      - name: Svetainė (Jekyll, kaip GitHub Pages)
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697   # v1.0.13
+        with:
+          source: ./
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa   # v3.0.1
+      # GitHub kartais dar nemato ką tik įkelto artefakto („No artifacts named github-pages“, 2026-11-23 ir 2026-11-24 - trys kartai),
+      # o pakartojus visą darbą atsiranda du artefaktai. Todėl nepavykus diegimas po minutės kartojamas tuo pačiu artefaktu.
+      - id: diegti
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e   # v4.0.5
+        continue-on-error: true
+      - name: Palaukti prieš kartojant diegimą
+        if: steps.diegti.outcome == 'failure'
+        run: sleep 60
+      - id: diegti2
+        if: steps.diegti.outcome == 'failure'
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e   # v4.0.5

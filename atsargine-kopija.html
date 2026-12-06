@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-buuGbn0y3MGRx6JVdsP6Im8dKxOlal5vvu3VXkw0xFw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atsarginė duomenų kopija · G-Procure data backup</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="G-Procure duomenų atsarginė kopija: išsaugokite visų įrankių duomenis į vieną failą ir atkurkite juos kitoje naršyklėje ar kompiuteryje.">
+<!-- Kanoninę nuorodą įterpia shared/lang-detect.js pagal adresą (be parametro, ?lang=lt, ?lang=en): Google neleidžia JavaScript keisti pradiniame HTML nurodytos, todėl čia jos nėra (2026-11-11). -->
+<link rel="alternate" hreflang="lt" href="https://g-procure.com/atsargine-kopija.html?lang=lt">
+<link rel="alternate" hreflang="en" href="https://g-procure.com/atsargine-kopija.html?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://g-procure.com/atsargine-kopija.html">
+<!-- Nuorodos peržiūra (Outlook, Teams, socialiniai tinklai): G-Procure kortelė. Pavadinimas, aprašymas ir adresas - tie patys kaip <title>, description ir canonical. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="G-Procure">
+<meta property="og:title" content="Atsarginė duomenų kopija · G-Procure data backup">
+<meta property="og:description" content="G-Procure duomenų atsarginė kopija: išsaugokite visų įrankių duomenis į vieną failą ir atkurkite juos kitoje naršyklėje ar kompiuteryje.">
+<meta property="og:url" content="https://g-procure.com/atsargine-kopija.html">
+<meta property="og:image" content="https://g-procure.com/shared/img/og-kortele.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="G-Procure - pirkimų įrankių prototipai">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="shared/epso-g.css">
+<link rel="stylesheet" href="shared/dokumento-puslapis.css">
+<script src="shared/lang-detect.js"></script>
+<script src="shared/backup.js"></script>
+<style>
+  /* Bendras išdėstymas - shared/dokumento-puslapis.css (kaip privatumo ir slapukų politikos); čia - tik šio puslapio elementai */
+  p.sub{color:var(--color-graphite-50-strong);font-size:14px;margin:0 0 16px}
+
+  /* Saugomų duomenų lentelė (piešia scenarijus #apzvalga): be langelių rėmelių, raktas - teksto šriftu (iki 2026-10-17 - lygiapločiu) */
+  #apzvalga table{min-width:0;font-size:14px;line-height:1.5}
+  #apzvalga th,#apzvalga td{border:0;background:none}
+  #apzvalga th{font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--color-graphite-50-strong);
+     border-bottom:2px solid var(--color-graphite-15);padding:8px 10px 8px 0}
+  #apzvalga td{padding:9px 10px 9px 0;border-bottom:1px solid var(--color-graphite-15)}
+  #apzvalga td.dydis,#apzvalga th.dydis{text-align:right;white-space:nowrap;padding-right:0}
+  #apzvalga tr:last-child td{border-bottom:0}
+  #apzvalga td:nth-child(2){white-space:nowrap}   /* modulio pavadinimas nelūžta per brūkšnelį („PP- / salygos“) */
+  .raktas{font-size:13px;color:var(--color-graphite-50-strong);overflow-wrap:anywhere}   /* 320 px: ilgas raktas lūžta, lentelė neplečia puslapio */
+  .suma{margin-top:14px;font-weight:700;font-size:14px}
+
+  .mygtukai{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  button.veiksmas{background:var(--color-emerald-strong);color:var(--color-white);border:0;border-radius:var(--radius-sm);
+    padding:11px 20px;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;transition:background var(--transition-fast)}
+  button.veiksmas:hover{background:var(--color-emerald-strong-hover)}
+  button.veiksmas[disabled]{opacity:0.45;cursor:default}
+  button.antrinis{background:var(--color-white);color:var(--color-graphite);border:1px solid var(--color-graphite-30)}
+  button.antrinis:hover{background:var(--color-graphite-5);border-color:var(--color-graphite-50)}
+  input[type="file"]{font-family:inherit;font-size:14px;max-width:100%}
+
+  .zinute{margin-top:14px;padding:12px 14px;border-radius:var(--radius-sm);font-size:14px;display:none}
+  .zinute.rodoma{display:block}
+  .zinute ul{margin:8px 0 0;padding-left:20px}
+  .zinute li{margin:4px 0}
+  .zinute .veiksmas{margin-top:10px}
+  .trinti{font:inherit;font-size:13px;padding:2px 8px;border:1px solid var(--color-graphite-30);border-radius:var(--radius-sm);background:var(--color-white);color:var(--color-graphite);cursor:pointer}
+  .zinute.gerai{background:var(--color-green-5);border:1px solid var(--color-green-15);color:var(--color-emerald-strong)}
+  .zinute.demesio{background:var(--color-warning-5);border:1px solid var(--color-warning);color:#7A5200}
+  .zinute.klaida{background:var(--color-error-5);border:1px solid var(--color-error);color:#7F1722}
+
+  .pastaba{margin-top:16px}
+  .pastaba strong{color:var(--color-graphite)}
+</style>
+</head>
+<body>
+<script src="shared/prieinamumas.js"></script>
+<script src="shared/sutikimas.js"></script>
+<script src="shared/analitika.js"></script>
+<script src="shared/bibliotekos-atmintis.js"></script>
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="index.html">
+      <img class="brand__logo" src="shared/img/epso-g-logo.svg" alt="EPSO-G" width="120" height="28">
+      <span class="brand__divider" aria-hidden="true"></span>
+      <div class="brand__product">
+        <span class="brand__product-name">G-<em>Procure</em></span>
+        <span class="brand__product-tag" data-lt="Pirkimų prototipai" data-en="Procurement Prototypes"></span>
+      </div>
+    </a>
+    <div class="site-header__actions">
+      <nav class="site-nav" data-lt-aria="Pagrindinė navigacija" data-en-aria="Main navigation">
+        <a class="nav-link" href="index.html">
+          <span class="nav-link__arrow" aria-hidden="true">←</span>
+          <span data-lt="Grįžti į pradžią" data-en="Back to home"></span>
+        </a>
+      </nav>
+      <div class="lang-switch" role="group" aria-label="Kalba / Language">
+        <button type="button" class="lang-switch__btn" data-lang="lt" aria-pressed="true">LT</button>
+        <button type="button" class="lang-switch__btn" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container">
+    <h1 data-lt="Atsarginė duomenų kopija" data-en="Data backup"></h1>
+    <p data-lt="G-Procure duomenys saugomi tik jūsų naršyklėje, serveryje jų nėra. Todėl išvalius naršyklę, perėjus į kitą profilį ar kitą kompiuterį darbas nebepasiekiamas. Šiame puslapyje visų įrankių duomenis galima išsaugoti į vieną failą ir vėliau atkurti."
+       data-en="G-Procure data is stored only in your browser, never on a server. Clearing the browser, switching profiles or moving to a new computer therefore leaves the work behind. Here you can save the data of every module into a single file and restore it later."></p>
+  </div>
+</section>
+
+<main class="container">
+
+  <section class="kortele" aria-labelledby="h-apzvalga">
+    <h2 id="h-apzvalga" data-lt="Kas šiuo metu saugoma šioje naršyklėje" data-en="What this browser currently stores"></h2>
+    <p class="sub" data-lt="Sąrašas sudaromas iš naršyklės saugyklos, todėl jame matote tai, kas iš tikrųjų išsaugota."
+       data-en="The list is read from browser storage, so it shows the real state, not an assumption."></p>
+    <div id="apzvalga"></div>
+  </section>
+
+  <section class="kortele" aria-labelledby="h-issaugoti">
+    <h2 id="h-issaugoti" data-lt="1. Išsaugoti kopiją" data-en="1. Save a backup"></h2>
+    <p class="sub" data-lt="Atsisiunčiamas vienas JSON failas su visų įrankių duomenimis. Failas lieka jūsų kompiuteryje - niekur nesiunčiamas."
+       data-en="Downloads a single JSON file containing the data of every module. The file stays on your computer and is not sent anywhere."></p>
+    <div class="mygtukai">
+      <button type="button" class="veiksmas" id="btn-issaugoti" data-lt="Atsisiųsti kopiją" data-en="Download backup"></button>
+      <span id="issaugojimo-info" class="pastaba" style="margin-top:0"></span>
+    </div>
+  </section>
+
+  <section class="kortele" aria-labelledby="h-atkurti">
+    <h2 id="h-atkurti" data-lt="2. Atkurti iš kopijos" data-en="2. Restore from a backup"></h2>
+    <p class="sub" data-lt="Pasirinkite anksčiau išsaugotą failą. Pirma parodysime, kas jame yra, ir tik jums patvirtinus duomenys bus įrašyti."
+       data-en="Choose a previously saved file. Its contents are shown first, and the data is written only after you confirm."></p>
+    <div class="mygtukai">
+      <input type="file" id="failas" accept="application/json,.json" data-lt-aria="Atsarginės kopijos failas" data-en-aria="Backup file">
+      <button type="button" class="veiksmas antrinis" id="btn-atkurti" disabled data-lt="Atkurti" data-en="Restore"></button>
+    </div>
+    <div class="zinute" id="perziura" role="status" aria-live="polite"></div>
+    <p class="pastaba" data-lt="<strong>Svarbu:</strong> jei tos pačios rūšies duomenys yra ir faile, ir naršyklėje, lieka failo duomenys. Išimtis - pirkimų kortelės: jos sujungiamos (lieka ir šios naršyklės, ir failo kortelės, o jei ta pati kortelė yra abiejose vietose - lieka vėliau keista jos versija). Kiti naršyklės duomenys lieka nepaliesti. Prieš atkuriant verta išsaugoti dabartinių duomenų kopiją."
+       data-en="<strong>Important:</strong> if a key exists both in the file and in the browser, the file value wins. Exception - procurement cards: they are merged (the cards of this browser and of the file both stay, and for the same card the later edited one). Other browser data is left untouched. It is worth saving a current backup before restoring."></p>
+  </section>
+
+  <p class="pastaba" data-lt="Duomenys į serverį nesiunčiami: kopija sudaroma šioje naršyklėje ir atsisiunčiama kaip įprastas failas. Kopija tinka perkelti darbą į kitą kompiuterį - atverkite šį puslapį ten ir atkurkite duomenis iš failo."
+     data-en="The data never leaves the browser: this page has no server side and the file is saved as an ordinary download. A backup is also the way to move your work to another computer - open this page there and restore the file."></p>
+</main>
+
+<footer>
+  <div class="container">
+    <span data-lt="G-Procure · Pirkimų įrankių prototipai" data-en="G-Procure · Procurement tool prototypes"></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Kalba (kaip kituose šakniniuose puslapiuose) ---------- */
+  var KALBOS_RAKTAS = "gprocure-lang";
+  var LANG = "lt";
+  function aptikKalba() {
+    if (window.GP_LANG) return GP_LANG.detect(KALBOS_RAKTAS);
+    try { return localStorage.getItem(KALBOS_RAKTAS) === "en" ? "en" : "lt"; } catch (e) { return "lt"; }
+  }
+  function taikykKalba(lang) {
+    LANG = lang;
+    document.documentElement.setAttribute("lang", lang);
+    var n = document.querySelectorAll("[data-lt]");
+    for (var i = 0; i < n.length; i++) {
+      var v = n[i].getAttribute("data-" + lang);
+      if (v !== null) n[i].innerHTML = v;
+    }
+    var a = document.querySelectorAll("[data-lt-aria]");
+    for (var j = 0; j < a.length; j++) {
+      var av = a[j].getAttribute("data-" + lang + "-aria");
+      if (av !== null) a[j].setAttribute("aria-label", av);
+    }
+    var b = document.querySelectorAll(".lang-switch__btn");
+    for (var k = 0; k < b.length; k++) {
+      b[k].setAttribute("aria-pressed", b[k].getAttribute("data-lang") === lang ? "true" : "false");
+    }
+    piesApzvalga();
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".lang-switch__btn") : null;
+    if (!btn) return;
+    var lang = btn.getAttribute("data-lang");
+    if (window.GP_LANG) GP_LANG.remember(KALBOS_RAKTAS, lang);
+    taikykKalba(lang);
+  });
+
+  /* ---------- Saugykla ---------- */
+  /* Logika gyvena shared/backup.js - čia tik sąsaja. */
+  function visiIrasai() { return GP_BACKUP.irasai(); }
+  /* Raktai ir failo laukai - nepatikimi duomenys (kopijos failą galėjo paruošti bet kas): į HTML tik ekranuoti. */
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function zenklas(raktas) { return GP_BACKUP.zenklas(raktas, LANG); }
+  function dydis(b) {
+    if (b < 1024) return b + " B";
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1).replace(".", ",") + " KB";
+    return (b / 1024 / 1024).toFixed(2).replace(".", ",") + " MB";
+  }
+
+  /* Lietuviški linksniai skaičiui (2026-11-06: iki tol „1 įrašai“, „Atkurta 1 įrašų“) */
+  function sk(n, v1, v2, v3) {
+    if (LANG === "en") return n + " " + (n === 1 ? v1 : v2);
+    var d = n % 10, s = n % 100;
+    return n + " " + (d === 1 && s !== 11 ? v1 : d >= 2 && d <= 9 && (s < 12 || s > 19) ? v2 : v3);
+  }
+  function irasu(n) { return LANG === "en" ? sk(n, "entry", "entries") : sk(n, "įrašas", "įrašai", "įrašų"); }
+  function atsisiusk() {
+    var data = new Date();
+    var failas = GP_BACKUP.surinkti(null, data);
+    if (!failas) return null;
+    var kiek = Object.keys(failas.items).length;
+    if (!kiek) return null;
+    var blob = new Blob([JSON.stringify(failas, null, 1)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = GP_BACKUP.failoVardas(data);
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    if (window.GP_ANALITIKA) GP_ANALITIKA.ivykis("atsargine_kopija", { veiksmas: "issaugota", rezultatas: "pavyko" });
+    return { kiek: kiek, dydis: blob.size };
+  }
+
+  function piesApzvalga() {
+    var vieta = document.getElementById("apzvalga");
+    if (!vieta) return;
+    var irasai = visiIrasai();
+    if (irasai === null) {
+      vieta.innerHTML = "<p>" + (LANG === "en"
+        ? "The browser does not allow access to local storage (private window or blocked site data)."
+        : "Naršyklė neleidžia pasiekti saugyklos (privatus langas arba užblokuoti svetainės duomenys).") + "</p>";
+      return;
+    }
+    if (!irasai.length) {
+      vieta.innerHTML = "<p>" + (LANG === "en"
+        ? "This browser holds no G-Procure data yet."
+        : "Šioje naršyklėje G-Procure duomenų kol kas nėra.") + "</p>";
+      document.getElementById("btn-issaugoti").disabled = true;
+      return;
+    }
+    document.getElementById("btn-issaugoti").disabled = false;
+    var viso = 0, eil = "";
+    for (var i = 0; i < irasai.length; i++) {
+      var z = zenklas(irasai[i].raktas);
+      viso += irasai[i].baitai;
+      /* Neperskaitomo įrašo kopiją galima ištrinti (2026-11-06): kitaip ji liktų visam laikui */
+      var trn = irasai[i].raktas.indexOf(".sugadinta-") > 0
+        ? " <button type=\"button\" class=\"trinti\" data-trinti=\"" + esc(irasai[i].raktas) + "\" aria-label=\"" + (LANG === "en" ? "Delete " : "Ištrinti ") + esc(z.pav) + "\">" + (LANG === "en" ? "Delete" : "Ištrinti") + "</button>" : "";
+      eil += "<tr><td>" + esc(z.pav) + trn + "</td><td>" + z.modulis +
+             "</td><td class=\"raktas\">" + esc(irasai[i].raktas) +
+             "</td><td class=\"dydis\">" + dydis(irasai[i].baitai) + "</td></tr>";
+    }
+    vieta.innerHTML =
+      "<table><thead><tr><th>" + (LANG === "en" ? "Data" : "Duomenys") +
+      "</th><th>" + (LANG === "en" ? "Module" : "Įrankis") +
+      "</th><th>" + (LANG === "en" ? "Key" : "Įrašas") +
+      "</th><th class=\"dydis\">" + (LANG === "en" ? "Size" : "Dydis") +
+      "</th></tr></thead><tbody>" + eil + "</tbody></table>" +
+      "<div class=\"suma\">" + (LANG === "en" ? "Total: " : "Iš viso: ") +
+      irasu(irasai.length) + ", " + dydis(viso) + "</div>";
+  }
+  document.getElementById("apzvalga").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-trinti]") : null;
+    if (!b) return;
+    var k = b.getAttribute("data-trinti");
+    if (!window.confirm(LANG === "en"
+      ? "Delete this unreadable copy permanently? It will not be in new backups. Download a backup first if you may still need it."
+      : "Ištrinti šią neperskaitomą kopiją visam laikui? Naujose atsarginėse kopijose jos nebebus. Jei jos dar gali prireikti, pirma atsisiųskite atsarginę kopiją.")) return;
+    try { localStorage.removeItem(k); } catch (err) {}
+    piesApzvalga();
+  });
+
+  /* ---------- Išsaugojimas ---------- */
+  document.getElementById("btn-issaugoti").addEventListener("click", function () {
+    var r = atsisiusk();
+    if (!r) return;
+    document.getElementById("issaugojimo-info").textContent = (LANG === "en" ? "Saved: " : "Išsaugota: ") + irasu(r.kiek) + " (" + dydis(r.dydis) + ").";
+  });
+
+  /* ---------- Atkūrimas ---------- */
+  var paruosta = null, paruostaPal = [];
+  var perziura = document.getElementById("perziura");
+  var btnAtkurti = document.getElementById("btn-atkurti");
+
+  function rodyk(tipas, tekstas) {
+    perziura.className = "zinute rodoma " + tipas;
+    perziura.innerHTML = tekstas;
+  }
+
+  document.getElementById("failas").addEventListener("change", function (e) {
+    paruosta = null; paruostaPal = []; btnAtkurti.disabled = true;
+    var f = e.target.files && e.target.files[0];
+    if (!f) { perziura.className = "zinute"; return; }
+    var fr = new FileReader();
+    fr.onload = function () {
+      var r = GP_BACKUP.patikrinti(fr.result);
+      if (!r.ok) {
+        var zin, kurie = function (vardais) {
+          return esc(r.raktai.slice(0, 3).map(function (k) { return vardais ? zenklas(k).pav : k; }).join(", ")) +
+            (r.raktai.length > 3 ? (LANG === "en" ? " and " + (r.raktai.length - 3) + " more" : " ir dar " + (r.raktai.length - 3)) : "");
+        };
+        if (r.priezastis === "json") zin = LANG === "en" ? "This file is not readable JSON." : "Šio failo nepavyko perskaityti: tai ne JSON failas arba jis sugadintas.";
+        else if (r.priezastis === "reiksmes") {
+          zin = LANG === "en"
+            ? "Some entries in this file do not hold text values, so the file cannot be restored - existing data has not been changed. Entries: " + kurie() + "."
+            : "Kai kurie šio failo įrašai yra netinkamo formato (ne tekstas), todėl failo atkurti negalima - esami duomenys nepakeisti. Įrašai: " + kurie() + ".";
+        } else if (r.priezastis === "sugadinta") {
+          zin = LANG === "en"
+            ? "Some data in this file are damaged (cut off or edited by hand), so the file cannot be restored - existing data has not been changed. Damaged: " + kurie(true) + "."
+            : "Dalis šio failo duomenų sugadinta (nepilna ar taisyta ranka), todėl failo atkurti negalima - esami duomenys nepakeisti. Sugadinti: " + kurie(true) + ".";
+        } else if (r.priezastis === "versija") {
+          zin = LANG === "en"
+            ? "This backup was made by a newer G-Procure version (format " + esc(r.versija) + ") that this page does not know - existing data has not been changed."
+            : "Šią kopiją sukūrė naujesnė G-Procure versija (formatas " + esc(r.versija) + "), kurios formato šis puslapis neatpažįsta - esami duomenys nepakeisti.";
+        } else zin = LANG === "en" ? "This is not a G-Procure backup file." : "Tai ne G-Procure atsarginės kopijos failas.";
+        rodyk("klaida", zin);
+        return;
+      }
+      var obj = r.obj;
+      var pal = GP_BACKUP.palyginimas(obj, null);
+      paruosta = obj; paruostaPal = pal;
+      btnAtkurti.disabled = false;
+      // Vietinė data, kaip failo varde (createdAt - UTC: 00:00-03:00 Lietuvos laiku būtų vakarykštė)
+      var sukurta = new Date(obj.createdAt ? obj.createdAt : NaN), p2 = function (n) { return (n < 10 ? "0" : "") + n; };   // null - ne 1970-01-01
+      var data = isNaN(sukurta) ? esc(String(obj.createdAt || "").slice(0, 10))
+        : sukurta.getFullYear() + "-" + p2(sukurta.getMonth() + 1) + "-" + p2(sukurta.getDate());
+      /* Kas bus su kiekvienos rūšies duomenimis (2026-11-06): pakeista, pridėta, nepasikeis; ir kurių šios naršyklės įrašų (kortelių,
+         pirkimų) faile nėra - jie dingtų. Iki tol - tik „N įrašų bus perrašyti“, o vėliau sukurtos kortelės dingdavo be įspėjimo. */
+      var grupes = { pakeis: [], jungiama: [], naujas: [], "tas pats": [], praleidziamas: [], nezinomas: [] }, praras = [], jung = [];
+      pal.forEach(function (x) {
+        var z = zenklas(x.raktas), pav = x.busena === "nezinomas" ? String(x.raktas).slice(0, 80) : z.pav + (z.modulis && z.modulis !== "-" ? " (" + z.modulis + ")" : "");
+        if (grupes[x.busena].indexOf(pav) < 0) grupes[x.busena].push(pav);
+        if (x.prarandami.length) praras.push({ pav: z.pav, sar: x.prarandami });
+        if (x.jungimas) jung.push({ pav: z.pav, j: x.jungimas });
+      });
+      var h = (LANG === "en" ? "File from <strong>" + data + "</strong>." : "Failas sukurtas <strong>" + data + "</strong>.") + "<ul>";
+      var eil = function (lt, en, sar) { if (sar.length) h += "<li><strong>" + (LANG === "en" ? en : lt) + ":</strong> " + esc(sar.join(", ")) + "</li>"; };
+      eil("Bus pakeista failo duomenimis", "Will be replaced by the file data", grupes.pakeis);
+      eil("Bus sujungta su šios naršyklės duomenimis", "Will be merged with the data of this browser", grupes.jungiama);
+      eil("Bus pridėta", "Will be added", grupes.naujas);
+      eil("Nepasikeis (duomenys sutampa)", "Will not change (the same)", grupes["tas pats"]);
+      eil("Neatkuriama (lieka šioje naršyklėje esantis įrašas)", "Not restored (this browser's stays)", grupes.praleidziamas);
+      // Nežinomi raktai (2026-11-21, saugumas): atkuriami tik G-Procure įrankių įrašai - kitokie failo įrašai praleidžiami
+      eil("Neatkuriama - ne G-Procure įrankių įrašai (saugumo sumetimais praleidžiami)", "Not restored - not G-Procure tool records (skipped for security)", grupes.nezinomas);
+      h += "</ul>";
+      /* Kortelių sujungimas (2026-11-06, naudotojo sprendimas): kiek pridedama, kiek lieka ir kuri versija paliekama */
+      var vardai5 = function (sar) {
+        return sar.slice(0, 5).map(function (y) { return "„" + y.pav + "“"; }).join(", ") + (sar.length > 5 ? (LANG === "en" ? " and " + (sar.length - 5) + " more" : " ir dar " + (sar.length - 5)) : "");
+      };
+      jung.forEach(function (x) {
+        var j = x.j, d = [];
+        if (j.pridedama.length) d.push((LANG === "en" ? "added from the file (" : "iš failo pridedama (") + j.pridedama.length + "): " + vardai5(j.pridedama));
+        if (j.lieka.length) d.push((LANG === "en" ? "only in this browser - kept (" : "tik šioje naršyklėje - lieka (") + j.lieka.length + ")");
+        if (j.atnaujinama.length) d.push((LANG === "en" ? "the file version is later - taken from the file (" : "failo versija vėlesnė - imama iš failo (") + j.atnaujinama.length + "): " + vardai5(j.atnaujinama));
+        if (j.paliekama.length) d.push((LANG === "en" ? "this browser's version is later or the same - kept (" : "šios naršyklės versija vėlesnė ar tokia pati - lieka (") + j.paliekama.length + ")");
+        h += "<p><strong>" + esc(x.pav) + (LANG === "en" ? " - merged:" : " - sujungiama:") + "</strong> " + esc(d.join("; ")) + ".</p>";
+      });
+      praras.forEach(function (x) {
+        var vardai = x.sar.slice(0, 5).map(function (y) { return "„" + y.pav + "“"; }).join(", ") + (x.sar.length > 5 ? (LANG === "en" ? " and " + (x.sar.length - 5) + " more" : " ir dar " + (x.sar.length - 5)) : "");
+        h += "<p><strong>" + esc(x.pav) + (LANG === "en" ? " - would be lost on restore (" + x.sar.length + "):" : " - atkūrus būtų prarasta (" + x.sar.length + "):") + "</strong> " +
+          esc(vardai) + ". " + (LANG === "en" ? "They are in this browser but not in the file." : "Šie įrašai yra šioje naršyklėje, bet faile jų nėra.") + "</p>";
+      });
+      if (grupes.pakeis.length) h += "<p>" + (LANG === "en" ? "To keep the current data, download a copy of them first." : "Kad neprarastumėte dabartinių duomenų, pirma atsisiųskite jų kopiją.") +
+        "</p><button type=\"button\" class=\"veiksmas antrinis\" id=\"btn-dabartine\">" + (LANG === "en" ? "Download a copy of the current data" : "Atsisiųsti dabartinių duomenų kopiją") + "</button>";
+      rodyk(praras.length ? "klaida" : "demesio", h);
+      var bd = document.getElementById("btn-dabartine");
+      if (bd) bd.addEventListener("click", function () {
+        var r2 = atsisiusk();
+        if (r2) document.getElementById("issaugojimo-info").textContent = (LANG === "en" ? "Saved: " : "Išsaugota: ") + irasu(r2.kiek) + " (" + dydis(r2.dydis) + ").";
+      });
+    };
+    fr.readAsText(f);
+  });
+
+  btnAtkurti.addEventListener("click", function () {
+    if (!paruosta) return;
+    /* Klausimas sako, kas bus pakeista ir kas prarasta (2026-11-06) */
+    var pak = paruostaPal.filter(function (x) { return x.busena === "pakeis"; }).length;
+    var jun = paruostaPal.filter(function (x) { return x.busena === "jungiama"; }).map(function (x) { return zenklas(x.raktas).pav; });
+    var pr = [];
+    paruostaPal.forEach(function (x) { if (x.prarandami.length) pr.push(zenklas(x.raktas).pav + " - " + irasu(x.prarandami.length)); });
+    var klausimas = (LANG === "en" ? "Restore the data from the file? " : "Atkurti duomenis iš failo? ") +
+      (pak ? (LANG === "en" ? "Current data will be replaced: " : "Bus pakeisti dabartiniai duomenys: ") + sk(pak, LANG === "en" ? "type" : "rūšis", LANG === "en" ? "types" : "rūšys", "rūšių") + ". " : "") +
+      (jun.length ? (LANG === "en" ? "Merged (nothing lost): " : "Bus sujungta (nieko neprarandama): ") + jun.join(", ") + ". " : "") +
+      (pr.length ? (LANG === "en" ? "Lost (not in the file): " : "Bus prarasta (faile nėra): ") + pr.join("; ") + "." : "");
+    if (!window.confirm(klausimas)) return;
+    var r = GP_BACKUP.atkurti(paruosta, null);
+    var ok = r.ok, blogai = r.blogai;
+    if (window.GP_ANALITIKA) GP_ANALITIKA.ivykis("atsargine_kopija", { veiksmas: "atkurta", rezultatas: blogai ? "klaida" : "pavyko" });
+    piesApzvalga();
+    if (blogai) {
+      // Kurie duomenys neatkurti (iki 2026-09-28 - tik skaičius): pavadinimai žmogui, pasikartojantys - vieną kartą
+      var kas = [];
+      (r.nepavyko || []).forEach(function (k) {
+        var z = zenklas(k), t = z.pav + (z.modulis && z.modulis !== "-" ? " (" + z.modulis + ")" : "");
+        if (kas.indexOf(t) < 0) kas.push(t);
+      });
+      rodyk("klaida", LANG === "en"
+        ? "Restored: " + irasu(ok) + ", failed: " + blogai + " (storage may be full): " + esc(kas.join(", ")) + "."
+          + (r.nezinomi && r.nezinomi.length ? " Records that are not G-Procure tool records were skipped: " + r.nezinomi.length + "." : "")
+        : "Atkurta: " + irasu(ok) + ", nepavyko: " + blogai + " (naršyklės saugykloje gali trūkti vietos): " + esc(kas.join(", ")) + "."
+          + (r.nezinomi && r.nezinomi.length ? " Praleista ne G-Procure įrankių įrašų: " + r.nezinomi.length + "." : ""));
+    } else {
+      rodyk("gerai", LANG === "en"
+        ? "Restored: " + irasu(ok) + ". Open the module and check the data." + (r.praleista && r.praleista.length ? " Your cookie decision in this browser was not changed." : "")
+          + (r.nezinomi && r.nezinomi.length ? " Records that are not G-Procure tool records were skipped: " + r.nezinomi.length + "." : "")
+        : "Atkurta: " + irasu(ok) + ". Atverkite įrankį ir patikrinkite duomenis." + (r.praleista && r.praleista.length ? " Jūsų sprendimas dėl slapukų šioje naršyklėje nepakeistas." : "")
+          + (r.nezinomi && r.nezinomi.length ? " Praleista ne G-Procure įrankių įrašų: " + r.nezinomi.length + "." : ""));
+    }
+  });
+
+  /* ---------- Start ---------- */
+  if (window.GP_LANG && GP_LANG.markCanonical) GP_LANG.markCanonical();
+  taikykKalba(aptikKalba());
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1GqBBSyLsrcc4dSLrrZJse7a52E3fNgVrDNAC+iNhHc=' 'sha256-nDnrdya1hFscNQ8vxx1i8IuCj3VIMr+NS15t5FAvqx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pirkimų kortelės · G-Procure</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Bendra pirkimo kortelė: pirkimo pavadinimas, vertė, būdas, vykdytojas, taikomas įstatymas, dalys ir terminai vienoje vietoje - G-Procure įrankiai juos naudoja, todėl duomenų nereikia įvesti iš naujo.">
+<!-- Nuorodos peržiūra (Outlook, Teams, socialiniai tinklai): G-Procure kortelė. Pavadinimas, aprašymas ir adresas - tie patys kaip <title>, description ir canonical. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="G-Procure">
+<meta property="og:title" content="Pirkimų kortelės · G-Procure">
+<meta property="og:description" content="Bendra pirkimo kortelė: pirkimo pavadinimas, vertė, būdas, vykdytojas, taikomas įstatymas, dalys ir terminai vienoje vietoje - G-Procure įrankiai juos naudoja, todėl duomenų nereikia įvesti iš naujo.">
+<meta property="og:url" content="https://g-procure.com/pirkimu-korteles.html">
+<meta property="og:image" content="https://g-procure.com/shared/img/og-kortele.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="G-Procure - pirkimų įrankių prototipai">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Bandomoji versija (tobulinimo planas A1): į paiešką ir svetainės žemėlapį dar netraukiama. -->
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="shared/epso-g.css">
+<link rel="stylesheet" href="shared/modulio-antraste.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font-base);color:var(--color-graphite);background:var(--color-graphite-5);line-height:1.55;font-size:14px}
+  .container{max-width:var(--container-max);margin:0 auto;padding:var(--space-3)}
+  .muted{color:#5B6470}
+  .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+  .kortele-blokas{background:var(--color-white);border:1px solid var(--color-graphite-15);border-radius:var(--radius-lg,12px);padding:var(--space-3);margin-top:var(--space-2)}
+  .irankiai{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-bottom:14px}
+  .irankiai h2{font-size:18px;margin:0;flex:1 1 auto}
+  .paieska{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--color-graphite-30);border-radius:8px;min-width:0;flex:0 1 300px}
+  .zymimas{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+  .paieska:focus-visible,.zymimas input:focus-visible,.btn:focus-visible,.lentele button:focus-visible{outline:2px solid var(--color-emerald-strong);outline-offset:2px}
+
+  .btn{font:inherit;font-size:14px;font-weight:700;cursor:pointer;border-radius:999px;padding:8px 16px;border:1px solid var(--color-graphite-30);background:var(--color-white);color:var(--color-graphite)}
+  .btn:hover{border-color:var(--color-graphite-50)}
+  .btn--pagr{background:var(--color-emerald-strong);border-color:var(--color-emerald-strong);color:var(--color-white)}
+  .btn--pagr:hover{background:var(--color-emerald-strong-hover)}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+
+  table.lentele{width:100%;border-collapse:collapse;font-size:14px}
+  .lentele th{text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#5B6470;border-bottom:2px solid var(--color-graphite-15);padding:8px 10px 8px 0;white-space:nowrap}
+  .lentele td{padding:10px 10px 10px 0;border-bottom:1px solid var(--color-graphite-15);vertical-align:top}
+  .lentele tr:last-child td{border-bottom:0}
+  .lentele .pav{font-weight:700}
+  .lentele .nr{display:block;font-size:13px;color:#5B6470;font-weight:400}
+  .lentele td.suma{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .lentele button{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--color-graphite-30);background:var(--color-white);border-radius:999px;padding:4px 12px;cursor:pointer;white-space:nowrap}
+  .zyma{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--color-graphite-30);white-space:nowrap}
+  .zyma--arch{background:var(--color-graphite-5)}
+  .tuscia{padding:18px 0;display:grid;gap:10px;justify-items:start}
+  .tuscia p{margin:0;max-width:70ch}
+
+  #busena{margin-top:12px}
+  .grizti{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+  /* Kortelės forma */
+  dialog.forma{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:0;border-radius:14px;padding:0;color:var(--color-graphite);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog.forma::backdrop{background:rgba(20,28,36,.45)}
+  .forma form{display:grid;gap:14px;padding:22px 24px}
+  .forma h2{margin:0;font-size:20px}
+  .forma .pastaba{margin:0;font-size:14px;color:#5B6470}
+  .forma fieldset{border:1px solid var(--color-graphite-15);border-radius:10px;padding:12px 14px 14px;margin:0;display:grid;gap:12px;min-width:0}
+  .forma legend{font-weight:700;font-size:14px;padding:0 6px}
+  .eil{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .laukas{display:grid;gap:4px;min-width:0;align-content:start}
+  .laukas label,.laukas .et{font-size:14px;font-weight:700}
+  .laukas input,.laukas select{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--color-graphite-30);border-radius:8px;background:var(--color-white);color:inherit;min-width:0;width:100%}
+  .laukas input:focus-visible,.laukas select:focus-visible,.forma input[type=radio]:focus-visible{outline:2px solid var(--color-emerald-strong);outline-offset:1px}
+  .laukas [aria-invalid="true"]{border-color:var(--color-error);box-shadow:0 0 0 1px var(--color-error)}
+  .laukas .pag{font-size:13px;color:#5B6470}
+  .laukas .klaida{font-size:13px;color:#A3192C;font-weight:700}
+  /* Lauko šaltinis ir pakeitimų istorija (2026-11-14) */
+  .kilme{display:block;font-size:12px;color:#5B6470;overflow-wrap:anywhere}
+  .kilme q{font-style:italic}
+  .ist-sar{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .ist-sar>li{border-left:4px solid var(--color-graphite-30);padding:2px 0 2px 10px;font-size:14px;min-width:0}
+  .ist-h{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;color:#5B6470}
+  .ist-h b{color:var(--color-graphite)}
+  .ist-sar ul{margin:4px 0 0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+  .ist-sar .ist-s{color:#5B6470}
+  /* Pakeitimų poveikis kitiems įrankiams (2026-11-14, 1.2) */
+  .pov-sar{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .pov-sar>li{border-left:4px solid #C98A1B;padding:2px 0 2px 10px;font-size:14px;min-width:0;display:grid;gap:4px}
+  .pov-sar .pov-kodel{font-size:13px;color:#5B6470;margin:0}
+  .pov-sar ul{margin:0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+  .pov-veiksmai{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pov-veiksmai a{font-size:13px;font-weight:700;color:var(--color-emerald-strong)}
+  .pov-ok{margin:0;font-size:13px;color:#5B6470}
+  .poveikis-pr{display:grid;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--color-graphite-15);font-size:14px}
+  .poveikis-pr p{margin:0}
+  .radio{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+  .radio label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400}
+  .dalys-sar{display:grid;gap:8px}
+  .dalis{display:grid;grid-template-columns:28px minmax(0,1fr) 170px auto;gap:8px;align-items:center}
+  .dalis .nr{font-weight:700;text-align:right}
+  .isp{background:var(--color-warning-5);border:1px solid #F3D9A8;border-radius:8px;padding:8px 12px;font-size:14px}
+  .isp:empty{display:none}
+  .klaidos{background:var(--color-error-5);border:1px solid #F2C5CD;border-left:4px solid var(--color-error);border-radius:8px;padding:10px 12px;font-size:14px}
+  .klaidos:empty{display:none}
+  .klaidos ul{margin:4px 0 0;padding-left:18px}
+  .klaidos a{color:#A3192C;font-weight:700}
+  .is-skelbimo{border:1px dashed var(--color-graphite-30);border-radius:10px;padding:10px 14px;display:grid;gap:8px}
+  .is-skelbimo.tempiama{border-color:var(--color-emerald);background:var(--color-green-5)}
+  .is-skelbimo__eil{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+  .is-skelbimo .pag{font-size:13px;color:#5B6470}
+  .is-skelbimo__eil label{font-size:13px;font-weight:600}
+  .is-skelbimo__eil input[type="text"]{width:min(11em,100%);min-width:0;max-width:100%;padding:6px 8px;border:1px solid var(--color-graphite-30);border-radius:8px;font:inherit;font-size:14px}
+  .vpt-org-eil select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--color-graphite-30);border-radius:8px;background:var(--color-white);color:inherit;max-width:100%}
+  .vpt-org-sar{display:grid;gap:8px;margin-top:10px}
+  .vpt-org-el{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;border-top:1px solid var(--color-graphite-15);padding:8px 0}
+  .vpt-org-el b{font-size:14px;overflow-wrap:anywhere}
+  .vpt-org-el .pag{font-size:13px;color:#5B6470;overflow-wrap:anywhere}
+  .vpt-org-el .yra{font-size:13px;color:#2B6E37;font-weight:700}
+  @media (max-width:560px){.vpt-org-el{grid-template-columns:minmax(0,1fr)}}
+  .pasiulymai{display:grid;gap:6px}
+  .pasiulymai p{margin:0;font-size:14px}
+  .pasiulymas{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;font-size:14px;padding:6px 0;border-top:1px solid var(--color-graphite-15)}
+  .pasiulymas input{margin-top:3px}
+  .pasiulymas .cit{grid-column:2;font-size:13px;color:#5B6470;overflow-wrap:anywhere}
+  .pasiulymas .perraso{grid-column:2;font-size:13px;color:#8A4B00;font-weight:700}
+  .pasiulymas .trukme-pst{grid-column:2;font-size:13px;color:#5B6470;font-weight:400}
+  .pasiulymas .trukme-pst.perraso{color:#8A4B00}
+  .pasiulymas .trukme-pst .btn{margin-top:6px}
+  .pasiulymai .pastabos{font-size:13px;color:#5B6470;margin:0;padding-left:18px}
+  /* Perkėlimas iš PP-protocol (A1 2 etapas) */
+  dialog.forma.forma--plati{width:min(980px,calc(100vw - 24px))}
+  .perk-lent{max-height:min(52vh,560px);overflow:auto;border:1px solid var(--color-graphite-15);border-radius:10px}
+  .perk-lent:empty{display:none}
+  .perk-lent table.lentele th:first-child,.perk-lent table.lentele td:first-child{padding-left:12px}
+  .perk-lent td.cb{width:36px}
+  .perk-lent td.cb input{width:18px;height:18px;margin:2px 0 0}
+  .perk-lent select{font:inherit;font-size:14px;padding:4px 6px;border:1px solid var(--color-graphite-30);border-radius:6px;background:var(--color-white);color:inherit;max-width:100%}
+  .perk-lent select:focus-visible,.perk-lent input:focus-visible{outline:2px solid var(--color-emerald-strong);outline-offset:1px}
+  .perk-lent .ps{display:block;font-size:13px;color:#5B6470;margin-top:2px}
+  .perk-lent .ps--isp{color:#8A4B00;font-weight:700}
+  .perk-lent tr.negalima .pav{font-weight:700;color:#5B6470}
+  .mygtukai .pag{font-size:13px;color:#5B6470}
+  .mygtukai{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+  .teise-gr{border-top:1px solid var(--color-graphite-15);padding:8px 0 0;margin-top:8px}
+  .teise-gr>summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
+  .teise-sar{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+  .teise-sar>li{border-left:4px solid #0091A6;padding:2px 0 2px 10px;font-size:14px;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+  .teise-sar .teise-d{font-size:13px;color:#5B6470}
+  .teise-sar a{color:var(--color-emerald-strong);font-weight:700}
+  .teise-sar .teise-z{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--color-graphite-30);border-radius:999px;padding:1px 8px;margin-left:6px;color:#5B6470}
+  .teise-sar p{margin:0;font-size:13px}
+  #teisePab a{color:var(--color-emerald-strong);font-weight:700}
+  .byla-myg{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+  .byla-myg a{color:var(--color-emerald-strong);font-weight:600;font-size:13px}
+  #bylaApie p{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere}
+  /* Prekių duomenų reikalavimai ir susiejimas su eForms (2026-11-19) */
+  .prk-ivadas{display:flex;align-items:flex-start;gap:2px;font-size:13px;color:#5B6470}
+  .prk-ivadas p{margin:0}
+  .eforms-det>summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--color-emerald-strong)}
+  .eforms-sar{margin:6px 0 8px;padding-left:20px;display:grid;gap:4px;font-size:13px;overflow-wrap:anywhere}
+  .eforms-sar .ef-bt{font-weight:700}
+  .eforms-det .pag{margin:0 0 4px}
+  #bylaBusena{overflow-wrap:anywhere}
+  #bylaApie .isp-byla{border-left:4px solid #C98A1B;padding-left:10px}
+  .mygtukai .desine{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+  .klaidos:focus{outline:2px solid var(--color-error);outline-offset:2px}
+  /* Taisyklių patikra formoje (A3 + U3): tikrinama išėjus iš lauko, prie kiekvienos išvados - teisės nuoroda */
+  .taisykles{border:1px solid var(--color-graphite-15);border-radius:10px;padding:10px 14px;display:grid;gap:8px}
+  .taisykles[hidden]{display:none}
+  .taisykles h3{margin:0;font-size:14px}
+  .taisykles .pag{margin:0;font-size:13px;color:#5B6470}
+  .tais-sar{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .tais-sar li{border-left:4px solid var(--color-graphite-30);padding:4px 0 4px 10px;font-size:14px}
+  .tais-sar li.l-kliutis{border-left-color:var(--color-error)}
+  .tais-sar li.l-tikrinti{border-left-color:#C98A1B}
+  .tais-sar li.l-gerai{border-left-color:var(--color-emerald)}
+  .tais-sar .lyg{font-weight:700;margin-right:6px}
+  .tais-sar .ps{display:block;font-size:13px;color:#5B6470}
+  .tais-sar .tn{display:block;font-size:13px}
+  .tais-sar .tn a{color:var(--color-emerald-strong);font-weight:700}
+  .tais-truksta{margin:0;font-size:13px;color:#5B6470}
+  .tais-nuor{font-size:13px}
+  .tais-nuor a{color:var(--color-emerald-strong);font-weight:700}
+
+  @media (max-width:720px){
+    .container{padding:var(--space-2)}
+    .kortele-blokas{padding:var(--space-2)}
+    .eil{grid-template-columns:1fr}
+    .dalis{grid-template-columns:24px minmax(0,1fr);}
+    .dalis .dal-verte{grid-column:2}
+    .dalis .dal-salinti{grid-column:2;justify-self:start}
+    .forma form{padding:18px 16px}
+    .perk-lent{max-height:none;overflow:visible;border:0;border-radius:0}   /* telefone slenka visas langas, ne lentelė jame */
+    .perk-lent table.lentele th:first-child,.perk-lent table.lentele td:first-child{padding-left:0}
+    .perk-lent td.cb{float:left;width:auto;margin:3px 10px 0 0}
+    table.lentele thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+    table.lentele,table.lentele tbody,table.lentele tr,table.lentele td{display:block;width:100%}
+    table.lentele tr{border-bottom:1px solid var(--color-graphite-15);padding:10px 0}
+    table.lentele td{border:0;padding:2px 0}
+    table.lentele td[data-et]::before{content:attr(data-et) ": ";color:#5B6470;font-size:13px}
+  }
+  .forma .grafiko-pav{font-weight:600;font-size:14px}   /* pirkimo grafikas - tik rodomas (2026-11-09) */
+</style>
+</head>
+<body>
+<script src="shared/prieinamumas.js"></script>
+<script src="shared/sutikimas.js"></script>
+<script src="shared/analitika.js"></script>
+<script src="shared/bibliotekos-atmintis.js"></script>
+<script src="shared/lauku-busena.js"></script>
+<script src="shared/portal-link.js" data-portalas="index.html"></script>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#16C492" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-group" data-lt="G-Procure · Bendri duomenys" data-en="G-Procure · Shared data">G-Procure · Bendri duomenys</span>
+        <h1 class="brand-module" data-lt="Pirkimų kortelės" data-en="Procurement cards">Pirkimų kortelės</h1>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="lang-toggle" role="group" id="kalbos" data-lt-aria="Kalba" data-en-aria="Language" aria-label="Kalba">
+        <button type="button" data-lang="lt" aria-pressed="true" class="active">LT</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="btn-header btn-header--pagr" id="naujaHeader">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-lt="Nauja kortelė" data-en="New card">Nauja kortelė</span>
+      </button>
+    </div>
+  </div>
+</header>
+<script src="shared/modulio-antraste.js"></script>
+
+<main class="container" id="turinys">
+  <div id="infoPanelMount"></div>
+
+  <section class="kortele-blokas" aria-labelledby="sarasoH">
+    <div class="irankiai">
+      <h2 id="sarasoH" data-lt="Kortelės šioje naršyklėje" data-en="Cards in this browser">Kortelės šioje naršyklėje</h2>
+      <label class="sr-only" for="paieska" data-lt="Ieškoti kortelės" data-en="Search cards">Ieškoti kortelės</label>
+      <input type="search" class="paieska" id="paieska" placeholder="Ieškoti pagal pavadinimą ar numerį" data-lt-ph="Ieškoti pagal pavadinimą ar numerį" data-en-ph="Search by title or number" data-darbas-ne>
+      <label class="zymimas"><input type="checkbox" id="rodytiArch" data-darbas-ne> <span id="rodytiArchTekstas">Rodyti archyvuotas</span></label>
+      <button type="button" class="btn" id="naujaIsSkelbimo" data-lt="Nauja iš CVP IS skelbimo" data-en="New from a CVP IS notice">Nauja iš CVP IS skelbimo</button>
+      <button type="button" class="btn" id="bylaIkelti" data-lt="Įkelti pirkimo bylą" data-en="Import a procurement file">Įkelti pirkimo bylą</button>
+      <input type="file" id="bylaFailas" accept=".json,application/json" hidden data-darbas-ne>
+      <button type="button" class="btn" id="isProtokolo" hidden>Perkelti iš PP-protocol</button>
+    </div>
+    <div id="sarasas" aria-live="polite"></div>
+    <div id="busena"></div>
+  </section>
+
+  <!-- Organizacijos pirkimai CVP IS (2026-10-18b): VPT duomenys per G-Procure serverį (shared/vpt-duomenys.js GP_VPT.paieska);
+       kortelė kuriama tik paspaudus „Sukurti kortelę“ - forma su VPT pasiūlymais, įrašoma tik „Išsaugoti kortelę“. -->
+  <section class="kortele-blokas" aria-labelledby="vptOrgH">
+    <div class="irankiai"><h2 id="vptOrgH" data-lt="Organizacijos pirkimai CVP IS" data-en="The organisation's procurements in CVP IS">Organizacijos pirkimai CVP IS</h2></div>
+    <p class="pag" id="vptOrgPag" data-lt="Paskelbti CVP IS pirkimai iš viešų VPT duomenų (atnaujinami kas 6 val.): matote, kuriems jau yra kortelė, o kitiems kortelę sukursite vienu paspaudimu. Į G-Procure serverį siunčiamas tik organizacijos pavadinimas ir filtrai." data-en="Procurements published in CVP IS from public VPT data (refreshed every 6 hours): you see which already have a card and create a card for the others in one click. Only the organisation name and the filters are sent to the G-Procure server.">Paskelbti CVP IS pirkimai iš viešų VPT duomenų (atnaujinami kas 6 val.): matote, kuriems jau yra kortelė, o kitiems kortelę sukursite vienu paspaudimu. Į G-Procure serverį siunčiamas tik organizacijos pavadinimas ir filtrai.</p>
+    <div class="is-skelbimo__eil vpt-org-eil">
+      <label for="vptOrgPas" data-lt="Organizacija" data-en="Organisation">Organizacija</label>
+      <select id="vptOrgPas" data-darbas-ne></select>
+      <label class="zymimas"><input type="checkbox" id="vptOrgAkt" checked data-darbas-ne> <span data-lt="Tik su nepraėjusiu terminu" data-en="Only with a deadline not yet passed">Tik su nepraėjusiu terminu</span></label>
+      <button type="button" class="btn" id="vptOrgBtn" aria-describedby="vptOrgPag" data-lt="Rodyti CVP IS pirkimus" data-en="Show CVP IS procurements">Rodyti CVP IS pirkimus</button>
+    </div>
+    <div id="vptOrgBusena"></div>
+    <div id="vptOrgRez"></div>
+  </section>
+</main>
+
+<dialog class="forma" id="forma" aria-labelledby="formaH">
+  <form id="formaForm" class="gp-pildoma" novalidate>
+    <h2 id="formaH">Nauja pirkimo kortelė</h2>
+    <p class="pastaba" data-lt="Kortelė saugoma tik šioje naršyklėje ir patenka į atsarginę kopiją. Į serverį nesiunčiama. Privalomas tik pavadinimas - kitus laukus galite užpildyti vėliau." data-en="The card is stored only in this browser and is included in the backup. It is not sent to a server. Only the title is required - you can fill in the other fields later.">Kortelė saugoma tik šioje naršyklėje ir patenka į atsarginę kopiją. Į serverį nesiunčiama. Privalomas tik pavadinimas - kitus laukus galite užpildyti vėliau.</p>
+    <div class="isp" id="isModulio" role="status"></div>
+    <div class="is-skelbimo" id="isSkelbimo">
+      <div class="is-skelbimo__eil">
+        <button type="button" class="btn" id="skelbimoMygtukas" data-lt="Užpildyti iš CVP IS skelbimo (PDF)" data-en="Fill in from a CVP IS notice (PDF)">Užpildyti iš CVP IS skelbimo (PDF)</button>
+        <span class="pag" data-lt="Skelbimas skaitomas šioje naršyklėje ir niekur nesiunčiamas; jei jame yra CVP IS numeris, tik jis siunčiamas į G-Procure serverį sutarties trukmei palyginti su viešais VPT duomenimis. Kiekvieną reikšmę patvirtinate patys." data-en="The notice is read in this browser and not sent anywhere; if it has a CVP IS number, only that number is sent to the G-Procure server to compare the contract duration with public VPT data. You confirm every value yourself.">Skelbimas skaitomas šioje naršyklėje ir niekur nesiunčiamas; jei jame yra CVP IS numeris, tik jis siunčiamas į G-Procure serverį sutarties trukmei palyginti su viešais VPT duomenimis. Kiekvieną reikšmę patvirtinate patys.</span>
+        <input type="file" id="skelbimoFailas" accept=".pdf,application/pdf" hidden>
+      </div>
+      <div class="is-skelbimo__eil">
+        <label for="vptNr" data-lt="Pirkimo numeris ar nuoroda CVP IS" data-en="Procurement number or link in CVP IS">Pirkimo numeris ar nuoroda CVP IS</label>
+        <input type="text" id="vptNr" inputmode="numeric" autocomplete="off" maxlength="200" data-darbas-ne aria-describedby="vptPag" data-lt-ph="pvz., 9566057 arba nuoroda" data-en-ph="e.g. 9566057 or a link" placeholder="pvz., 9566057 arba nuoroda">
+        <button type="button" class="btn" id="vptMygtukas" data-lt="Užpildyti iš CVP IS duomenų (VPT)" data-en="Fill in from CVP IS data (VPT)">Užpildyti iš CVP IS duomenų (VPT)</button>
+        <span class="pag" id="vptPag" data-lt="Pirkimo numeris siunčiamas į G-Procure serverį, kuris pirkimo duomenis paima iš viešų VPT CVP IS duomenų (atnaujinami kas 6 val.). Kiekvieną reikšmę patvirtinate patys." data-en="The procurement number is sent to the G-Procure server - it answers from public VPT CVP IS data refreshed every 6 hours. You confirm every value yourself.">Pirkimo numeris siunčiamas į G-Procure serverį, kuris pirkimo duomenis paima iš viešų VPT CVP IS duomenų (atnaujinami kas 6 val.). Kiekvieną reikšmę patvirtinate patys.</span>
+      </div>
+      <div id="skelbimoBusena"></div>
+      <div class="pasiulymai" id="skelbimoPasiulymai" hidden></div>
+    </div>
+    <div class="klaidos" id="klaidos" role="alert" tabindex="-1"></div>
+
+    <fieldset>
+      <legend data-lt="Pirkimas" data-en="Procurement">Pirkimas</legend>
+      <div class="laukas">
+        <label for="k-pavadinimas" data-lt="Pirkimo pavadinimas *" data-en="Procurement title *">Pirkimo pavadinimas *</label>
+        <input type="text" id="k-pavadinimas" name="pavadinimas" required aria-describedby="k-pavadinimas-kl" placeholder="pvz., Autotransformatorių 400/110 kV pirkimas" data-lt-ph="pvz., Autotransformatorių 400/110 kV pirkimas" data-en-ph="e.g. Procurement of 400/110 kV autotransformers">
+        <span class="klaida" id="k-pavadinimas-kl"></span>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-numeris" data-lt="Pirkimo numeris" data-en="Procurement number">Pirkimo numeris</label>
+          <input type="text" id="k-numeris" name="numeris" aria-describedby="k-numeris-pag">
+          <span class="pag" id="k-numeris-pag" data-lt="Organizacijos vidinis numeris, pvz., pirkimo kortelės dokumentų valdymo sistemoje ar poreikio numeris." data-en="Internal, e.g. the procurement card or requirement number.">Organizacijos vidinis numeris, pvz., pirkimo kortelės dokumentų valdymo sistemoje ar poreikio numeris.</span>
+        </div>
+        <div class="laukas">
+          <label for="k-cvpisNr" data-lt="CVP IS pirkimo numeris" data-en="CVP IS procurement number">CVP IS pirkimo numeris</label>
+          <input type="text" id="k-cvpisNr" name="cvpisNr" inputmode="numeric">
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-objektas" data-lt="Pirkimo objektas" data-en="Subject of the procurement">Pirkimo objektas</label>
+          <select id="k-objektas" name="objektas"></select>
+        </div>
+        <div class="laukas">
+          <label for="k-bvpz" data-lt="BVPŽ kodas" data-en="CPV code">BVPŽ kodas</label>
+          <input type="text" id="k-bvpz" name="bvpz" placeholder="pvz., 45231400-9" aria-describedby="k-bvpz-kl">
+          <span class="klaida" id="k-bvpz-kl"></span>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-lt="Pirkimo vykdytojas ir taikomas įstatymas" data-en="Contracting body and regime">Pirkimo vykdytojas ir taikomas įstatymas</legend>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-vykdytojas" data-lt="Pirkimo vykdytojas" data-en="Contracting body">Pirkimo vykdytojas</label>
+          <select id="k-vykdytojas" name="vykdytojas"></select>
+        </div>
+        <div class="laukas">
+          <span class="et" id="k-rezimas-et" data-lt="Taikomas įstatymas" data-en="Legal regime">Taikomas įstatymas</span>
+          <div class="radio" role="radiogroup" aria-labelledby="k-rezimas-et">
+            <label><input type="radio" name="rezimas" value="PI"> PĮ</label>
+            <label><input type="radio" name="rezimas" value="VPI"> VPĮ</label>
+            <label><input type="radio" name="rezimas" value="" checked> <span data-lt="Nenurodyta" data-en="Not specified">Nenurodyta</span></label>
+          </div>
+          <span class="pag" data-lt="Pasirinkus vykdytoją, siūlomas jo įprastai taikomas įstatymas. Jei skelbimas ar pirkimo dokumentai nurodo kitą įstatymą, pakeiskite." data-en="Choosing a contracting body suggests its usual regime. If the notice or the procurement documents state a different law, change it.">Pasirinkus vykdytoją, siūlomas jo įprastai taikomas įstatymas. Jei skelbimas ar pirkimo dokumentai nurodo kitą įstatymą, pakeiskite.</span>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-lt="Vertė ir būdas" data-en="Value and procedure">Vertė ir būdas</legend>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-verte" data-lt="Numatoma vertė, EUR be PVM" data-en="Estimated value, EUR excl. VAT">Numatoma vertė, EUR be PVM</label>
+          <input type="text" id="k-verte" name="verte" inputmode="decimal" placeholder="pvz., 1 250 000" data-lt-ph="pvz., 1 250 000" data-en-ph="e.g. 1,250,000" aria-describedby="k-verte-pag k-verte-kl">
+          <span class="pag" id="k-verte-pag" data-lt="Priimama 1 250 000, 1.250.000,00 ir 1,250,000.00. Žodžiai („mln.“, „tūkst.“) ir sumos su PVM nepriimami." data-en="Accepted: 1 250 000, 1.250.000,00 and 1,250,000.00. Words (“m”, “thousand”) and amounts including VAT are not accepted.">Priimama 1 250 000, 1.250.000,00 ir 1,250,000.00. Žodžiai („mln.“, „tūkst.“) ir sumos su PVM nepriimami.</span>
+          <span class="klaida" id="k-verte-kl"></span>
+        </div>
+        <div class="laukas">
+          <label for="k-budas" data-lt="Pirkimo būdas" data-en="Procurement procedure">Pirkimo būdas</label>
+          <select id="k-budas" name="budas"></select>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-lt="Dalys" data-en="Lots">Dalys</legend>
+      <div class="radio" role="radiogroup" aria-label="Ar pirkimas skaidomas į dalis" data-lt-aria="Ar pirkimas skaidomas į dalis" data-en-aria="Is the procurement divided into lots">
+        <label><input type="radio" name="skaidymas" value="" checked> <span data-lt="Nenurodyta" data-en="Not specified">Nenurodyta</span></label>
+        <label><input type="radio" name="skaidymas" value="ne"> <span data-lt="Neskaidomas" data-en="Not divided">Neskaidomas</span></label>
+        <label><input type="radio" name="skaidymas" value="taip"> <span data-lt="Skaidomas į dalis" data-en="Divided into lots">Skaidomas į dalis</span></label>
+      </div>
+      <div id="dalysBlokas" hidden>
+        <div class="dalys-sar" id="dalysSar"></div>
+        <div style="margin-top:8px"><button type="button" class="btn" id="pridetiDali" data-lt="Pridėti dalį" data-en="Add a lot">Pridėti dalį</button></div>
+        <span class="klaida" id="k-dalys-kl"></span>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-lt="Terminai ir atsakingi asmenys" data-en="Dates and responsible persons">Terminai ir atsakingi asmenys</legend>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-trukmeMen" data-lt="Sutarties trukmė, mėn." data-en="Contract duration, months">Sutarties trukmė, mėn.</label>
+          <input type="number" id="k-trukmeMen" name="trukmeMen" min="1" max="600" step="1" aria-describedby="k-trukmeMen-pag k-trukmeMen-kl">
+          <span class="pag" id="k-trukmeMen-pag" data-lt="Su pratęsimais, jei jie numatyti." data-en="Including extensions, if any.">Su pratęsimais, jei jie numatyti.</span>
+          <span class="klaida" id="k-trukmeMen-kl"></span>
+        </div>
+        <div class="laukas">
+          <label for="k-busena" data-lt="Būsena" data-en="Status">Būsena</label>
+          <select id="k-busena" name="busena"></select>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-pradzia" data-lt="Pirkimo pradžios data" data-en="Procurement start date">Pirkimo pradžios data</label>
+          <input type="date" id="k-pradzia" name="pradzia" aria-describedby="k-pradzia-pag k-pradzia-kl">
+          <span class="pag" id="k-pradzia-pag" data-lt="Pirkimo paraiškos priskyrimo data (nuo jos skaičiuojamas grafikas)." data-en="Date the procurement request was assigned (the schedule is counted from it).">Pirkimo paraiškos priskyrimo data (nuo jos skaičiuojamas grafikas).</span>
+          <span class="klaida" id="k-pradzia-kl"></span>
+        </div>
+        <div class="laukas">
+          <label for="k-paskelbimas" data-lt="Paskelbimo data" data-en="Publication date">Paskelbimo data</label>
+          <input type="date" id="k-paskelbimas" name="paskelbimas" aria-describedby="k-paskelbimas-pag k-paskelbimas-kl">
+          <span class="pag" id="k-paskelbimas-pag" data-lt="Kol pirkimas nepaskelbtas - planuojama data. Paskelbus - diena, nuo kurios skaičiuojami terminai: tarptautinio pirkimo - skelbimo išsiuntimo iš VPT diena, supaprastinto - paskelbimo CVP IS diena." data-en="Planned; once published - the day from which time limits run: for international procurement - dispatch of the notice from VPT, for simplified - publication in CVP IS.">Kol pirkimas nepaskelbtas - planuojama data. Paskelbus - diena, nuo kurios skaičiuojami terminai: tarptautinio pirkimo - skelbimo išsiuntimo iš VPT diena, supaprastinto - paskelbimo CVP IS diena.</span>
+          <span class="klaida" id="k-paskelbimas-kl"></span>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-sutartiesData" data-lt="Planuojama sutarties sudarymo data" data-en="Planned contract signing date">Planuojama sutarties sudarymo data</label>
+          <input type="date" id="k-sutartiesData" name="sutartiesData" aria-describedby="k-sutartiesData-pag k-sutartiesData-kl">
+          <span class="pag" id="k-sutartiesData-pag" data-lt="Perkeliama iš metinio pirkimų plano arba pirkimo grafiko (įrankyje „Pirkimo grafikas ir terminai“ - „Įrašyti grafiką į kortelę“)." data-en="From the plan or the procurement schedule (the Procurement schedule and deadlines tool - “Save the schedule to the card”).">Perkeliama iš metinio pirkimų plano arba pirkimo grafiko (įrankyje „Pirkimo grafikas ir terminai“ - „Įrašyti grafiką į kortelę“).</span>
+          <span class="klaida" id="k-sutartiesData-kl"></span>
+        </div>
+        <div class="laukas">
+          <span class="grafiko-pav" id="k-grafikas-pav" data-lt="Pirkimo grafikas" data-en="Procurement schedule">Pirkimo grafikas</span>
+          <p class="pag" id="k-grafikas" aria-labelledby="k-grafikas-pav"></p>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-pasiulymuTerminas" data-lt="Pasiūlymų ar paraiškų terminas" data-en="Deadline for tenders or requests to participate">Pasiūlymų ar paraiškų terminas</label>
+          <input type="datetime-local" id="k-pasiulymuTerminas" name="pasiulymuTerminas" aria-describedby="k-pasiulymuTerminas-kl">
+          <span class="klaida" id="k-pasiulymuTerminas-kl"></span>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-iniciatorius" data-lt="Pirkimo iniciatorius" data-en="Procurement initiator">Pirkimo iniciatorius</label>
+          <input type="text" id="k-iniciatorius" name="iniciatorius" placeholder="Vardas Pavardė, padalinys" data-lt-ph="Vardas Pavardė, padalinys" data-en-ph="Name Surname, department">
+        </div>
+        <div class="laukas">
+          <label for="k-organizatorius" data-lt="Pirkimo organizatorius" data-en="Procurement organiser">Pirkimo organizatorius</label>
+          <input type="text" id="k-organizatorius" name="organizatorius" placeholder="Vardas Pavardė, padalinys" data-lt-ph="Vardas Pavardė, padalinys" data-en-ph="Name Surname, department">
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-organizatoriausKontaktai" data-lt="Organizatoriaus kontaktai" data-en="Organiser's contact details">Organizatoriaus kontaktai</label>
+          <input type="text" id="k-organizatoriausKontaktai" name="organizatoriausKontaktai" placeholder="pvz., tel. +370 600 00000, el. p. vardas@imone.lt" data-lt-ph="pvz., tel. +370 600 00000, el. p. vardas@imone.lt" data-en-ph="e.g. tel. +370 600 00000, email name@company.lt" aria-describedby="k-organizatoriausKontaktai-pag">
+          <span class="pag" id="k-organizatoriausKontaktai-pag" data-lt="Pirkimo sąlygose - eilutėje „Rengė:“ (kontaktinis asmuo tiekėjams)." data-en="In the procurement conditions - the “Prepared by” line (contact person for suppliers).">Pirkimo sąlygose - eilutėje „Rengė:“ (kontaktinis asmuo tiekėjams).</span>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Pirkimo sprendimai (2026-11-09, kelio patikra: šiuos sprendimus moduliai klausė po 2-4 kartus) - įvedami vieną kartą, moduliai pildo savo laukus -->
+    <fieldset id="sprendimai">
+      <legend data-lt="Pirkimo sprendimai" data-en="Procurement decisions">Pirkimo sprendimai</legend>
+      <p class="pag" data-lt="Įveskite, kai jau nuspręsta - įrankiai (techninė specifikacija, kvalifikacija, sąlygos, protokolai, pažyma) užpildys savo laukus ir neklaus iš naujo. Jei nenurodyta, įrankis paklaus pats." data-en="Fill in once decided - the tools (technical specification, qualification, conditions, minutes, report) will fill in their fields and will not ask again. If not specified, each tool asks.">Įveskite, kai jau nuspręsta - įrankiai (techninė specifikacija, kvalifikacija, sąlygos, protokolai, pažyma) užpildys savo laukus ir neklaus iš naujo. Jei nenurodyta, įrankis paklaus pats.</p>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-kriterijus" data-lt="Pasiūlymų vertinimo kriterijus" data-en="Award criterion">Pasiūlymų vertinimo kriterijus</label>
+          <select id="k-kriterijus" name="kriterijus" aria-describedby="k-vertinimas"></select>
+          <span class="pag" id="k-vertinimas"></span>
+          <button type="button" class="btn" id="k-vertinimas-salinti" hidden data-lt="Pašalinti vertinimo metodiką" data-en="Remove the evaluation methodology">Pašalinti vertinimo metodiką</button>
+        </div>
+        <div class="laukas">
+          <label for="k-kvalifikacija" data-lt="Tiekėjų patikra" data-en="What is checked">Tiekėjų patikra</label>
+          <select id="k-kvalifikacija" name="kvalifikacija"></select>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-zaliasis" data-lt="Žaliasis pirkimas" data-en="Green procurement">Žaliasis pirkimas</label>
+          <select id="k-zaliasis" name="zaliasis"></select>
+        </div>
+        <div class="laukas">
+          <label for="k-nacsaugumas" data-lt="Susijęs su nacionaliniu saugumu" data-en="Related to national security">Susijęs su nacionaliniu saugumu</label>
+          <select id="k-nacsaugumas" name="nacsaugumas"></select>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-cpo" data-lt="CPO LT katalogas" data-en="CPO LT catalogue">CPO LT katalogas</label>
+          <select id="k-cpo" name="cpo"></select>
+        </div>
+        <div class="laukas">
+          <label for="k-esLesos" data-lt="Finansuojama ES lėšomis" data-en="Financed from EU funds">Finansuojama ES lėšomis</label>
+          <select id="k-esLesos" name="esLesos"></select>
+        </div>
+      </div>
+      <!-- Derybų apimtis (2026-12-05) - tik rodoma; ją įrašo pirkimo sąlygų įrankis („Įrašyti į pirkimo kortelę“), naudoja derybų įrankis -->
+      <div class="eil">
+        <div class="laukas">
+          <span class="grafiko-pav" id="k-derybos-pav" data-lt="Derybų apimtis pagal pirkimo sąlygas" data-en="Negotiation scope under the procurement conditions">Derybų apimtis pagal pirkimo sąlygas</span>
+          <p class="pag" id="k-derybos" aria-labelledby="k-derybos-pav"></p>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Prekių duomenų reikalavimai (2026-11-19, krypties 4 etapas): ką pirkimo vykdytojas, rengdamas pirkimą, reikalaus iš tiekėjų apie
+         siūlomas prekes. Tai sprendimai, ne pasiūlymuose gauti duomenys. Žodynai - GP_KORTELE.SPRENDIMAI (PREKIU_LAUKAI). -->
+    <fieldset id="prekiuDuomenys">
+      <legend data-lt="Prekių duomenų reikalavimai" data-en="Product data requirements">Prekių duomenų reikalavimai</legend>
+      <div class="prk-ivadas">
+        <p id="prekiuPag" data-lt="Ką reikalausite iš tiekėjų apie siūlomas prekes. Tai sprendimai rengiant pirkimą - pasiūlymuose gauti duomenys kortelėje nesaugomi." data-en="What you will require from suppliers about the goods offered. These are decisions made when preparing the procurement - data received in tenders is not stored in the card.">Ką reikalausite iš tiekėjų apie siūlomas prekes. Tai sprendimai rengiant pirkimą - pasiūlymuose gauti duomenys kortelėje nesaugomi.</p>
+        <span id="prekiuGpp"></span>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-kilmesReikalavimas" data-lt="Prekių kilmės šalies nurodymas" data-en="Country of origin of goods">Prekių kilmės šalies nurodymas</label>
+          <select id="k-kilmesReikalavimas" name="kilmesReikalavimas" aria-describedby="prekiuPag prekiuPaaiskinimas"></select>
+        </div>
+        <div class="laukas">
+          <label for="k-pedsakoReikalavimas" data-lt="Anglies pėdsako deklaracija (EPD ar GWP)" data-en="Carbon footprint declaration (EPD or GWP)">Anglies pėdsako deklaracija (EPD ar GWP)</label>
+          <select id="k-pedsakoReikalavimas" name="pedsakoReikalavimas" aria-describedby="prekiuPag prekiuPaaiskinimas"></select>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-pasoReikalavimas" data-lt="Skaitmeninio gaminio paso nuoroda ar identifikatorius" data-en="Digital product passport link or identifier">Skaitmeninio gaminio paso nuoroda ar identifikatorius</label>
+          <select id="k-pasoReikalavimas" name="pasoReikalavimas" aria-describedby="prekiuPag prekiuPaaiskinimas"></select>
+        </div>
+        <div class="laukas">
+          <label for="k-nziaTaikymas" data-lt="Nulinio balanso technologijų reikalavimai (Reglamentas (ES) 2024/1735)" data-en="Net-zero technology requirements (Regulation (EU) 2024/1735)">Nulinio balanso technologijų reikalavimai (Reglamentas (ES) 2024/1735)</label>
+          <select id="k-nziaTaikymas" name="nziaTaikymas" aria-describedby="prekiuPag prekiuPaaiskinimas"></select>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Kibernetinis saugumas (2026-11-20): tie patys trys klausimai kaip pirkimo sąlygų generatoriaus 1 žingsnyje, TS asistente ir tikrinimo
+         skirtuke (GP_KIBER.KLAUSIMAI) - atsakius čia, įrankiai juos užpildo patys. Žodynas - GP_KORTELE.SPRENDIMAI (KIBER_LAUKAI). -->
+    <fieldset id="kiberSaugumas">
+      <legend data-lt="Kibernetinis saugumas" data-en="Cybersecurity">Kibernetinis saugumas</legend>
+      <div class="prk-ivadas">
+        <p id="kiberPag" data-lt="Pagal šiuos atsakymus įrankiai parodo, kokius kibernetinio saugumo reikalavimus įrašyti į pirkimo sąlygas, sutartį ir techninę specifikaciją." data-en="Based on these answers the tools show which cybersecurity requirements to include in the procurement conditions, the contract and the technical specification.">Pagal šiuos atsakymus įrankiai parodo, kokius kibernetinio saugumo reikalavimus įrašyti į pirkimo sąlygas, sutartį ir techninę specifikaciją.</p>
+        <span id="kiberGpp"></span>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-kiberIrt" data-lt="Ar pirkimas susijęs su tinklų ir informacinėmis sistemomis?" data-en="Is the procurement related to network and information systems?">Ar pirkimas susijęs su tinklų ir informacinėmis sistemomis?</label>
+          <select id="k-kiberIrt" name="kiberIrt" aria-describedby="kiberPag kiberPaaiskinimas"></select>
+        </div>
+        <div class="laukas">
+          <label for="k-kiberSkaitmeniniai" data-lt="Ar perkami produktai su skaitmeniniais elementais?" data-en="Are products with digital elements being purchased?">Ar perkami produktai su skaitmeniniais elementais?</label>
+          <select id="k-kiberSkaitmeniniai" name="kiberSkaitmeniniai" aria-describedby="kiberPag kiberPaaiskinimas"></select>
+        </div>
+      </div>
+      <div class="eil">
+        <div class="laukas">
+          <label for="k-kiberKritinis" data-lt="Ar įsigyjama bus naudojama kaip ypatingos svarbos poveikio turtas?" data-en="Will the items purchased be used as a critical-impact asset?">Ar įsigyjama bus naudojama kaip ypatingos svarbos poveikio turtas?</label>
+          <select id="k-kiberKritinis" name="kiberKritinis" aria-describedby="kiberKritUz kiberPaaiskinimas"></select>
+          <p class="pag" id="kiberKritUz" data-lt="Elektros sektoriaus tinklo kodeksas dėl kibernetinio saugumo - tik elektros sektoriaus įmonėms; kitiems pirkimo vykdytojams įrankiai šio atsakymo nenaudoja." data-en="The electricity network code on cybersecurity - only for electricity sector companies; for other contracting bodies the tools do not use this answer.">Elektros sektoriaus tinklo kodeksas dėl kibernetinio saugumo - tik elektros sektoriaus įmonėms; kitiems pirkimo vykdytojams įrankiai šio atsakymo nenaudoja.</p>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="isp" id="pastabos" role="status"></div>
+
+    <section class="taisykles" id="taisykles" aria-labelledby="taisyklesH">
+      <h3 id="taisyklesH" data-lt="Taisyklių patikra" data-en="Rules check">Taisyklių patikra</h3>
+      <p class="pag" data-lt="Tikrinama užpildžius lauką: pirkimo rūšis pagal vertę, ar būdas tinka vertei ir ar terminas ne trumpesnis už nustatytą įstatyme. Kortelę išsaugoti galima ir su pastabomis." data-en="Checked when you leave a field: the type of procurement by value, whether the procedure fits the value and whether the deadline is not shorter than the law allows. It does not prevent saving.">Tikrinama užpildžius lauką: pirkimo rūšis pagal vertę, ar būdas tinka vertei ir ar terminas ne trumpesnis už nustatytą įstatyme. Kortelę išsaugoti galima ir su pastabomis.</p>
+      <ul class="tais-sar" id="taisyklesSar" aria-live="polite"></ul>
+      <p class="tais-truksta" id="taisyklesTruksta"></p>
+      <p class="tais-nuor" id="taisyklesNuor" hidden></p>
+    </section>
+
+    <!-- Rinkos duomenys pagal BVPŽ (2026-10-18b): shared/vpt-rinka.js - tik paspaudus, į serverį - BVPŽ kodo pradžia ir objektas -->
+    <section class="taisykles" id="rinka" aria-labelledby="rinkaH">
+      <h3 id="rinkaH" data-lt="Rinkos duomenys CVP IS" data-en="Market data from CVP IS">Rinkos duomenys CVP IS</h3>
+      <div id="rinkaVieta"></div>
+    </section>
+
+    <!-- Pakeitimų poveikis kitiems įrankiams (2026-11-14, krypties 1.2): shared/korteles-poveikis.js - rezultatai, sudaryti pagal ankstesnius duomenis -->
+    <section class="taisykles" id="poveikis" aria-labelledby="poveikisH" hidden>
+      <h3 id="poveikisH" tabindex="-1" data-lt="Pakeitimų poveikis kitiems įrankiams" data-en="Impact of changes on other tools">Pakeitimų poveikis kitiems įrankiams</h3>
+      <p class="pag" id="poveikisPag"></p>
+      <ul class="pov-sar" id="poveikisSar"></ul>
+    </section>
+
+    <!-- Teisės pokyčiai šiam pirkimui (2026-11-15, krypties 3.3): shared/teises-poveikis.js - PP-teise registrai pagal išsaugotą kortelę -->
+    <section class="taisykles" id="teise" aria-labelledby="teiseH" hidden>
+      <h3 id="teiseH" data-lt="Teisės pokyčiai šiam pirkimui" data-en="Legal changes for this procurement">Teisės pokyčiai šiam pirkimui</h3>
+      <p class="pag" id="teisePag"></p>
+      <div id="teiseSar"></div>
+      <p class="pag" id="teisePab"></p>
+    </section>
+
+    <!-- Pakeitimų istorija ir laukų šaltiniai (2026-11-14, krypties 1.1): įrašo shared/pirkimo-kortele.js issaugok(), čia - tik rodoma -->
+    <section class="taisykles" id="istorija" aria-labelledby="istorijaH" hidden>
+      <h3 id="istorijaH" data-lt="Pakeitimų istorija ir šaltiniai" data-en="Change history and sources">Pakeitimų istorija ir šaltiniai</h3>
+      <p class="pag" data-lt="Kiekvienas kortelės pakeitimas įrašomas su data ir šaltiniu: įvesta ranka, CVP IS skelbimas ar duomenys, įrankis. Saugoma tik šioje naršyklėje, kartu su kortele." data-en="Every change to the card is recorded with its date and source: entered manually, CVP IS notice or data, a tool. Kept only in this browser, together with the card.">Kiekvienas kortelės pakeitimas įrašomas su data ir šaltiniu: įvesta ranka, CVP IS skelbimas ar duomenys, įrankis. Saugoma tik šioje naršyklėje, kartu su kortele.</p>
+      <p class="pag" id="istorijaSantr"></p>
+      <div><button type="button" class="btn" id="istorijaRodyti" aria-expanded="false" aria-controls="istorijaSar"></button></div>
+      <ol class="ist-sar" id="istorijaSar" hidden></ol>
+      <p class="pag" id="istorijaPraleista" hidden></p>
+    </section>
+
+    <!-- Pirkimo byla atviru formatu (2026-11-14, krypties 1.3): shared/pirkimo-byla.js - išsaugota kortelė su istorija, šaltiniais ir poveikiu
+         vienu JSON failu; formatas - shared/schemos/pirkimo-byla-1.schema.json. Failas niekur nesiunčiamas. -->
+    <section class="taisykles" id="byla" aria-labelledby="bylaH" hidden>
+      <h3 id="bylaH" data-lt="Pirkimo byla" data-en="Procurement file">Pirkimo byla</h3>
+      <p class="pag" id="bylaPag" data-lt="Visa išsaugota kortelė - pirkimo duomenys, sprendimai, grafikas, vertinimo metodika, pakeitimų istorija, laukų šaltiniai ir pakeitimų poveikis - vienu JSON failu, kurį galima atverti ir kitomis programomis, ne tik G-Procure, perduoti kolegai ar įkelti kitoje naršyklėje. Faile yra visi kortelės duomenys, tarp jų asmenų vardai ir numatoma vertė. Failas sudaromas šioje naršyklėje ir niekur nesiunčiamas." data-en="The whole saved card - procurement data, decisions, schedule, evaluation methodology, change history, field sources and the impact of changes - as one JSON file that can be read without G-Procure, passed to a colleague or imported in another browser. The file contains all the card data, including names of people and the estimated value. The file is made in this browser and is not sent anywhere.">Visa išsaugota kortelė - pirkimo duomenys, sprendimai, grafikas, vertinimo metodika, pakeitimų istorija, laukų šaltiniai ir pakeitimų poveikis - vienu JSON failu, kurį galima atverti ir kitomis programomis, ne tik G-Procure, perduoti kolegai ar įkelti kitoje naršyklėje. Faile yra visi kortelės duomenys, tarp jų asmenų vardai ir numatoma vertė. Failas sudaromas šioje naršyklėje ir niekur nesiunčiamas.</p>
+      <div class="byla-myg">
+        <button type="button" class="btn" id="bylaAtsisiusti" aria-describedby="bylaPag" data-lt="Atsisiųsti pirkimo bylą (JSON)" data-en="Download the procurement file (JSON)">Atsisiųsti pirkimo bylą (JSON)</button>
+        <a href="shared/schemos/pirkimo-byla-1.schema.json" target="_blank" rel="noopener" id="bylaSchema" data-lt="Formato aprašas (JSON Schema)" data-en="Format description (JSON Schema)">Formato aprašas (JSON Schema)</a>
+      </div>
+      <p class="pag" id="bylaBusena" role="status"></p>
+      <!-- Susiejimas su ES pirkimų duomenų modeliu (2026-11-19; shared/eforms-susiejimas.js) - pagal išsaugotą kortelę -->
+      <p class="pag" id="bylaEforms"></p>
+      <details class="eforms-det" id="bylaEformsDet">
+        <summary data-lt="Kurie laukai susieti ir kodėl kiti ne" data-en="Which fields are mapped and why others are not">Kurie laukai susieti ir kodėl kiti ne</summary>
+        <ul class="eforms-sar" id="bylaEformsSar"></ul>
+        <!-- 2026-11-20 (trečias pilotas): užpildyti, bet šiai kortelei pagal taisyklę nesusieti laukai - su priežastimi (GP_EFORMS.praleisti) -->
+        <p class="pag" id="bylaEformsPrlH" data-lt="Užpildyti, bet šiai kortelei nesusieti laukai:" data-en="Filled-in fields not mapped for this card:">Užpildyti, bet šiai kortelei nesusieti laukai:</p>
+        <ul class="eforms-sar" id="bylaEformsPrl"></ul>
+        <p class="pag" id="bylaEformsNeH" data-lt="Nesusieti laukai:" data-en="Fields not mapped:">Nesusieti laukai:</p>
+        <ul class="eforms-sar" id="bylaEformsNe"></ul>
+        <p class="pag" id="bylaEformsPast" data-lt="Reikšmė susiejama tik tada, kai jos eForms atitikmuo vienareikšmis: teisinis pagrindas - tik tarptautiniam pirkimui, pasiūlymų terminas - tik atviram konkursui, dalies lygio laukai (trukmė, terminas, vertinimo kriterijai, ES lėšos, žaliasis pirkimas) - tik kai kortelėje nurodyta, kad pirkimas neskaidomas. Susiejimas - informacija byloje, ne eForms skelbimas." data-en="A value is mapped only when its eForms equivalent is unambiguous: the legal basis - only for international procurement, the tender deadline - only for an open procedure, lot-level fields (duration, deadline, award criteria, EU funds, green procurement) - only when the card says the procurement is not divided into lots. The mapping is information in the file, not an eForms notice.">Reikšmė susiejama tik tada, kai jos eForms atitikmuo vienareikšmis: teisinis pagrindas - tik tarptautiniam pirkimui, pasiūlymų terminas - tik atviram konkursui, dalies lygio laukai (trukmė, terminas, vertinimo kriterijai, ES lėšos, žaliasis pirkimas) - tik kai kortelėje nurodyta, kad pirkimas neskaidomas. Susiejimas - informacija byloje, ne eForms skelbimas.</p>
+      </details>
+    </section>
+
+    <div class="mygtukai">
+      <button type="button" class="btn" id="archyvuoti" hidden>Archyvuoti</button>
+      <span class="desine">
+        <button type="button" class="btn" id="atsaukti" data-lt="Atšaukti" data-en="Cancel">Atšaukti</button>
+        <button type="submit" class="btn btn--pagr" id="issaugoti" data-lt="Išsaugoti kortelę" data-en="Save card">Išsaugoti kortelę</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<!-- Pirkimo bylos įkėlimas (2026-11-14, krypties 1.3): failas skaitomas naršyklėje, įrašoma tik paspaudus mygtuką -->
+<dialog class="forma" id="bylaLangas" aria-labelledby="bylaLangasH" data-darbas-ne>
+  <form id="bylaLangasForm" novalidate>
+    <h2 id="bylaLangasH" data-lt="Įkelti pirkimo bylą" data-en="Import a procurement file">Įkelti pirkimo bylą</h2>
+    <div id="bylaApie"></div>
+    <div class="mygtukai">
+      <span></span>
+      <span class="desine" id="bylaMygtukai"></span>
+    </div>
+  </form>
+</dialog>
+
+<!-- Perkėlimas iš PP-protocol (A1 2 etapas): pasirinkimai čia - ne darbas, kurį galima prarasti -->
+<dialog class="forma forma--plati" id="perkelimas" aria-labelledby="perkelimasH" data-darbas-ne>
+  <form id="perkelimasForm" novalidate>
+    <h2 id="perkelimasH" data-lt="Perkelti pirkimus iš PP-protocol" data-en="Import procurements from PP-protocol">Perkelti pirkimus iš PP-protocol</h2>
+    <p class="pastaba" id="perkelimasApie"></p>
+    <p class="pastaba" id="perkelimasKas"></p>
+    <div class="perk-lent" id="perkelimasSarasas"></div>
+    <div class="klaidos" id="perkelimasKlaidos" role="alert" tabindex="-1"></div>
+    <div class="mygtukai">
+      <span class="pag" id="perkelimasSk" aria-live="polite"></span>
+      <span class="desine">
+        <button type="button" class="btn" id="perkAtsaukti" data-lt="Atšaukti" data-en="Cancel">Atšaukti</button>
+        <button type="submit" class="btn btn--pagr" id="perkVykdyti">Perkelti pažymėtus</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<script src="shared/lang-detect.js"></script>
+<script src="shared/saugykla.js"></script>
+<script src="shared/busena.js"></script>
+<script src="shared/money.js"></script>
+<script src="shared/thresholds.js"></script>
+<script src="shared/workdays.js"></script>
+<script src="shared/procurement-methods.js"></script>
+<script src="shared/organizacijos.js"></script>
+<script src="shared/teises-nuorodos.js"></script>
+<script src="shared/taisykles.js"></script>
+<script src="shared/pirkimo-kortele.js"></script>
+<script src="shared/korteles-poveikis.js"></script>
+<script src="shared/teise-stebesena.js"></script>
+<script src="shared/teises-poveikis.js"></script>
+<script src="shared/eksportas.js"></script>
+<script src="shared/eforms-susiejimas.js"></script>
+<script src="shared/pirkimo-byla.js"></script>
+<script src="shared/paaiskinimas.js"></script>
+<script src="shared/neissaugotas-darbas.js"></script>
+<!-- Užpildymas iš CVP IS skelbimo (A2): PDF tekstas - shared/dokumentai.js (pdf.js įkeliamas tik prireikus),
+     atpažinimas - shared/skelbimas.js, BVPŽ kontrolinis skaitmuo - shared/cpv-data.js (įkeliamas tik prireikus).
+     Pagal CVP IS numerį (2026-10-18) - shared/vpt-duomenys.js (VPT duomenys per G-Procure serverį). -->
+<script src="shared/dokumentai.js"></script>
+<script src="shared/pdf-darbininkas.js"></script>
+<script src="shared/bibliotekos.js"></script>
+<script src="shared/skelbimas.js"></script>
+<script src="shared/vpt-duomenys.js"></script>
+<script src="shared/vpt-rinka.js"></script>
+<script>
+(function () {
+  "use strict";
+  var K = window.GP_KORTELE;
+  var $ = function (id) { return document.getElementById(id); };
+  var forma = $("forma"), f = $("formaForm");
+
+  /* ---------- kalba (LT / EN, 2026-09-26) ----------
+     Pradinė kalba - kaip portalo (GP_LANG, raktas „gprocure-lang“ bendras su PP-home puslapiais), tad kalba tarp
+     portalo ir šio puslapio nešokinėja. Statiniai tekstai - data-lt / data-en atributuose, dinaminiai - T. */
+  var L = window.GP_LANG ? GP_LANG.detect("gprocure-lang") : "lt";
+  var T = {
+    lt: {
+      titulas: "Pirkimų kortelės · G-Procure", pavKorteles: "Pirkimų kortelės", nenurodyta: "- nenurodyta -",
+      rodytiArch: "Rodyti archyvuotas",
+      tuscia: "<b>Kortelių dar nėra.</b> Pirkimo kortelėje vieną kartą įrašote pirkimo pavadinimą, vertę, būdą, vykdytoją ir terminus - įrankiai juos perims, ir jų nereikės įvesti iš naujo.",
+      pirma: "Sukurti pirmą kortelę", nerasta: "Pagal paiešką ar filtrą kortelių nerasta", archNerodomos: " (archyvuotos nerodomos)",
+      stPirkimas: "Pirkimas", stVykdytojas: "Vykdytojas", stVerte: "Vertė be PVM", stBudas: "Būdas", stBusena: "Būsena", stAtnaujinta: "Atnaujinta", stVeiksmai: "Veiksmai",
+      bePav: "(be pavadinimo)", archyvuota: "archyvuota", keisti: "Keisti", keistiAria: "Keisti kortelę „{p}“",
+      dalPav: "Dalies pavadinimas", dalVerte: "Vertė, EUR be PVM", dalPavEt: "{n} dalies pavadinimas", dalVerteEt: "{n} dalies vertė, EUR be PVM",
+      salinti: "Pašalinti", salintiAria: "Pašalinti {n} dalį",
+      bvpzNera: "BVPŽ kodo „{k}“ žodyne nėra - patikrinkite.", bvpzSkaitmuo: "BVPŽ kodo „{k}“ kontrolinis skaitmuo neatitinka žodyno - turėtų būti {t}.",
+      bvpzPapildyta: "Papildyta kontroliniu skaitmeniu iš BVPŽ žodyno: {k}.",
+      trukmeSkiriasi: "CVP IS duomenyse sutarties trukmė - {v} mėn., o skelbime („Numatomas galiojimas“) - {s} mėn. Rengėjai šiame skelbimo lauke kartais įrašo pasiūlymo galiojimą - patikrinkite sutarties projekte, kuri reikšmė teisinga.",
+      trukmeNaudoti: "Naudoti CVP IS duomenų reikšmę ({v} mėn.)", trukmeNaudojama: "Perkeliama CVP IS duomenų reikšmė: {v} mėn.",
+      trukmeSutampa: "Sutampa su CVP IS duomenimis.", trukmeNepavyko: "Sutarties trukmės su CVP IS duomenimis palyginti nepavyko - patikrinkite sutarties projekte.",
+      trukmeVienetas: "CVP IS duomenyse - {n} {mt} ({m} mėn.), skelbime - {s} mėn.: skaičius tas pats, skiriasi tik vienetas - tikėtina, kad CVP IS lauke pasirinktas ne tas vienetas. Siūloma skelbimo reikšmė.",
+      trukmeAbejotina: "CVP IS duomenyse - {n} {mt} ({m} mėn.) - tikėtina, kad CVP IS lauke pasirinktas ne tas vienetas; skelbime - {s} mėn. Patikrinkite sutarties projekte, kuri reikšmė teisinga.",
+      kaipIrasyta: "Kaip įrašyta: {v}", pradetiTuscia: "Pradėti nuo tuščio sąrašo", atkurtiKopija: "Atkurti iš atsarginės kopijos",
+      pradetiTusciaKl: "Pradėti nuo tuščio kortelių sąrašo? Sugadintas įrašas lieka atskiroje kopijoje ir pateks į atsarginę kopiją - jį galėsite atkurti vėliau.",
+      pradetaTuscia: "Pradėtas tuščias kortelių sąrašas. Sugadintas įrašas išsaugotas atskirai ir pateks į atsarginę kopiją.",
+      orgRysys: "G-Procure serveris neatsakė arba VPT sąrašas dar neįkeltas - bandykite vėliau.",
+      klVerte: "Vertės „{v}“ perskaityti nepavyko - įrašykite sumą skaičiais be PVM, pvz., 1 500 000.", klDalis: "{n} dalies vertės „{v}“ perskaityti nepavyko - įrašykite sumą skaičiais be PVM.",
+      klDalys: "Pridėkite bent vieną dalį arba pasirinkite „Neskaidomas“.", neissaugota: "Kortelė neišsaugota - pataisykite:",
+      formaNauja: "Nauja pirkimo kortelė", formaEsama: "Pirkimo kortelė", archyvuoti: "Archyvuoti", grazinti: "Grąžinti iš archyvo",
+      isModulio: "Užpildyta iš įrankio „{m}“ duomenų ({f}) - patikrinkite ir papildykite.",
+      skaitomas: "Skaitomas skelbimas „{v}“", skNepavyko: "Skelbimo perskaityti nepavyko", ePdf: "tinka tik PDF failas - CVP IS skelbimas",
+      eKrauti: "nepavyko įkelti {f}", eFailas: "failas neperskaitytas", eTekstas: "PDF be teksto (galbūt skenuotas) - pildykite ranka",
+      atpazinta: "Iš skelbimo „{v}“ atpažinta laukų: {n}. Pažymėkite, ką perkelti į kortelę.",
+      neatpazinta: "Iš skelbimo „{v}“ kortelės laukų atpažinti nepavyko - pildykite ranka.",
+      skelbime: "Skelbime: „{c}“", perraso: "Pažymėjus, bus perrašyta įvesta reikšmė „{v}“", perkeltiPaz: "Perkelti pažymėtus", atmesti: "Atmesti", uzdaryti: "Uždaryti",
+      skPerkelta: "Iš skelbimo perkelta laukų: {n}. Patikrinkite ir išsaugokite kortelę.",
+      skRezimasIsSaraso: " Skelbimas taikomo įstatymo nenurodo - pažymėtas {v} įprastai taikomas įstatymas ({r}) pagal organizacijų sąrašą; patikrinkite, kurį įstatymą nurodo pirkimo dokumentai.",
+      vptNumeris: "Įrašykite CVP IS pirkimo numerį (5-9 skaitmenys) arba pirkimo nuorodą.", vptGaunama: "Gaunami CVP IS pirkimo Nr. {v} duomenys iš VPT...", vptNepavyko: "CVP IS duomenų gauti nepavyko",
+      vptRysys: "G-Procure serveris neatsakė arba VPT sąrašas dar neįkeltas - užpildykite iš skelbimo PDF arba ranka.",
+      vptNera: "VPT sąraše pirkimo Nr. {v} nėra (sąrašas atnaujintas {t}). Jei pirkimas ką tik paskelbtas, užpildykite iš skelbimo PDF.",
+      vptAtpazinta: "Iš VPT duomenų (pirkimas Nr. {v}, sąrašas atnaujintas {t}) atpažinta laukų: {n}. Pažymėkite, ką perkelti į kortelę.",
+      vptNeatpazinta: "Iš VPT duomenų (pirkimas Nr. {v}) kortelės laukų atpažinti nepavyko - pildykite ranka.",
+      vptCit: "VPT duomenyse: „{c}“", vptPerkelta: "Iš VPT duomenų perkelta laukų: {n}. Patikrinkite ir išsaugokite kortelę.",
+      vptRezimasIsSaraso: " VPT duomenys taikomo įstatymo nenurodo - pažymėtas {v} įprastai taikomas įstatymas ({r}) pagal organizacijų sąrašą; patikrinkite, kurį įstatymą nurodo pirkimo dokumentai.",
+      vptPazymeti: " Šių laukų reikšmės kortelėje skiriasi nuo CVP IS: {l} - jie pažymėti, patikrinkite ir perkelkite.",
+      orgKraunama: "Gaunami organizacijos pirkimai iš VPT CVP IS duomenų...", orgNepavyko: "CVP IS pirkimų gauti nepavyko",
+      orgNera: "VPT duomenyse pagal šiuos filtrus pirkimų nėra (sąrašas atnaujintas {t}).",
+      orgRasta: "Rasta pirkimų: {n}, rodoma {r} (VPT sąrašas atnaujintas {t}); jau turi kortelę: {k}.",
+      orgTerminas: "terminas {v}", orgPaskelbta: "paskelbta {v}", orgYra: "Kortelė jau yra", orgAtverti: "Atverti kortelę", orgSukurti: "Sukurti kortelę",
+      orgDaugiau: "Rodyti daugiau",
+      issaugotaNauja: "Kortelė „{p}“ išsaugota šioje naršyklėje", issaugotaPak: "Kortelės „{p}“ pakeitimai išsaugoti šioje naršyklėje",
+      griztiM: "Įrankyje „{m}“ kortelė jau pasirinkta - galite grįžti į tą skirtuką.", griztiI: "Įrankyje, iš kurio atvėrėte šį puslapį, kortelė jau pasirinkta - galite grįžti į tą skirtuką.",
+      uzdarytiSkirtuka: "Uždaryti šį skirtuką",
+      escape: "Yra neišsaugotų pakeitimų. Paspauskite „Išsaugoti kortelę“ arba „Atšaukti“ (dar kartą paspaudus Esc, langas bus uždarytas neišsaugojus).",
+      archyvuotaZ: "Kortelė „{p}“ archyvuota - ji nebesiūloma įrankiuose, bet nedingo (pažymėkite „Rodyti archyvuotas“).", grazintaZ: "Kortelė „{p}“ grąžinta iš archyvo.",
+      nerastaK: "Kortelės, kurią norėjote keisti, šioje naršyklėje nėra (galbūt ji ištrinta ar sukurta kitoje naršyklėje).",
+      isProtokolo: "Perkelti iš PP-protocol", pstYra: "Jau yra kortelė „{p}“ tuo pačiu numeriu - neperkeliama.",
+      pstPanasus: "Yra kortelė tokiu pačiu pavadinimu, bet kitu ar nenurodytu numeriu - pažymėkite, jei tai kitas pirkimas.",
+      pstNetinkamas: "Neperkeliama: {p}", pstArch: "Pirkimas PP-protocol archyvuotas - kortelė bus archyvuota.",
+      perkVykdyti: "Perkelti pažymėtus ({n})", perkSk: "Pažymėta: {n} iš {m}",
+      perkNera: "Protokolų generatoriuje (PP-protocol) šioje naršyklėje pirkimų nėra.", perkNiekas: " Nieko neperkeliama.", pavPP: "PP-protocol pirkimai",
+      perkApie: "Protokolų generatoriuje (PP-protocol) šioje naršyklėje yra pirkimų: {n}. Pažymėti pirkimai taps pirkimų kortelėmis; PP-protocol duomenys nekeičiami.",
+      perkKas: "Perkeliama: pavadinimas, numeris, vertė, objektas, būdas, sutarties trukmė, dalys ir CVP IS Nr.; vykdytojas - LITGRID AB, taikomas įstatymas - PĮ. Komisijos ir PP-protocol kortelės datos pirkimo kortelėje nėra kur įrašyti - jos neperkeliamos. Būsena parinkta pagal tai, kokie protokolai jau parengti - jei sutartis jau sudaryta ar pirkimas nutrauktas, pakeiskite.",
+      perkeltiSr: "Perkelti", perkeltiAria: "Perkelti „{p}“", busenaAria: "Būsena: {p}",
+      perkKlaida: "Perkelta kortelių: {n} iš {m}. ", perkBaigta: "Iš PP-protocol perkelta kortelių: {n}{p}. PP-protocol duomenys nepakeisti.",
+      perkPraleista: " ({n} praleista - tokios kortelės jau buvo)",
+      taisTruksta: "Kad būtų galima patikrinti, įrašykite: {s}.", taisTeise: "Pagrindas",
+      taisLaukai: { verte: "vertę", rezimas: "taikomą įstatymą", objektas: "objektą", budas: "būdą", paskelbimas: "paskelbimo datą", pasiulymuTerminas: "pasiūlymų terminą" },
+      taisParengtis: "Patikrinti šio pirkimo dokumentų paketą prieš skelbiant", naujasSkirtukas: "(atsidaro naujame skirtuke)",
+      istRodyti: "Rodyti pakeitimų istoriją ({n})", istSlepti: "Slėpti pakeitimų istoriją",
+      istNera: "Šioje kortelėje pakeitimų įrašų dar nėra.", istPask: "Paskutinis pakeitimas: {t}, {s}.",
+      istSenas: "Pakeitimai ir laukų šaltiniai sekami nuo {d} - ankstesnių pakeitimų kortelėje nėra.",
+      istPraleista: "Seniausių pakeitimų neišsaugota: {n} (kortelėje laikomi paskutiniai {r}).",
+      istVeiksmai: { sukurta: "Sukurta", pakeista: "Pakeista", archyvuota: "Archyvuota", grazinta: "Grąžinta iš archyvo", importuota: "Įkelta iš pirkimo bylos" },
+      teiseKraunama: "Teisės stebėsenos registras kraunamas...", teiseNepavyko: "Teisės stebėsenos registro įkelti nepavyko - pokyčių šiam pirkimui patikrinti negalima.",
+      teiseBeEs: " ES teisės registro įkelti nepavyko - rodomi tik nacionalinės teisės pokyčiai.", teiseBeLt: " Nacionalinės teisės registro įkelti nepavyko - rodomi tik ES teisės pokyčiai.",
+      teiseTruksta: " Trūksta: {t} - įrašai, kurie nuo to priklauso, rodomi su pastaba „aktualumas nenustatytas“.",
+      teiseGr: { busimi: "Įsigalios", pirkimoMetu: "Pasikeitė pirkimo metu", projektai: "Svarstomi projektai (dar nepriimta)", beDatos: "Data nenurodyta" },
+      teiseNera: "Registre nėra šiam pirkimui aktualių pokyčių - nei įvykusių nuo pirkimo pradžios, nei būsimų.", teiseBusimuNera: "Būsimų pokyčių, aktualių šiam pirkimui, registre nėra.",
+      teiseKiti: " Neaktualūs pagal kortelės duomenis - {n}; galiojo iki pirkimo pradžios - {m}.", teiseRegistras: " Registras patikrintas {d}.",
+      teiseGalimai: "gali būti aktualu", teiseNenustatyta: "aktualumas nenustatytas", teiseDaryti: "Ką daryti: ",
+      teiseVisi: "Visi pokyčiai teisės stebėsenoje pagal šią kortelę", teiseIsvada: "Santraukos - iš oficialių tekstų, ne teisinė išvada.",
+      bylaAtsisiusta: "Atsisiųsta: {f}.", bylaNeissaugota: " Neišsaugoti formos pakeitimai į failą neįtraukti - pirma išsaugokite kortelę.",
+      bylaNera: "Kortelės šioje naršyklėje nerasta - pirma ją išsaugokite.",
+      // Prekių duomenų reikalavimai ir eForms (2026-11-19). Teisės aktų tekstai perskaityti EUR-Lex 2026-11-19: Reglamento (ES) 2023/1542
+      // baterijos paso straipsnis (konsoliduota redakcija 2026-08-13), Reglamento (ES) 2024/1781 skaitmeninio gaminio paso straipsnis ir
+      // pagal jį priimti aktai (gaminių grupėms deleguotųjų aktų nėra), Reglamento (ES) 2024/1735 technologijų sąrašas ir pirkimų straipsnis.
+      // Kibernetinis saugumas (2026-11-20): teisės nuorodos {a}, {b}, {c} - iš registro (GP_TEISE.cit)
+      kiberH: "Kibernetinis saugumas",
+      kiberTurinys: "<p>Tie patys klausimai kaip pirkimo sąlygų generatoriaus 1 žingsnyje, TS asistente ir skirtuke „Tikrinti parengtus dokumentus“. Atsakius čia, įrankiai juos užpildo patys; jei įrankyje jau pažymėtas kitoks atsakymas, jis neperrašomas - parodomas skirtumas.</p>"
+        + "<p><b>Tinklų ir informacinės sistemos.</b> Kibernetinio saugumo subjektai pirkimams, susijusiems su tinklų ir informacinių sistemų projektavimu, kūrimu, diegimu, naudojimu, priežiūra, modernizavimu ar kibernetinio saugumo užtikrinimu, taiko Kibernetinio saugumo reikalavimų aprašo nuostatas ({a}). Įrankiai parodo tiekėjų atrankos kriterijus pirkimo sąlygoms, sutarties nuostatas ir sistemos reikalavimus techninei specifikacijai.</p>"
+        + "<p><b>Produktai su skaitmeniniais elementais.</b> Programinė ar aparatinė įranga, kuri jungiama prie įrenginio ar tinklo ({b}). Gamintojų pareigos taikomos nuo 2027-12-11, bet reikalauti jų galima jau dabar - įrankiai parodo techninės specifikacijos reikalavimus.</p>"
+        + "<p><b>Ypatingos svarbos poveikio turtas.</b> Elektros sektoriaus tinklo kodeksas dėl kibernetinio saugumo taikomas elektros sektoriaus subjektams ({c}); kitiems pirkimo vykdytojams įrankiai šio atsakymo nenaudoja. Jei nežinote, ar įranga bus toks turtas, paklauskite organizacijos kibernetinio saugumo specialisto.</p>",
+      prekiuH: "Prekių duomenų reikalavimai",
+      prekiuTurinys: "<p>Tai jūsų sprendimai rengiant pirkimą: ką reikalausite iš tiekėjų apie siūlomas prekes. Pasiūlymuose gauti duomenys kortelėje nesaugomi.</p>"
+        // 2026-11-20 (trečias pilotas): kilmės ir anglies pėdsako laukai nebuvo paaiškinti, o „GWP“ etiketėje painiojo su izoliacinės terpės GWP kriterijumi
+        + "<p><b>Prekių kilmės šalis.</b> Ar pasiūlyme tiekėjas turės nurodyti siūlomų prekių kilmės šalį.</p>"
+        + "<p><b>Anglies pėdsako deklaracija (EPD ar GWP).</b> Ar tiekėjas turės pateikti siūlomos prekės anglies pėdsako duomenis - aplinkosauginę produkto deklaraciją (EPD) arba gaminio visuotinio atšilimo potencialo (GWP, kg CO2e) vertę. Čia GWP - viso gaminio anglies pėdsakas, ne izoliacinės terpės (pvz., fluorintųjų dujų) visuotinio atšilimo potencialas, kurį pirkimo sąlygose kartais vertina kaip vertinimo kriterijų. Toks kriterijus šiuo lauku nežymimas - jis aprašomas vertinimo metodikoje.</p>"
+        + "<p><b>Kuriems įrankiams tai svarbu.</b> Kilmės šalies, anglies pėdsako ir skaitmeninio gaminio paso laukų kol kas nenaudoja joks G-Procure įrankis - jie įrašomi kortelėje ir pirkimo byloje. Nulinio balanso technologijų lauką naudoja pirkimo sąlygų generatorius: pagal jį užpildomas 1 žingsnio klausimas, jei į jį dar neatsakyta.</p>"
+        + "<p><b>Baterijos pasas.</b> Nuo 2027 m. vasario 18 d. kiekviena rinkai pateikta ar pradėta naudoti pramoninė baterija, kurios talpa didesnė nei 2 kWh, turi turėti elektroninį dokumentą - baterijos pasą (Reglamentas (ES) 2023/1542).</p>"
+        + "<p><b>Skaitmeninis gaminio pasas.</b> Privalomas tik toms gaminių grupėms, kurioms Komisija priėmė deleguotąjį aktą pagal Reglamentą (ES) 2024/1781. 2026-11-19 tokio akto nebuvo nė vienai gaminių grupei.</p>"
+        + "<p><b>Nulinio balanso technologijos.</b> Tarptautiniams pirkimams, kurių dalykas apima nulinio balanso technologijas (tarp jų baterijų ir energijos kaupimo, elektros tinklų technologijas), Reglamentas (ES) 2024/1735 nustato privalomus reikalavimus. Kai Komisija yra nustačiusi, kad daugiau kaip pusė tos technologijos ar jos pagrindinių komponentų Sąjungoje tiekiama iš vienos trečiosios valstybės, į pirkimą įtraukiamos kilmės sąlygos ir tiekėjo pareiga paprašius pateikti įrodymus. Ar reglamentas taikomas konkrečiam pirkimui, vertina teisės specialistas.</p>"
+        + "<p class=\"gpp-saltinis\">Teisės aktų tekstai sutikrinti su EUR-Lex 2026-11-19.</p>",
+      eformsNera: "Nė vienas kortelės laukas dar nesusietas su ES pirkimų duomenų modeliu (eForms SDK {v}) - užpildykite pavadinimą, objektą, būdą ar BVPŽ kodą ir išsaugokite kortelę.",
+      eformsSusieta: "{n} susiet{g} su ES pirkimų duomenų modeliu (eForms SDK {v}); susiejimas įrašomas į pirkimo bylą.",
+      bylaKlaida: "Pirkimo bylos įkelti nepavyko. ", bylaFaile: "Faile: „{p}“{n}{b}.", bylaEksportuota: " Failas sudarytas {d}.",
+      bylaIst: "Pakeitimų istorijos įrašų: {n}; laukų su šaltiniu: {m}.", bylaArch: "Kortelė faile archyvuota - ji bus įkelta kaip archyvuota.",
+      bylaNezinomi: "Šis puslapis neatpažįsta {n} failo laukų ({l}) - jie neperkeliami.",
+      bylaIstAtmesta: "Netinkamų istorijos įrašų: {n} - jie neperkeliami.",
+      bylaJd: "Faile minimi su kortele susieti pirkimo sąlygų juodraščiai: {n}. Patys juodraščiai į failą neįtraukiami - jie lieka naršyklėje, kurioje parengti.",
+      bylaYra: "Šioje naršyklėje jau yra ši kortelė: „{p}“, įrašyta {d}.",
+      bylaVeliau: "Šioje naršyklėje kortelė pakeista vėliau ({d}) nei faile ({f}). Pakeitus failo duomenimis, vėlesni pakeitimai bus prarasti - jei abejojate, įkelkite kaip naują kortelę.",
+      bylaVeliauBe: "Šioje naršyklėje kortelė pakeista vėliau nei faile. Pakeitus failo duomenimis, vėlesni pakeitimai bus prarasti - jei abejojate, įkelkite kaip naują kortelę.",
+      bylaNauja: "Kortelė bus įrašyta šioje naršyklėje kartu su pakeitimų istorija ir laukų šaltiniais; istorijoje bus pažymėta, kad įkelta iš failo.",
+      bylaPakeisti: "Pakeisti failo duomenimis", bylaKaipNauja: "Įkelti kaip naują kortelę", bylaIkeltiK: "Įkelti kortelę", bylaAtsaukti: "Atšaukti",
+      bylaIkelta: "Kortelė „{p}“ įkelta iš pirkimo bylos.", bylaAtverti: "Atverti kortelę", bylaIkeltiNepavyko: "Įkelti nepavyko: ",
+      istAtnaujinta: "atnaujinta - {v}",
+      kilme: "Šaltinis: {s}", kilmeBus: "Šaltinis: {s} (bus įrašytas išsaugojus)", kilmeRanka: "Pakeista ranka; anksčiau - {s}",
+      povNera: "Su šia kortele susietų įrankių rezultatų nėra. Tikrinami šie rezultatai: pirkimo grafikas, vertinimo metodika, rinkos apžvalgos veiksmai ir pirkimo sąlygų juodraščiai šioje naršyklėje.",
+      povGerai: "Susieti rezultatai sudaryti pagal dabartinius kortelės duomenis: {r}.",
+      povYra: "Pagal ankstesnius kortelės duomenis sudaryti įrankių rezultatai: {n}. Peržiūrėkite juos arba pažymėkite, kad pakeitimai jų neliečia.",
+      povJdNepavyko: " Pirkimo sąlygų juodraščių patikrinti nepavyko - naršyklės saugykla neprieinama.", povJdBlogi: " Neperskaitytų pirkimo sąlygų juodraščių: {n} - ar kortelės pakeitimai juos liečia, nežinoma.",
+      povIrasyta: "{i}, įrašyta {d}", povJd: "„{p}“, išsaugotas {d}", povAtverti: "Atverti: {i}", povPerziureta: "Pažymėti, kad peržiūrėta",
+      povPazymeta: "Pažymėta, kad pakeitimų poveikis peržiūrėtas: {r}", povNepavyko: "Pažymėti nepavyko: ",
+      povPoIssaugojimo: "Pagal ankstesnius kortelės duomenis sudaryta: {r}.", povPerziureti: "Peržiūrėti poveikį",
+      povKat: "Pagal vertę pirkimo rūšis pasikeitė: {a} → {b}. Patikrinkite pirkimo būdą.",
+      povNaudoja: "Pakeistus laukus naudoja ir: {r}. Jei šiais įrankiais jau rengėte dokumentus, atverkite tuos įrankius su šios kortelės duomenimis."
+    },
+    en: {
+      titulas: "Procurement cards · G-Procure", pavKorteles: "Procurement cards", nenurodyta: "- not specified -",
+      rodytiArch: "Show archived",
+      tuscia: "<b>There are no cards yet.</b> On a procurement card you enter the title, value, procedure, contracting body and dates once - the tools pick them up, so nothing has to be typed again.",
+      pirma: "Create the first card", nerasta: "No cards match the search or filter", archNerodomos: " (archived cards are hidden)",
+      stPirkimas: "Procurement", stVykdytojas: "Contracting body", stVerte: "Value excl. VAT", stBudas: "Procedure", stBusena: "Status", stAtnaujinta: "Updated", stVeiksmai: "Actions",
+      bePav: "(untitled)", archyvuota: "archived", keisti: "Edit", keistiAria: "Edit card “{p}”",
+      dalPav: "Lot title", dalVerte: "Value, EUR excl. VAT", dalPavEt: "Lot {n} title", dalVerteEt: "Lot {n} value, EUR excl. VAT",
+      salinti: "Remove", salintiAria: "Remove lot {n}",
+      bvpzNera: "The CPV code “{k}” is not in the vocabulary - please check.", bvpzSkaitmuo: "The check digit of the CPV code “{k}” differs - the vocabulary has {t}.",
+      bvpzPapildyta: "Completed with the check digit from the CPV vocabulary: {k}.",
+      trukmeSkiriasi: "In the CVP IS data the contract duration is {v} months, while the notice (“Estimated duration”) says {s} months. Some authors enter the tender validity period in this notice field - check the draft contract for the right value.",
+      trukmeNaudoti: "Use the CVP IS data value ({v} months)", trukmeNaudojama: "The CVP IS data value will be transferred: {v} months.",
+      trukmeSutampa: "Matches the CVP IS data.", trukmeNepavyko: "The contract duration could not be compared with the CVP IS data - check the draft contract.",
+      trukmeVienetas: "In the CVP IS data - {n} {mt} ({m} months), in the notice - {s} months: the number is the same, only the unit differs - the wrong unit was probably selected in CVP IS. The notice value is suggested.",
+      trukmeAbejotina: "In the CVP IS data - {n} {mt} ({m} months) - the wrong unit was probably selected in CVP IS; the notice says {s} months. Check the draft contract for the right value.",
+      kaipIrasyta: "As recorded: {v}", pradetiTuscia: "Start with an empty list", atkurtiKopija: "Restore from a backup",
+      pradetiTusciaKl: "Start with an empty list of cards? The damaged entry stays in a separate copy and goes into the backup - you can restore it later.",
+      pradetaTuscia: "An empty list of cards was started. The damaged entry is kept separately and goes into the backup.",
+      orgRysys: "The G-Procure server did not respond or the VPT list is not loaded yet - try again later.",
+      klVerte: "The value “{v}” could not be read - enter the amount in figures excluding VAT, e.g. 1,500,000.", klDalis: "The value “{v}” of lot {n} could not be read - enter the amount in figures excluding VAT.",
+      klDalys: "Add at least one lot or choose “Not divided”.", neissaugota: "The card was not saved - please correct:",
+      formaNauja: "New procurement card", formaEsama: "Procurement card", archyvuoti: "Archive", grazinti: "Restore from archive",
+      isModulio: "Filled in from “{m}” ({f}) - check and complete.",
+      skaitomas: "Reading the notice “{v}”", skNepavyko: "The notice could not be read", ePdf: "a PDF file (CVP IS notice) was expected",
+      eKrauti: "could not load {f}", eFailas: "the file could not be read", eTekstas: "the PDF has no text (it may be scanned) - fill in manually",
+      atpazinta: "Fields recognised in the notice “{v}”: {n}. Tick what to transfer to the card.",
+      neatpazinta: "No card fields could be recognised in the notice “{v}” - fill in manually.",
+      skelbime: "In the notice: “{c}”", perraso: "Would overwrite the entered value “{v}”", perkeltiPaz: "Transfer selected", atmesti: "Discard", uzdaryti: "Close",
+      skPerkelta: "Fields transferred from the notice: {n}. Check and save the card.",
+      skRezimasIsSaraso: " The notice does not show the regime - the usual regime of {v} ({r}) is selected from the organisation register; check which law the procurement documents state.",
+      vptNumeris: "Enter the CVP IS procurement number (5-9 digits) or the procurement link.", vptGaunama: "Fetching the data of CVP IS procurement No. {v} from VPT...", vptNepavyko: "Could not get the CVP IS data",
+      vptRysys: "The G-Procure server did not respond or the VPT list is not loaded yet - fill in from the notice PDF or manually.",
+      vptNera: "There is no procurement No. {v} in the VPT list (list updated {t}). If it was published just now, fill in from the notice PDF.",
+      vptAtpazinta: "Fields recognised in the VPT data (procurement No. {v}, list updated {t}): {n}. Tick what to transfer to the card.",
+      vptNeatpazinta: "No card fields could be recognised in the VPT data (procurement No. {v}) - fill in manually.",
+      vptCit: "In the VPT data: “{c}”", vptPerkelta: "Fields transferred from the VPT data: {n}. Check and save the card.",
+      vptRezimasIsSaraso: " The VPT data do not show the regime - the usual regime of {v} ({r}) is selected from the organisation register; check which law the procurement documents state.",
+      vptPazymeti: " Different on the card than in CVP IS: {l} - these fields are ticked; check and transfer them.",
+      orgKraunama: "Fetching the organisation's procurements from the VPT CVP IS data...", orgNepavyko: "Could not get the CVP IS procurements",
+      orgNera: "There are no procurements matching these filters in the VPT data (list updated {t}).",
+      orgRasta: "Procurements found: {n}, shown {r} (VPT list updated {t}); cards already exist: {k}.",
+      orgTerminas: "deadline {v}", orgPaskelbta: "published {v}", orgYra: "Card already exists", orgAtverti: "Open the card", orgSukurti: "Create a card",
+      orgDaugiau: "Show more",
+      issaugotaNauja: "Card “{p}” saved in this browser", issaugotaPak: "Changes to card “{p}” saved in this browser",
+      griztiM: "The card is already selected in “{m}” - you can return to that tab.", griztiI: "The card is already selected in the tool that opened this page - you can return to that tab.",
+      uzdarytiSkirtuka: "Close this tab",
+      escape: "There are unsaved changes. Press “Save card” or “Cancel” (Escape again closes without saving).",
+      archyvuotaZ: "Card “{p}” archived - tools no longer offer it, but it is not lost (use “Show archived”).", grazintaZ: "Card “{p}” restored from the archive.",
+      nerastaK: "The card you wanted to edit is not in this browser (it may have been deleted or created in another browser).",
+      isProtokolo: "Import from PP-protocol", pstYra: "A card “{p}” with the same number already exists - not imported.",
+      pstPanasus: "A card with the same title but a different or missing number exists - tick it if this is a different procurement.",
+      pstNetinkamas: "Not imported: {p}", pstArch: "Archived in PP-protocol - the card will be archived.",
+      perkVykdyti: "Import selected ({n})", perkSk: "Selected: {n} of {m}",
+      perkNera: "The protocol generator (PP-protocol) has no procurements in this browser.", perkNiekas: " Nothing is imported.", pavPP: "PP-protocol procurements",
+      perkApie: "The protocol generator (PP-protocol) has {n} procurement(s) in this browser. The selected ones become procurement cards; PP-protocol data is not changed.",
+      perkKas: "Imported: title, number, value, subject, procedure, contract duration, lots and CVP IS number; contracting body - LITGRID AB, regime - PĮ. The card has no fields for the committee or the card date. The status is set from the protocols prepared (the lowest they show) - change it if the contract has been signed or the procurement cancelled.",
+      perkeltiSr: "Import", perkeltiAria: "Import “{p}”", busenaAria: "Status: {p}",
+      perkKlaida: "Cards imported: {n} of {m}. ", perkBaigta: "Cards imported from PP-protocol: {n}{p}. PP-protocol data was not changed.",
+      perkPraleista: " ({n} skipped - those cards already existed)",
+      taisTruksta: "To check, enter: {s}.", taisTeise: "Basis",
+      taisLaukai: { verte: "the value", rezimas: "the regime", objektas: "the subject", budas: "the procedure", paskelbimas: "the publication date", pasiulymuTerminas: "the tender deadline" },
+      taisParengtis: "Check this procurement's document package before publishing", naujasSkirtukas: "(opens in a new tab)",
+      istRodyti: "Show change history ({n})", istSlepti: "Hide change history",
+      istNera: "This card has no change records yet.", istPask: "Last change: {t}, {s}.",
+      istSenas: "Changes and field sources are tracked from {d} - earlier changes are not in the card.",
+      istPraleista: "Oldest changes not kept: {n} (the card keeps the last {r}).",
+      istVeiksmai: { sukurta: "Created", pakeista: "Changed", archyvuota: "Archived", grazinta: "Restored from the archive", importuota: "Imported from a procurement file" },
+      teiseKraunama: "The law monitoring register is loading...", teiseNepavyko: "The law monitoring register could not be loaded - the changes for this procurement cannot be checked.",
+      teiseBeEs: " The EU law register could not be loaded - only national law changes are shown.", teiseBeLt: " The national law register could not be loaded - only EU law changes are shown.",
+      teiseTruksta: " Missing: {t} - entries that depend on it are shown with the note “relevance not determined”.",
+      teiseGr: { busimi: "Entering into force", pirkimoMetu: "Changed during the procurement", projektai: "Drafts under discussion (not adopted)", beDatos: "Date not stated" },
+      teiseNera: "The register has no changes relevant to this procurement since it started and none upcoming.", teiseBusimuNera: "The register has no upcoming changes relevant to this procurement.",
+      teiseKiti: " Not relevant by the card data - {n}; in force before the procurement started - {m}.", teiseRegistras: " Register checked {d}.",
+      teiseGalimai: "possibly relevant", teiseNenustatyta: "relevance not determined", teiseDaryti: "What to do: ",
+      teiseVisi: "All changes in law monitoring for this card", teiseIsvada: "Summaries are made from official texts, not a legal opinion.",
+      bylaAtsisiusta: "Downloaded: {f}.", bylaNeissaugota: " Unsaved changes in the form are not in the file - save the card first.",
+      bylaNera: "The card was not found in this browser - save it first.",
+      kiberH: "Cybersecurity",
+      kiberTurinys: "<p>The same questions as in step 1 of the procurement conditions generator, in the TS assistant and in the “Check prepared documents” tab. When answered here, the tools fill them in themselves; if a different answer is already selected in a tool, it is not overwritten - the difference is shown.</p>"
+        + "<p><b>Network and information systems.</b> For procurements related to the design, development, deployment, use, maintenance, upgrading or cybersecurity of network and information systems, cybersecurity entities apply the Cybersecurity Requirements Description ({a}). The tools show supplier selection criteria for the procurement conditions, contract provisions and system requirements for the technical specification.</p>"
+        + "<p><b>Products with digital elements.</b> Software or hardware connected to a device or network ({b}). Manufacturer obligations apply from 11 December 2027, but they may already be required - the tools show the technical specification requirements.</p>"
+        + "<p><b>Critical-impact asset.</b> The electricity network code on cybersecurity applies to electricity sector entities ({c}); for other contracting bodies the tools do not use this answer. If you do not know whether the equipment will be such an asset, ask your organisation's cybersecurity specialist.</p>",
+      prekiuH: "Product data requirements",
+      prekiuTurinys: "<p>These are your decisions when preparing the procurement: what you will require from suppliers about the goods offered. Data received in tenders is not stored in the card.</p>"
+        + "<p><b>Country of origin of goods.</b> Whether the supplier will have to state the country of origin of the goods offered in the tender.</p>"
+        + "<p><b>Carbon footprint declaration (EPD or GWP).</b> Whether the supplier will have to provide carbon footprint data for the product offered - an environmental product declaration (EPD) or the product's global warming potential (GWP, kg CO2e). Here GWP means the carbon footprint of the whole product, not the global warming potential of an insulating medium (e.g. fluorinated gases), which procurement conditions sometimes use as an award criterion. Such a criterion is not marked in this field - it is described in the evaluation method.</p>"
+        + "<p><b>Which tools use this.</b> No G-Procure tool uses the country of origin, carbon footprint and digital product passport fields yet - they are recorded in the card and in the procurement file. The net-zero technologies field is used by the procurement conditions generator: it fills in the step 1 question if that question has not been answered yet.</p>"
+        + "<p><b>Battery passport.</b> From 18 February 2027 each industrial battery with a capacity greater than 2 kWh placed on the market or put into service must have an electronic record - the battery passport (Regulation (EU) 2023/1542).</p>"
+        + "<p><b>Digital product passport.</b> Mandatory only for product groups for which the Commission has adopted a delegated act under Regulation (EU) 2024/1781. On 19 November 2026 there was no such act for any product group.</p>"
+        + "<p><b>Net-zero technologies.</b> For international procurement whose subject includes net-zero technologies (among them battery and energy storage and electricity grid technologies), Regulation (EU) 2024/1735 sets mandatory requirements. Where the Commission has determined that more than half of the technology or its main components supplied in the Union comes from a single third country, origin conditions and the supplier's obligation to provide evidence on request are included in the procurement. Whether the Regulation applies to a specific procurement is assessed by a legal specialist.</p>"
+        + "<p class=\"gpp-saltinis\">Legal texts checked against EUR-Lex on 19 November 2026.</p>",
+      eformsNera: "No card field is mapped to the EU procurement data model (eForms SDK {v}) yet - fill in the title, subject, procedure or CPV code and save the card.",
+      eformsSusieta: "{n} mapped to the EU procurement data model (eForms SDK {v}); the mapping is included in the procurement file.",
+      bylaKlaida: "The procurement file could not be imported. ", bylaFaile: "In the file: “{p}”{n}{b}.", bylaEksportuota: " The file was made on {d}.",
+      bylaIst: "Change history entries: {n}; fields with a source: {m}.", bylaArch: "The card is archived in the file - it will be imported into the archive.",
+      bylaNezinomi: "This page does not recognise {n} fields of the file ({l}) - they are not imported.",
+      bylaIstAtmesta: "Invalid history entries: {n} - they are not imported.",
+      bylaJd: "The file mentions procurement conditions drafts linked to the card: {n}. The drafts themselves are not in the file - they stay in the browser where they were prepared.",
+      bylaYra: "This card is already in this browser: “{p}”, saved {d}.",
+      bylaVeliau: "In this browser the card was changed later ({d}) than in the file ({f}). Replacing it with the file data will lose the later changes - if in doubt, import it as a new card.",
+      bylaVeliauBe: "In this browser the card was changed later than in the file. Replacing it with the file data will lose the later changes - if in doubt, import it as a new card.",
+      bylaNauja: "The card will be saved in this browser together with its change history and field sources; the history will show that it was imported from a file.",
+      bylaPakeisti: "Replace with the file data", bylaKaipNauja: "Import as a new card", bylaIkeltiK: "Import the card", bylaAtsaukti: "Cancel",
+      bylaIkelta: "The card “{p}” was imported from the procurement file.", bylaAtverti: "Open the card", bylaIkeltiNepavyko: "Could not import: ",
+      istAtnaujinta: "updated - {v}",
+      kilme: "Source: {s}", kilmeBus: "Source: {s} (recorded on save)", kilmeRanka: "Changed manually; previously - {s}",
+      povNera: "No tool results are linked to this card. Tracked: the procurement schedule, the evaluation methodology, market review actions and procurement conditions drafts in this browser.",
+      povGerai: "The linked results are based on the current card data: {r}.",
+      povYra: "Tool results made with earlier card data: {n}. Review them or mark that the changes do not affect them.",
+      povJdNepavyko: " The procurement conditions drafts could not be checked - browser storage is not available.", povJdBlogi: " Unreadable procurement conditions drafts: {n} - their impact is unknown.",
+      povIrasyta: "{i}, saved {d}", povJd: "“{p}”, saved {d}", povAtverti: "Open: {i}", povPerziureta: "Mark as reviewed",
+      povPazymeta: "Marked as reviewed: {r}", povNepavyko: "Could not mark: ",
+      povPoIssaugojimo: "Made with earlier card data: {r}.", povPerziureti: "Review the impact",
+      povKat: "By value, the type of procurement changed: {a} → {b}. Check the procurement procedure.",
+      povNaudoja: "The changed fields are also used by: {r}. If you have already prepared documents there, open them with this card."
+    }
+  };
+  function tx(r) { return (T[L] && T[L][r] !== undefined) ? T[L][r] : T.lt[r]; }
+  function txf(r, o) { return tx(r).replace(/\{(\w+)\}/g, function (_, x) { return o && o[x] != null ? o[x] : ""; }); }
+  /* Statiniai tekstai pagal kalbą (tekstas elemente - lietuviškas, jei JS neveiktų). */
+  function pritaikykKalba() {
+    document.documentElement.lang = L;
+    document.title = tx("titulas");
+    [].forEach.call(document.querySelectorAll("[data-en]"), function (e) { e.textContent = e.getAttribute(L === "en" ? "data-en" : "data-lt"); });
+    [].forEach.call(document.querySelectorAll("[data-en-ph]"), function (e) { e.setAttribute("placeholder", e.getAttribute(L === "en" ? "data-en-ph" : "data-lt-ph")); });
+    [].forEach.call(document.querySelectorAll("[data-en-aria]"), function (e) { e.setAttribute("aria-label", e.getAttribute(L === "en" ? "data-en-aria" : "data-lt-aria")); });
+    [].forEach.call(document.querySelectorAll("#kalbos button"), function (b) {
+      var ar = b.getAttribute("data-lang") === L;
+      b.classList.toggle("active", ar); b.setAttribute("aria-pressed", ar ? "true" : "false");
+    });
+  }
+  pritaikykKalba();
+  var redaguojama = null;       // kortelė, kurią keičiame (null - nauja)
+  var isModulio = "";           // modulis, iš kurio atėjo duomenys („Sukurti kortelę iš šių duomenų“)
+  var perspejo = false;         // Escape su neišsaugotais pakeitimais - vieną kartą perspėjama
+  var pradinis = "";            // formos parašas atidarius
+  var KF = {};                  // lauko šaltinis formoje (2026-11-14): { laukas: { saltinis, citata, failas, nr, modulis, reiksme } } - perkelta iš skelbimo, VPT ar modulio
+  var rezimasAuto = false;      // režimas pažymėtas pagal vykdytoją, ne žmogaus (pakeitus vykdytoją - keičiamas kartu; 2026-11-06)
+
+  /* ---------- pasirinkimų sąrašai iš bendrų failų ---------- */
+  function variantai(sel, sar, tuscias) {
+    sel.innerHTML = "";
+    var o = document.createElement("option"); o.value = ""; o.textContent = tuscias; sel.appendChild(o);
+    sar.forEach(function (x) { var op = document.createElement("option"); op.value = x.id; op.textContent = x.pav; sel.appendChild(op); });
+  }
+  /* Pasirinkimų sąrašai - pagal kalbą; perpiešiant pasirinkta reikšmė išlaikoma. */
+  function sarasai() {
+    var buvo = {};
+    ["k-objektas", "k-vykdytojas", "k-busena", "k-budas"].concat(Object.keys(K.SPRENDIMAI).map(function (x) { return "k-" + x; })).forEach(function (id) { buvo[id] = $(id).value; });
+    Object.keys(K.SPRENDIMAI).forEach(function (f) { variantai($("k-" + f), K.SPRENDIMAI[f].map(function (x) { return { id: x.id, pav: x[L] || x.lt }; }), tx("nenurodyta")); });
+    variantai($("k-objektas"), K.OBJEKTAI.map(function (x) { return { id: x.id, pav: x[L] || x.lt }; }), tx("nenurodyta"));
+    variantai($("k-vykdytojas"), K.vykdytojai().map(function (x) { return { id: x.id, pav: x.pavadinimas }; }), tx("nenurodyta"));
+    variantai($("k-busena"), K.BUSENOS.map(function (x) { return { id: x.id, pav: x[L] || x.lt }; }), tx("nenurodyta"));
+    var sel = $("k-budas");
+    sel.innerHTML = "";
+    var o = document.createElement("option"); o.value = ""; o.textContent = tx("nenurodyta"); sel.appendChild(o);
+    GP_METHODS.listByGroup().forEach(function (g) {
+      var og = document.createElement("optgroup"); og.label = GP_METHODS.grupesPav(g.grupe, L) || g.label;
+      g.budai.forEach(function (m) { var op = document.createElement("option"); op.value = m.id; op.textContent = GP_METHODS.label(m.id, { kalba: L }); og.appendChild(op); });
+      sel.appendChild(og);
+    });
+    Object.keys(buvo).forEach(function (id) { $(id).value = buvo[id]; });
+  }
+  sarasai();
+
+  /* ---------- sąrašas ---------- */
+  function data(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function be(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+
+  function skaityk() { return K.skaityk(); }
+
+  function sarasas() {
+    var s = skaityk(), v = $("sarasas");
+    v.innerHTML = "";
+    // Organizacijos CVP IS pirkimų sąrašas rodo, kuriems jau yra kortelė - perpiešiamas kartu
+    if (typeof ORG_P !== "undefined" && ORG_P && ORG_P.rez.length) piesiOrgPirkimus();
+    $("naujaHeader").disabled = $("naujaIsSkelbimo").disabled = s.busena === "sugadinta" || s.busena === "neprieinama";
+    if (s.busena === "sugadinta" || s.busena === "neprieinama") {
+      /* Sugadintas įrašas (2026-11-06): pranešime žadami keliai - atkurti iš atsarginės kopijos arba pradėti nuo tuščio - yra mygtukai.
+         Nuo tuščio - tik kai sugadinta reikšmė jau nukopijuota atskirai (K.pradekIsNaujo). */
+      var myg = [];
+      if (s.busena === "sugadinta") {
+        myg.push({ tekstas: tx("atkurtiKopija"), veiksmas: function () { location.href = "atsargine-kopija.html"; } });
+        if (s.r && s.r.kopija) myg.push({ tekstas: tx("pradetiTuscia"), veiksmas: function () {
+          if (!window.confirm(tx("pradetiTusciaKl"))) return;
+          var r = K.pradekIsNaujo();
+          sarasas();
+          if (r.ok) GP_BUSENA.rodyk("#busena", { tipas: "gerai", tekstas: tx("pradetaTuscia") });
+        } });
+      }
+      GP_BUSENA.rodyk("#busena", { tipas: "nezinoma", tekstas: GP_SAUGYKLA.pranesimas(s.r, tx("pavKorteles")), mygtukai: myg });
+      return s;
+    }
+    var arch = s.korteles.filter(function (k) { return k.archyvuota; }).length;
+    $("rodytiArchTekstas").textContent = tx("rodytiArch") + (arch ? " (" + arch + ")" : "");
+    var q = be($("paieska").value.trim());
+    var rodomos = s.korteles
+      .filter(function (k) { return $("rodytiArch").checked || !k.archyvuota; })
+      .filter(function (k) { return !q || be(k.pavadinimas + " " + k.numeris + " " + k.cvpisNr).indexOf(q) >= 0; })
+      .sort(function (a, b) { return a.atnaujinta < b.atnaujinta ? 1 : a.atnaujinta > b.atnaujinta ? -1 : 0; });
+    if (!s.korteles.length) {
+      v.innerHTML = '<div class="tuscia"><p>' + tx("tuscia") + '</p></div>';
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn--pagr"; b.textContent = tx("pirma");
+      b.addEventListener("click", function () { atidaryk(null); });
+      v.firstChild.appendChild(b);
+      return s;
+    }
+    if (!rodomos.length) {
+      v.innerHTML = '<p class="muted">' + tx("nerasta") + (arch && !$("rodytiArch").checked ? tx("archNerodomos") : "") + '.</p>';
+      return s;
+    }
+    var t = document.createElement("table"); t.className = "lentele";
+    t.innerHTML = '<caption class="sr-only">' + tx("pavKorteles") + '</caption><thead><tr><th scope="col">' + tx("stPirkimas") + '</th><th scope="col">' + tx("stVykdytojas") + '</th>' +
+      '<th scope="col">' + tx("stVerte") + '</th><th scope="col">' + tx("stBudas") + '</th><th scope="col">' + tx("stBusena") + '</th><th scope="col">' + tx("stAtnaujinta") + '</th><th scope="col"><span class="sr-only">' + tx("stVeiksmai") + '</span></th></tr></thead><tbody></tbody>';
+    var tb = t.querySelector("tbody");
+    rodomos.forEach(function (k) {
+      var tr = document.createElement("tr");
+      var vk = K.vykdytojas(k.vykdytojas);
+      var langeliai = [
+        ["", null],
+        [tx("stVykdytojas"), (vk ? vk.pavadinimas : "") + (k.rezimas ? " · " + K.REZIMAI[k.rezimas][L] : "")],
+        [tx("stVerte"), k.verte > 0 ? K.formatas(k.verte) + " EUR" : ""],
+        [tx("stBudas"), K.budoPav(k.budas, L)],
+        [tx("stBusena"), null],
+        [tx("stAtnaujinta"), data(k.atnaujinta)],
+        ["", null]
+      ];
+      langeliai.forEach(function (x, i) {
+        var td = document.createElement("td");
+        if (i === 0) {
+          var p = document.createElement("span"); p.className = "pav"; p.textContent = k.pavadinimas || tx("bePav"); td.appendChild(p);
+          if (k.numeris || k.cvpisNr) { var n = document.createElement("span"); n.className = "nr"; n.textContent = [k.numeris, k.cvpisNr ? "CVP IS " + k.cvpisNr : ""].filter(Boolean).join(" · "); td.appendChild(n); }
+        } else if (i === 4) {
+          td.setAttribute("data-et", tx("stBusena"));
+          td.textContent = K.busenosPav(k.busena, L) || tx("nenurodyta");
+          if (k.archyvuota) { var z = document.createElement("span"); z.className = "zyma zyma--arch"; z.textContent = tx("archyvuota"); td.appendChild(document.createTextNode(" ")); td.appendChild(z); }
+        } else if (i === 6) {
+          var b = document.createElement("button"); b.type = "button"; b.textContent = tx("keisti");
+          b.setAttribute("aria-label", txf("keistiAria", { p: k.pavadinimas || tx("bePav") }));
+          b.addEventListener("click", function () { atidaryk(k); });
+          td.appendChild(b);
+        } else {
+          if (x[1]) { td.textContent = x[1]; td.setAttribute("data-et", x[0]); }
+          if (i === 2) td.className = "suma";
+        }
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    v.appendChild(t);
+    return s;
+  }
+
+  /* ---------- forma ---------- */
+  var LAUKAI_TEKSTAI = ["pavadinimas", "numeris", "cvpisNr", "objektas", "bvpz", "vykdytojas", "budas", "busena", "pradzia", "paskelbimas", "sutartiesData",
+                        "pasiulymuTerminas", "iniciatorius", "organizatorius", "organizatoriausKontaktai",
+                        "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo"].concat(K.PREKIU_LAUKAI, K.KIBER_LAUKAI);
+  function rezimas() { var r = f.querySelector('input[name="rezimas"]:checked'); return r ? r.value : ""; }
+  function skaidymas() { var r = f.querySelector('input[name="skaidymas"]:checked'); return r ? r.value : ""; }
+
+  function dalisEil(d, i) {
+    var w = document.createElement("div"); w.className = "dalis";
+    w.innerHTML = '<span class="nr" aria-hidden="true"></span>' +
+      '<span class="laukas"><label class="sr-only"></label><input type="text" class="dal-pav"></span>' +
+      '<span class="laukas dal-verte"><label class="sr-only"></label><input type="text" class="dal-v" inputmode="decimal"></span>' +
+      '<button type="button" class="btn dal-salinti"></button>';
+    w.querySelector(".dal-pav").value = d.pavadinimas || "";
+    w.querySelector(".dal-v").value = d.verte > 0 ? K.formatas(d.verte) : "";
+    $("dalysSar").appendChild(w);
+    numeruokDalis();
+    w.querySelector(".dal-salinti").addEventListener("click", function () { w.remove(); numeruokDalis(); rodykPastabas(); });
+    return w;
+  }
+  function numeruokDalis() {
+    [].forEach.call($("dalysSar").children, function (w, i) {
+      var n = i + 1, idp = "dal-p-" + n, idv = "dal-v-" + n;
+      w.querySelector(".nr").textContent = n + ".";
+      var lp = w.querySelectorAll("label")[0], lv = w.querySelectorAll("label")[1];
+      w.querySelector(".dal-pav").id = idp; lp.htmlFor = idp; lp.textContent = txf("dalPavEt", { n: n });
+      w.querySelector(".dal-v").id = idv; lv.htmlFor = idv; lv.textContent = txf("dalVerteEt", { n: n });
+      w.querySelector(".dal-pav").placeholder = tx("dalPav"); w.querySelector(".dal-v").placeholder = tx("dalVerte");
+      w.querySelector(".dal-salinti").textContent = tx("salinti");
+      w.querySelector(".dal-salinti").setAttribute("aria-label", txf("salintiAria", { n: n }));
+    });
+  }
+  function rodykDalis() { $("dalysBlokas").hidden = skaidymas() !== "taip"; }
+
+  function surink() {
+    var k = redaguojama ? Object.assign({}, redaguojama) : K.tuscia();
+    LAUKAI_TEKSTAI.forEach(function (x) { k[x] = f.elements[x].value.trim(); });
+    k.rezimas = rezimas();
+    var vt = $("k-verte").value.trim();
+    k.verte = vt ? GP_MONEY.sumaLauke(vt) : null;           // „1,5 mln.“ - neperskaityta (parseEUR duotų 1,5)
+    k._verteTekstas = vt;
+    var tr = $("k-trukmeMen").value.trim();
+    k.trukmeMen = tr ? Number(tr) : null;
+    k.esLesos = $("k-esLesos").value || null;              // ES lėšos (2026-11-12): "taip" / "ne" / null - nenurodyta
+    var sk = skaidymas();
+    if (sk === "ne") k.dalys = [];
+    else if (sk === "taip") k.dalys = [].map.call($("dalysSar").children, function (w) {
+      var vv = w.querySelector(".dal-v").value.trim();
+      return { pavadinimas: w.querySelector(".dal-pav").value.trim(), verte: vv ? GP_MONEY.sumaLauke(vv) : null, _t: vv };
+    });
+    else k.dalys = null;
+    return k;
+  }
+  function parasas() { try { var k = surink(); delete k.id; delete k.sukurta; delete k.atnaujinta; return JSON.stringify(k); } catch (e) { return String(Math.random()); } }
+
+  function uzpildyk(k) {
+    rezimasAuto = false;
+    f.querySelectorAll("option[data-kaip-irasyta]").forEach(function (o) { o.remove(); });
+    LAUKAI_TEKSTAI.forEach(function (x) {
+        var el = f.elements[x], v = k[x] || "";
+        /* Reikšmė, kurios sąraše nėra (pvz., iš PP-protocol perkelto pirkimo bazinis būdas „MV“), rodoma kaip „Kaip įrašyta: ...“ ir
+           išsaugant nedingsta (iki 2026-11-06 sąrašas ją pakeisdavo „- nenurodyta -“, o išsaugojus būdas tyliai išsitrindavo). */
+        if (el.tagName === "SELECT" && v && !el.querySelector('option[value="' + CSS.escape(v) + '"]')) {
+          var o = document.createElement("option"); o.value = v; o.setAttribute("data-kaip-irasyta", "");
+          var pv = x === "budas" ? K.budoPav(v, L) : x === "busena" ? K.busenosPav(v, L) : x === "objektas" ? K.objektoPav(v, L) : "";
+          o.textContent = txf("kaipIrasyta", { v: pv && pv !== v ? pv + " (" + v + ")" : v });
+          el.appendChild(o);
+        }
+        el.value = v;
+      });
+    f.querySelectorAll('input[name="rezimas"]').forEach(function (r) { r.checked = r.value === (K.REZIMAI[k.rezimas] ? k.rezimas : ""); });
+    $("k-verte").value = k.verte > 0 ? K.formatas(k.verte) : "";
+    $("k-trukmeMen").value = k.trukmeMen > 0 ? String(k.trukmeMen) : "";
+    $("k-esLesos").value = k.esLesos === "taip" || k.esLesos === "ne" ? k.esLesos : "";
+    $("dalysSar").innerHTML = "";
+    var sk = Array.isArray(k.dalys) ? (k.dalys.length ? "taip" : "ne") : "";
+    f.querySelectorAll('input[name="skaidymas"]').forEach(function (r) { r.checked = r.value === sk; });
+    if (sk === "taip") k.dalys.forEach(dalisEil);
+    rodykDalis();
+    // Pirkimo grafikas (2026-11-09) - tik rodomas; jį įrašo Pirkimų grafikų generatorius
+    var g = k.grafikas;
+    $("k-grafikas").textContent = g && g.etapai && g.etapai.length
+      ? K.reiksmesTekstas("grafikas", g, L) + (g.sudaryta ? (L === "en" ? ", saved " : ", įrašytas ") + K.irasoData(g.sudaryta) : "")
+        + (L === "en" ? ". Change it in the schedule generator." : ". Keičiamas įrankyje „Pirkimo grafikas ir terminai“.")
+      : (L === "en" ? "Not saved yet - create it in the schedule generator and save it to the card." : "Dar neįrašytas - sudarykite įrankyje „Pirkimo grafikas ir terminai“ ir įrašykite į kortelę.");
+    rodykVertinima(k);
+    rodykDerybas(k);
+  }
+  /* Derybų apimtis (2026-12-05) - tik rodoma; ją įrašo pirkimo sąlygų įrankis, naudoja derybų įrankis. Perrašoma ir pakeitus kalbą. */
+  function rodykDerybas(k) {
+    var d = k && k.derybos;
+    $("k-derybos").textContent = d
+      ? K.reiksmesTekstas("derybos", d, L) + (d.sudaryta ? (L === "en" ? ", saved " : ", įrašyta ") + K.irasoData(d.sudaryta) : "")
+        + (L === "en" ? ". The negotiation tool shows it in the negotiation strategy." : ". Ją rodo derybų įrankis (derybų strategijoje).")
+      : (L === "en" ? "Not saved yet - in the procurement conditions tool, generate the documents and press “Save to the procurement card”."
+        : "Dar neįrašyta. Įrankyje „Pirkimo sąlygos ir sutarties projektas“ sugeneruokite dokumentus ir spauskite „Įrašyti į pirkimo kortelę“.");
+  }
+  /* Vertinimo metodika (2026-11-13) - tik rodoma; ją įrašo Ekonominio naudingumo skaičiuoklė („Įrašyti į pirkimo kortelę“), o Pirkimo sąlygų
+     generatorius iš jos nustato SPS vertinimo kriterijų ir sudaro priedą. Pašalinti galima čia (vertinimo kriterijus lieka). */
+  function rodykVertinima(k) {
+    var v = k && k.vertinimas;
+    $("k-vertinimas").textContent = v && v.kriterijai && v.kriterijai.length
+      ? (L === "en" ? "Evaluation methodology from the economic-benefit calculator: " : "Vertinimo metodika iš Ekonominio naudingumo skaičiuoklės: ") + K.reiksmesTekstas("vertinimas", v, L)
+        + (v.sudaryta ? (L === "en" ? ", saved " : ", įrašyta ") + K.irasoData(v.sudaryta) : "")
+        + (L === "en" ? ". The procurement conditions generator builds the annex from it." : ". Įrankis „Pirkimo sąlygos ir sutarties projektas“ iš jos sudarys priedą.")
+      : "";
+    $("k-vertinimas-salinti").hidden = !(redaguojama && redaguojama.id && v);
+  }
+  $("k-vertinimas-salinti").addEventListener("click", function () {
+    if (!redaguojama || !redaguojama.vertinimas) return;
+    if (!confirm(L === "en" ? "Remove the evaluation methodology from this card? The award criterion stays." : "Pašalinti vertinimo metodiką iš šios kortelės? Vertinimo kriterijus lieka.")) return;
+    var r = K.salinkVertinima(redaguojama.id);
+    if (!r.ok) { window.GP_PRANESIMAS && GP_PRANESIMAS.rodyk((L === "en" ? "Could not remove: " : "Pašalinti nepavyko: ") + (window.GP_SAUGYKLA ? GP_SAUGYKLA.pranesimas(r.r) : ""), { tipas: "klaida" }); return; }
+    redaguojama.vertinimas = null;
+    rodykVertinima(redaguojama);
+    $("k-kriterijus").focus();
+    window.GP_PRANESIMAS && GP_PRANESIMAS.rodyk(L === "en" ? "Evaluation methodology removed" : "Vertinimo metodika pašalinta", { tipas: "gerai" });
+  });
+
+  /* ---------- lauko šaltinis ir pakeitimų istorija (2026-11-14, krypties 1.1) ----------
+     Šaltinį ir istoriją įrašo shared/pirkimo-kortele.js issaugok(); čia - tik rodoma ir perduodama, iš kur formoje atėjo reikšmė
+     (KF: skelbimo PDF, VPT duomenys, modulis). Senos kortelės (iki K.ISTORIJOS_NUO) šaltinio neturi - prie laukų nieko nerodoma,
+     istorijos skiltis tai pasako. */
+  var KILMES_LAUKAI = ["pavadinimas", "numeris", "cvpisNr", "objektas", "bvpz", "vykdytojas", "rezimas", "verte", "budas", "dalys",
+    "trukmeMen", "busena", "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "iniciatorius", "organizatorius",
+    "organizatoriausKontaktai", "kriterijus", "kvalifikacija", "zaliasis", "nacsaugumas", "cpo", "esLesos"].concat(K.PREKIU_LAUKAI, K.KIBER_LAUKAI);
+  function kilmesVieta(lk) {
+    if (lk === "rezimas") return { kur: $("k-rezimas-et").closest(".laukas"), po: f.querySelector('#k-rezimas-et + .radio'), el: f.querySelector('#k-rezimas-et + .radio') };
+    if (lk === "dalys") { var rg = f.querySelector('input[name="skaidymas"]').closest(".radio"); return { kur: rg.parentNode, po: rg, el: rg }; }
+    var el = $("k-" + lk);
+    if (!el) return null;
+    return { kur: el.closest(".laukas"), po: null, el: el };
+  }
+  function kilmesEilute(x, bus) {
+    var sp = document.createDocumentFragment(), t = K.kilmesTekstas(bus ? Object.assign({}, x, { laikas: "" }) : x, L);
+    sp.appendChild(document.createTextNode(txf(bus ? "kilmeBus" : "kilme", { s: t })));
+    if (x.citata) {
+      sp.appendChild(document.createTextNode(" · "));
+      var q = document.createElement("q"); q.textContent = x.citata; sp.appendChild(q);
+    }
+    return sp;
+  }
+  function rodykKilme() {
+    if (!forma.open) return;
+    var dab = surink(), saug = redaguojama && redaguojama.id ? (K.gauk(redaguojama.id) || redaguojama) : null;
+    KILMES_LAUKAI.forEach(function (lk) {
+      var v = kilmesVieta(lk);
+      if (!v || !v.kur) return;
+      var id = "k-" + lk + "-kilme", sp = $(id);
+      var reiksme = dab[lk], tuscias = reiksme === null || reiksme === undefined || reiksme === "";
+      var turinys = null;
+      if (!tuscias) {
+        var kf = KF[lk] && vienodas(lk, reiksme, KF[lk].reiksme) ? KF[lk] : null;
+        var nepak = saug && vienodas(lk, reiksme, saug[lk]);
+        var sk = saug && saug.kilme ? saug.kilme[lk] : null;
+        var auto = lk === "rezimas" && rezimasAuto && !nepak;
+        if (kf && !(nepak && sk && sk.saltinis === kf.saltinis && (sk.citata || "") === (kf.citata || ""))) turinys = kilmesEilute(kf, true);
+        else if (auto) turinys = kilmesEilute({ saltinis: "pagal-vykdytoja" }, true);
+        else if (nepak && sk) turinys = kilmesEilute(sk, false);
+        else if (!nepak && sk && saug) { turinys = document.createTextNode(txf("kilmeRanka", { s: K.kilmesTekstas(sk, L) })); }
+      }
+      if (!turinys) { if (sp) { atsiekKilme(v.el, id); sp.remove(); } return; }
+      if (!sp) {
+        sp = document.createElement("span"); sp.className = "kilme"; sp.id = id;
+        if (v.po) v.po.insertAdjacentElement("afterend", sp); else v.kur.appendChild(sp);
+        if (v.el) { var d = (v.el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean); if (d.indexOf(id) < 0) { d.push(id); v.el.setAttribute("aria-describedby", d.join(" ")); } }
+      }
+      sp.textContent = "";
+      sp.appendChild(turinys);
+    });
+  }
+  function atsiekKilme(el, id) {
+    if (!el) return;
+    var d = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(function (x) { return x && x !== id; });
+    if (d.length) el.setAttribute("aria-describedby", d.join(" ")); else el.removeAttribute("aria-describedby");
+  }
+  function laikasZmogui(iso) {
+    var d = new Date(iso), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    return isNaN(d) ? "" : K.irasoData(iso) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+  }
+  function istorijosSaltinis(e) {
+    return e.saltinis === "modulis" && e.modulis ? K.saltinioPav("modulis", L) + " „" + e.modulis + "“"
+      : K.saltinioPav(e.saltinis, L) + (e.failas ? " „" + e.failas + "“" : "");
+  }
+  function rodykIstorija() {
+    var box = $("istorija"), k = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null;
+    box.hidden = !k;
+    if (!k) return;
+    var ist = (k.istorija || []).slice().reverse(), santr = [];
+    if (!ist.length) santr.push(tx("istNera"));
+    else santr.push(txf("istPask", { t: laikasZmogui(ist[0].laikas), s: istorijosSaltinis(ist[0]) }));
+    if (String(k.sukurta || "").slice(0, 10) < K.ISTORIJOS_NUO) santr.push(txf("istSenas", { d: K.ISTORIJOS_NUO }));
+    $("istorijaSantr").textContent = santr.join(" ");
+    var rod = $("istorijaRodyti"), sar = $("istorijaSar"), atv = rod.getAttribute("aria-expanded") === "true" && ist.length;
+    rod.parentNode.hidden = !ist.length;
+    rod.textContent = atv ? tx("istSlepti") : txf("istRodyti", { n: ist.length });
+    rod.setAttribute("aria-expanded", atv ? "true" : "false");
+    sar.hidden = !atv;
+    sar.innerHTML = "";
+    if (atv) ist.forEach(function (e) {
+      var li = document.createElement("li"), h = document.createElement("div"); h.className = "ist-h";
+      var tm = document.createElement("time"); tm.dateTime = e.laikas; tm.textContent = laikasZmogui(e.laikas); h.appendChild(tm);
+      var b = document.createElement("b"); b.textContent = tx("istVeiksmai")[e.veiksmas] || e.veiksmas; h.appendChild(b);
+      var so = document.createElement("span"); so.textContent = istorijosSaltinis(e); h.appendChild(so);
+      li.appendChild(h);
+      if (e.laukai.length) {
+        var ul = document.createElement("ul");
+        e.laukai.forEach(function (x) {
+          var l2 = document.createElement("li"), lb = document.createElement("b");
+          lb.textContent = K.laukoPav(x.l, L) + ": "; l2.appendChild(lb);
+          var tapo = K.istorijosTekstas(x.l, x.tapo, L);
+          var txt = e.veiksmas === "sukurta" ? tapo
+            : JSON.stringify(x.buvo) === JSON.stringify(x.tapo) ? txf("istAtnaujinta", { v: tapo })
+            : K.istorijosTekstas(x.l, x.buvo, L) + " → " + tapo;
+          l2.appendChild(document.createTextNode(txt));
+          if (x.s) { var ss = document.createElement("span"); ss.className = "ist-s"; ss.textContent = " (" + K.saltinioPav(x.s, L) + ")"; l2.appendChild(ss); }
+          ul.appendChild(l2);
+        });
+        li.appendChild(ul);
+      }
+      sar.appendChild(li);
+    });
+    $("istorijaPraleista").hidden = !(atv && k.istorijaPraleista > 0);
+    $("istorijaPraleista").textContent = k.istorijaPraleista > 0 ? txf("istPraleista", { n: k.istorijaPraleista, r: K.ISTORIJOS_RIBA }) : "";
+  }
+  $("istorijaRodyti").addEventListener("click", function () {
+    this.setAttribute("aria-expanded", this.getAttribute("aria-expanded") === "true" ? "false" : "true");
+    rodykIstorija();
+  });
+  /* Pakeitimų poveikis kitiems įrankiams (2026-11-14, 1.2): rezultatai, sudaryti pagal ankstesnius duomenis - su pakeitimais, nuoroda
+     į įrankį ir „Pažymėti, kad peržiūrėta“ (K.pazymekPerziureta - keičia tik peržiūros žymą). Juodraščių neperskaičius - pasakoma. */
+  function poveikioDuomenys(k) {
+    if (!window.GP_POVEIKIS || !k) return null;
+    var jd = GP_POVEIKIS.juodrasciai({ saugykla: K.saugykla() });
+    return { r: GP_POVEIKIS.poveikis(k, { juodrasciai: jd, kalba: L }), jd: jd };
+  }
+  function rezultatoPav(x) {
+    return x.rusis === "juodrastis" ? x.pavadinimas + " " + txf("povJd", { p: x.juodrastis.pavadinimas || "?", d: K.irasoData(x.juodrastis.keista) })
+      : x.pavadinimas;
+  }
+  function rodykPoveiki() {
+    var box = $("poveikis"), k = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null, pd = poveikioDuomenys(k);
+    box.hidden = !k || !pd;
+    if (box.hidden) return;
+    var r = pd.r, sar = $("poveikisSar"), pag = [];
+    if (!r.visi.length) pag.push(tx("povNera"));
+    else if (!r.rezultatai.length) pag.push(txf("povGerai", { r: r.visi.map(function (x) { return K.mazaja(rezultatoPav(x)); }).join(", ") }));
+    else pag.push(txf("povYra", { n: r.rezultatai.length }));
+    if (pd.jd.busena !== "yra") pag.push(tx("povJdNepavyko").trim());
+    else if (pd.jd.neperskaityta) pag.push(txf("povJdBlogi", { n: pd.jd.neperskaityta }).trim());
+    $("poveikisPag").textContent = pag.join(" ");
+    sar.innerHTML = "";
+    r.rezultatai.forEach(function (x) {
+      var li = document.createElement("li"), h = document.createElement("b");
+      h.textContent = rezultatoPav(x) + (x.rusis === "juodrastis" ? "" : " · " + txf("povIrasyta", { i: x.irankioPav, d: x.sudaryta ? K.irasoData(x.sudaryta) : "?" }));
+      li.appendChild(h);
+      var kd = document.createElement("p"); kd.className = "pov-kodel"; kd.textContent = x.kodel; li.appendChild(kd);
+      var ul = document.createElement("ul");
+      x.pakeitimai.forEach(function (p) { var l2 = document.createElement("li"); l2.textContent = GP_POVEIKIS.pakeitimoTekstas(p, L); ul.appendChild(l2); });
+      x.neatitikimai.forEach(function (n) { var l2 = document.createElement("li"); l2.textContent = GP_POVEIKIS.neatitikimoTekstas(n, L); ul.appendChild(l2); });
+      li.appendChild(ul);
+      var v = document.createElement("div"); v.className = "pov-veiksmai";
+      var a = document.createElement("a"); a.href = x.nuoroda; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = txf("povAtverti", { i: x.irankioPav }); a.setAttribute("aria-label", a.textContent + " " + tx("naujasSkirtukas"));
+      a.title = x.veiksmas;
+      v.appendChild(a);
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = tx("povPerziureta");
+      b.setAttribute("aria-label", tx("povPerziureta") + ": " + rezultatoPav(x));
+      b.addEventListener("click", function () {
+        var w = K.pazymekPerziureta(k.id, x.id);
+        if (!w.ok) { window.GP_PRANESIMAS && GP_PRANESIMAS.rodyk(tx("povNepavyko") + (window.GP_SAUGYKLA ? GP_SAUGYKLA.pranesimas(w.r) : ""), { tipas: "klaida" }); return; }
+        rodykPoveiki();
+        $("poveikisH").focus();
+        window.GP_PRANESIMAS && GP_PRANESIMAS.rodyk(txf("povPazymeta", { r: K.mazaja(rezultatoPav(x)) }), { tipas: "gerai" });
+      });
+      v.appendChild(b);
+      li.appendChild(v);
+      var vs = document.createElement("p"); vs.className = "pov-kodel"; vs.textContent = x.veiksmas; li.insertBefore(vs, v);
+      sar.appendChild(li);
+    });
+  }
+  /* Po išsaugojimo: kokie rezultatai sudaryti pagal ankstesnius duomenis, ar pasikeitė pirkimo rūšis pagal vertę ir kurie kiti įrankiai
+     naudoja pakeistus laukus (tik pasakoma - jų rezultatai kortelėje nesaugomi). Tekstai - textContent. */
+  function poveikisPoIssaugojimo(pries, r) {
+    if (!window.GP_POVEIKIS || r.nauja || !r.pakeista || !r.pakeista.length) return null;
+    var pd = poveikioDuomenys(r.kortele), box = document.createElement("div"); box.className = "poveikis-pr";
+    var pav = pd.r.rezultatai.map(function (x) { return K.mazaja(rezultatoPav(x)); });
+    if (pav.length) {
+      var p1 = document.createElement("p"); p1.textContent = txf("povPoIssaugojimo", { r: pav.join(", ") }) + " ";
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = tx("povPerziureti");
+      b.addEventListener("click", function () { if (atverkKortele(r.kortele.id)) { $("poveikis").scrollIntoView({ block: "start" }); $("poveikisH").focus(); } });
+      p1.appendChild(b); box.appendChild(p1);
+    }
+    var kat = pries ? GP_POVEIKIS.kategorijosPokytis(pries, r.kortele, L) : null;
+    if (kat) { var p2 = document.createElement("p"); p2.textContent = txf("povKat", { a: kat.buvoTekstas, b: kat.tapoTekstas }); box.appendChild(p2); }
+    var be = pd.r.visi.map(function (x) { return x.irankis; });
+    var naud = GP_POVEIKIS.naudojantys(r.pakeista, { be: be, kalba: L });
+    if (naud.length) { var p3 = document.createElement("p"); p3.textContent = txf("povNaudoja", { r: naud.map(function (x) { return x.pavadinimas; }).join(", ") }); box.appendChild(p3); }
+    return box.childNodes.length ? box : null;
+  }
+
+  /* Kortelei įrašyti: laukų šaltiniai, kurie ne „įvesta ranka“ - tik kai reikšmė vis dar ta, kuri perkelta */
+  function kilmesIrasymui(k) {
+    var km = {};
+    Object.keys(KF).forEach(function (lk) {
+      var x = KF[lk];
+      if (!x || !vienodas(lk, k[lk], x.reiksme)) return;
+      km[lk] = { saltinis: x.saltinis, modulis: x.modulis || "", citata: x.citata || "", failas: x.failas || "", nr: x.nr || "" };
+    });
+    if (rezimasAuto && k.rezimas && !km.rezimas && !(redaguojama && redaguojama.rezimas === k.rezimas)) km.rezimas = { saltinis: "pagal-vykdytoja" };
+    return km;
+  }
+
+  function valykKlaidas() {
+    $("klaidos").innerHTML = "";
+    f.querySelectorAll("[aria-invalid]").forEach(function (e) { e.removeAttribute("aria-invalid"); });
+    f.querySelectorAll(".klaida").forEach(function (e) { e.textContent = ""; });
+  }
+
+  /* Kliūtys: bendras tikrinimas iš GP_KORTELE + neperskaityta suma (tekstas, iš kurio neišeina skaičius). */
+  function kliutys(k) {
+    var out = K.tikrink(k, L);
+    if (k._verteTekstas && k.verte === null) out.unshift({ laukas: "verte", zinute: txf("klVerte", { v: k._verteTekstas }) });
+    if (Array.isArray(k.dalys)) k.dalys.forEach(function (d, i) {
+      if (d._t && d.verte === null) out.push({ laukas: "dalys", zinute: txf("klDalis", { n: i + 1, v: d._t }) });
+    });
+    if (skaidymas() === "taip" && Array.isArray(k.dalys) && !k.dalys.length) out.push({ laukas: "dalys", zinute: tx("klDalys") });
+    return out;
+  }
+  function rodykKlaidas(kl) {
+    valykKlaidas();
+    if (!kl.length) return;
+    var ul = document.createElement("ul");
+    var matyta = {};
+    kl.forEach(function (x) {
+      var id = "k-" + x.laukas, el = $(id), sp = $(id + "-kl");
+      if (el && !matyta[x.laukas]) { el.setAttribute("aria-invalid", "true"); }
+      if (sp) sp.textContent = (sp.textContent ? sp.textContent + " " : "") + x.zinute;
+      matyta[x.laukas] = true;
+      var li = document.createElement("li"), a = document.createElement("a");
+      a.href = "#" + (el ? id : (x.laukas === "dalys" ? "pridetiDali" : "k-pavadinimas"));
+      a.textContent = x.zinute;
+      a.addEventListener("click", function (e) { e.preventDefault(); var c = el || $("pridetiDali"); if (c) c.focus(); });
+      li.appendChild(a); ul.appendChild(li);
+    });
+    var k = $("klaidos");
+    k.textContent = tx("neissaugota");
+    k.appendChild(ul);
+    k.focus();
+  }
+
+  function rodykPastabas() {
+    var k = surink();
+    var p = K.tikrink(k, L).length ? [] : K.pastabos(k, L);
+    $("pastabos").textContent = p.join(" ");
+    rodykTaisykles(k);
+    rodykKilme();
+  }
+  /* Taisyklių patikra (A3, shared/taisykles.js): tas pats variklis, kurį naudoja skelbimo parengties patikra.
+     Rodoma ir su neišsaugota kortele; kortelės nekeičia ir išsaugoti netrukdo. */
+  function rodykTaisykles(k) {
+    var sar = $("taisyklesSar"); sar.innerHTML = "";
+    if (!window.GP_TAISYKLES) { $("taisykles").hidden = true; return; }
+    var r = GP_TAISYKLES.tikrink(k, L);
+    r.radiniai.forEach(function (x) {
+      if (x.id === "dokumentai") return;               // dokumentų sąrašas - parengties patikroje
+      var li = document.createElement("li");
+      li.className = "l-" + x.lygis;
+      var b = document.createElement("span"); b.className = "lyg"; b.textContent = GP_TAISYKLES.lygioPav(x.lygis, L) + ":";
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(x.tekstas));
+      if (x.pastaba) { var ps = document.createElement("span"); ps.className = "ps"; ps.textContent = x.pastaba; li.appendChild(ps); }
+      if (x.teise && x.teise.length) {
+        var tn = document.createElement("span"); tn.className = "tn";
+        tn.appendChild(document.createTextNode(tx("taisTeise") + ": "));
+        x.teise.forEach(function (t, i) {
+          if (i) tn.appendChild(document.createTextNode("; "));
+          var a = document.createElement("a"); a.href = t.url; a.target = "_blank"; a.rel = "noopener"; a.title = t.apie; a.textContent = t.cit;
+          tn.appendChild(a);
+        });
+        li.appendChild(tn);
+      }
+      sar.appendChild(li);
+    });
+    var tr = {};
+    r.patikros.forEach(function (p) { (p.truksta || []).forEach(function (f) { tr[f] = 1; }); });
+    var LAUK = tx("taisLaukai");
+    var sk = Object.keys(tr).filter(function (f) { return LAUK[f]; }).map(function (f) { return LAUK[f]; });
+    $("taisyklesTruksta").textContent = sk.length ? txf("taisTruksta", { s: sk.join(", ") }) : "";
+    var n = $("taisyklesNuor");
+    n.innerHTML = "";
+    /* Parengties patikra - tik skelbiamam ir dar nebaigtam pirkimui (kaip „Mano pirkimai“; 2026-11-06) */
+    var mb = k.budas && window.GP_METHODS ? GP_METHODS.byId(k.budas) : null;
+    n.hidden = !(redaguojama && redaguojama.id) || (mb && mb.skelbiama === false) || k.busena === "sutartis" || k.busena === "nutrauktas";
+    if (!n.hidden) {
+      var a = document.createElement("a");
+      a.href = "PP-salygos/PP-SALYGOS.html?kortele=" + encodeURIComponent(redaguojama.id) + "#tikrinti";
+      a.target = "_blank"; a.rel = "noopener";
+      a.textContent = tx("taisParengtis");
+      a.setAttribute("aria-label", tx("taisParengtis") + " " + tx("naujasSkirtukas"));
+      n.appendChild(a);
+    }
+  }
+
+  function atidaryk(k, duom) {
+    redaguojama = k ? K.gauk(k.id) || k : null;
+    valykKlaidas();
+    valykSkelbima();
+    $("vptNr").value = "";
+    if (typeof RINKA !== "undefined" && RINKA) RINKA.isvalyk();
+    $("formaH").textContent = redaguojama ? tx("formaEsama") : tx("formaNauja");
+    $("isModulio").textContent = "";
+    $("archyvuoti").hidden = !redaguojama;
+    $("archyvuoti").textContent = redaguojama && redaguojama.archyvuota ? tx("grazinti") : tx("archyvuoti");
+    var pradine = redaguojama || K.tuscia(duom || null);
+    uzpildyk(pradine);
+    KF = {};
+    if (!redaguojama && duom && isModulio) Object.keys(duom).forEach(function (lk) {
+      if (pradine[lk] !== null && pradine[lk] !== undefined && pradine[lk] !== "")
+        KF[lk] = { saltinis: K.saltinisIsModulio(isModulio), modulis: isModulio, reiksme: pradine[lk] };
+    });
+    $("istorijaRodyti").setAttribute("aria-expanded", "false");
+    IS_SKELBIMO = false;
+    if (!redaguojama && duom && !duom.rezimas) {           // kaip pasirinkus vykdytoją ranka - siūlomas įprastas režimas
+      var vk = K.vykdytojas(f.elements.vykdytojas.value);
+      if (vk && vk.rezimas) { f.querySelector('input[name="rezimas"][value="' + vk.rezimas + '"]').checked = true; rezimasAuto = true; }
+    }
+    if (duom && isModulio) $("isModulio").textContent = txf("isModulio", { m: isModulio,
+      f: Object.keys(duom).map(function (x) { return K.mazaja(K.laukoPav(x, L)); }).join(", ") });
+    if (!forma.open) forma.showModal();
+    rodykPastabas();
+    rodykPoveiki();
+    rodykTeise();
+    rodykIstorija();
+    rodykByla();
+    perspejo = false;
+    pradinis = parasas();
+    GP_DARBAS.atskaita();
+    $("k-pavadinimas").focus();
+  }
+  function uzdaryk() {
+    forma.close();
+    redaguojama = null; isModulio = "";
+    GP_DARBAS.atskaita();
+  }
+
+  /* ---------- užpildymas iš CVP IS skelbimo (A2) ----------
+     Skelbimo PDF skaitomas naršyklėje (niekur nesiunčiamas), atpažintos reikšmės - tik PASIŪLYMAI su
+     citata: žmogus pažymi, ką perkelti į formą, o išsaugo - kaip visada, „Išsaugoti kortelę“. Jau įvesta
+     kitokia reikšmė pagal nutylėjimą nepažymėta ir parodoma, ką ji perrašytų. */
+  function krauk(src) {
+    return new Promise(function (ok, blogai) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.onload = function () { ok(true); };
+      s.onerror = function () { blogai(new Error(txf("eKrauti", { f: src.split("/").pop() }))); };
+      document.head.appendChild(s);
+    });
+  }
+  var siulymai = [], SALTINIS = "skelbimas";   // pasiūlymų šaltinis: CVP IS skelbimo PDF arba VPT duomenys (shared/vpt-duomenys.js)
+  function valykSkelbima() {
+    siulymai = [];
+    $("skelbimoPasiulymai").hidden = true; $("skelbimoPasiulymai").innerHTML = "";
+    GP_BUSENA.slepk("#skelbimoBusena");
+  }
+  async function skaitykSkelbima(failas) {
+    if (!failas) return;
+    valykSkelbima();
+    var rez = await GP_BUSENA.vykdyk("#skelbimoBusena", {
+      tipas: "eiga", tekstas: txf("skaitomas", { v: failas.name }),
+      klaidosPriesdelis: tx("skNepavyko"),
+      veiksmas: async function () {
+        if (!/\.pdf$/i.test(failas.name)) throw new Error(tx("ePdf"));
+        await GP_PDF_DARBININKAS.ikelk();   // pdf.js - per shared/pdf-darbininkas.js (įkeliamas tik prireikus)
+        if (!window.GP_CPV_DATA) { try { await krauk("shared/cpv-data.js"); } catch (e) { /* be žodyno BVPŽ lieka pastaba */ } }
+        var r = await GP_DOK.apdorok([failas], null, L);
+        var d = r.docs[0];
+        if (!d || d.parseStatus !== "parsed") throw new Error((d && d.warnings && d.warnings[0]) || tx("eFailas"));
+        var tekstas = d.blocks.map(function (b) { return b.text; }).join("\n");
+        if (!tekstas.trim()) throw new Error(tx("eTekstas"));
+        return GP_SKELBIMAS.atpazink(tekstas, failas.name, L);
+      }
+    });
+    if (rez.ok) {
+      rodykPasiulymus(rez.reiksme, failas.name);
+      var nrL = rez.reiksme.laukai.filter(function (x) { return x.laukas === "cvpisNr"; })[0];
+      var trL = rez.reiksme.laukai.filter(function (x) { return x.laukas === "trukmeMen"; })[0];
+      if (nrL && trL && window.GP_VPT) palyginkTrukme(nrL.reiksme, trL);
+    }
+  }
+  /* Sutarties trukmė: skelbimo „Numatomas galiojimas“ prieš CVP IS duomenis (2026-11-06, naudotojo sprendimas „Taip, prašau perspėti“):
+     rengėjai šiame skelbimo lauke kartais įrašo pasiūlymo galiojimą (viešame skelbime - 3 mėn., CVP IS ir sutartyje - 60 mėn.).
+     Importavus skelbimą su CVP IS numeriu, į G-Procure serverį siunčiamas tik tas numeris; skiriasi - skelbimo pasiūlymas
+     nepažymimas, parodomos abi reikšmės ir „Naudoti CVP IS duomenų reikšmę“ (įrašo tik žmogus). Nepavyko - pasakoma. */
+  var PALYG = 0;
+  function metuZodis(n) { if (L === "en") return "years"; var d = n % 100, v = n % 10; return (d >= 10 && d <= 20) || v === 0 ? "metų" : "metai"; }
+  async function palyginkTrukme(nr, trL) {
+    var mano = ++PALYG, r;
+    try { r = await GP_VPT.pirkimas(String(nr)); } catch (e) { r = { ok: false, rusis: "rysys" }; }
+    if (mano !== PALYG) return;
+    var i = siulymai.indexOf(trL), cb = i >= 0 ? $("sk-" + i) : null, lab = cb && cb.closest("label");
+    if (!lab) return;                                                // pasiūlymai jau perkelti ar atmesti
+    var pst = document.createElement("span"); pst.className = "trukme-pst";
+    var cd = r.ok && r.pirkimas ? r.pirkimas.contractDuration : null;
+    var vm = r.ok ? GP_VPT.trukmeMen(cd) : null, ti = r.ok && GP_VPT.trukmesInfo ? GP_VPT.trukmesInfo(cd) : null;
+    if (!r.ok && r.rusis !== "nera") pst.textContent = tx("trukmeNepavyko");
+    /* CVP IS trukmė metais ilgiau kaip 10 metų - abejotina (2026-11-12): kai skaičius tas pats kaip skelbime (36 metai ir 36 mėn.),
+       skiriasi tik vienetas - pirmenybė skelbimui; kitaip abi abejotinos - nepažymima, CVP IS reikšmės neperkeliame. */
+    else if (ti && ti.abejotina) {
+      if (ti.n === trL.reiksme) pst.textContent = txf("trukmeVienetas", { n: ti.n, mt: metuZodis(ti.n), m: ti.men, s: trL.reiksme });
+      else { cb.checked = false; pst.className = "perraso trukme-pst"; pst.textContent = txf("trukmeAbejotina", { n: ti.n, mt: metuZodis(ti.n), m: ti.men, s: trL.reiksme }); }
+    }
+    else if (!vm) return;
+    else if (vm === trL.reiksme) {
+      pst.textContent = tx("trukmeSutampa");
+      var sp = lab.querySelector("span"); if (sp && trL.pastaba) sp.lastChild.textContent = K.reiksmesTekstas("trukmeMen", trL.reiksme, L);
+    } else {
+      cb.checked = false;
+      pst.className = "perraso trukme-pst";
+      pst.textContent = txf("trukmeSkiriasi", { v: vm, s: trL.reiksme });
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = txf("trukmeNaudoti", { v: vm });
+      b.addEventListener("click", function () {
+        trL.reiksme = vm; trL.citata = "CVP IS (VPT) contractDuration: " + String(r.pirkimas.contractDuration || "").slice(0, 30); trL.pastaba = "";
+        trL.saltinis = "vpt"; trL.nr = String(nr);          // kilmė (2026-11-14): CVP IS duomenys, ne skelbimo PDF
+        var sp2 = lab.querySelector("span"); if (sp2) sp2.lastChild.textContent = K.reiksmesTekstas("trukmeMen", vm, L);
+        var c = lab.querySelector(".cit"); if (c) c.textContent = trL.citata;
+        cb.checked = true; b.remove(); pst.textContent = txf("trukmeNaudojama", { v: vm }); cb.focus();
+      });
+      pst.appendChild(document.createTextNode(" ")); pst.appendChild(b);
+    }
+    lab.appendChild(pst);
+  }
+  /* VPT CVP IS duomenys per G-Procure serverį (2026-10-18): numeris (ar nuoroda su resourceId) -> GP_VPT.pirkimas ->
+     kortelės laukų pasiūlymai GP_VPT.korteles - tas pats sąrašas kaip iš skelbimo PDF, patvirtina žmogus. */
+  /* o.pazymeti - atverta iš „Mano pirkimai“ „Atnaujinti kortelę“ (?vpt=1): laukai, kurie kortelėje skiriasi nuo CVP IS
+     (GP_VPT.skirtumai - terminas, paskelbimo data, būsena), pažymimi iš karto - žmogus juos peržiūri ir perkelia pats. */
+  async function gaukIsVpt(o) {
+    var pazymeti = !!(o && o.pazymeti === true);
+    var v = String($("vptNr").value || f.elements.cvpisNr.value || "").trim();
+    var m = /resourceId=(\d{5,9})/i.exec(v) || /^(\d{5,9})$/.exec(v);
+    valykSkelbima();
+    if (!m) { GP_BUSENA.rodyk("#skelbimoBusena", { tipas: "klaida", tekstas: tx("vptNumeris") }); $("vptNr").focus(); return; }
+    var nr = m[1];
+    $("vptNr").value = nr;
+    var rez = await GP_BUSENA.vykdyk("#skelbimoBusena", {
+      tipas: "eiga", tekstas: txf("vptGaunama", { v: nr }), klaidosPriesdelis: tx("vptNepavyko"), kartoti: function () { gaukIsVpt({ pazymeti: pazymeti }); },
+      veiksmas: async function () {
+        if (!window.GP_CPV_DATA) { try { await krauk("shared/cpv-data.js"); } catch (e) { /* be žodyno BVPŽ lieka pastaba */ } }
+        var r = await GP_VPT.pirkimas(nr);
+        if (!r.ok && r.rusis !== "nera") throw new Error(tx("vptRysys"));
+        return r;
+      }
+    });
+    if (!rez.ok) return;
+    var r = rez.reiksme;
+    if (!r.ok) { GP_BUSENA.rodyk("#skelbimoBusena", { tipas: "tuscia", tekstas: txf("vptNera", { v: nr, t: GP_VPT.atnaujinta(r.meta && r.meta.atnaujinta, L) }) + " " + GP_VPT.beSkelbimo(L) }); return; }
+    var paz = pazymeti ? GP_VPT.skirtumai(surink(), r.pirkimas).skirtumai.map(function (x) { return x.laukas; }) : [];
+    rodykPasiulymus(GP_VPT.korteles(r.pirkimas, L), { nr: nr, t: GP_VPT.atnaujinta(r.meta && r.meta.atnaujinta, L) }, "vpt", paz);
+  }
+  function tuscias(laukas, v) {
+    if (laukas === "busena") return !v;                                 // numatytosios būsenos nebėra (2026-11-06)
+    if (laukas === "dalys") return v === null || v === undefined;
+    return v === null || v === undefined || v === "";
+  }
+  function vienodas(laukas, a, b) {
+    if (laukas === "verte") return a > 0 && b > 0 && Math.abs(a - b) < 0.005;
+    if (Array.isArray(a) || Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
+    return String(a == null ? "" : a).trim().toLowerCase() === String(b == null ? "" : b).trim().toLowerCase();
+  }
+  var SIUL_INFO = null;         // pasiūlymų šaltinis kilmei: skelbimo failo vardas arba { nr, t } (VPT)
+  function rodykPasiulymus(r, vardas, saltinis, pazymeti) {
+    pazymeti = pazymeti || [];
+    siulymai = r.laukai;
+    SIUL_INFO = vardas;
+    SALTINIS = saltinis === "vpt" ? "vpt" : "skelbimas";
+    var vpt = SALTINIS === "vpt";
+    var box = $("skelbimoPasiulymai"), dab = surink();
+    box.innerHTML = "";
+    var p = document.createElement("p");
+    p.textContent = vpt
+      ? (r.laukai.length ? txf("vptAtpazinta", { v: vardas.nr, t: vardas.t, n: r.laukai.length }) : txf("vptNeatpazinta", { v: vardas.nr }))
+      : (r.laukai.length ? txf("atpazinta", { v: vardas, n: r.laukai.length }) : txf("neatpazinta", { v: vardas }));
+    var pazymeta = r.laukai.filter(function (x) { return pazymeti.indexOf(x.laukas) >= 0; });
+    if (vpt && pazymeta.length) p.textContent += txf("vptPazymeti", { l: pazymeta.map(function (x) { return K.mazaja(K.laukoPav(x.laukas, L)); }).join(", ") });
+    box.appendChild(p);
+    r.laukai.forEach(function (x, i) {
+      var cur = dab[x.laukas], perraso = !tuscias(x.laukas, cur) && !vienodas(x.laukas, cur, x.reiksme);
+      var lab = document.createElement("label");
+      lab.className = "pasiulymas";
+      var cb = document.createElement("input");
+      // Abejotina reikšmė (pvz., CVP IS trukmė „36_years“, pagrindinis BVPŽ kodas be rūšies kodo) iš anksto nepažymima (2026-11-12)
+      cb.type = "checkbox"; cb.id = "sk-" + i; cb.checked = !x.abejotina && (!perraso || pazymeti.indexOf(x.laukas) >= 0);
+      var sp = document.createElement("span"), b = document.createElement("b");
+      b.textContent = K.laukoPav(x.laukas, L) + ": ";
+      sp.appendChild(b);
+      sp.appendChild(document.createTextNode(K.reiksmesTekstas(x.laukas, x.reiksme, L) + (x.pastaba ? " (" + x.pastaba + ")" : "")));
+      lab.appendChild(cb); lab.appendChild(sp);
+      var cit = document.createElement("span"); cit.className = "cit";
+      cit.textContent = txf(vpt ? "vptCit" : "skelbime", { c: x.citata });
+      lab.appendChild(cit);
+      if (perraso) {
+        var pr = document.createElement("span"); pr.className = "perraso";
+        pr.textContent = txf("perraso", { v: K.reiksmesTekstas(x.laukas, cur, L) });
+        lab.appendChild(pr);
+      }
+      box.appendChild(lab);
+    });
+    if (r.pastabos.length) {
+      var ul = document.createElement("ul"); ul.className = "pastabos";
+      r.pastabos.forEach(function (x) { var li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+      box.appendChild(ul);
+    }
+    var myg = document.createElement("div"); myg.className = "is-skelbimo__eil";
+    if (r.laukai.length) {
+      var taikyti = document.createElement("button"); taikyti.type = "button"; taikyti.className = "btn btn--pagr"; taikyti.textContent = tx("perkeltiPaz");
+      taikyti.addEventListener("click", taikykPasiulymus);
+      myg.appendChild(taikyti);
+    }
+    var atmesti = document.createElement("button"); atmesti.type = "button"; atmesti.className = "btn"; atmesti.textContent = r.laukai.length ? tx("atmesti") : tx("uzdaryti");
+    atmesti.addEventListener("click", valykSkelbima);
+    myg.appendChild(atmesti);
+    box.appendChild(myg);
+    box.hidden = false;
+    var pirmas = box.querySelector("input"); if (pirmas) pirmas.focus();
+  }
+  function irasykLauka(laukas, v) {
+    if (laukas === "rezimas") { f.querySelectorAll('input[name="rezimas"]').forEach(function (r) { r.checked = r.value === v; }); return; }
+    if (laukas === "verte") { $("k-verte").value = K.formatas(v); return; }
+    if (laukas === "trukmeMen") { $("k-trukmeMen").value = String(v); return; }
+    if (laukas === "dalys") {
+      f.querySelectorAll('input[name="skaidymas"]').forEach(function (r) { r.checked = r.value === (v.length ? "taip" : "ne"); });
+      $("dalysSar").innerHTML = "";
+      v.forEach(dalisEil);
+      rodykDalis();
+      return;
+    }
+    var el = f.elements[laukas];
+    if (!el) return;
+    if (el.tagName === "SELECT" && !el.querySelector('option[value="' + CSS.escape(v) + '"]')) return;
+    el.value = v;
+  }
+  var IS_SKELBIMO = false;      // formoje pritaikyti CVP IS skelbimo pasiūlymai (tik statistikai - iš kur sukurta kortelė)
+  function taikykPasiulymus() {
+    var n = 0;
+    var vpt = SALTINIS === "vpt";
+    if (!vpt) IS_SKELBIMO = true;   // statistikos šaltinis „cvp_is_skelbimas“ - tik PDF (įvykių sąrašas nekeistas)
+    siulymai.forEach(function (x, i) {
+      var cb = $("sk-" + i);
+      if (!cb || !cb.checked) return;
+      irasykLauka(x.laukas, x.reiksme); n++;
+      // Lauko šaltinis (2026-11-14): įrašomas išsaugojus, jei reikšmė iki tol nepakeista ranka
+      var sv = x.saltinis || (vpt ? "vpt" : "skelbimas");
+      KF[x.laukas] = { saltinis: sv, citata: x.citata || "", reiksme: x.reiksme,
+        failas: sv === "skelbimas" && typeof SIUL_INFO === "string" ? SIUL_INFO : "",
+        nr: sv === "vpt" ? (x.nr || (SIUL_INFO && SIUL_INFO.nr) || "") : "" };
+    });
+    $("skelbimoPasiulymai").hidden = true;
+    // Skelbimas režimo nesiūlė (pvz., „Teisinis pagrindas: Kitas“), o vykdytojas žinomas - kaip pasirinkus jį ranka,
+    // pažymimas jo įprastas režimas ir pasakoma, iš kur jis (2026-10-17)
+    var sk = "";
+    if (!rezimas() && !siulymai.some(function (x) { return x.laukas === "rezimas"; })) {
+      var vk = K.vykdytojas(f.elements.vykdytojas.value);
+      if (vk && vk.rezimas) {
+        f.querySelector('input[name="rezimas"][value="' + vk.rezimas + '"]').checked = true;
+        rezimasAuto = true;
+        sk = txf(vpt ? "vptRezimasIsSaraso" : "skRezimasIsSaraso", { v: vk.pavadinimas, r: K.REZIMAI[vk.rezimas][L] });
+      }
+    }
+    rodykPastabas();
+    GP_BUSENA.rodyk("#skelbimoBusena", { tipas: "gerai", tekstas: txf(vpt ? "vptPerkelta" : "skPerkelta", { n: n }) + sk });
+    $("k-pavadinimas").focus();
+  }
+  $("skelbimoMygtukas").addEventListener("click", function () { $("skelbimoFailas").click(); });
+  $("vptMygtukas").addEventListener("click", gaukIsVpt);
+  var RINKA = window.GP_VPT_RINKA ? GP_VPT_RINKA.mount("#rinkaVieta", { kalba: function () { return L; }, gauk: function () {
+    var ob = f.elements.objektas ? f.elements.objektas.value : "";
+    return { bvpz: f.elements.bvpz.value, budas: f.elements.budas.value, rezimas: rezimas() || null,
+      tipas: { prekes: "Supplies", paslaugos: "Services", paslaugos_it: "Services", darbai: "Works" }[ob] || null };
+  } }) : null;
+
+  /* ---------- organizacijos pirkimai CVP IS (2026-10-18b) ----------
+     GP_VPT.paieska({ vykdytojas: GP_ORG cvpisPaieska, busena: aktyvus | nuo: prieš 12 mėn. }); kortelė - pagal CVP IS numerį.
+     Ryšys ar neįkeltas sąrašas - klaida su „Bandyti dar kartą“, ne „pirkimų nėra“. */
+  var ORG_P = { psl: 1, rez: [], viso: 0, meta: null, f: null };
+  (function () {
+    var sel = $("vptOrgPas");
+    if (!window.GP_ORG || !sel) return;
+    var dazn = {};
+    try { (K.skaityk().korteles || []).forEach(function (k) { if (k.vykdytojas) dazn[k.vykdytojas] = (dazn[k.vykdytojas] || 0) + 1; }); } catch (e) {}
+    var pirma = Object.keys(dazn).sort(function (a, b) { return dazn[b] - dazn[a]; })[0] || "litgrid";
+    GP_ORG.ORGANIZACIJOS.forEach(function (o) {
+      var op = document.createElement("option"); op.value = o.id; op.textContent = o.pavadinimas; if (o.id === pirma) op.selected = true; sel.appendChild(op);
+    });
+  })();
+  function orgFiltrai() {
+    var o = window.GP_ORG && GP_ORG.pagalId($("vptOrgPas").value);
+    if (!o) return null;
+    var f = { vykdytojas: o.cvpisPaieska || o.pavadinimas };
+    if ($("vptOrgAkt").checked) { f.busena = "aktyvus"; f.rikiuoti = "terminas"; }
+    else { var d = new Date(); d.setFullYear(d.getFullYear() - 1); f.nuo = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vilnius" }).format(d); }
+    return f;
+  }
+  async function orgPirkimai(daugiau) {
+    if (!daugiau) { ORG_P = { psl: 1, rez: [], viso: 0, meta: null, f: orgFiltrai() }; }
+    if (!ORG_P.f || !window.GP_VPT || !GP_VPT.paieska) return;
+    if (!daugiau) $("vptOrgRez").innerHTML = "";
+    var rez = await GP_BUSENA.vykdyk("#vptOrgBusena", { tipas: "eiga", tekstas: tx("orgKraunama"), klaidosPriesdelis: tx("orgNepavyko"),
+      kartoti: function () { orgPirkimai(daugiau); },
+      veiksmas: async function () {
+        var r = await GP_VPT.paieska(Object.assign({}, ORG_P.f, { psl: ORG_P.psl }));
+        if (!r.ok) throw new Error(r.rusis === "parametrai" && r.klaida ? r.klaida : tx("orgRysys"));
+        return r;
+      } });
+    if (!rez.ok) { if (!daugiau) $("vptOrgRez").innerHTML = ""; return; }
+    var r = rez.reiksme;
+    ORG_P.rez = ORG_P.rez.concat(r.rezultatai); ORG_P.viso = r.viso; ORG_P.meta = r.meta;
+    if (!ORG_P.rez.length) { GP_BUSENA.rodyk("#vptOrgBusena", { tipas: "tuscia", tekstas: txf("orgNera", { t: GP_VPT.atnaujinta(r.meta && r.meta.atnaujinta, L) }) }); return; }
+    piesiOrgPirkimus();
+  }
+  function piesiOrgPirkimus() {
+    var box = $("vptOrgRez"), korteles = [];
+    try { korteles = K.skaityk().korteles || []; } catch (e) {}
+    var pagalNr = {};
+    korteles.forEach(function (k) { var n = String(k.cvpisNr || "").trim(); if (n && !pagalNr[n]) pagalNr[n] = k; });
+    box.innerHTML = "";
+    var yra = ORG_P.rez.filter(function (x) { return pagalNr[String(x.id)]; }).length;
+    var p = document.createElement("p"); p.className = "pag";
+    p.textContent = txf("orgRasta", { n: ORG_P.viso, r: ORG_P.rez.length, t: GP_VPT.atnaujinta(ORG_P.meta && ORG_P.meta.atnaujinta, L), k: yra });
+    box.appendChild(p);
+    var sar = document.createElement("div"); sar.className = "vpt-org-sar";
+    ORG_P.rez.forEach(function (x) {
+      var el = document.createElement("article"); el.className = "vpt-org-el";
+      var a = document.createElement("div");
+      var b = document.createElement("b"); b.textContent = x.title || ("#" + x.id); a.appendChild(b);
+      var bd = GP_VPT.kodas(x.procedure, GP_VPT.PROCEDUROS, L), bs = GP_VPT.busena(x, L);
+      var m = document.createElement("div"); m.className = "pag";
+      m.textContent = ["CVP IS " + x.id, bd ? bd.tekstas : "", bs ? bs.tekstas : "",
+        x.tenderSubmissionDeadline ? txf("orgTerminas", { v: x.tenderSubmissionDeadline.slice(0, 16).replace("T", " ") }) : "",
+        x.datePublished ? txf("orgPaskelbta", { v: x.datePublished.slice(0, 10) }) : ""].filter(Boolean).join(" · ");
+      a.appendChild(m);
+      el.appendChild(a);
+      var v = document.createElement("div"); v.className = "is-skelbimo__eil";
+      var kk = pagalNr[String(x.id)];
+      if (kk) {
+        var s = document.createElement("span"); s.className = "yra"; s.textContent = tx("orgYra"); v.appendChild(s);
+        var ab = document.createElement("button"); ab.type = "button"; ab.className = "btn"; ab.textContent = tx("orgAtverti");
+        ab.setAttribute("aria-label", tx("orgAtverti") + ": " + (kk.pavadinimas || x.id));
+        ab.addEventListener("click", function () { atidaryk(kk); });
+        v.appendChild(ab);
+      } else {
+        var sb = document.createElement("button"); sb.type = "button"; sb.className = "btn btn--pagr"; sb.textContent = tx("orgSukurti");
+        sb.setAttribute("aria-label", tx("orgSukurti") + ": " + (x.title || x.id));
+        sb.addEventListener("click", function () { atidaryk(null); $("vptNr").value = String(x.id); gaukIsVpt(); });
+        v.appendChild(sb);
+      }
+      var c = document.createElement("a"); c.href = "https://viesiejipirkimai.lt/epps/cft/prepareViewCfTWS.do?resourceId=" + encodeURIComponent(x.id);
+      c.target = "_blank"; c.rel = "noopener"; c.textContent = "CVP IS"; c.setAttribute("aria-label", "CVP IS: " + (x.title || x.id));
+      v.appendChild(c);
+      el.appendChild(v);
+      sar.appendChild(el);
+    });
+    box.appendChild(sar);
+    if (ORG_P.rez.length < ORG_P.viso && ORG_P.psl < 50) {
+      var d = document.createElement("button"); d.type = "button"; d.className = "btn"; d.textContent = tx("orgDaugiau");
+      d.addEventListener("click", function () { ORG_P.psl++; orgPirkimai(true); });
+      var w = document.createElement("div"); w.className = "is-skelbimo__eil"; w.style.marginTop = "10px"; w.appendChild(d); box.appendChild(w);
+    }
+  }
+  $("vptOrgBtn").addEventListener("click", function () { orgPirkimai(false); });
+  $("vptNr").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); gaukIsVpt(); } });
+  $("skelbimoFailas").addEventListener("change", function () { var fl = this.files && this.files[0]; this.value = ""; skaitykSkelbima(fl); });
+  (function () {
+    var zona = $("isSkelbimo");
+    zona.addEventListener("dragover", function (e) { e.preventDefault(); zona.classList.add("tempiama"); });
+    zona.addEventListener("dragleave", function () { zona.classList.remove("tempiama"); });
+    zona.addEventListener("drop", function (e) { e.preventDefault(); zona.classList.remove("tempiama"); var fl = e.dataTransfer.files && e.dataTransfer.files[0]; skaitykSkelbima(fl); });
+  })();
+
+  /* Pranešimas atidariusiam moduliui: kortelė išsaugota - jis ją pasirenka. Tik ta pati kilmė. */
+  function pranesk(id) {
+    try {
+      if (window.opener && !window.opener.closed && location.origin !== "null")
+        window.opener.postMessage({ gpk: 1, tipas: "issaugota", id: id }, location.origin);
+    } catch (e) { /* atidaręs langas kitoje kilmėje ar uždarytas */ }
+  }
+
+  f.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var k = surink();
+    var kl = kliutys(k);
+    if (kl.length) { rodykKlaidas(kl); return; }
+    delete k._verteTekstas;
+    if (Array.isArray(k.dalys)) k.dalys.forEach(function (d) { delete d._t; });
+    var pries = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null;      // kortelė iki šio išsaugojimo (poveikiui - pirkimo rūšis pagal vertę)
+    var r = K.issaugok(k, { saltinis: "korteliu-puslapis", laukoSaltinis: "ranka", kilme: kilmesIrasymui(k) });
+    if (!r.ok) {
+      $("klaidos").textContent = GP_SAUGYKLA.pranesimas(r.r, tx("pavKorteles"));
+      $("klaidos").focus();
+      return;
+    }
+    var buvoModulis = isModulio, buvoNauja = r.nauja;
+    if (window.GP_ANALITIKA) GP_ANALITIKA.ivykis("kortele_issaugota", { saltinis: IS_SKELBIMO ? "cvp_is_skelbimas" : /pp-plan/i.test(isModulio) ? "pp_plan" : isModulio ? "modulis" : "korteliu_puslapis", nauja: buvoNauja ? "taip" : "ne" });
+    uzdaryk();
+    sarasas();
+    GP_BUSENA.issaugota("#busena", txf(buvoNauja ? "issaugotaNauja" : "issaugotaPak", { p: r.kortele.pavadinimas }));
+    var pov = poveikisPoIssaugojimo(pries, r);                // pakeitimų poveikis kitiems įrankiams (2026-11-14, 1.2)
+    if (pov) $("busena").appendChild(pov);
+    if (window.opener && !window.opener.closed) {
+      pranesk(r.kortele.id);
+      var g = document.createElement("div"); g.className = "grizti";
+      g.innerHTML = '<span></span>';
+      g.firstChild.textContent = buvoModulis ? txf("griztiM", { m: buvoModulis }) : tx("griztiI");
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = tx("uzdarytiSkirtuka");
+      b.addEventListener("click", function () { window.close(); });
+      g.appendChild(b);
+      $("busena").appendChild(g);
+    }
+  });
+  $("atsaukti").addEventListener("click", uzdaryk);
+  forma.addEventListener("cancel", function (e) {
+    if (!perspejo && parasas() !== pradinis) {
+      e.preventDefault();
+      perspejo = true;
+      $("klaidos").textContent = tx("escape");
+      $("klaidos").focus();
+      return;
+    }
+    redaguojama = null; isModulio = "";
+  });
+  /* Atskaita - kai langas jau uždarytas (2026-11-06): „cancel“ įvykis eina PRIEŠ uždarymą, todėl atskaita su dar atverta forma
+     uždarius atrodydavo kaip neišsaugoti pakeitimai ir išeinant buvo klausiama. */
+  forma.addEventListener("close", function () { GP_DARBAS.atskaita(); });
+  $("archyvuoti").addEventListener("click", function () {
+    if (!redaguojama) return;
+    var r = K.archyvuok(redaguojama.id, !redaguojama.archyvuota);
+    if (!r.ok) { $("klaidos").textContent = GP_SAUGYKLA.pranesimas(r.r, tx("pavKorteles")); $("klaidos").focus(); return; }
+    var pav = r.kortele.pavadinimas, arch = r.kortele.archyvuota;
+    uzdaryk();
+    sarasas();
+    GP_BUSENA.rodyk("#busena", { tipas: "gerai", tekstas: txf(arch ? "archyvuotaZ" : "grazintaZ", { p: pav }) });
+  });
+  f.addEventListener("change", function (e) {
+    if (e.target.name === "skaidymas") {
+      rodykDalis();
+      if (skaidymas() === "taip" && !$("dalysSar").children.length) { dalisEil({}); dalisEil({}); }
+    }
+    if (e.target.name === "rezimas") rezimasAuto = false;
+    /* Režimas, kurį pažymėjo programa pagal vykdytoją, keičiamas kartu su vykdytoju (iki 2026-11-06 likdavo ankstesnio vykdytojo
+       įstatymas, o taisyklių patikra rodė „Atitinka“ pagal jį). Žmogaus pasirinktas režimas nekeičiamas - tada pastaba apie įprastą. */
+    if (e.target.name === "vykdytojas" && (!rezimas() || rezimasAuto)) {
+      var v = K.vykdytojas(e.target.value);
+      f.querySelectorAll('input[name="rezimas"]').forEach(function (r) { r.checked = false; });
+      rezimasAuto = false;
+      if (v && v.rezimas) { f.querySelector('input[name="rezimas"][value="' + v.rezimas + '"]').checked = true; rezimasAuto = true; }
+    }
+    rodykPastabas();
+  });
+  /* Vertė išėjus iš lauko: perskaityta - suformatuojama, neperskaityta („1,5 mln.“, „-5000“, „su PVM“) - klaida prie lauko iškart,
+     ne tik išsaugant (2026-11-06; iki tol „1,5 mln.“ tyliai tapdavo 1,50). Dalių vertės - tas pats. */
+  function vertesLaukas(el, kl, tekstas) {
+    var t = el.value.trim(), v = t ? GP_MONEY.sumaLauke(t) : null;
+    if (t && v === null) { el.setAttribute("aria-invalid", "true"); if (kl) kl.textContent = tekstas(t); return; }
+    el.removeAttribute("aria-invalid"); if (kl) kl.textContent = "";
+    if (v > 0) el.value = K.formatas(v);
+  }
+  $("k-verte").addEventListener("blur", function () { vertesLaukas(this, $("k-verte-kl"), function (t) { return txf("klVerte", { v: t }); }); });
+  /* BVPŽ kodas išėjus iš lauko (2026-11-06): žodynas (shared/cpv-data.js) įkeliamas tik dabar; 8 skaitmenys - papildoma kontroliniu
+     skaitmeniu, kitas skaitmuo ar žodyne nesantis kodas - pastaba prie lauko (išsaugoti netrukdo - žodynas gali būti senesnis). */
+  $("k-bvpz").addEventListener("blur", function () {
+    var el = this, v = el.value.trim(), kl = $("k-bvpz-kl"), m = /^(\d{8})(?:-(\d))?$/.exec(v.replace(/\s+/g, ""));
+    if (!m) return;                                          // formatą tikrina kliūtys išsaugant
+    (window.GP_CPV_DATA ? Promise.resolve() : krauk("shared/cpv-data.js")).then(function () {
+      if (el.value.trim() !== v || !window.GP_CPV_DATA) return;          // pakeista laukiant
+      var D = GP_CPV_DATA.codes, rasta = null;
+      for (var i = 0; i < D.length; i++) if (String(D[i][0]).slice(0, 8) === m[1]) { rasta = String(D[i][0]); break; }
+      if (!rasta) { el.setAttribute("aria-invalid", "true"); kl.textContent = txf("bvpzNera", { k: v }); return; }
+      if (!m[2]) { el.value = rasta; el.removeAttribute("aria-invalid"); kl.textContent = txf("bvpzPapildyta", { k: rasta }); rodykPastabas(); return; }
+      if (rasta !== m[1] + "-" + m[2]) { el.setAttribute("aria-invalid", "true"); kl.textContent = txf("bvpzSkaitmuo", { k: v, t: rasta }); return; }
+      el.removeAttribute("aria-invalid"); kl.textContent = "";
+    }, function () { /* be žodyno - tik formato patikra */ });
+  });
+  $("k-bvpz").addEventListener("input", function () { this.removeAttribute("aria-invalid"); $("k-bvpz-kl").textContent = ""; });
+  $("dalysSar").addEventListener("focusout", function (e) {
+    if (!e.target.classList || !e.target.classList.contains("dal-v")) return;
+    vertesLaukas(e.target, null, function () { return ""; });   // klaida su dalies numeriu - kliūčių sąraše išsaugant
+  });
+  $("pridetiDali").addEventListener("click", function () { dalisEil({}).querySelector(".dal-pav").focus(); });
+  $("naujaHeader").addEventListener("click", function () { atidaryk(null); });
+  $("naujaIsSkelbimo").addEventListener("click", function () { atidaryk(null); $("skelbimoFailas").click(); });
+  $("paieska").addEventListener("input", sarasas);
+  $("rodytiArch").addEventListener("change", sarasas);
+
+  /* ---------- perkėlimas iš PP-protocol (A1 2 etapas) ----------
+     PP-protocol (ta pati naršyklė) pirkimai -> kortelės: peržiūra, žmogus pažymi, ką perkelti, ir gali pakeisti
+     būseną; kortelė tuo pačiu numeriu antrą kartą nekuriama. PP-protocol duomenys nekeičiami. */
+  var perkelimas = $("perkelimas"), perk = null;
+  function perkelimoMygtukas() {
+    var p = K.protokoloPerkelimas(), b = $("isProtokolo");
+    var nauju = p.eilutes.filter(function (e) { return e.busena === "naujas" || e.busena === "panasus"; }).length;
+    b.hidden = !(nauju || p.busena === "sugadinta" || p.busena === "neprieinama");
+    b.textContent = tx("isProtokolo") + (nauju ? " (" + nauju + ")" : "");
+    return p;
+  }
+  function perkPastaba(e) {
+    var k = e.kortele, out = [];
+    if (e.busena === "yra") out.push(txf("pstYra", { p: e.kita.pavadinimas || e.kita.numeris }));
+    if (e.busena === "panasus") out.push(tx("pstPanasus"));
+    if (e.busena === "netinkamas") out.push(txf("pstNetinkamas", { p: e.priezastis }));
+    if (k.archyvuota && e.busena !== "yra") out.push(tx("pstArch"));
+    return out.join(" ");
+  }
+  function perkSkaicius() {
+    var n = perkelimas.querySelectorAll('#perkelimasSarasas input[type=checkbox]:checked:not(:disabled)').length;
+    $("perkVykdyti").textContent = txf("perkVykdyti", { n: n });
+    $("perkVykdyti").disabled = !n;
+    $("perkelimasSk").textContent = perk && perk.busena === "yra" ? txf("perkSk", { n: n, m: perk.eilutes.length }) : "";
+  }
+  function piesiPerkelima() {
+    perk = K.protokoloPerkelimas();
+    var sar = $("perkelimasSarasas");
+    sar.innerHTML = "";
+    $("perkelimasKas").textContent = "";
+    $("perkVykdyti").hidden = perk.busena !== "yra";
+    if (perk.busena !== "yra") {
+      $("perkelimasApie").textContent = perk.busena === "nera" ? tx("perkNera")
+        : GP_SAUGYKLA.pranesimas(perk.r, perk.busena === "korteles" ? tx("pavKorteles") : tx("pavPP")) + tx("perkNiekas");
+      perkSkaicius();
+      return;
+    }
+    $("perkelimasApie").textContent = txf("perkApie", { n: perk.eilutes.length });
+    $("perkelimasKas").textContent = tx("perkKas");
+    var t = document.createElement("table"); t.className = "lentele";
+    t.innerHTML = '<caption class="sr-only">' + tx("pavPP") + '</caption><thead><tr><th scope="col"><span class="sr-only">' + tx("perkeltiSr") + '</span></th>' +
+      '<th scope="col">' + tx("stPirkimas") + '</th><th scope="col">' + tx("stVerte") + '</th><th scope="col">' + tx("stBudas") + '</th><th scope="col">' + tx("stBusena") + '</th></tr></thead><tbody></tbody>';
+    var tb = t.querySelector("tbody");
+    perk.eilutes.forEach(function (e, i) {
+      var k = e.kortele, galima = e.busena === "naujas" || e.busena === "panasus", pav = k.pavadinimas || k.numeris || tx("bePav");
+      var tr = document.createElement("tr");
+      if (!galima) tr.className = "negalima";
+      var td = document.createElement("td"); td.className = "cb";
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "perk-" + i;
+      cb.checked = e.busena === "naujas" && !k.archyvuota; cb.disabled = !galima;
+      cb.setAttribute("aria-label", txf("perkeltiAria", { p: pav }));
+      td.appendChild(cb); tr.appendChild(td);
+      td = document.createElement("td");
+      var p = document.createElement("span"); p.className = "pav"; p.textContent = k.pavadinimas || tx("bePav"); td.appendChild(p);
+      var n = document.createElement("span"); n.className = "nr"; n.textContent = [k.numeris, k.cvpisNr ? "CVP IS " + k.cvpisNr : ""].filter(Boolean).join(" · "); td.appendChild(n);
+      var ps = perkPastaba(e);
+      if (ps) { var x = document.createElement("span"); x.className = "ps" + (e.busena === "naujas" ? "" : " ps--isp"); x.textContent = ps; td.appendChild(x); }
+      tr.appendChild(td);
+      td = document.createElement("td"); td.className = "suma"; td.setAttribute("data-et", tx("stVerte")); td.textContent = k.verte > 0 ? K.formatas(k.verte) + " EUR" : "-"; tr.appendChild(td);
+      td = document.createElement("td"); td.setAttribute("data-et", tx("stBudas")); td.textContent = K.budoPav(k.budas, L) || "-"; tr.appendChild(td);
+      td = document.createElement("td"); td.setAttribute("data-et", tx("stBusena"));
+      if (galima) {
+        var sel = document.createElement("select"); sel.id = "perk-b-" + i; sel.setAttribute("aria-label", txf("busenaAria", { p: pav }));
+        K.BUSENOS.forEach(function (b) { var o = document.createElement("option"); o.value = b.id; o.textContent = b[L] || b.lt; sel.appendChild(o); });
+        sel.value = k.busena;
+        td.appendChild(sel);
+      } else td.textContent = "-";
+      tr.appendChild(td);
+      tb.appendChild(tr);
+    });
+    sar.appendChild(t);
+    perkSkaicius();
+  }
+  function atverkPerkelima() {
+    $("perkelimasKlaidos").textContent = "";
+    piesiPerkelima();
+    perkelimas.showModal();
+    var pirmas = perkelimas.querySelector("#perkelimasSarasas input:not(:disabled)") || $("perkAtsaukti");
+    pirmas.focus();
+  }
+  $("perkelimasSarasas").addEventListener("change", perkSkaicius);
+  $("perkAtsaukti").addEventListener("click", function () { perkelimas.close(); });
+  $("isProtokolo").addEventListener("click", atverkPerkelima);
+  $("perkelimasForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!perk || perk.busena !== "yra") return;
+    var pas = [];
+    perk.eilutes.forEach(function (e, i) {
+      var cb = $("perk-" + i);
+      if (cb && cb.checked && !cb.disabled) pas.push({ raktas: e.raktas, busena: ($("perk-b-" + i) || {}).value || e.kortele.busena });
+    });
+    /* Peržiūra galėjo pasenti (kitame skirtuke jau perkelta) - tikrinama iš naujo, tuo pačiu numeriu antrą kartą nekuriama. */
+    var dabar = K.protokoloPerkelimas(), pagal = {};
+    dabar.eilutes.forEach(function (e) { pagal[e.raktas] = e; });
+    var n = 0, praleista = 0, klaida = null;
+    for (var j = 0; j < pas.length; j++) {
+      var e = pagal[pas[j].raktas];
+      if (!e || !(e.busena === "naujas" || e.busena === "panasus")) { praleista++; continue; }
+      var r = K.issaugok(Object.assign({}, e.kortele, { busena: pas[j].busena }),
+        { saltinis: "pp-protocol", kilme: pas[j].busena !== e.kortele.busena ? { busena: { saltinis: "ranka" } } : {} });
+      if (!r.ok) { klaida = r.r; break; }
+      if (window.GP_ANALITIKA) GP_ANALITIKA.ivykis("kortele_issaugota", { saltinis: "pp_protocol_perkelimas", nauja: r.nauja ? "taip" : "ne" });
+      n++;
+    }
+    sarasas();
+    perkelimoMygtukas();
+    if (klaida) {
+      piesiPerkelima();
+      $("perkelimasKlaidos").textContent = txf("perkKlaida", { n: n, m: pas.length }) + GP_SAUGYKLA.pranesimas(klaida, tx("pavKorteles"));
+      $("perkelimasKlaidos").focus();
+      return;
+    }
+    perkelimas.close();
+    GP_BUSENA.rodyk("#busena", { tipas: "gerai", tekstas: txf("perkBaigta", { n: n, p: praleista ? txf("perkPraleista", { n: praleista }) : "" }) });
+  });
+
+  /* ---------- teisės pokyčiai šiam pirkimui (2026-11-15, krypties 3.3; shared/teises-poveikis.js) ----------
+     Pagal IŠSAUGOTĄ kortelę (kaip pakeitimų poveikis): kas įsigalios, kas pasikeitė nuo pirkimo pradžios, svarstomi projektai.
+     Registrai įkeliami vieną kartą, kai atveriama pirmoji išsaugota kortelė; nepavykęs įkėlimas sakomas, niekada „pokyčių nėra“. */
+  var TEISE = { busena: "", registrai: [], nepavyko: [] };
+  var TEISES_KELIAI = ["PP-teise/duomenys/registras.json", "PP-teise/duomenys/registras-es.json"];
+  function kraukTeise() {
+    if (TEISE.busena || !window.GP_STEBESENA || !window.GP_TEISES_POVEIKIS) return;
+    TEISE.busena = "kraunama";
+    Promise.all(TEISES_KELIAI.map(function (u) { return GP_STEBESENA.ikelkKarta(u).then(null, function (e) { return { ok: false, klaida: String((e && e.message) || e) }; }); })).then(function (rs) {
+      TEISE.registrai = rs.filter(function (r) { return r && r.ok; }).map(function (r) { return r.tikrinta; });
+      TEISE.nepavyko = rs.map(function (r, i) { return r && r.ok ? -1 : i; }).filter(function (i) { return i >= 0; });
+      TEISE.busena = TEISE.registrai.length ? "yra" : "klaida";
+      if (forma.open) rodykTeise();
+    });
+  }
+  function rodykTeise() {
+    var k = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null;
+    $("teise").hidden = !k || !window.GP_TEISES_POVEIKIS || !window.GP_STEBESENA;
+    if ($("teise").hidden) return;
+    kraukTeise();
+    var pag = $("teisePag"), sar = $("teiseSar"), pab = $("teisePab");
+    sar.textContent = ""; pab.textContent = "";
+    if (TEISE.busena === "kraunama" || !TEISE.busena) { pag.textContent = tx("teiseKraunama"); return; }
+    if (TEISE.busena === "klaida") { pag.textContent = tx("teiseNepavyko"); return; }
+    var P = GP_TEISES_POVEIKIS, S = GP_STEBESENA, dab = S.dienaISO(), r = P.kortelei(k, { registrai: TEISE.registrai, dabar: dab, kalba: L });
+    pag.textContent = P.kontekstoTekstas(r.kontekstas, { kalba: L }) + "."
+      + (r.kontekstas.truksta.length ? txf("teiseTruksta", { t: r.kontekstas.truksta.join(", ") }) : "")
+      + (TEISE.nepavyko.length ? tx(TEISE.nepavyko[0] === 1 ? "teiseBeEs" : "teiseBeLt") : "");
+    var gr = tx("teiseGr"), yra = 0;
+    ["busimi", "pirkimoMetu", "projektai", "beDatos"].forEach(function (g) {
+      if (!r[g].length) return;
+      yra += r[g].length;
+      var d = document.createElement("details"); d.className = "teise-gr"; d.open = g === "busimi" || (g === "pirkimoMetu" && !r.busimi.length && r[g].length <= 3);
+      var sm = document.createElement("summary"); sm.textContent = gr[g] + " (" + r[g].length + ")"; d.appendChild(sm);
+      var ul = document.createElement("ul"); ul.className = "teise-sar";
+      r[g].forEach(function (x) {
+        var li = document.createElement("li"), irs = x.irasas;
+        li.appendChild(Object.assign(document.createElement("span"), { className: "teise-d", textContent: P.laikoTekstas(x, dab, L) }));
+        var h = document.createElement("div"), a = document.createElement("a");
+        a.href = "PP-teise/index.html#irasas=" + encodeURIComponent(irs.id); a.target = "_blank"; a.rel = "noopener";
+        a.textContent = S.trumpasPavadinimas(irs);
+        a.setAttribute("aria-label", a.textContent + " " + tx("naujasSkirtukas"));
+        h.appendChild(a);
+        if (x.aktualumas.lygis !== "aktualu") h.appendChild(Object.assign(document.createElement("span"), { className: "teise-z", textContent: tx(x.aktualumas.lygis === "galimai" ? "teiseGalimai" : "teiseNenustatyta") }));
+        li.appendChild(h);
+        if (x.aktualumas.priezastys.length) li.appendChild(Object.assign(document.createElement("p"), { className: "teise-d", textContent: x.aktualumas.priezastys.join("; ") }));
+        if (irs.veiksmas) li.appendChild(Object.assign(document.createElement("p"), { textContent: tx("teiseDaryti") + irs.veiksmas }));
+        ul.appendChild(li);
+      });
+      d.appendChild(ul); sar.appendChild(d);
+    });
+    if (yra && !r.busimi.length) sar.insertBefore(Object.assign(document.createElement("p"), { className: "pag", textContent: tx("teiseBusimuNera") }), sar.firstChild);
+    var reg = "";
+    try { reg = (S.patikimumas(TEISE.registrai[0], null, dab, L) || {}).registrasAtnaujintas || ""; } catch (e) { reg = ""; }
+    pab.appendChild(document.createTextNode(((yra ? "" : tx("teiseNera")) + txf("teiseKiti", { n: r.neaktualu, m: r.iki })
+      + (reg ? txf("teiseRegistras", { d: reg }) : "") + " " + tx("teiseIsvada")).trim() + " "));
+    var v = document.createElement("a");
+    v.href = "PP-teise/index.html?kortele=" + encodeURIComponent(k.id); v.target = "_blank"; v.rel = "noopener"; v.textContent = tx("teiseVisi");
+    v.setAttribute("aria-label", tx("teiseVisi") + " " + tx("naujasSkirtukas"));
+    pab.appendChild(v);
+  }
+
+  /* ---------- pirkimo byla atviru formatu (2026-11-14, krypties 1.3; shared/pirkimo-byla.js) ----------
+     Atsisiunčiama IŠSAUGOTA kortelė (ne neišsaugoti formos laukai) su istorija, šaltiniais, poveikiu ir susietų juodraščių aprašais.
+     Įkeliamas failas skaitomas naršyklėje: peržiūra lange, įrašoma tik paspaudus; esama kortelė tuo pačiu id - pakeisti ar įkelti
+     kaip naują sprendžia žmogus (vėliau pakeista šioje naršyklėje - įspėjama). */
+  var bylaLangas = $("bylaLangas"), BYLA = null;
+  function rodykByla() {
+    $("byla").hidden = !window.GP_BYLA || !(redaguojama && redaguojama.id && K.gauk(redaguojama.id));
+    $("bylaBusena").textContent = "";
+    rodykEforms();
+  }
+  /* Susiejimas su ES pirkimų duomenų modeliu (2026-11-19, krypties 4 etapas; shared/eforms-susiejimas.js) - pagal IŠSAUGOTĄ kortelę,
+     kaip ir pirkimo byla. Visos reikšmės - tekstu (textContent). */
+  function eformsSk(n, v) {
+    if (L === "en") return txf("eformsSusieta", { n: n + (n === 1 ? " card field" : " card fields"), v: v });
+    var d = n % 100, k = n % 10, f = k === 1 && d !== 11 ? ["kortelės laukas", "as"] : k >= 2 && k <= 9 && (d < 10 || d >= 20) ? ["kortelės laukai", "i"] : ["kortelės laukų", "a"];
+    return txf("eformsSusieta", { n: n + " " + f[0], g: f[1], v: v });
+  }
+  function rodykEforms() {
+    var E = window.GP_EFORMS, k = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null;
+    $("bylaEforms").hidden = $("bylaEformsDet").hidden = !E || !k;
+    if (!E || !k) return;
+    var s = E.santrauka(k);
+    $("bylaEforms").textContent = s.laukai.length ? eformsSk(s.laukai.length, E.SDK.versija) : txf("eformsNera", { v: E.SDK.versija });
+    var sar = $("bylaEformsSar");
+    sar.textContent = "";
+    s.irasai.forEach(function (e) {
+      var li = document.createElement("li"), b = document.createElement("span");
+      li.appendChild(document.createTextNode(K.laukoPav(e.laukas, L) + " → "));
+      b.className = "ef-bt"; b.textContent = e.bt; li.appendChild(b);
+      li.appendChild(document.createTextNode(" " + (E.LAUKAI_SDK[e.eforms] || e.eforms) + (e.dalis ? " (" + e.dalis + (e.kriterijus ? ", " + e.kriterijus : "") + ")" : "") + ": " + e.kodas));
+      sar.appendChild(li);
+    });
+    sar.hidden = !s.irasai.length;
+    var prl = $("bylaEformsPrl"), pr = E.praleisti ? E.praleisti(k) : [];
+    prl.textContent = "";
+    pr.forEach(function (x) {
+      var li = document.createElement("li");
+      li.textContent = K.laukoPav(x.laukas, L) + " - " + x[L === "en" ? "en" : "lt"];
+      prl.appendChild(li);
+    });
+    prl.hidden = $("bylaEformsPrlH").hidden = !pr.length;
+    var ne = $("bylaEformsNe");
+    ne.textContent = "";
+    Object.keys(E.NESUSIETI).filter(function (f) { return K.LAUKAI[f]; }).forEach(function (f) {
+      var li = document.createElement("li");
+      li.textContent = K.laukoPav(f, L) + " - " + E.NESUSIETI[f][L === "en" ? "en" : "lt"];
+      ne.appendChild(li);
+    });
+  }
+  /* Prekių duomenų reikalavimų paaiškinimas „?“ (2026-11-19) - shared/paaiskinimas.js; turinys - statinis tekstas (T). */
+  function prekiuPaaiskinimas() {
+    var v = $("prekiuGpp");
+    v.innerHTML = window.GP_PAAISKINIMAS ? GP_PAAISKINIMAS.html({ id: "prekiuPaaiskinimas", etikete: tx("prekiuH"), turinys: tx("prekiuTurinys") }) : "";
+  }
+  prekiuPaaiskinimas();
+  /* Kibernetinio saugumo klausimų paaiškinimas „?“ (2026-11-20): teisės nuorodos - iš registro (GP_TEISE), tekstas - T. */
+  function kiberPaaiskinimas() {
+    var v = $("kiberGpp"), c = function (r) { try { return window.GP_TEISE ? String(GP_TEISE.cit(r, "PI", L)).replace(/[&<>"]/g, function (z) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[z]; }) : ""; } catch (e) { return ""; } };
+    v.innerHTML = window.GP_PAAISKINIMAS ? GP_PAAISKINIMAS.html({ id: "kiberPaaiskinimas", etikete: tx("kiberH"),
+      turinys: txf("kiberTurinys", { a: c("ksa_tvarka"), b: c("cra_pirkimai"), c: c("nccs_taikymas") }) }) : "";
+  }
+  kiberPaaiskinimas();
+  function atsisiuskFaila(vardas, tekstas) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([tekstas], { type: "application/json;charset=utf-8" }));
+    a.download = vardas;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  $("bylaAtsisiusti").addEventListener("click", function () {
+    var k = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null;
+    if (!k) { $("bylaBusena").textContent = tx("bylaNera"); return; }
+    var jd = window.GP_POVEIKIS ? GP_POVEIKIS.juodrasciai({ saugykla: K.saugykla() }) : null;
+    var vardas = GP_BYLA.failoVardas(k);
+    atsisiuskFaila(vardas, GP_BYLA.tekstas(GP_BYLA.sudaryk(k, { juodrasciai: jd })));
+    $("bylaBusena").textContent = txf("bylaAtsisiusta", { f: vardas }) + (parasas() !== pradinis ? tx("bylaNeissaugota") : "");
+  });
+  function bylaP(t, kl) { var p = document.createElement("p"); p.textContent = t; if (kl) p.className = kl; $("bylaApie").appendChild(p); }
+  function bylaMyg(t, fn, pagr) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (pagr ? " btn--pagr" : ""); b.textContent = t;
+    b.addEventListener("click", fn); $("bylaMygtukai").appendChild(b); return b;
+  }
+  function uzdarykByla() { BYLA = null; if (bylaLangas.open) bylaLangas.close(); }
+  function piesiByla() {
+    $("bylaApie").textContent = ""; $("bylaMygtukai").textContent = "";
+    if (!BYLA) return;
+    var k = BYLA.r.kortele, i = BYLA.r.info;
+    bylaP(txf("bylaFaile", { p: k.pavadinimas, n: k.numeris ? " · " + k.numeris : "", b: k.budas ? " · " + (K.budoPav(k.budas, L) || k.budas) : "" })
+      + (i.eksportuota ? txf("bylaEksportuota", { d: laikasZmogui(i.eksportuota) }) : ""));
+    bylaP(txf("bylaIst", { n: i.istorijosIrasu, m: Object.keys(k.kilme).length }));
+    if (k.archyvuota) bylaP(tx("bylaArch"));
+    if (i.nezinomi.length) bylaP(txf("bylaNezinomi", { n: i.nezinomi.length, l: i.nezinomi.slice(0, 8).join(", ") }), "isp-byla");
+    if (i.istorijaAtmesta) bylaP(txf("bylaIstAtmesta", { n: i.istorijaAtmesta }), "isp-byla");
+    if (i.juodrasciu) bylaP(txf("bylaJd", { n: i.juodrasciu }));
+    var s = K.skaityk();
+    if (s.busena === "sugadinta" || s.busena === "neprieinama") {
+      bylaP(GP_SAUGYKLA.pranesimas(s.r, tx("pavKorteles")), "isp-byla");
+      bylaMyg(tx("bylaAtsaukti"), uzdarykByla);
+      return;
+    }
+    var esama = i.id ? K.gauk(i.id) : null;
+    bylaMyg(tx("bylaAtsaukti"), uzdarykByla);
+    if (esama) {
+      var veliau = esama.atnaujinta > k.atnaujinta;
+      bylaP(txf("bylaYra", { p: esama.pavadinimas, d: laikasZmogui(esama.atnaujinta) }));
+      if (veliau) {
+        var tD = laikasZmogui(esama.atnaujinta), tF = laikasZmogui(k.atnaujinta);    // tos pačios minutės laikai nerodomi - atrodytų vienodi
+        bylaP(tD && tF && tD !== tF ? txf("bylaVeliau", { d: tD, f: tF }) : tx("bylaVeliauBe"), "isp-byla");
+      }
+      bylaMyg(tx("bylaKaipNauja"), function () { ikelkByla(true); }, veliau);
+      bylaMyg(tx("bylaPakeisti"), function () { ikelkByla(false); }, !veliau);
+    } else {
+      bylaP(tx("bylaNauja"));
+      bylaMyg(tx("bylaIkeltiK"), function () { ikelkByla(false); }, true);
+    }
+  }
+  function ikelkByla(naujas) {
+    if (!BYLA) return;
+    var w = K.importuok(BYLA.r.kortele, { naujas: naujas, failas: BYLA.failas });
+    if (!w.ok) { bylaP(tx("bylaIkeltiNepavyko") + GP_SAUGYKLA.pranesimas(w.r, tx("pavKorteles")), "isp-byla"); return; }
+    if (window.GP_ANALITIKA) GP_ANALITIKA.ivykis("kortele_issaugota", { saltinis: "pirkimo_byla", nauja: w.nauja ? "taip" : "ne" });
+    var id = w.kortele.id, pav = w.kortele.pavadinimas;
+    uzdarykByla();
+    sarasas();
+    GP_BUSENA.rodyk("#busena", { tipas: "gerai", tekstas: txf("bylaIkelta", { p: pav }),
+      mygtukai: [{ tekstas: tx("bylaAtverti"), veiksmas: function () { atverkKortele(id); } }] });
+  }
+  async function skaitykByla(fl) {
+    if (!fl || !window.GP_BYLA) return;
+    GP_BUSENA.slepk("#busena");
+    var r;
+    if (fl.size > GP_BYLA.DYDIS) r = { ok: false, kodas: "dydis" };
+    else { try { r = GP_BYLA.skaityk(await fl.text()); } catch (e) { r = { ok: false, kodas: "json" }; } }
+    if (!r.ok) { GP_BUSENA.rodyk("#busena", { tipas: "klaida", tekstas: tx("bylaKlaida") + GP_BYLA.klaidosTekstas(r.kodas, L) }); return; }
+    BYLA = { r: r, failas: String(fl.name || "").slice(0, 200) };
+    piesiByla();
+    bylaLangas.showModal();
+  }
+  $("bylaIkelti").addEventListener("click", function () { $("bylaFailas").click(); });
+  $("bylaFailas").addEventListener("change", function () { var fl = this.files && this.files[0]; this.value = ""; skaitykByla(fl); });
+  $("bylaLangasForm").addEventListener("submit", function (e) { e.preventDefault(); });
+  bylaLangas.addEventListener("close", function () { BYLA = null; });
+  window.GP_KORTELIU_BYLA = { skaityk: skaitykByla };       // testams
+
+  /* Kalbos jungiklis: tekstai, sąrašai ir atverti langai perpiešiami; pasirinkimas bendras su portalu. */
+  function nustatykKalba(l) {
+    if (l === L || !/^(lt|en)$/.test(l)) return;
+    L = l;
+    if (window.GP_LANG) GP_LANG.remember("gprocure-lang", l);
+    pritaikykKalba();
+    sarasai();
+    sarasas();
+    perkelimoMygtukas();
+    if (forma.open) {
+      $("formaH").textContent = redaguojama ? tx("formaEsama") : tx("formaNauja");
+      $("archyvuoti").textContent = redaguojama && redaguojama.archyvuota ? tx("grazinti") : tx("archyvuoti");
+      numeruokDalis();
+      rodykPastabas();
+      rodykVertinima(redaguojama);
+      rodykDerybas(redaguojama);
+      rodykPoveiki();
+      rodykTeise();
+      rodykIstorija();
+    }
+    prekiuPaaiskinimas(); kiberPaaiskinimas();
+    if (forma.open) rodykEforms();
+    if (perkelimas.open) piesiPerkelima();
+    if (bylaLangas.open) piesiByla();
+    if (window.GProcureInfoPanel && GProcureInfoPanel.refresh) GProcureInfoPanel.refresh();
+  }
+  [].forEach.call(document.querySelectorAll("#kalbos button"), function (b) {
+    b.addEventListener("click", function () { nustatykKalba(b.getAttribute("data-lang")); });
+  });
+
+  window.addEventListener("storage", function (e) {
+    if (e.key === K.RAKTAS) sarasas();
+    if (e.key === K.RAKTAS || e.key === K.PROTOKOLO_RAKTAS) perkelimoMygtukas();
+  });
+  perkelimoMygtukas();
+
+  GP_DARBAS.stebek(function () { return forma.open ? parasas() : ""; });
+
+  /* Kortelė pagal id (adresas #kortele=<id>); vpt - ir CVP IS duomenys su pažymėtais skirtumais („Mano pirkimai“ „Atnaujinti kortelę“).
+     GP_KORTELIU_PUSLAPIS - ir testams. */
+  function atverkKortele(id, o) {
+    var k = K.gauk(id);
+    if (!k) return false;
+    atidaryk(k);
+    if (o && o.vpt && k.cvpisNr) gaukIsVpt({ pazymeti: true });
+    // ?poveikis=1 - iš „Mano pirkimai“ („Peržiūrėti kortelėje“): iškart prie pakeitimų poveikio (2026-11-14, 1.2)
+    else if (o && o.poveikis && !$("poveikis").hidden) { $("poveikis").scrollIntoView({ block: "start" }); $("poveikisH").focus(); }
+    return true;
+  }
+  window.GP_KORTELIU_PUSLAPIS = { atverkKortele: atverkKortele };
+
+  /* ---------- atvertas iš modulio ---------- */
+  var s = sarasas();
+  var h = location.hash;
+  var laukia = false;
+  // ?vpt=1 - iš „Mano pirkimai“ „Atnaujinti kortelę“: atvėrus kortelę CVP IS duomenys gaunami patys (žmogus to paprašė paspausdamas)
+  var qs = new URLSearchParams(location.search), vptAuto = qs.get("vpt") === "1", povAuto = qs.get("poveikis") === "1";
+  qs.delete("vpt"); qs.delete("poveikis");
+  if (h.indexOf("#kortele=") === 0) {
+    // Sugadintas adresas (pvz. „%E0“) decodeURIComponent meta klaidą ir nutraukdavo puslapio paleidimą (2026-11-24, G-22) - tada kortelė nerandama
+    var kId = null; try { kId = decodeURIComponent(h.slice(9)); } catch (e) { kId = null; }
+    if ((kId === null || !atverkKortele(kId, { vpt: vptAuto, poveikis: povAuto })) && (s.busena === "yra" || s.busena === "nera"))
+      GP_BUSENA.rodyk("#busena", { tipas: "nezinoma", tekstas: tx("nerastaK") });
+  } else if (h === "#nauja" && s.busena !== "sugadinta" && s.busena !== "neprieinama") {
+    if (window.opener && location.origin !== "null") {
+      laukia = true;
+      window.addEventListener("message", function gauk(e) {
+        if (e.origin !== location.origin || e.source !== window.opener || !e.data || e.data.gpk !== 1 || e.data.tipas !== "pildyk") return;
+        window.removeEventListener("message", gauk);
+        laukia = false;
+        var duom = {};
+        Object.keys(K.LAUKAI).forEach(function (x) { if (e.data.laukai && e.data.laukai[x] !== undefined) duom[x] = e.data.laukai[x]; });
+        isModulio = String(e.data.modulis || "").slice(0, 60);
+        atidaryk(null, duom);
+      });
+      try { window.opener.postMessage({ gpk: 1, tipas: "pasiruoses" }, location.origin); } catch (e) { laukia = false; }
+      setTimeout(function () { if (laukia) { laukia = false; atidaryk(null); } }, 1500);
+    } else atidaryk(null);
+  }
+  if (location.hash || vptAuto || povAuto) history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : ""));
+})();
+</script>
+
+<script src="shared/gprocure-info-panel.js"></script>
+<script>
+(function () {
+  if (!window.GProcureInfoPanel || !document.getElementById("infoPanelMount")) return;
+  var INFO = { lt: {
+    title: "Kas tai ir kaip naudotis",
+    purpose: "Pirkimo kortelė - vienas pirkimo įrašas: pavadinimas, vertė, būdas, vykdytojas ir taikomas įstatymas, dalys, terminai ir atsakingi asmenys. Įrankiai ją naudoja, todėl šių duomenų nereikia įvesti kiekviename įrankyje iš naujo.",
+    stepsTitle: "Kaip naudotis",
+    steps: [
+      "<b>Sukurkite kortelę:</b> „Nauja kortelė“ čia, įrankyje - „Sukurti kortelę iš šių duomenų“ (patikrinate ir išsaugote čia pat), metiniame plane (PP-plan) - „+ Kortelė“ prie pirkimo, iš CVP IS skelbimo PDF arba pagal CVP IS pirkimo numerį - iš viešų VPT duomenų, atnaujinamų kas 6 val. (atpažintas reikšmes patvirtinate patys). Skiltyje „Organizacijos pirkimai CVP IS“ matote paskelbtus organizacijos pirkimus ir kuriems iš jų kortelės dar nėra. Pirkimus, jau įvestus Protokolų generatoriuje, perkelsite mygtuku „Perkelti iš PP-protocol“.",
+      "<b>Pasirinkite kortelę įrankyje:</b> viršuje esančiame lauke „Pirkimo kortelė“. Tušti laukai užpildomi, o jau įvestos kitokios reikšmės tik parodomos - jas pakeisite paspaudę „Taikyti“.",
+      "<b>Pirkimas pasikeitė:</b> pakeiskite kortelę čia - įrankis parodys, kurie jo laukai nuo jos skiriasi, o kortelėje matysite, kurių įrankių rezultatai sudaryti pagal ankstesnius duomenis. Kiekvienas pakeitimas įrašomas į kortelės istoriją su data ir šaltiniu.",
+      "<b>Perduokite pirkimą kolegai ar kitai naršyklei:</b> atvertoje kortelėje - „Atsisiųsti pirkimo bylą (JSON)“: visa kortelė su pakeitimų istorija ir laukų šaltiniais vienu failu, kurį galima atverti ir kitomis programomis, ne tik G-Procure; kitoje naršyklėje - „Įkelti pirkimo bylą“.",
+      "<b>Kortelės nebereikia:</b> archyvuokite. Ji nebesiūloma įrankiuose, bet nedingsta."
+    ],
+    noteTitle: "Kur saugoma ir kas naudoja",
+    note: "Kortelės saugomos <b>tik šioje naršyklėje</b> ir patenka į atsarginę kopiją (nuoroda portalo poraštėje). Kortelės į serverį nesiunčiamos; paspaudus „Užpildyti iš CVP IS duomenų (VPT)“ į G-Procure serverį siunčiamas tik pirkimo numeris, „Rodyti CVP IS pirkimus“ - organizacijos pavadinimas ir filtrai, „Rodyti rinkos duomenis (CVP IS)“ - BVPŽ kodo pradžia ir objektas. Kortelę naudoja: <b>Pirkimų grafikų generatorius</b>, <b>Kvalifikaciniai reikalavimai</b>, <b>TS asistentas</b>, <b>Pirkimo sąlygų generatorius</b>, <b>Protokolų generatorius</b>, <b>Derybų pasirengimo įrankis</b>, <b>Tiekėjų apklausos pažyma</b>, abi <b>Kaštų ir naudos analizės</b> dalys ir <b>skelbimo parengties patikra</b>. Esamą kortelę įrankiai keičia tik jums patvirtinus ir tik savo lauką (pirkimo grafikas, vertinimo metodika, rinkos apžvalgos veiksmai, derybų apimtis); kitaip jie tik naudoja jos duomenis ir parodo skirtumus; naują kortelę galima sukurti ir tiesiai įrankyje. Atsisiųstas pirkimo bylos failas sudaromas naršyklėje ir niekur nesiunčiamas; jame - visi kortelės duomenys, tarp jų asmenų vardai ir numatoma vertė. Pildant kortelę, formoje tikrinamos taisyklės: pirkimo rūšis pagal vertę, ar būdas tinka vertei ir ar terminas ne trumpesnis už nustatytą įstatyme - su teisės nuoroda. Skiltis „Rinkos duomenys CVP IS“ pagal BVPŽ kodą parodo, kiek panašių pirkimų paskelbta per 24 mėn., kiek iš tikrųjų trukdavo pasiūlymų teikimas jūsų pasirinktu pirkimo būdu ir kiek laiko praeidavo iki sprendimo ir sutarties sudarymo - tai faktai, ne teisės normos."
+  }, en: {
+    title: "What it is and how to use it",
+    purpose: "A procurement card is one record per procurement: title, value, procedure, contracting body and regime, lots, dates and responsible persons. The tools read it, so this data does not have to be entered in each of them again.",
+    stepsTitle: "How to use it",
+    steps: [
+      "<b>Create a card:</b> “New card” here; in a tool - “Create a card from this data” (you check and save it right there); in the annual plan (PP-plan) - “+ Card” next to a procurement; from a published CVP IS notice PDF or by the CVP IS procurement number - from public VPT data refreshed every 6 hours (you confirm the recognised values yourself). The section “The organisation's procurements in CVP IS” shows the organisation's published procurements and which of them have no card yet. Procurements already entered in the Protocol generator are brought over with “Import from PP-protocol”.",
+      "<b>Select the card in a tool:</b> in the “Procurement card” field at the top. Empty fields are filled in, while different values already entered are only shown - you replace them with “Apply”.",
+      "<b>The procurement changed:</b> edit the card here - the tool will show which of its fields differ, and the card will show which tool results were made with earlier data. Every change is recorded in the card's history with its date and source.",
+      "<b>Pass the procurement to a colleague or another browser:</b> in an open card - “Download the procurement file (JSON)”: the whole card with its change history and field sources in one file that can be read without G-Procure; in the other browser - “Import a procurement file”.",
+      "<b>The card is no longer needed:</b> archive it. Tools no longer offer it, but it is not lost."
+    ],
+    noteTitle: "Where it is stored and who reads it",
+    note: "Cards are stored <b>only in this browser</b> and are included in the backup (link in the portal footer). Cards are not sent to a server; when you press “Fill in from CVP IS data (VPT)”, only the procurement number is sent to the G-Procure server, with “Show CVP IS procurements” - the organisation name and the filters, and with “Show market data (CVP IS)” - the start of the CPV code and the subject. The card is read by the <b>Procurement schedule generator</b>, <b>Qualification requirements</b>, <b>TS assistant</b>, <b>Procurement conditions generator</b>, <b>Protocol generator</b>, <b>Negotiation preparation tool</b>, <b>Supplier survey report</b>, both parts of the <b>Cost-benefit analysis</b> and the <b>readiness check before publication</b>. Tools change an existing card only after you confirm and only their own field (the procurement schedule, the evaluation methodology, market review actions, the negotiation scope); otherwise they read it and show the differences; a new card can also be created directly in a tool. A downloaded procurement file is made in the browser and is never sent anywhere; it contains all the card data, including names of people and the estimated value. While the card is filled in, the form checks the rules: the type of procurement by value, whether the procedure fits the value and whether the deadline is not shorter than the law allows - with a legal reference. The section “Market data from CVP IS” shows, by CPV code, how many similar procurements were published over 24 months and how long the tender period under your procedure, the award decision and the contract actually took - facts, not legal rules."
+  } };
+  GProcureInfoPanel.mount({
+    target: "#infoPanelMount",
+    moduleId: "pirkimu-korteles",
+    getLang: function () { return /^en/i.test(document.documentElement.lang) ? "en" : "lt"; },
+    content: INFO
+  });
+})();
+</script>
+</body>
+</html>

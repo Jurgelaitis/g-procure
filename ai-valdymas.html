@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-titPcEmdjAEA7i2uGuaPbUA1lM+tJtp9YXmZ+hm/1dk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DI valdymas ir rizikų kontrolė · G-Procure AI governance</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Kaip G-Procure naudoja dirbtinį intelektą: technologija siūlo, žmogus sprendžia. atitiktis DI aktui ir BDAR, duomenų saugojimas, žmogaus vykdoma priežiūra, incidentų valdymas ir rizikų matrica.">
+<!-- Kanoninę nuorodą įterpia shared/lang-detect.js pagal adresą (be parametro, ?lang=lt, ?lang=en): Google neleidžia JavaScript keisti pradiniame HTML nurodytos, todėl čia jos nėra (2026-11-11). -->
+<link rel="alternate" hreflang="lt" href="https://g-procure.com/ai-valdymas.html?lang=lt">
+<link rel="alternate" hreflang="en" href="https://g-procure.com/ai-valdymas.html?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://g-procure.com/ai-valdymas.html">
+<!-- Nuorodos peržiūra (Outlook, Teams, socialiniai tinklai): G-Procure kortelė. Pavadinimas, aprašymas ir adresas - tie patys kaip <title>, description ir canonical. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="G-Procure">
+<meta property="og:title" content="DI valdymas ir rizikų kontrolė · G-Procure AI governance">
+<meta property="og:description" content="Kaip G-Procure naudoja dirbtinį intelektą: technologija siūlo, žmogus sprendžia. atitiktis DI aktui ir BDAR, duomenų saugojimas, žmogaus vykdoma priežiūra, incidentų valdymas ir rizikų matrica.">
+<meta property="og:url" content="https://g-procure.com/ai-valdymas.html">
+<meta property="og:image" content="https://g-procure.com/shared/img/og-kortele.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="G-Procure - pirkimų įrankių prototipai">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="shared/epso-g.css">
+<link rel="stylesheet" href="shared/dokumento-puslapis.css">
+<script src="shared/lang-detect.js"></script>
+<style>
+  /* Bendras išdėstymas - shared/dokumento-puslapis.css; čia - tik šiam puslapiui būdingi elementai */
+  .hero .motto{font-size:18px;font-weight:700;color:var(--color-white);margin-bottom:8px}
+  .trumpai{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin-top:8px}
+  .trumpai div{border-left:3px solid var(--color-emerald);background:var(--color-graphite-5);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14px}
+  .trumpai b{display:block;margin-bottom:2px}
+  .zymes{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .zymes span{font-size:12px;font-weight:700;border:1px solid var(--color-graphite-30);border-radius:999px;padding:1px 9px;background:var(--color-white)}
+  /* DI funkcijos ir savarankiškumo lygiai (2026-11-15, shared/di-funkcijos.js) */
+  .lygiai{list-style:none;padding:0;margin:8px 0 12px;display:grid;gap:4px;font-size:14px}
+  .lyg{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--color-graphite-30);border-radius:999px;padding:1px 9px;margin-right:6px;background:var(--color-white);color:var(--color-graphite);white-space:nowrap;vertical-align:1px}
+  .lyg--l1{border-color:var(--color-emerald);background:var(--color-green-5)}
+  .lyg--l2{border-color:var(--color-emerald-strong);background:var(--color-green-15)}
+  .lyg--l3{border-style:dashed}
+  .lyg--l4{background:var(--color-graphite-5)}
+  .dif-viso{font-size:14px;font-weight:700;margin:8px 0}
+  .dif-tikslas{border-left:3px solid var(--color-emerald);background:var(--color-green-5);padding:8px 12px;border-radius:0 8px 8px 0;font-size:14px}
+  .dif{border:1px solid var(--color-graphite-15);border-radius:8px;margin:8px 0;background:var(--color-white)}
+  .dif > summary{cursor:pointer;padding:10px 12px;font-size:16px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+  .dif > summary::-webkit-details-marker{display:none}
+  .dif > summary::before{content:"▸";color:var(--color-emerald-strong);width:12px;flex:none}
+  .dif[open] > summary::before{content:"▾"}
+  .dif__sk{font-size:13px;font-weight:600;color:var(--color-graphite-50-strong)}
+  .dif--tikslas{border-color:var(--color-emerald);box-shadow:0 0 0 1px var(--color-emerald)}
+  .dif-f{border-top:1px solid var(--color-graphite-15);padding:10px 12px}
+  .dif-f h4{font-size:14px;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+  .dif-f dl{margin:0;display:grid;gap:4px;font-size:14px}
+  .dif-f dl > div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:2px 12px}
+  .dif-f dt{font-weight:700;color:var(--color-graphite-50-strong);font-size:13px}
+  .dif-f dd{margin:0;overflow-wrap:break-word}
+  .dif-be{font-size:14px;margin-top:10px}
+  .dif-be .dif--tikslas{font-weight:700;box-shadow:none;border-bottom:2px solid var(--color-emerald)}
+  @media (max-width:640px){.dif-f dl > div{grid-template-columns:minmax(0,1fr)}}
+  @media print{.hero .motto{color:#000}.dif{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<script src="shared/prieinamumas.js"></script>
+<script src="shared/sutikimas.js"></script>
+<script src="shared/analitika.js"></script>
+<script src="shared/bibliotekos-atmintis.js"></script>
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="index.html">
+      <img class="brand__logo" src="shared/img/epso-g-logo.svg" alt="EPSO-G" width="120" height="28">
+      <span class="brand__divider" aria-hidden="true"></span>
+      <div class="brand__product">
+        <span class="brand__product-name">G-<em>Procure</em></span>
+        <span class="brand__product-tag" data-lt="Pirkimų prototipai" data-en="Procurement Prototypes"></span>
+      </div>
+    </a>
+    <div class="site-header__actions">
+      <nav class="site-nav" data-lt-aria="Pagrindinė navigacija" data-en-aria="Main navigation">
+        <a class="nav-link" href="index.html"><span class="nav-link__arrow" aria-hidden="true">←</span><span data-lt="Grįžti į pradžią" data-en="Back to home"></span></a>
+      </nav>
+      <div class="lang-switch" role="group" aria-label="Kalba / Language">
+        <button type="button" class="lang-switch__btn" data-lang="lt" aria-pressed="true">LT</button>
+        <button type="button" class="lang-switch__btn" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container">
+    <h1 data-lt="DI valdymas ir rizikų kontrolė" data-en="AI governance and risk control"></h1>
+    <p class="motto" data-lt="Technologija siūlo, žmogus sprendžia." data-en="Technology suggests, people decide."></p>
+    <p data-lt="G-Procure padeda pirkimų specialistams, pirkimo komisijoms ir tiekėjams greičiau parengti, palyginti ir patikrinti pirkimo dokumentus. Dirbtinis intelektas (DI) čia yra patarėjas, ne sprendėjas. Šiame puslapyje aprašome, kur ir kaip jis naudojamas, kaip saugoma informacija, kokių teisės aktų principų laikomės ir kaip valdome rizikas."
+       data-en="G-Procure helps procurement specialists, evaluation committees and suppliers prepare, compare and check procurement documents faster. Artificial intelligence (AI) is an adviser here, not a decision-maker. This page describes where and how it is used, how information is stored, which legal principles we follow and how we manage the risks."></p>
+  </div>
+</section>
+
+<main class="container">
+
+<!-- ======================= LIETUVIŠKAI ======================= -->
+<div data-kalba="lt">
+
+  <section class="kortele" aria-labelledby="lt-trumpai">
+    <h2 id="lt-trumpai">Trumpai</h2>
+    <div class="trumpai">
+      <div><b>DI tik siūlo</b>Juodraštį, reikšmę su citata ar pastabą priima, pakeičia ar atmeta žmogus. Už pirkimo dokumentus ir sprendimus atsako pirkimo vykdytojas.</div>
+      <div><b>Duomenys - jūsų naršyklėje</b>Darbas saugomas tik jūsų naršyklėje. G-Procure neturi serverio duomenų bazės su jūsų darbu.</div>
+      <div><b>Į DI - tik jūsų veiksmu</b>Siunčiama tik paspaudus DI mygtuką, leidus tai daryti konkrečiame pirkime ar pasirinkus rengti grafiką anglų kalba, ir tik tai, kas parašyta prie mygtuko ar lauko.</div>
+      <div><b>Ne modeliams mokyti</b>Per Anthropic komercinę API siunčiamas turinys DI modeliams mokyti nenaudojamas (Anthropic komercinės sąlygos).</div>
+      <div><b>Ne didelės rizikos DI sistema</b>Pagal ES DI aktą (Reglamentas (ES) 2024/1689 su 2026/1744 pakeitimais). Vykdome skaidrumo pareigas. Tai autoriaus vertinimas, ne teisininko išvada.</div>
+      <div><b>DI parengtas turinys pažymėtas</b>Ekrane - žyma „DI atsakymas“, Word ir Excel failuose - požymis „Parengta naudojant DI“ (Word - ir pastaba poraštėje, Excel - atskiras lapas), spausdinamame dokumente - pastaba.</div>
+    </div>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-principai">
+    <h2 id="lt-principai">1. Bendrieji principai</h2>
+    <ol>
+      <li><b>Technologija siūlo, žmogus sprendžia.</b> DI parengia pasiūlymą, sprendimą priima ir atsakomybę prisiima žmogus. G-Procure nepriima sprendimų dėl tiekėjų ar asmenų.</li>
+      <li><b>Skaidrumas.</b> Visada matyti, ką parengė DI, kas į jį siunčiama ir kur. Prie kiekvieno DI mygtuko parašyta, kas bus išsiųsta.</li>
+      <li><b>Atsekamumas.</b> Kai DI remiasi jūsų dokumentu, dauguma funkcijų pateikia citatą, kurią programa prieš parodydama suranda dokumento tekste; pirkimo sąlygų įrankyje pasiūlymo, kurio citata dokumente nerasta, priimti negalima. Ką tikrina kiekviena DI funkcija, nurodyta <a href="#lt-funkcijos">3 skyriuje</a>.</li>
+      <li><b>Teisė - iš oficialių šaltinių, ne iš DI.</b> Teisės aktų nuorodos, vertės ribos ir terminai imami iš G-Procure teisės nuorodų sąrašo, kurio kiekvienas įrašas sutikrintas su oficialiu tekstu e-tar ar EUR-Lex. Skaičiavimus pagal juos atlieka automatiniais testais tikrinamos taisyklės.</li>
+      <li><b>Duomenų kiekio mažinimas.</b> Siunčiama tik tai, ko reikia konkrečiam veiksmui. Pavyzdžiui, pirkimo sąlygų įrankis, prašydamas atsakymų pasiūlymų, numatomos vertės į DI nesiunčia.</li>
+      <li><b>Duomenys lieka pas jus.</b> Darbas saugomas naršyklėje, atsarginė kopija - jūsų faile. Serveris tik persiunčia DI užklausą.</li>
+      <li><b>Saugumas be papildomų nustatymų.</b> API raktas laikomas tik serveryje, programų bibliotekos įkeliamos iš pačios svetainės, į puslapį tekstas įterpiamas tik taip, kad negalėtų veikti kaip programos kodas.</li>
+      <li><b>Nuolatinis tobulinimas.</b> Kiekvienas pakeitimas tikrinamas automatiniais testais, DI tikslumas vertinamas naudojant tikrus viešus pirkimų paketus, o šis puslapis peržiūrimas kas pusmetį.</li>
+    </ol>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-paskirtis">
+    <h2 id="lt-paskirtis">2. Paskirtis ir technologija</h2>
+    <p>G-Procure - tai viešųjų pirkimų skaitmeninių įrankių prototipai, skirti visam pirkimo ciklui: planavimui, techninei specifikacijai, kvalifikacijos reikalavimams, pirkimo sąlygoms, grafikams, komisijos sprendimams, deryboms ir ataskaitoms. DI naudojamas tik ten, kur jis gali palengvinti teksto rengimą ar tikrinimą.</p>
+    <h3>Kur DI naudojamas</h3>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Įrankis</th><th scope="col">Ką daro DI</th><th scope="col">Ką sprendžia žmogus</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Techninės specifikacijos asistentas</th><td>Parengia TS projekto skyrius, analizuoja TS (aiškumas, konkurencijos ribojimai, „arba lygiavertis“), pateikia kainos įvertį; pasiūlo klausimus rinkos konsultacijai pagal TS ir apibendrina rinkos dalyvių pastabas pagal temas ir parengia atsakymo juodraštį (nuo 2026-10-15; siunčiamos tik užkoduotos pastabos)</td><td>Peržiūri, redaguoja ir tvirtina kiekvieną skyrių. Dokumentas pažymimas kaip juodraštis, kurį turi peržiūrėti pirkimo komisija. Į rinkos konsultacijos kvietimą įtraukiami tik paties pažymėti klausimai; DI pasiūlyti klausimai ekrane ir Word faile pažymėti. Atsakymų suvestinėje kiekvieną pastabą įvertina (nagrinėti ar ne, priežastis, konfidencialumas) ir sprendimą priima pats; DI apibendrinimą ar atsakymo juodraštį įrašo tik paspaudęs „Naudoti“, DI citatos tikrinamos pagal pastabų tekstą, DI tekstas pažymėtas ekrane ir Word faile</td></tr>
+        <tr><th scope="row">Kvalifikacijos reikalavimai</th><td>Pasiūlo reikalavimus pagal VPT Metodiką ir juos patikrina (proporcingumas, aiškumas), išverčia juos į anglų kalbą, paspaudus „Užpildyti laukus iš TS (DI)“ - iš techninės specifikacijos užpildo pirkimo duomenų laukus. Programa patikrina, ar vertime sutampa skaičiai ir neliko lietuviško teksto</td><td>Tvirtina kiekvieną reikalavimą ir jo vertimą. DI pataisas taiko tik pažymėjęs. DI iš TS paimtos reikšmės įrašomos tik į tuščius laukus, kitaip - tik pasiūlomos. Kol ne visi reikalavimai patvirtinti, dokumentas eksportuojamas su žyma JUODRAŠTIS</td></tr>
+        <tr><th scope="row">Pirkimo sąlygos</th><td>Sąlygų tekstą programa sudaro iš standartinių šablonų, ne DI. Kol neatsakyta, ar pirkimo objektas susijęs su nacionaliniu saugumu, ir kai susijęs, - į DI automatiškai nesiunčiama nieko. DI tik pasiūlo atsakymus į klausimus pagal jūsų dokumentus (su citata), pirkimo paraiškos duomenis (leidus DI skaityti šio pirkimo dokumentus - iškart įkėlus paraišką; tušti laukai užpildomi su žyme „iš paraiškos“, ranka įrašyti neperrašomi; jei paraiškoje aiškiai parašyta, ar pirkimo objektas skaidomas į dalis, - tik siūlomas atsakymas 2 žingsnyje; jei parašyta, ar pirkimas finansuojamas Europos Sąjungos lėšomis (ir projekto numeris bei pavadinimas), - siūlomas sutarties klausimo atsakymas su DI žyme ir citata) ir vertimus. Ar pirkimo objektas skaidomas į dalis, nustatoma be DI, kai tai rodo pirkimo kortelė ar dokumentai (techninė specifikacija po failą kiekvienai daliai, sakinys „skaidomas į N dalis“ ar „neskaidomas“). Kvalifikacijos ir žaliųjų reikalavimų lentelės iš įkeltų dokumentų perkeliamos be DI; pasiūlymų vertinimo kriterijus iš įkeltos vertinimo metodikos nustatomas be DI, o metodikos failas pridedamas prie paketo nepakeistas. Skenuoto dokumento be teksto sluoksnio (PDF ar nuotraukos, ne paraiškos) tekstą, leidus DI skaityti šio pirkimo dokumentus, perskaito DI (pažodžiui, pastraipomis ir lentelėmis; neleidus arba kai pirkimas susijęs su nacionaliniu saugumu, - tik paspaudus mygtuką): atpažintas tekstas pažymimas DI žyma, iš jo perkeltas lenteles žmogus patvirtina palyginęs su originalu, vertinimo kriterijus ir pirkimo objekto dalys iš jo tik siūlomi, o Word faile įrašomas DI požymis. Kai sąlygos dvikalbės, o įkeltoje kvalifikacijos ar žaliųjų reikalavimų lentelėje anglų teksto nėra, DI gali pasiūlyti jos vertimą: siunčiamas tik lentelės lietuviškas tekstas, vertimas pažymimas DI žyma ekrane ir DI požymiu Word faile. Dvikalbių (LT/EN) sutarčių projektų anglų tekstas parengtas naudojant DI, kai buvo rengiami šablonai (specialiosiose sąlygose - pagal VPT vertimų terminiją, bendrosiose sąlygose terminai suvienodinti pagal VPT vertimus). Ar DI gali skaityti pirkimo dokumentus, kiekvienam pirkimui paklausiama vieną kartą, įkėlus pirmą dokumentą; leidus ir rengiant sutarties projektą, įkeltų pirkimo dokumentų (ne paraiškos) tekstas automatiškai siunčiamas DI, kad šis pasiūlytų atsakymus į sutarties klausimus (neleidus - tik paspaudus mygtuką): DI nurodo tik šablono variantą, skaičių ar reikšmę, pažodžiui esančią dokumente, citata patikrinama prieš naudojant (metai į mėnesius perskaičiuojami programos), o atsakymas rodomas kaip „Siūloma (nepatvirtinta)“ su DI žyme ir citata; sutarties Word faile tada įrašomas DI požymis. Kai 1 žingsnyje atsakyta, kad pirkimo objektas susijęs su nacionaliniu saugumu, nei pirkimo paraiška, nei dokumentai į DI automatiškai nesiunčiami - tik paspaudus mygtuką ir patvirtinus siuntimą šiam pirkimui (pasikeitus įkeltiems dokumentams, mygtuką reikia paspausti iš naujo). Į klausimą apie nacionalinį saugumą DI neatsako: paraiškoje nurodyta reikšmė tik parodoma. Generuojant sutartį, pirkimo duomenys į DI nesiunčiami, o LT/EN sutarties Word faile įrašomas DI požymis</td><td>Kiekvieną pasiūlymą priima arba atmeta. Iš dokumentų pasiūlytus atsakymus į sutarties klausimus patikrina ir patvirtina arba pakeičia. Pasiūlymo be patikrintos citatos priimti negalima. Iš skenuoto dokumento DI perskaitytas lenteles palygina su originalu ir patvirtina. Iš paraiškos užpildytus laukus patvirtina ✓ arba pataiso, o kai paraiškoje kitokia reikšmė nei įrašyta ranka - pasirenka, kurią palikti. Lentelės vertimą patikrina, prireikus pataiso ir patvirtina; nepatvirtintas vertimas parodomas prieš generuojant. Vertėjas sutarties teksto anglų kalba netikrino - prireikus šį tekstą peržiūri prieš pasirašant</td></tr>
+        <tr><th scope="row">Pirkimo grafikas ir terminai</th><td>Grafikui anglų kalba išverčia pirkimo pavadinimą: kai pasirinktas grafikas anglų kalba, o angliško pavadinimo laukas tuščias, arba kai paspaudžiamas „Išversti su DI“; siunčiamas tik lietuviškas pavadinimas. Programa patikrina, ar vertime liko visi skaičiai ir nėra lietuviškų raidžių (nuo 2026-11-06)</td><td>Vertimas pažymimas „DI vertimas (nepatvirtinta)“; patvirtina arba pataiso. Spausdinant su nepatvirtintu vertimu - paklausiama</td></tr>
+        <tr><th scope="row">Pasiūlymų analizė ir derybos</th><td>Tik paspaudus „Skaityti su DI“ prie PDF pasiūlymo, kurio nepavyko perskaityti be DI (skenuotas, be lentelės), išrašo iš jo įkainių lentelę, sumas ir tiekėjo pavadinimą, nurodydamas puslapį. Programa patikrina skaičius (kiekis × įkainis, pozicijų suma ir pasiūlymo suma, įkainio tekstas) ir nesutapimus parodo</td><td>Peržiūros lange failas iš anksto nepažymėtas varnele: duomenis palygina su pasiūlymu ir failą pažymi pats. Priimti įkainiai lentelėje pažymėti kaip perskaityti su DI, kol jų nepataiso</td></tr>
+        <tr><th scope="row">Anglies pėdsako skaičiuoklė (EPD)</th><td>Ištraukia GWP reikšmę iš EPD dokumento, nurodo puslapį ir citatą</td><td>Patvirtina arba atmeta reikšmę</td></tr>
+        <tr><th scope="row">ESG ir atitiktis</th><td>Pateikia preliminarų sankcijų rizikos vertinimą, skirtą tik orientuotis (tik bendrovėms - individualių įmonių, mažųjų bendrijų ir ūkininkų duomenys į DI nesiunčiami)</td><td>Sprendimą priima ir įrašo atsakingas asmuo. DI siūlomas rizikos lygis prie patikros išsaugomas tik su asmens sprendimu, ar jam pritaria. DI galutinio verdikto nepateikia</td></tr>
+        <tr><th scope="row">G-Procure Tiekėjams</th><td>Atsako į tiekėjo klausimus apie CVP IS pirkimo paketą (viešus dokumentus įrankis parsisiunčia iš CVP IS pagal pirkimo numerį ir perskaito naršyklėje - be DI), sudaro pasirengimo kontrolinį sąrašą (tai, kas dokumentuose aiškiai nurodyta, užpildoma be DI). Į DI siunčiami parinkti dokumentų fragmentai, klausimas ir pirkimo duomenys (pavadinimas, vykdytojas ir taikomas įstatymas, CVP IS būsena ir terminas). Kiekvienas teiginys su citata, nepatikrintos citatos atmetamos</td><td>Tiekėjas pats sprendžia, kaip naudoti atsakymą. Atsakymas nėra teisinė konsultacija</td></tr>
+        <tr><th scope="row">Teisės stebėsena (registro tvarkymas)</th><td>Parengia registro įrašo santraukos juodraštį</td><td>Įrašas pažymimas „DI juodraštis, nepatvirtinta“, kol jį patvirtina specialistas</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Kur DI nenaudojamas</h3>
+    <p>Parengtų pirkimo dokumentų patikra (tik taisyklės), pirkimų grafikai (išskyrus pavadinimo vertimą - žr. lentelę), komisijos protokolai ir pranešimai, mažos vertės pirkimų pažymos, ekonominio naudingumo skaičiuoklė, kaštų ir naudos analizė, rinkos rodikliai, metinio plano centralizavimo analizė (algoritmas naršyklėje). Protokolų ir derybų įrankiai gali parengti <b>užkoduotą</b> užklausą (tiekėjai - kodais, sumos - procentais nuo numatomos vertės) jūsų organizacijos patvirtintam DI įrankiui; pati užklausa į DI nesiunčiama (derybų įrankis į DI siunčia tik „Skaityti su DI“ atveju - žr. lentelę).</p>
+    <h3>Technologija</h3>
+    <ul>
+      <li><b>Kalbos modeliai:</b> Anthropic Claude didieji kalbos modeliai, naudojami per komercinę Anthropic API. Numatytasis - Claude Sonnet 4.6; TS asistente galima pasirinkti Claude Opus 4.6 ar Claude Haiku 4.5. G-Procure jūsų duomenų nenaudoja DI modeliams mokyti ar pritaikyti.</li>
+      <li><b>Architektūra:</b> jūsų naršyklė siunčia užklausą į G-Procure tarpinį serverį (<code>api.g-procure.com</code>, ES), o šis - į Anthropic API. Viešas EPD įrankis tiekėjams užklausą pirmiausia siunčia į atskirą tarpinį serverį (<code>epd-api.g-procure.com</code>, Cloudflare), kuris patikrina, kad ją siunčia žmogus, ir persiunčia į tą patį G-Procure serverį. DI instrukcijos ir API raktas yra tik serveryje.</li>
+      <li><b>Kas vyksta naršyklėje:</b> dokumentų skaitymas (PDF, DOCX, XLSX, ZIP), šablonų pildymas, patikros pagal taisykles ir darbo išsaugojimas.</li>
+      <li><b>Apsauga nuo klaidinančio turinio dokumentuose:</b> įkelti dokumentai modeliui perduodami kaip duomenys, ne kaip nurodymai; kai kuriuose įrankiuose papildomai ieškoma bandymų pakeisti modelio elgseną.</li>
+    </ul>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-zmogus">
+    <h2 id="lt-zmogus">3. Žmogaus vykdoma priežiūra</h2>
+    <ul>
+      <li>DI rezultatas visada pažymėtas: „Siūloma (nepatvirtinta)“, „DI parengė“, „DI atsakymas“ ar „DI juodraštis“. Patvirtintu jis tampa tik žmogaus veiksmu.</li>
+      <li>Niekas nepritaikoma savaime. Pasiūlymą reikia priimti, atmesti ar pakeisti atskirai.</li>
+      <li>Į klausimus „Taip / Ne“ be pagrindo už jus neatsakoma. Kas pašalinama ar pakeičiama, parodoma peržiūroje ir patikroje.</li>
+      <li>Kol DI parengtos dalys nepatvirtintos, kvalifikacijos reikalavimų dokumentas žymimas JUODRAŠČIU; TS projektas pažymėtas kaip juodraštis, kurį turi peržiūrėti komisija.</li>
+      <li>G-Procure nepriima sprendimų, grindžiamų tik automatizuotu duomenų tvarkymu (BDAR 22 straipsnis).</li>
+    </ul>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Sistemos teikėjas (G-Procure)</th><th scope="col">Naudotojas (pirkimo vykdytojas, komisija, organizatorius, tiekėjas)</th></tr></thead>
+      <tbody>
+        <tr><td>Kuria įrankius taip, kad DI tik siūlytų, o žmogus tvirtintų</td><td>Peržiūri kiekvieną DI pasiūlymą prieš jį priimdamas ir prieš skelbdamas dokumentą</td></tr>
+        <tr><td>Žymi DI parengtą turinį ekrane ir eksportuojamuose dokumentuose</td><td>Prisiima atsakomybę už pirkimo dokumentų turinį ir sprendimus</td></tr>
+        <tr><td>Prie kiekvieno DI mygtuko pasako, kas bus siunčiama</td><td>Nesiunčia įslaptintos informacijos ir be poreikio nesiunčia asmens duomenų</td></tr>
+        <tr><td>Prižiūri teisės nuorodų sąrašą ir taisykles, sutikrindamas jas su oficialiais šaltiniais</td><td>Laikosi savo organizacijos vidaus taisyklių dėl DI naudojimo</td></tr>
+        <tr><td>Testuoja įrankius ir matuoja DI tikslumą pagal tikrus viešus pirkimų paketus</td><td>Praneša apie klaidas ir netikslumus (žr. 6 skyrių)</td></tr>
+        <tr><td>Kiekviename įrankyje paaiškina, kaip juo naudotis ir kas siunčiama į DI</td><td>Rūpinasi savo darbuotojų raštingumu DI srityje (DI akto 4 straipsnis)</td></tr>
+      </tbody>
+    </table></div>
+    <h3 id="lt-funkcijos">DI funkcijos ir jų savarankiškumo lygis</h3>
+    <p>Kiekviena G-Procure DI funkcija pažymėta savarankiškumo lygiu (lygiai - kaip <a href="kryptis.html#di">G-Procure vizijoje</a>). Šiandien DI tik parengia projektą (L1) arba rekomenduoja su paaiškinimu (L2); veiksmų pats neatlieka (L3) ir nesprendžia (L4). Kiti skaičiavimai ir patikros atliekami pagal taisykles be DI (L0). Prie kiekvienos funkcijos nurodyta, kada ir kas siunčiama, ką programa patikrina prieš parodydama atsakymą ir kaip jį patvirtina žmogus.</p>
+    <ul class="lygiai">
+      <li><span class="lyg lyg--l0">L0 · Taisyklė</span> patikra pagal iš anksto nustatytas taisykles, be DI</li>
+      <li><span class="lyg lyg--l1">L1 · Parengia</span> dokumento, klausimo, vertimo ar reikšmių juodraštis, kurį peržiūri žmogus</li>
+      <li><span class="lyg lyg--l2">L2 · Rekomenduoja</span> pastabos, alternatyvos ar įvertis su paaiškinimu</li>
+      <li><span class="lyg lyg--l3">L3 · Atlieka</span> tik iš anksto patvirtintas, atšaukiamas ir mažos rizikos veiksmas - tai ateities kryptis, šiandien G-Procure tokių veiksmų neatlieka</li>
+      <li><span class="lyg lyg--l4">L4 · Sprendžia</span> reikšmingą sprendimą visada priima žmogus</li>
+    </ul>
+    <div class="di-funkcijos" id="lt-funkcijos-sar" data-di-funkcijos="lt"><p>DI funkcijų sąrašas įkeliamas naršyklėje. Jei jo nematote, jūsų naršyklėje išjungtas JavaScript.</p></div>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-saugojimas">
+    <h2 id="lt-saugojimas">4. Kaip saugoma informacija</h2>
+    <ul>
+      <li><b>Jūsų naršyklėje.</b> Planai, kortelės, protokolų juodraščiai, projektai ir nustatymai saugomi tik jūsų naršyklėje (localStorage). Kiti žmonės ir G-Procure jų nemato.</li>
+      <li><b>Jūsų faile.</b> Darbą perkelti ar apsaugoti nuo praradimo galite atsargine kopija - tai failas jūsų kompiuteryje (<a href="atsargine-kopija.html">atsarginė kopija</a>).</li>
+      <li><b>G-Procure serveryje - jūsų darbo nėra.</b> Tarpinis serveris (Hetzner, Vokietija) tik sudaro DI užklausą iš savo instrukcijos ir jūsų duomenų ir ją persiunčia: užklausos turinio nesaugo ir į žurnalus nerašo (patikrinta serverio programos kode 2026-10-05, 2026-11-07, 2026-11-09, 2026-11-23 ir 2026-11-25). Žiniatinklio serverio žurnaluose iki 15 dienų lieka IP adresas, laikas ir užklausos adresas (žr. <a href="privatumas.html">privatumo politiką</a>).</li>
+      <li><b>DI paslaugos teikėjas.</b> Anthropic per API gautus ir grąžintus duomenis ištrina per 30 dienų; ilgiau jie saugomi tik išimtiniais atvejais (pvz., kai reikia patikrinti, ar laikomasi Anthropic naudojimo taisyklių, arba kai to reikalauja teisės aktai). Modeliams mokyti jie nenaudojami.</li>
+      <li><b>Naudojimosi statistika (tik jums sutikus).</b> Apie DI užklausą į PostHog serverius Europos Sąjungoje siunčiama tik tai, ar ji pavyko, kiek apytiksliai truko (laiko intervalas), kiek kartų bandyta iš naujo ir klaidos rūšis - ne užklausos ar atsakymo turinys, ne failai ir ne pirkimo duomenys (žr. <a href="privatumas.html#lt-statistika">privatumo politiką</a>).</li>
+      <li><b>Ko nesiųsti.</b> Įslaptintos informacijos ir duomenų, kurių jūsų organizacijos taisyklės neleidžia perduoti išorės paslaugų teikėjams.</li>
+    </ul>
+    <p>Išsamiai - <a href="privatumas.html">privatumo politikoje</a>: kas tvarko duomenis, kokie paslaugų teikėjai pasitelkiami, saugojimo terminai, perdavimas už ES ribų ir jūsų teisės.</p>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-teise">
+    <h2 id="lt-teise">5. Atitiktis teisės aktams</h2>
+    <h3>ES dirbtinio intelekto aktas</h3>
+    <p>Vertinome G-Procure pagal Reglamentą (ES) 2024/1689 su Reglamento (ES) 2026/1744 pakeitimais (tekstas perskaitytas EUR-Lex 2026-10-05).</p>
+    <ul>
+      <li><b>Ne didelės rizikos DI sistema.</b> Viešųjų pirkimų dokumentų rengimas ir tikrinimas nepatenka į didelės rizikos sritis (III priedas), o G-Procure nėra jokio gaminio saugos komponentas (6 straipsnio 1 ir 1a dalys). DI atlieka parengiamąsias ir pagalbines užduotis, sprendžia žmogus.</li>
+      <li><b>Draudžiamos DI praktikos</b> (5 straipsnis): G-Procure jų netaiko.</li>
+      <li><b>Skaidrumas</b> (50 straipsnis): G-Procure Tiekėjams asistente iš karto pasakoma, kad atsakymus rengia DI; DI sugeneruotas tekstas pažymimas ekrane, Word ir Excel failuose ir spausdinamame dokumente, failuose - ir kompiuterio skaitomu požymiu.</li>
+      <li><b>Raštingumas DI srityje</b> (4 straipsnis): kiekviename įrankyje - paaiškinimas „Kas tai ir kaip naudotis“, pastabos prie DI mygtukų ir DI rezultatų žymos.</li>
+      <li><b>Bendrosios paskirties DI modelis:</b> Claude modelių tiekėjas yra Anthropic; jam taikomos DI akto V skyriaus pareigos.</li>
+    </ul>
+    <h3>Asmens duomenų apsauga (BDAR)</h3>
+    <p>Laikomės BDAR 5 straipsnio principų:</p>
+    <ul>
+      <li><b>teisėtumo, sąžiningumo ir skaidrumo</b> - aiškiai sakome, kas, kada ir kur siunčiama;</li>
+      <li><b>tikslo apribojimo</b> - turinys siunčiamas tik jūsų pasirinktam veiksmui ir modeliams mokyti nenaudojamas;</li>
+      <li><b>duomenų kiekio mažinimo</b> - siunčiama tik veiksmui reikalinga dalis;</li>
+      <li><b>tikslumo</b> - DI teiginiai su citatomis, kurias galite patikrinti;</li>
+      <li><b>saugojimo trukmės apribojimo</b> - serveris turinio nesaugo, DI teikėjas jį ištrina per 30 dienų;</li>
+      <li><b>vientisumo ir konfidencialumo</b> - šifruotos jungtys, raktas tik serveryje, darbas tik naršyklėje;</li>
+      <li><b>atskaitomybės</b> - priemones aprašome šiame puslapyje ir privatumo politikoje, jas peržiūrime kas pusmetį.</li>
+    </ul>
+    <h3>Viešųjų pirkimų principai</h3>
+    <p>Įrankiai padeda laikytis lygiateisiškumo, nediskriminavimo, abipusio pripažinimo, proporcingumo ir skaidrumo principų: kvalifikacijos reikalavimų proporcingumas vertinamas pagal VPT Metodiką, TS patikra ieško prekės ženklų be „arba lygiavertis“ ir subjektyvių terminų, o PĮ ir VPĮ taisyklės nesumaišomos (pirkimui taikomas įstatymas nurodomas pirkimo kortelėje).</p>
+    <h3>Informacijos saugumas</h3>
+    <ul>
+      <li>API raktai laikomi tik serveryje; naršyklėje veikiantis įrankis raktų ir papildomų užklausos antraščių siųsti negali.</li>
+      <li>Serveris DI užklausas priima tik iš G-Procure puslapių ir tik kaip iš anksto aprašytas užduotis: įrankis siunčia užduoties pavadinimą ir duomenis, o DI instrukciją, leidžiamus modelius ir atsakymo ilgio ribą nustato serveris (užklausos su siuntėjo parašyta DI instrukcija nepriimamos nuo 2026-11-09); per dažnos užklausos iš vieno adreso ribojamos.</li>
+      <li>Visos jungtys šifruotos (HTTPS).</li>
+      <li>Programų bibliotekos ir šriftas įkeliami iš pačios svetainės, ne iš trečiųjų šalių tinklų; jų failai tikrinami pagal patikrintų failų maišos reikšmes, o žinomos bibliotekų spragos tikrinamos po kiekvieno pakeitimo.</li>
+      <li>Duomenys, failai ir DI atsakymai į puslapį įterpiami tik kaip paprastas tekstas (apsauga nuo kodo įterpimo).</li>
+      <li>Prie serverio jungiamasi tik SSH raktu - prisijungimas slaptažodžiu išjungtas; prieigos instrukcijos pašalintos iš dabartinės viešos kodo saugyklos versijos.</li>
+      <li>Pasikartojantys nesėkmingi prisijungimo bandymai ir per dažnos užklausos iš vieno adreso automatiškai blokuojami.</li>
+      <li>Kiekvienas pakeitimas automatiškai tikrinamas testais tikroje naršyklėje.</li>
+    </ul>
+    <p class="pastaba">G-Procure neturi ISO/IEC 27001 sertifikato. Čia išvardytos priemonės yra tai, ką taikome šiandien; jas nuolat stipriname (žr. 9 skyrių).</p>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-incidentai">
+    <h2 id="lt-incidentai">6. Incidentų valdymas ir kokybės kontrolė</h2>
+    <h3>Kaip pranešti</h3>
+    <p>Rašykite <a href="mailto:arunas.jurgelaitis@litgrid.eu?subject=G-Procure%20-%20DI%20ar%20saugumo%20pranesimas">arunas.jurgelaitis@litgrid.eu</a>. Nurodykite įrankį ir veiksmą, ką DI pasiūlė ir kas buvo neteisinga; jei galite - ekrano nuotrauką be konfidencialių duomenų. Atsakome per 5 darbo dienas.</p>
+    <p>Radote saugumo spragą? Praneškite pagal <a href="saugumas.html">pranešimo apie saugumo spragas</a> taisykles.</p>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Pranešimo rūšis</th><th scope="col">Pavyzdys</th><th scope="col">Kaip reaguojame</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Netikslus ar klaidinantis DI atsakymas</th><td>Išgalvota nuoroda, citatos nėra dokumente, reikalavimas prieštarauja Metodikai</td><td>Užregistruojame, patikriname, ar klaida pasikartoja, taisome instrukcijas ar patikras ir papildome testą, kad klaida nesikartotų</td></tr>
+        <tr><th scope="row">Taisyklės ar teisės nuorodos klaida</th><td>Neteisinga vertės riba ar straipsnio numeris</td><td>Sutikriname su oficialiu tekstu ir pataisome teisės nuorodų sąraše, kuriuo naudojasi visi įrankiai</td></tr>
+        <tr><th scope="row">Saugumo incidentas</th><td>Įtariama neteisėta prieiga ar duomenų atskleidimas</td><td>Nedelsdami vertiname ir ribojame poveikį</td></tr>
+        <tr><th scope="row">Asmens duomenų saugumo pažeidimas</th><td>Asmens duomenys pateko netinkamam gavėjui</td><td>Duomenų valdytojui pranešame nepagrįstai nedelsdami (BDAR 33 straipsnio 2 dalis)</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Kokybės kontrolė</h3>
+    <ul>
+      <li><b>Automatiniai testai:</b> kiekvienas pakeitimas visuose įrankiuose tikrinamas automatiniais testais; svarbiausi testai patys patikrinami tyčia sugadinant kodą - testas turi tai aptikti.</li>
+      <li><b>Tikslumo matavimai pagal tikrus duomenis:</b> DI pasiūlymai lyginami su viešais CVP IS pirkimų paketais - taip matuojamas jų tikslumas.</li>
+      <li><b>Teisės šaltiniai:</b> teisės nuorodų sąrašas sutikrintas su oficialiais tekstais, teisės pokyčių šaltiniai peržiūrimi kas savaitę.</li>
+      <li><b>Peržiūra kas pusmetį:</b> šį puslapį, rizikų matricą ir DI akto vertinimą peržiūrime kas pusmetį ir kaskart, kai keičiasi DI funkcijos ar teisės aktai.</li>
+    </ul>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-rizikos">
+    <h2 id="lt-rizikos">7. Rizikų valdymo ir kontrolės matrica</h2>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Rizika</th><th scope="col">Galimas poveikis</th><th scope="col">Kontrolės priemonės</th><th scope="col">Kas atsako</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Netikslūs, išgalvoti (DI „haliucinacijos“) ar klaidinantys DI atsakymai ir teisiniai neatitikimai</th><td>Neteisėtos ar dviprasmiškos sąlygos, pretenzijos ir ginčai, priežiūros institucijos pastabos, vėlavimas</td><td>DI tik siūlo, tvirtina žmogus. Citatos tikrinamos programiškai. Teisės nuorodos, ribos ir terminai - iš patikrinto teisės nuorodų sąrašo ir taisyklių. Juodraščio žyma. Testai ir tikslumo matavimai pagal tikrus pirkimų paketus</td><td><b>Teikėjas:</b> kontrolės priemonės, testai, teisės nuorodų sąrašas. <b>Naudotojas:</b> peržiūra ir galutinis sprendimas</td></tr>
+        <tr><th scope="row">Konfidencialios pirkimo informacijos atskleidimas (numatoma vertė, pasiūlymai, neskelbti dokumentai)</th><td>Konkurencijos iškraipymas, procedūros pažeidimas, reputacinė žala</td><td>Darbas tik naršyklėje. Į DI - paspaudus arba, jums leidus (kiekvienam pirkimui klausiama vieną kartą), automatiškai, kai aišku, kam dokumentas skirtas (pirkimo paraiška, sutarties klausimai pagal įkeltus dokumentus), ir tik tai, kas nurodyta prie mygtuko ar įkėlimo vietos; kai pirkimas susijęs su nacionaliniu saugumu - tik paspaudus ir jums patvirtinus (visuose įrankiuose, kurie siunčia pirkimo duomenis; DI į šį klausimą neatsako). Tiekėjų įrankyje - prieš siunčiant ištraukas iš paties įkeltų failų paklausiama, ar juose yra neviešai gautos informacijos. Serveris turinio nesaugo. Anthropic jo nenaudoja modeliams mokyti ir ištrina per 30 d. Užklausos išoriniams DI įrankiams - tik užkoduotos. Įspėjimas nesiųsti įslaptintos informacijos</td><td><b>Teikėjas:</b> architektūra ir sutartys. <b>Naudotojas:</b> ką siųsti, vidaus taisyklės</td></tr>
+        <tr><th scope="row">Per didelis pasikliovimas DI (automatiškas šališkumas)</th><td>Klaidos patenka į paskelbtus dokumentus</td><td>Būsena „Siūloma“ tampa „Patvirtinta“ tik žmogaus veiksmu, kiekvienas pasiūlymas atskirai, jokių be pagrindo iš anksto pažymėtų atsakymų, paaiškinimai įrankiuose</td><td><b>Naudotojas:</b> atidi peržiūra, darbuotojų raštingumas DI srityje. <b>Teikėjas:</b> sąsaja</td></tr>
+        <tr><th scope="row">Konkurenciją ribojantys ar neproporcingi reikalavimai</th><td>Diskriminacija, mažiau tiekėjų, sąlygų ginčijimas</td><td>Proporcingumas pagal VPT Metodiką, TS patikra (prekės ženklai be „arba lygiavertis“, subjektyvūs terminai), patikros pastabos su pagrindimu</td><td><b>Teikėjas:</b> taisyklės ir patikros. <b>Naudotojas:</b> pagrindimas ir sprendimas</td></tr>
+        <tr><th scope="row">Asmens duomenų tvarkymas (kontaktiniai asmenys, specialistai, parašai)</th><td>BDAR pažeidimas</td><td>Siunčiama tik reikalinga dalis, saugoma tik naršyklėje, paslaugų teikėjai įvardyti, pranešimas valdytojui apie pažeidimą be nepagrįsto delsimo</td><td><b>Naudotojas (valdytojas):</b> teisinis pagrindas, poveikio duomenų apsaugai vertinimas, jei reikia. <b>Teikėjas (tvarkytojas):</b> saugumas ir pranešimai</td></tr>
+        <tr><th scope="row">Pasenusios taisyklės ar teisės nuorodos</th><td>Neteisingas būdas, terminai, reikalavimai</td><td>Vienas teisės nuorodų sąrašas visiems įrankiams, teisės pokyčių stebėsena, savaitinė šaltinių peržiūra, įrašai su patikros data, testai lygina skaičius su sąrašo tekstu</td><td><b>Teikėjas:</b> teisės nuorodų sąrašo priežiūra. <b>Naudotojas:</b> tikrina, ar teisės aktas aktualus jo pirkimui</td></tr>
+        <tr><th scope="row">Paslaugos sutrikimas ar modelio elgsenos pokytis</th><td>Darbo sutrikimas, dalinis rezultatas</td><td>Nepavykęs ar dalinis rezultatas niekada nerodomas kaip „atlikta“: sakoma, ko trūksta, siūloma bandyti dar kartą; „Atšaukti“ ilgam veiksmui; modelis nustatomas centralizuotai, o jį pakeitus matavimai kartojami</td><td><b>Teikėjas</b></td></tr>
+        <tr><th scope="row">Klaidinantis turinys įkeltuose dokumentuose (nurodymų įterpimas)</th><td>Iškraipyti pasiūlymai ar atsakymai</td><td>Visose DI užduotyse serveris taiko taisyklę, kad dokumentų tekstas yra duomenys, ne nurodymai, o dokumento tekstą atskiria žymomis, kurių pats tekstas suklastoti negali; tiekėjų asistentas dar ieško įterpimo požymių; citatų patikra; žmogaus peržiūra</td><td><b>Teikėjas:</b> apsaugos priemonės. <b>Naudotojas:</b> patikimi dokumentai, peržiūra</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-teikejas">
+    <h2 id="lt-teikejas">8. Kas atsako</h2>
+    <p>G-Procure kūrėjas ir teikėjas (DI akto prasme - DI sistemos tiekėjas) yra <b>Arūnas Jurgelaitis</b>. Tai asmeninis projektas, ne oficiali LITGRID AB, UAB „EPSO-G“ ar kitų EPSO-G grupės įmonių paslauga ar sistema. Pirkimo vykdytojas, naudojantis G-Procure, yra DI sistemos diegėjas ir savo dokumentuose esančių asmens duomenų valdytojas.</p>
+    <p>Kontaktas DI valdymo, duomenų apsaugos ir saugumo klausimais: <a href="mailto:arunas.jurgelaitis@litgrid.eu">arunas.jurgelaitis@litgrid.eu</a>.</p>
+  </section>
+
+  <section class="kortele" aria-labelledby="lt-planas">
+    <h2 id="lt-planas">9. Ką stipriname toliau</h2>
+    <p>Saugumą ir atitiktį stipriname nuolat. Artimiausi darbai:</p>
+    <ul>
+      <li>serverio patikra, kad užklausų turinys nesaugomas ir nerašomas į žurnalus, kartojama kas pusmetį ir pakeitus serverio programą (paskutinė - 2026-11-25);</li>
+      <li>serverio apsaugos sustiprinimas: reguliarus saugumo atnaujinimų diegimas (apribojimai, iš kur priimamos užklausos, leidžiami modeliai ir atsakymo ilgio riba, prieiga prie serverio tik raktu ir automatinis įsilaužimo bandymų blokavimas įdiegti 2026-10-05 ir 2026-10-06, išlaidų riba DI paslaugos paskyroje ir DI užklausų ribos serveryje - vienu metu, per 10 minučių ir per dieną - 2026-11-23);</li>
+      <li>viešų įrankių apsauga nuo automatizuotų užklausų;</li>
+      <li>DI parengto turinio žymėjimo suderinimas su Europos Komisijos rengiamu praktikos kodeksu.</li>
+    </ul>
+    <p class="pastaba">Puslapis atnaujintas 2026-11-29 (DI turinio žymėjimas Excel failuose ir spausdinamuose dokumentuose). Kita peržiūra - ne vėliau kaip 2027-04-05. Šis puslapis informuoja apie G-Procure DI naudojimą ir rizikų valdymą; jis nėra teisinė konsultacija ir nekeičia pirkimo vykdytojo pareigų pagal pirkimus reglamentuojančius teisės aktus.</p>
+  </section>
+</div>
+
+<!-- ======================= ENGLISH ======================= -->
+<div data-kalba="en" lang="en" hidden>
+
+  <section class="kortele" aria-labelledby="en-summary">
+    <h2 id="en-summary">At a glance</h2>
+    <div class="trumpai">
+      <div><b>AI only suggests</b>A person accepts, edits or rejects every draft, value with a quote or comment. The contracting authority or entity is responsible for procurement documents and decisions.</div>
+      <div><b>Data stays in your browser</b>Your work is stored only in your browser. G-Procure has no server database with your work.</div>
+      <div><b>Sent to AI only through your action</b>Content is sent only when you click an AI button, allow it for a specific procurement or choose a schedule in English, and only what is stated next to that button or field.</div>
+      <div><b>Not for training</b>Content sent through Anthropic's commercial API is not used to train models (Anthropic Commercial Terms).</div>
+      <div><b>Not a high-risk AI system</b>Under the EU AI Act (Regulation (EU) 2024/1689 as amended by 2026/1744). Transparency obligations are applied. This is the author's assessment, not a legal opinion.</div>
+      <div><b>AI content is labelled</b>On screen with an "AI response" label; in Word and Excel files with the property "Parengta naudojant DI" (Prepared using AI) - in Word also a footer note, in Excel a separate sheet; in a printed document - a note.</div>
+    </div>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-principles">
+    <h2 id="en-principles">1. General principles</h2>
+    <ol>
+      <li><b>Technology suggests, people decide.</b> AI prepares a suggestion; a person decides and takes responsibility. G-Procure makes no decisions about suppliers or persons.</li>
+      <li><b>Transparency.</b> It is always visible what AI prepared and what is sent to AI and where. Each AI button states what will be sent.</li>
+      <li><b>Traceability.</b> When AI relies on your document, most functions give a quote that the program finds in the document text before showing it; in the procurement conditions tool a suggestion without a verified quote cannot be accepted. What each AI function checks is listed in <a href="#en-funkcijos">section 3</a>.</li>
+      <li><b>Law from official sources, not from AI.</b> Legal references, value thresholds and deadlines come from a register in which every entry was checked against the official text (e-TAR or EUR-Lex), and are calculated by tested rules.</li>
+      <li><b>Data minimisation.</b> Only what a given action needs is sent. For example, the procurement conditions tool does not send the estimated value for answer suggestions.</li>
+      <li><b>Your data stays with you.</b> Work is stored in the browser and backups in your own file. The server only relays the AI request.</li>
+      <li><b>Security by default.</b> The API key exists only on the server, software libraries are served from the site itself, and only escaped text is inserted into pages.</li>
+      <li><b>Continuous improvement.</b> Every change is checked by automated tests, AI accuracy is measured on real public procurement packages, and this page is reviewed every six months.</li>
+    </ol>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-purpose">
+    <h2 id="en-purpose">2. Purpose and technology</h2>
+    <p>G-Procure is a set of digital public procurement tool prototypes for the whole procurement cycle: planning, technical specifications, qualification requirements, procurement conditions, schedules, committee decisions, negotiations and reports. AI is used only where it may make drafting or checking text easier.</p>
+    <h3>Where AI is used</h3>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What AI does</th><th scope="col">What the person decides</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Technical specification assistant</th><td>Drafts specification sections, analyses a specification (clarity, restrictions of competition, "or equivalent"), estimates the price; proposes market consultation questions based on the specification and summarises market participants' remarks by topic with a draft reply (from 2026-10-15; only encoded remarks are sent)</td><td>Reviews, edits and approves each section. The document is marked as a draft to be reviewed by the evaluation committee. Market consultation questions enter the invitation only when the user ticks them; AI-proposed questions are marked on screen and in the Word file. In the response summary the user assesses each remark (examine or not, reason, confidentiality) and decides; an AI summary or draft reply is used only when the user clicks "Use", AI quotations are checked against the remarks, and AI text is marked on screen and in the Word file</td></tr>
+        <tr><th scope="row">Qualification requirements</th><td>Suggests requirements under the Public Procurement Office methodology and checks them (proportionality, clarity), translates them into English and, when “Ištraukti kontekstą su DI” (extract context with AI) is clicked, extracts procurement context values from the technical specification. The program checks that the numbers in the translation match and that no Lithuanian text is left</td><td>Approves each requirement and its translation. AI corrections are applied only when ticked. Context values extracted by AI are entered only in empty fields, otherwise they are only suggested. An unapproved set is exported marked DRAFT</td></tr>
+        <tr><th scope="row">Procurement conditions</th><td>The text of the conditions is produced by a template engine, not by AI. Until you answer whether the subject of procurement is related to national security, and when it is, nothing is sent to AI automatically. AI only suggests answers from your documents (with a quote), reads the request card (with your permission to let AI read this procurement's documents - as soon as it is uploaded; empty fields are filled in with a “from the request” label, fields you have entered are not overwritten; when the request clearly states whether the subject of procurement is divided into lots - only a suggested answer in step 2; when it states whether the procurement is financed from European Union funds (and the project number and title) - a suggested answer to the contract question with an AI label and the quote) and suggests translations; whether the subject of procurement is divided into lots is determined without AI when the procurement card or the documents show it (a technical specification file for each lot, a sentence “divided into N lots” or “not divided”); qualification and green requirement tables from uploaded documents are transferred without AI, the tender evaluation criterion is taken from an uploaded evaluation methodology without AI and the methodology file is added to the package unchanged (including the uploaded qualification or green requirements table when the conditions are bilingual and the table has no English text: only the Lithuanian text of the table is sent, and the translation carries an AI label on screen and an AI marker in the Word file). The text of a scanned document without a text layer (a PDF or an image, not the request card) is read by AI when you allow AI to read this procurement's documents (word for word, as paragraphs and tables; without permission and in a national security procurement - only when you press the button): the recognised text carries an AI label, a person confirms the tables transferred from it after comparing them with the original, the evaluation criterion and the lots taken from it are only suggested, and the Word file carries an AI marker. The English text of the bilingual (LT/EN) draft contracts was prepared with AI when the templates were built (special terms and conditions - following the terminology of the Public Procurement Office translations; general terms and conditions - harmonised terms of the Public Procurement Office translation); whether AI may read the procurement documents is asked once per procurement, when the first document is uploaded; with permission and when a draft contract is being prepared, the text of the uploaded procurement documents (not the request card) is sent to AI automatically to fill in the contract questions (without permission - only when you press the button): AI only indicates a template option, a number or a value found word for word in the document, the quote is verified before use (years are converted to months by the program), and the answer is shown as “Siūloma (nepatvirtinta)” (suggested, not confirmed) with an AI label and the quote; the contract Word file then carries an AI marker. When step 1 states that the subject of procurement is related to national security, neither the request card nor the documents are sent to AI automatically - only when you press the button and confirm sending for this procurement (for documents - again whenever the set of documents changes). AI does not answer the national security question: the value stated in the request card is only shown. No procurement data is sent to AI when documents are generated, and the LT/EN contract Word file carries an AI marker</td><td>Accepts or rejects each suggestion. Checks the contract answers filled in from the documents and confirms or changes them. A suggestion without a verified quote cannot be accepted. Compares the tables read by AI from a scanned document with the original and confirms them. Confirms ✓ or corrects the fields filled in from the request card, and when the request shows a different value from the one entered by hand, chooses which to keep. Checks the table translation, corrects it where needed and confirms it - an unconfirmed translation is flagged before generation. The English text of the contracts has not been checked by a translator - reviews it before signing where needed</td></tr>
+        <tr><th scope="row">Procurement schedule and deadlines</th><td>Translates the procurement title into English for a schedule in English - when the English title field is empty after choosing a schedule in English, or when you click “Išversti su DI” (translate with AI); only the Lithuanian title is sent. The application checks that all numbers remain in the translation and that no Lithuanian letters are left (since 2026-11-06)</td><td>The translation is marked “DI vertimas (nepatvirtinta)” (AI translation, not confirmed); you confirm or correct it. Printing with an unconfirmed translation asks for confirmation</td></tr>
+        <tr><th scope="row">Bid analysis and negotiation</th><td>Only when you click “Read with AI” for an offer PDF the tool could not read itself (scanned, no table), transcribes the price table, totals and supplier name with the page. The program checks the numbers (quantity × unit price, the total of the items against the offer total, the unit price text) and shows any mismatches</td><td>In the review the file is not selected: the person checks it against the offer and selects it. Accepted unit prices are marked in the table as read with AI until corrected</td></tr>
+        <tr><th scope="row">Carbon footprint calculator (EPD)</th><td>Extracts the GWP value from an EPD with page and quote</td><td>Confirms or rejects the value</td></tr>
+        <tr><th scope="row">ESG and compliance</th><td>Gives a preliminary sanctions-risk assessment for orientation (companies only - data of sole-trader businesses, small partnerships and farmers are not sent to AI)</td><td>The responsible person decides and records the result. The risk level suggested by AI is saved with the check only together with the person's decision whether they agree. AI gives no final verdict</td></tr>
+        <tr><th scope="row">G-Procure for Suppliers</th><td>Answers a supplier's questions about a CVP IS procurement package (public documents are downloaded from CVP IS by the procurement number and read in the browser) and prepares a readiness checklist (what the documents state clearly is filled in without AI); selected document fragments, the question and the procurement data (title, contracting body and regime, CVP IS status and deadline) go to the AI; every statement with a quote, unverified quotes are discarded</td><td>The supplier decides how to use the answer. An answer is not legal advice</td></tr>
+        <tr><th scope="row">Legal monitoring (editorial)</th><td>Drafts a summary for a register entry</td><td>The entry is marked "AI draft, not approved" until a specialist approves it</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Where AI is not used</h3>
+    <p>Notice readiness check (rules only), procurement schedules (except the title translation - see the table), committee minutes and notices, low-value procurement reports, the most economically advantageous tender calculator, cost-benefit analysis, market indicators, annual plan centralisation analysis (an algorithm in the browser). The minutes and negotiation tools can prepare an <b>encoded</b> request (suppliers as codes, amounts as percentages of the estimated value) for an AI tool approved by your organisation; the request itself is not sent to AI (the negotiation tool sends to AI only in the “Read with AI” case - see the table).</p>
+    <h3>Technology</h3>
+    <ul>
+      <li><b>Language models:</b> Anthropic Claude large language models through Anthropic's commercial API. The default is Claude Sonnet 4.6; in the specification assistant Claude Opus 4.6 or Claude Haiku 4.5 can be chosen. G-Procure does not use your data to train or fine-tune AI models.</li>
+      <li><b>Architecture:</b> your browser sends the request to the G-Procure relay server (<code>api.g-procure.com</code>, EU), which forwards it to the Anthropic API. The public EPD tool for suppliers first sends the request to a separate relay (<code>epd-api.g-procure.com</code>, Cloudflare), which checks that a person is sending it and forwards it to the same G-Procure server. The AI instructions and the API key exist only on the server.</li>
+      <li><b>In the browser:</b> reading documents (PDF, DOCX, XLSX, ZIP), filling templates, rule checks and saving your work.</li>
+      <li><b>Protection against misleading content in documents:</b> uploaded documents are passed to the model as data, not as instructions; some tools additionally look for attempts to change the model's behaviour.</li>
+    </ul>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-human">
+    <h2 id="en-human">3. Human oversight</h2>
+    <ul>
+      <li>AI output is always labelled: "Suggested (not approved)", "AI prepared", "AI response" or "AI draft". It becomes approved only by a person's action.</li>
+      <li>Nothing is applied automatically. Each suggestion is accepted, rejected or changed separately.</li>
+      <li>Yes / No decisions without a basis are not pre-filled for you. Whatever is removed or changed is shown in the preview and the check.</li>
+      <li>While AI-prepared parts are not approved, the qualification requirements document is marked DRAFT; the specification is marked as a draft to be reviewed by the committee.</li>
+      <li>There are no decisions based solely on automated processing within the meaning of Article 22 GDPR.</li>
+    </ul>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">System provider (G-Procure)</th><th scope="col">User (contracting authority or entity, committee, organiser, supplier)</th></tr></thead>
+      <tbody>
+        <tr><td>Builds the tools so that AI only suggests and a person approves</td><td>Reviews every AI suggestion before accepting it and before publishing a document</td></tr>
+        <tr><td>Labels AI content on screen and in exported documents</td><td>Is responsible for the content of procurement documents and for decisions</td></tr>
+        <tr><td>States next to each AI button what will be sent</td><td>Does not send classified information and does not send personal data without need</td></tr>
+        <tr><td>Maintains the legal reference register and rules, checked against official sources</td><td>Follows the organisation's internal rules on the use of AI</td></tr>
+        <tr><td>Tests the tools and measures AI accuracy on real public procurement packages</td><td>Reports errors and inaccuracies (see section 6)</td></tr>
+        <tr><td>Explains in each tool how to use it and what is sent to AI</td><td>Ensures the AI literacy of its staff (Article 4 of the AI Act)</td></tr>
+      </tbody>
+    </table></div>
+    <h3 id="en-funkcijos">AI functions and their level of autonomy</h3>
+    <p>Each G-Procure AI function is marked with a level of autonomy (the levels are those of the <a href="kryptis.html#di">G-Procure vision</a>). Today the AI only drafts (L1) or recommends with an explanation (L2); it does not act on its own (L3) and does not decide (L4). All other calculations and checks are rules without AI (L0). Each function states when and what is sent, what the program checks before showing the response and how a person approves it.</p>
+    <ul class="lygiai">
+      <li><span class="lyg lyg--l0">L0 · Rule</span> a clear check without AI</li>
+      <li><span class="lyg lyg--l1">L1 · Drafts</span> a draft document, question, translation or values for a person</li>
+      <li><span class="lyg lyg--l2">L2 · Recommends</span> comments, alternatives or an estimate with an explanation</li>
+      <li><span class="lyg lyg--l3">L3 · Acts</span> only a pre-approved, reversible, low-risk action - a direction, not in G-Procure today</li>
+      <li><span class="lyg lyg--l4">L4 · Decides</span> a significant decision - always a person</li>
+    </ul>
+    <div class="di-funkcijos" id="en-funkcijos-sar" data-di-funkcijos="en"><p>The list of AI functions is loaded in the browser. If you cannot see it, JavaScript is turned off in your browser.</p></div>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-storage">
+    <h2 id="en-storage">4. How information is stored</h2>
+    <ul>
+      <li><b>In your browser.</b> Plans, procurement cards, draft minutes, projects and settings are stored only in your browser (localStorage). Neither other people nor G-Procure can see them.</li>
+      <li><b>In your file.</b> You can move your work or protect it against loss with a backup, which is a file on your computer (<a href="atsargine-kopija.html">data backup</a>).</li>
+      <li><b>None of your work on the G-Procure server.</b> The relay server (Hetzner, Germany) only builds the AI request from its own instruction and your data and forwards it: it neither stores the request content nor writes it to logs (checked at source on 2026-10-05, 2026-11-07, 2026-11-09, 2026-11-23 and 2026-11-25). Web server logs keep the IP address, time and request address for up to 15 days (see the <a href="privatumas.html">privacy policy</a>).</li>
+      <li><b>The AI service provider.</b> Anthropic deletes API inputs and outputs within 30 days; they are kept longer only in exceptional cases (for example to enforce its usage policy or where the law requires). They are not used to train models.</li>
+      <li><b>Usage statistics (only if you agree).</b> For an AI request only whether it succeeded, how long it took (as a range), how many attempts were made and the type of error are sent to PostHog EU Cloud - not the content of the request or the answer, not files and not procurement data (see the <a href="privatumas.html#en-statistics">privacy policy</a>).</li>
+      <li><b>What not to send.</b> Classified information and data that your organisation's rules do not allow to be passed to external service providers.</li>
+    </ul>
+    <p>Details are in the <a href="privatumas.html">privacy policy</a>: who processes the data, which service providers are used, retention periods, transfers outside the EU and your rights.</p>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-law">
+    <h2 id="en-law">5. Legal compliance</h2>
+    <h3>EU Artificial Intelligence Act</h3>
+    <p>We assessed G-Procure against Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744 (text read on EUR-Lex on 2026-10-05).</p>
+    <ul>
+      <li><b>Not a high-risk AI system.</b> Drafting and checking public procurement documents is not among the high-risk areas (Annex III), and G-Procure is not a safety component of any product (Article 6(1) and (1a)). AI performs preparatory and assistive tasks; people decide.</li>
+      <li><b>Prohibited AI practices</b> (Article 5) do not apply to G-Procure.</li>
+      <li><b>Transparency</b> (Article 50): the G-Procure for Suppliers assistant states up front that answers are prepared by AI; AI-generated text is labelled on screen, in Word and Excel files and in printed documents, with a machine-readable property in the files.</li>
+      <li><b>AI literacy</b> (Article 4): each tool has a "What it is and how to use it" panel, notes next to AI buttons and labels on AI output.</li>
+      <li><b>General-purpose AI model:</b> the provider of the Claude models is Anthropic; the obligations of Chapter V of the AI Act apply to it.</li>
+    </ul>
+    <h3>Data protection (GDPR)</h3>
+    <p>We follow the principles of Article 5 GDPR:</p>
+    <ul>
+      <li><b>lawfulness, fairness and transparency</b> - we state clearly what is sent, when and where;</li>
+      <li><b>purpose limitation</b> - content is sent only for the action you choose and is not used to train models;</li>
+      <li><b>data minimisation</b> - only the part needed for the action is sent;</li>
+      <li><b>accuracy</b> - AI statements come with quotes you can check;</li>
+      <li><b>storage limitation</b> - the server does not store content and the AI provider deletes it within 30 days;</li>
+      <li><b>integrity and confidentiality</b> - encrypted connections, key only on the server, work only in the browser;</li>
+      <li><b>accountability</b> - the measures are described on this page and in the privacy policy and reviewed every six months.</li>
+    </ul>
+    <h3>Public procurement principles</h3>
+    <p>The tools help to apply the principles of equal treatment, non-discrimination, mutual recognition, proportionality and transparency: proportionality of qualification requirements is assessed under the Public Procurement Office methodology, the specification check looks for brand names without "or equivalent" and for subjective terms, and the rules for contracting entities (utilities) and contracting authorities are kept apart (the regime is set on the procurement card).</p>
+    <h3>Information security</h3>
+    <ul>
+      <li>API keys only on the server side; the client cannot send keys or extra headers.</li>
+      <li>The server accepts AI requests only from G-Procure pages and only as predefined tasks: a tool sends the task name and its data, while the server sets the AI instruction, the allowed models and the response length limit (requests carrying their own instruction are refused since 2026-11-09); too frequent requests from one address are rate-limited.</li>
+      <li>All connections are encrypted (HTTPS).</li>
+      <li>Software libraries and the font are served from the site itself, not from third-party networks; their files are checked against verified hashes, and known library vulnerabilities are checked after every change.</li>
+      <li>Data, files and AI responses are inserted into pages only after escaping (protection against code injection).</li>
+      <li>The server is administered by SSH key only - password login is disabled; access instructions have been removed from the current version of the public code repository.</li>
+      <li>Repeated failed login attempts and too frequent requests from one address are blocked automatically.</li>
+      <li>Every change is automatically checked by regression tests in a real browser.</li>
+    </ul>
+    <p class="pastaba">G-Procure is not ISO/IEC 27001 certified. The measures listed here are what we apply today; we keep strengthening them (see section 9).</p>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-incidents">
+    <h2 id="en-incidents">6. Incident management and quality control</h2>
+    <h3>How to report</h3>
+    <p>Write to <a href="mailto:arunas.jurgelaitis@litgrid.eu?subject=G-Procure%20-%20AI%20or%20security%20report">arunas.jurgelaitis@litgrid.eu</a>. State the tool and the action, what AI suggested and what was wrong; if possible add a screenshot without confidential data. We reply within 5 working days.</p>
+    <p>Found a security vulnerability? Report it under our <a href="saugumas.html">vulnerability disclosure</a> rules.</p>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Type of report</th><th scope="col">Example</th><th scope="col">How we respond</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Inaccurate or misleading AI response</th><td>An invented reference, a quote not in the document, a requirement contrary to the methodology</td><td>We log it, reproduce it, fix the instructions or checks and add a test so that the error does not recur</td></tr>
+        <tr><th scope="row">Rule or legal reference error</th><td>A wrong value threshold or article number</td><td>We check it against the official text and correct the register from which all tools take references</td></tr>
+        <tr><th scope="row">Security incident</th><td>Suspected unauthorised access or disclosure</td><td>We assess it and limit the impact immediately</td></tr>
+        <tr><th scope="row">Personal data breach</th><td>Personal data reached the wrong recipient</td><td>We notify the controller without undue delay (Article 33(2) GDPR)</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Quality control</h3>
+    <ul>
+      <li><b>Automated tests</b> for every change in all tools; important tests are also checked with mutations (when the code is deliberately broken, a test must catch it).</li>
+      <li><b>Measurements on real data:</b> the accuracy of AI suggestions is compared with public CVP IS procurement packages.</li>
+      <li><b>Legal sources:</b> the legal reference register is checked against official texts, and sources of legal changes are reviewed weekly.</li>
+      <li><b>Review every six months:</b> this page, the risk matrix and the AI Act assessment are reviewed every six months and whenever AI functions or the law change.</li>
+    </ul>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-risks">
+    <h2 id="en-risks">7. Risk management and control matrix</h2>
+    <div class="lentele"><table>
+      <thead><tr><th scope="col">Risk</th><th scope="col">Possible impact</th><th scope="col">Controls</th><th scope="col">Responsible role</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Inaccurate, invented ("hallucinated") or misleading AI responses and legal non-compliance</th><td>Unlawful or ambiguous conditions, complaints and disputes, findings by the supervisory authority, delays</td><td>AI only suggests, a person approves. Quotes are checked by code. Legal references, thresholds and deadlines come from the checked register and rules. Draft marking. Tests and measurements on real packages</td><td><b>Provider:</b> controls, tests, register. <b>User:</b> review and final decision</td></tr>
+        <tr><th scope="row">Disclosure of confidential procurement information (estimated value, tenders, unpublished documents)</th><td>Distortion of competition, breach of procedure, reputational harm</td><td>Work only in the browser. Sent to AI on click or, with your permission (asked once per procurement), automatically when the purpose is clear (the request card, contract questions from uploaded documents), and only what is stated next to the button or the upload area; when the subject of procurement is related to national security - only on click and after you confirm (in every tool that sends procurement data; AI does not answer this question). In the supplier tool, before excerpts from your own uploaded files are sent, you are asked whether they contain non-public information. The server does not store content. Anthropic does not use it for training and deletes it within 30 days. Requests for external AI tools only in encoded form. Warning not to send classified information</td><td><b>Provider:</b> architecture and contracts. <b>User:</b> what to send, internal rules</td></tr>
+        <tr><th scope="row">Over-reliance on AI (automation bias)</th><td>Errors reach published documents</td><td>"Suggested" and "Approved" states only by a person's action, each suggestion separately, no silent defaults, explanations in the tools</td><td><b>User:</b> careful review, staff AI literacy. <b>Provider:</b> interface</td></tr>
+        <tr><th scope="row">Requirements that restrict competition or are disproportionate</th><td>Discrimination, fewer suppliers, challenges to the conditions</td><td>Proportionality under the methodology, specification check (brand names without "or equivalent", subjective terms), check comments with reasons</td><td><b>Provider:</b> rules and checks. <b>User:</b> justification and decision</td></tr>
+        <tr><th scope="row">Processing of personal data (contact persons, specialists, signatures)</th><td>GDPR infringement</td><td>Only the necessary part is sent, stored only in the browser, service providers named, controller notified of a breach without undue delay</td><td><b>User (controller):</b> legal basis, impact assessment where needed. <b>Provider (processor):</b> security and notifications</td></tr>
+        <tr><th scope="row">Outdated rules or legal references</th><td>Wrong procedure, deadlines, requirements</td><td>One register for all tools, legal change monitoring, weekly source review, entries with check dates, tests compare figures with the register text</td><td><b>Provider:</b> register upkeep. <b>User:</b> checks the act applies to the procurement</td></tr>
+        <tr><th scope="row">Service outage or change in model behaviour</th><td>Disrupted work, incomplete result</td><td>A failed or partial result is never shown as "done": what is missing is stated and a retry offered; "Cancel" for long actions; the model is set centrally and measurements are repeated after a change</td><td><b>Provider</b></td></tr>
+        <tr><th scope="row">Misleading content in uploaded documents (prompt injection)</th><td>Distorted suggestions or answers</td><td>In every AI task the server applies a rule that document text is data, not instructions, and separates document text with markers the text itself cannot forge; the supplier assistant also looks for injection patterns; quote checks; human review</td><td><b>Provider:</b> safeguards. <b>User:</b> trusted documents, review</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-provider">
+    <h2 id="en-provider">8. Who is responsible</h2>
+    <p>The creator and provider of G-Procure (the provider of the AI system within the meaning of the AI Act) is <b>Arūnas Jurgelaitis</b>. It is a personal project, not an official service or system of LITGRID AB, UAB EPSO-G or any other EPSO-G Group company. A contracting authority or entity using G-Procure is the deployer of the AI system and the controller of the personal data in its documents.</p>
+    <p>Contact for AI governance, data protection and security: <a href="mailto:arunas.jurgelaitis@litgrid.eu">arunas.jurgelaitis@litgrid.eu</a>.</p>
+  </section>
+
+  <section class="kortele" aria-labelledby="en-plan">
+    <h2 id="en-plan">9. What we are strengthening next</h2>
+    <p>We keep strengthening security and compliance. Next steps:</p>
+    <ul>
+      <li>the server check that request content is neither stored nor logged is repeated every six months and whenever the server application changes (last: 2026-11-25);</li>
+      <li>stronger server protection: regular installation of security updates (request origin, model and response length limits, key-only server access and automatic blocking of intrusion attempts were introduced on 2026-10-05 and 2026-10-06, a spending limit on the AI service account and AI request limits on the server - concurrent, per 10 minutes and per day - on 2026-11-23);</li>
+      <li>protection of public tools against automated requests;</li>
+      <li>aligning the labelling of AI content with the code of practice being prepared by the European Commission.</li>
+    </ul>
+    <p class="pastaba">Page updated on 2026-11-29 (labelling of AI content in Excel files and printed documents). Next review no later than 2027-04-05. This page describes how G-Procure uses AI and manages the risks; it is not legal advice and does not change the obligations of contracting authorities and entities under procurement law.</p>
+  </section>
+</div>
+
+</main>
+
+<footer>
+  <div class="container">
+    <span data-lt="G-Procure · Pirkimų įrankių prototipai" data-en="G-Procure · Procurement tool prototypes"></span> ·
+    <a href="privatumas.html" data-lt="Privatumo politika" data-en="Privacy policy"></a> ·
+    <a href="slapukai.html" data-lt="Slapukų politika" data-en="Cookie policy"></a> ·
+    <a href="prieinamumas.html" data-lt="Prieinamumas" data-en="Accessibility"></a> ·
+    <a href="slapukai.html#nustatymai" data-gp-slapukai aria-haspopup="dialog" data-lt="Slapukų nustatymai" data-en="Cookie settings"></a>
+  </div>
+</footer>
+
+<script src="shared/di-funkcijos.js"></script>
+<script>
+(function () {
+  "use strict";
+  var KALBOS_RAKTAS = "gprocure-lang";
+  function aptikKalba() {
+    if (window.GP_LANG) return GP_LANG.detect(KALBOS_RAKTAS);
+    try { return localStorage.getItem(KALBOS_RAKTAS) === "en" ? "en" : "lt"; } catch (e) { return "lt"; }
+  }
+  function taikykKalba(lang) {
+    document.documentElement.setAttribute("lang", lang);
+    var n = document.querySelectorAll("[data-lt]");
+    for (var i = 0; i < n.length; i++) { var v = n[i].getAttribute("data-" + lang); if (v !== null) n[i].innerHTML = v; }
+    var a = document.querySelectorAll("[data-lt-aria]");
+    for (var j = 0; j < a.length; j++) { var av = a[j].getAttribute("data-" + lang + "-aria"); if (av !== null) a[j].setAttribute("aria-label", av); }
+    var b = document.querySelectorAll(".lang-switch__btn");
+    for (var k = 0; k < b.length; k++) b[k].setAttribute("aria-pressed", b[k].getAttribute("data-lang") === lang ? "true" : "false");
+    var d = document.querySelectorAll("[data-kalba]");
+    for (var m = 0; m < d.length; m++) d[m].hidden = d[m].getAttribute("data-kalba") !== lang;
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".lang-switch__btn") : null;
+    if (!btn) return;
+    var lang = btn.getAttribute("data-lang");
+    if (window.GP_LANG) GP_LANG.remember(KALBOS_RAKTAS, lang);
+    taikykKalba(lang);
+  });
+  if (window.GP_LANG && GP_LANG.markCanonical) GP_LANG.markCanonical();
+  taikykKalba(aptikKalba());
+  /* DI funkcijų sąrašas (2026-11-15): ?irankis=<moduleId> - iš įrankio informacinės skilties; to įrankio funkcijos atveriamos */
+  if (window.GP_DI_FUNKCIJOS) {
+    var irankis = null;
+    try { irankis = new URLSearchParams(location.search).get("irankis"); } catch (e) { irankis = null; }
+    var vietos = document.querySelectorAll("[data-di-funkcijos]");
+    for (var v = 0; v < vietos.length; v++) GP_DI_FUNKCIJOS.mount(vietos[v], { kalba: vietos[v].getAttribute("data-di-funkcijos"), irankis: irankis });
+  }
+})();
+</script>
+</body>
+</html>

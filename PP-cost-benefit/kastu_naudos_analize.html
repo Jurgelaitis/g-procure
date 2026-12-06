@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6pyuJ7CxN12JH3hq26td2Mg+On80ZhxL3012QJ1lgVM=' 'sha256-Qn1KDujW35YElsKeK2nAPkl3CxrP3ivbrzkG7itiFTM=' 'sha256-CphJdj5LakcxpUGRm0gdhFQG6ccUDDvU1KdDA9tf6aY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kaštų ir naudos analizė · G-Procure</title>
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="description" content="Struktūruota kaštų ir naudos analizės forma. Leidžia pagrįsti pirkimo sprendimus skaitiniais argumentais.">
+<link rel="canonical" href="https://g-procure.com/PP-cost-benefit/kastu_naudos_analize.html">
+<!-- Nuorodos peržiūra (Outlook, Teams, socialiniai tinklai): G-Procure kortelė. Pavadinimas, aprašymas ir adresas - tie patys kaip <title>, description ir canonical. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="G-Procure">
+<meta property="og:title" content="Kaštų ir naudos analizė · G-Procure">
+<meta property="og:description" content="Struktūruota kaštų ir naudos analizės forma. Leidžia pagrįsti pirkimo sprendimus skaitiniais argumentais.">
+<meta property="og:url" content="https://g-procure.com/PP-cost-benefit/kastu_naudos_analize.html">
+<meta property="og:image" content="https://g-procure.com/shared/img/og-kortele.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="G-Procure - pirkimų įrankių prototipai">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Chart.js - iš pačios svetainės (shared/vendor/, nuo 2026-10-16 bendras visiems moduliams; iki tol - šio katalogo kopija, dar anksčiau CDN, be kurio lūždavo visas perskaičiavimas) -->
+<script src="../shared/vendor/chartjs-4.4.1/chart.umd.js"></script>
+<script src="../shared/bibliotekos.js"></script>
+<!-- EPSO-G dizaino zetonai (spalvos + sriftas) - bendras failas -->
+<link rel="stylesheet" href="../shared/epso-g.css">
+<!-- Modulio antraštė ir skirtukai - bendri visiems moduliams (shared/modulio-antraste.css) -->
+<link rel="stylesheet" href="../shared/modulio-antraste.css" />
+<!-- VPT ir politikos vertes ribos - vienas tiesos saltinis -->
+<script src="../shared/thresholds.js"></script>
+<!-- Pirkimo būdų taksonomija - vienas tiesos šaltinis (darnos patikra) -->
+<script src="../shared/procurement-methods.js"></script>
+<!-- Vienodos būsenos ir saugus saugyklos skaitymas (Q3) -->
+<script src="../shared/busena.js"></script>
+<script src="../shared/saugykla.js"></script>
+<!-- Bendra pirkimo kortelė (A1): pirkimo aprašymo tušti laukai pildomi iš kortelės -->
+<script src="../shared/money.js"></script>
+<script src="../shared/eksportas.js"></script>
+<script src="../shared/organizacijos.js"></script>
+<script src="../shared/pirkimo-kortele.js"></script>
+<style>
+:root{
+  /* EPSO-G identitetas per shared/epso-g.css zetonus (su atsarga, jei shared nepasiekiamas) */
+  --litgrid-green:var(--color-emerald, #00853e);
+  --litgrid-green-dark:var(--color-emerald-120, #006a31);
+  --litgrid-grey:var(--color-graphite, #3d4543);
+  --bg:#f4f6f5;
+  --card:#ffffff;
+  --border:#dde2e0;
+  --muted:var(--color-graphite-50-strong);
+  --accent:#0e7c3a;
+  --warn:#c47a00;
+  --danger:#b3261e;
+  --ok:#2e7d32;
+  --chip:#eaf3ee;
+  --shadow:0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--font-base,'Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif);color:var(--litgrid-grey);background:var(--bg);line-height:1.5;font-size:14px}
+/* Antraštė ir dalių skirtukai - shared/modulio-antraste.css (bendri visiems moduliams nuo 2026-09-25);
+   plotis kaip šio modulio turinio (.container 1400 px). Žingsnių skirtukų stilius - tik .tabs viduje, kad
+   nepasiektų dalių skirtukų (ir jie, ir žingsniai turi klasę .tab). */
+:root{--antraste-plotis:1400px}   /* kraštai = .container (2026-10-17: turinio paraštė 28 -> 24 px, kaip antraštės; 28 px antraštėje 960 px ekrane nebetilpo pavadinimas) */
+.tabbar{position:static}
+
+.container{max-width:1400px;margin:0 auto;padding:24px}
+@media(max-width:640px){.container{padding:16px}}   /* telefone - 16 px, kaip antraštė ir kiti moduliai (2026-10-17) */
+.tabs{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:20px;overflow-x:auto;background:var(--card);border-radius:8px 8px 0 0;padding:0 8px;box-shadow:var(--shadow)}
+.tabs .tab{padding:14px 12px;cursor:pointer;color:var(--muted);font-weight:500;font-size:13px;border-bottom:3px solid transparent;white-space:normal;flex:0 1 auto;line-height:1.3;transition:all .15s;display:flex;align-items:center;gap:8px}   /* 8 žingsniai telpa be slinkties: pavadinimai lūžta (iki 2026-10-17 nelūžo - 1280 px „Išvada ir rekomendacija“ buvo už krašto) */
+.tabs .tab:hover{color:var(--color-emerald-strong)}
+.tabs .tab.active{color:var(--color-emerald-strong);border-bottom-color:var(--litgrid-green);background:#f8faf9}
+.tabs .tab .num{flex-shrink:0;background:var(--chip);color:var(--color-emerald-strong);width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.tabs .tab.active .num{background:var(--color-emerald-strong);color:#fff}
+
+.panel{display:none}
+.panel.active{display:block;animation:fadeIn .25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 6px;font-size:16px;color:var(--color-emerald-strong);font-weight:600}
+.card .desc{color:var(--muted);font-size:13px;margin-bottom:16px}
+.card h3{font-size:14px;color:var(--litgrid-grey);font-weight:600;margin:18px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+.help{background:#eaf3ee;border-left:3px solid var(--litgrid-green);padding:10px 14px;border-radius:4px;font-size:12px;color:#2a4a37;margin-bottom:14px}
+.help strong{color:var(--color-emerald-strong)}
+
+
+.grid{display:grid;gap:14px}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+@media (max-width:900px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}}
+
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+/* 2026-11-15: ilgas pasirinkimo tekstas („Reguliuojama veikla (turtas įtraukiamas į ...)“) neplečia tinklelio stulpelio telefone */
+.field select{max-width:100%;min-width:0}
+.field label{font-size:12px;font-weight:500;color:var(--litgrid-grey)}
+.field label .req{color:var(--danger)}
+.field .hint{font-size:12px;color:var(--muted);font-style:italic}
+.field input,.field select,.field textarea{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:#fff;transition:border .15s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--litgrid-green);box-shadow:0 0 0 3px rgba(0,133,62,0.1)}
+.field textarea{min-height:70px;resize:vertical}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f1f5f3;text-align:left;padding:10px;font-weight:600;color:var(--litgrid-grey);border-bottom:2px solid var(--border);font-size:12px;text-transform:uppercase;letter-spacing:.3px}
+td{padding:10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:hover td{background:#fafbfa}
+td input,td select{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:4px;font-size:13px;background:#fff}
+td input.num{text-align:right;font-variant-numeric:tabular-nums}
+
+button.btn{padding:9px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+button.btn-primary{background:var(--color-emerald-strong);color:#fff}
+button.btn-primary:hover{background:var(--color-emerald-strong-hover)}
+button.btn-secondary{background:#fff;color:var(--color-emerald-strong);border:1px solid var(--litgrid-green)}
+button.btn-secondary:hover{background:#eaf3ee}
+button.btn-danger{background:#fff;color:var(--danger);border:1px solid #e8c1be}
+button.btn-danger:hover{background:#fef1f0}
+button.btn-icon{padding:5px 9px;font-size:12px}
+
+.alt-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.alt-tab{padding:8px 14px;background:#fff;border:1px solid var(--border);border-radius:20px;cursor:pointer;font-size:12px;font-weight:500;color:var(--muted);transition:all .15s;display:flex;align-items:center;gap:8px}
+.alt-tab.active{background:var(--color-emerald-strong);color:#fff;border-color:var(--litgrid-green)}
+.alt-tab .close{font-weight:700}
+.alt-tab .close:hover{opacity:1}
+
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0}
+.kpi{background:#f8faf9;border:1px solid var(--border);border-radius:8px;padding:14px;border-left:4px solid var(--litgrid-green)}
+.kpi .label{font-size:12px;text-transform:uppercase;color:var(--muted);font-weight:600;letter-spacing:.4px}
+.kpi .value{font-size:20px;font-weight:700;color:var(--color-emerald-strong);margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi .delta{font-size:12px;color:var(--muted);margin-top:3px}
+.kpi.warn{border-left-color:var(--warn)}
+.kpi.warn .value{color:var(--warn)}
+.kpi.danger{border-left-color:var(--danger)}
+.kpi.danger .value{color:var(--danger)}
+
+.score-bar{height:8px;background:#e9ece9;border-radius:4px;overflow:hidden;margin-top:4px}
+.score-fill{height:100%;background:linear-gradient(90deg,var(--litgrid-green),var(--litgrid-green-dark));transition:width .3s}
+
+.badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.badge.green{background:#e8f5e9;color:#2e7d32}
+.badge.amber{background:#fff4e0;color:#a05a00}
+.badge.red{background:#fde8e7;color:#9c1f17}
+.badge.blue{background:#e3f0fb;color:#1864ab}
+
+.chart-wrap{position:relative;height:320px;margin-top:14px}
+.chart-wrap canvas{max-width:100%}   /* dar nenupiešta drobė (300 px) 320 px ekrane plėtė puslapį */
+.chart-wrap.tall{height:420px}
+
+.recommend-box{padding:20px;border-radius:8px;margin-top:14px}
+.recommend-box.green{background:linear-gradient(135deg,#e8f5e9,#f1f8f4);border:1px solid #a8d4ad}
+.recommend-box.amber{background:linear-gradient(135deg,#fff8eb,#fffaf3);border:1px solid #f0d699}
+.recommend-box.red{background:linear-gradient(135deg,#fde8e7,#fef3f2);border:1px solid #e8a7a3}
+.recommend-box h3{margin:0 0 8px;border:none;padding:0;font-size:16px}
+
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+@media (max-width:900px){.summary-grid{grid-template-columns:1fr}}
+
+.expand-btn{background:none;border:none;color:var(--color-emerald-strong);cursor:pointer;font-size:12px;padding:0;font-weight:500}
+.collapsible{display:none;margin-top:10px;padding:12px;background:#f8faf9;border-radius:6px;border:1px solid var(--border)}
+.collapsible.open{display:block}
+
+.tooltip{position:relative;display:inline-block;cursor:help;color:var(--muted);font-size:12px;margin-left:4px}
+.tooltip::after{content:attr(data-tip);position:absolute;bottom:120%;left:50%;transform:translateX(-50%);background:var(--litgrid-grey);color:#fff;padding:8px 10px;border-radius:6px;font-size:12px;white-space:normal;width:240px;display:none;pointer-events:none;z-index:10;line-height:1.4;font-weight:400;text-transform:none;letter-spacing:0}
+.tooltip:hover::after,.tooltip:focus::after{display:block}
+/* U4 (2026-09-27): paslėptas (opacity 0) 240 px paaiškinimas prie dešinio krašto plėtė puslapį 375 px ekrane iki 413 px.
+   Paslėptas - display:none; telefone rodomas ekrano apačioje, kad neišeitų už kraštų. */
+@media (max-width:640px){.tooltip:hover::after,.tooltip:focus::after{position:fixed;left:16px;right:16px;bottom:16px;width:auto;transform:none}}
+/* U4: 3-7 žingsnių lentelės telefone buvo 438-639 px - slenka savo rėmelyje, ne visas puslapis */
+@media screen{#cost_table_wrap,#benefit_table_wrap,#qualitative_wrap,#risk_wrap,#weights_table,#mcda_matrix,#sens_table{overflow-x:auto}}   /* #weights_table - 2026-10-02: 320 px su Windows slinkties juosta plėtė puslapį */
+
+.progress-step{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.progress-step.done{color:var(--ok)}
+.progress-step.done::before{content:"✓";color:var(--ok);font-weight:700}
+.progress-step.todo::before{content:"○";color:var(--muted)}
+
+.matrix-cell{text-align:center;font-weight:600;padding:8px;border-radius:4px}
+.matrix-1{background:#fde8e7;color:#9c1f17}
+.matrix-2{background:#fde8e7;color:#9c1f17}
+.matrix-3{background:#fff4e0;color:#a05a00}
+.matrix-4{background:#fff4e0;color:#a05a00}
+.matrix-5{background:#e8f5e9;color:#2e7d32}
+
+.print-only{display:none}
+@media print{
+  .no-print,.header-right,.tabs,button{display:none !important}
+  .panel{display:block !important;page-break-after:always}
+  .container{max-width:none;padding:10px}
+  .card{box-shadow:none;border:1px solid #ccc}
+  .print-only{display:block}
+  body{background:#fff;font-size:12px}
+  /* Ataskaitos viršuje lieka pavadinimas - šviesus (bendra antraštė spausdinant kitaip slepiama) */
+  .app-header{display:block !important;position:static;background:#fff !important;color:#000 !important;border-bottom:2px solid var(--litgrid-green)}
+  .app-header .brand-logo{display:none}
+  .app-header .brand-group,.app-header .brand-module{color:var(--color-emerald-strong) !important}
+}
+
+footer{text-align:center;padding:20px;color:var(--muted);font-size:12px;border-top:1px solid var(--border);margin-top:30px}
+</style>
+</head>
+<body>
+<script src="../shared/portal-link.js"></script>
+<script src="../shared/ivykiai.js"></script>
+<script src="../shared/prieinamumas.js"></script>
+<script src="../shared/sutikimas.js"></script>
+<script src="../shared/analitika.js"></script>
+<script src="../shared/bibliotekos-atmintis.js"></script>
+<script src="../shared/lauku-busena.js"></script>
+<script src="../shared/pranesimas.js"></script>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#16C492" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-2 6a4 4 0 0 0 8 0Z"/><path d="M19 7l2 6a4 4 0 0 1-8 0Z"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-group">G-Procure · Analizė · LITGRID AB</span>
+        <h1 class="brand-module">Kaštų ir naudos analizė bei alternatyvų palyginimas</h1>
+      </div>
+    </div>
+    <div class="header-right header-right--glaustai no-print">
+      <span class="header-zyma" id="autosave_hint"></span>
+      <button class="btn-header btn-header--ikona" data-veiksmas="issaugoti" title="Išsaugoti naršyklėje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Išsaugoti</span></button>
+      <button class="btn-header btn-header--ikona" data-veiksmas="atverti" title="Atverti naršyklėje išsaugotą analizę"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Atverti</span></button>
+      <button class="btn-header btn-header--ikona" data-veiksmas="eksportuoti" title="Atsisiųsti analizę JSON failu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Eksportuoti JSON</span></button>
+      <button class="btn-header btn-header--ikona" data-veiksmas="importuotiFaila" title="Įkelti analizę iš JSON failo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span>Importuoti JSON</span></button>
+      <input type="file" id="import_file" accept=".json,application/json" style="display:none" data-veiksmas-change="importuoti">
+      <button class="btn-header btn-header--pagr" data-veiksmas="spausdinti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Spausdinti / PDF</span></button>
+    </div>
+  </div>
+</header>
+<script src="../shared/modulio-antraste.js"></script>
+
+<nav class="tabbar" aria-label="Įrankio dalys">
+  <div class="tabbar-inner">
+    <a class="tab" href="index.html">← Dalių pasirinkimas</a>
+    <a class="tab" href="ekonominio_naudingumo_skaiciuokle.html">1 dalis · Ekonominio naudingumo skaičiuoklė</a>
+    <a class="tab active" aria-current="page" href="kastu_naudos_analize.html">2 dalis · Kaštų ir naudos analizė (≥ 20 mln. EUR)</a>
+  </div>
+</nav>
+
+<div class="container" role="main">
+
+  <div id="infoPanelMount"></div>
+
+  <div class="tabs no-print">
+    <div class="tab active" data-panel="p1"><span class="num">1</span> Pirkimo aprašymas</div>
+    <div class="tab" data-panel="p2"><span class="num">2</span> Alternatyvos</div>
+    <div class="tab" data-panel="p3"><span class="num">3</span> Kaštų analizė</div>
+    <div class="tab" data-panel="p4"><span class="num">4</span> Naudos analizė</div>
+    <div class="tab" data-panel="p5"><span class="num">5</span> Rizikos vertinimas</div>
+    <div class="tab" data-panel="p6"><span class="num">6</span> Daugiakriterė lyginimo matrica</div>
+    <div class="tab" data-panel="p7"><span class="num">7</span> Jautrumo analizė</div>
+    <div class="tab" data-panel="p8"><span class="num">8</span> Išvada ir rekomendacija</div>
+  </div>
+
+  <!-- ============ PANEL 1: PIRKIMO APRAŠYMAS ============ -->
+  <div class="panel active gp-pildoma" id="p1">
+    <div class="card">
+      <h2>1. Pirkimo objekto aprašymas ir pagrindimas</h2>
+      <div class="desc">Įveskite bendrą informaciją apie planuojamą pirkimą. Šie duomenys naudojami tolesnėje analizėje ir galutinėje ataskaitoje.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Šiame skyriuje aprašoma pirkimo esmė, poreikis ir strateginis kontekstas. Aiškus poreikio formulavimas yra pagrindas alternatyvų svarstymui - dažnai paaiškėja, kad „akivaizdus" sprendimas nėra optimalus, kai poreikis aprašomas funkciniu, o ne techniniu lygiu.
+      </div>
+
+      <div class="grid grid-2">
+        <div class="field">
+          <label>Pirkimo pavadinimas <span class="req">*</span></label>
+          <input type="text" id="proc_name" placeholder="pvz., 330 kV elektros perdavimo linijos statyba">
+        </div>
+        <div class="field">
+          <label>Pirkimo kodas / numeris</label>
+          <input type="text" id="proc_code" placeholder="pvz., LG-2026-001">
+        </div>
+        <div class="field">
+          <label>Atsakingas padalinys</label>
+          <input type="text" id="proc_dept" placeholder="pvz., Plėtros departamentas">
+        </div>
+        <div class="field">
+          <label>Rengėjas</label>
+          <input type="text" id="proc_author" placeholder="Vardas Pavardė">
+        </div>
+        <div class="field">
+          <label>Planuojama bendra vertė (EUR be PVM) <span class="req">*</span><span class="tooltip" data-tip="Apima visą gyvavimo ciklo vertę įskaitant CAPEX, OPEX ir kt. Nuo EPSO-G politikoje nustatytos ribos analizė privaloma pagal grupės politiką (politika dar svarstoma; tai ne įstatymo nuostata).">ⓘ</span></label>
+          <input type="number" id="proc_value" placeholder="pvz., 20000000" data-veiksmas-input="riba">
+          <div class="hint" id="threshold_hint"></div>
+        </div>
+        <div class="field">
+          <label>Pirkimo tipas</label>
+          <select id="proc_type">
+            <option>Darbai</option>
+            <option>Prekės</option>
+            <option>Paslaugos</option>
+            <option>Mišrus pirkimas</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Planuojama pirkimo procedūra</label>
+          <select id="proc_procedure">
+            <option>Atviras konkursas</option>
+            <option>Ribotas konkursas</option>
+            <option>Skelbiamos derybos</option>
+            <option>Konkurencinis dialogas</option>
+            <option>Inovacijų partnerystė</option>
+            <option>Neskelbiamos derybos</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Planuojama sutarties trukmė (metais) <span class="req">*</span></label>
+          <input type="number" id="proc_duration" value="20" min="1" max="50">
+        </div>
+      </div>
+
+      <h3>Poreikio aprašymas</h3>
+      <div class="grid grid-2">
+        <div class="field">
+          <label>Strateginis poreikis ir kontekstas <span class="tooltip" data-tip="Aprašykite, kokią Litgrid strateginę kryptį ar reguliacinį reikalavimą tenkina šis pirkimas (pvz., NEPS, Sinchronizacija, ENTSO-E TYNDP).">ⓘ</span></label>
+          <textarea id="proc_strategic" placeholder="pvz., Atitiktis sinchronizacijos su kontinentinės Europos tinklu reikalavimams; NEPS prioritetinis projektas Nr. ..."></textarea>
+        </div>
+        <div class="field">
+          <label>Funkcinis poreikis <span class="tooltip" data-tip="Aprašykite KOKĮ rezultatą norite pasiekti, o ne kaip jį pasiekti. Tai leidžia svarstyti įvairias technines alternatyvas.">ⓘ</span></label>
+          <textarea id="proc_functional" placeholder="pvz., Užtikrinti X MW pralaidumą tarp pastotės A ir B su N-1 patikimumu"></textarea>
+        </div>
+        <div class="field">
+          <label>Kas atsitiks, jei pirkimas nebus įvykdytas? (Status quo)</label>
+          <textarea id="proc_status_quo" placeholder="Pasekmės: tinklo apkrovos, finansinės netektys, reguliacinės rizikos..."></textarea>
+        </div>
+        <div class="field">
+          <label>Susiję ankstesni / paraleliniai projektai</label>
+          <textarea id="proc_related" placeholder="Susiję pirkimai, kurie turi įtakos vertinimui"></textarea>
+        </div>
+      </div>
+
+      <h3>Reguliacinė ir teisinė bazė</h3>
+      <div class="grid grid-3">
+        <div class="field">
+          <label>Taikomas teisinis pagrindas</label>
+          <select id="proc_legal">
+            <option value="PSĮ įstatymas (utilities)">PĮ (perkantiesiems subjektams)</option>
+            <option value="VPĮ įstatymas (klasikinis)">VPĮ (perkančiosioms organizacijoms)</option>
+            <option>Koncesijų įstatymas</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Reguliuojamosios veiklos statusas</label>
+          <select id="proc_regulated">
+            <option value="Reguliuojama veikla (RAB tinkamas)">Reguliuojama veikla (turtas įtraukiamas į reguliuojamo turto bazę)</option>
+            <option>Nereguliuojama veikla</option>
+            <option>Mišri</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>ES finansavimas (jei taikomas, %)</label>
+          <input type="number" id="proc_eu_funding" min="0" max="100" placeholder="pvz., 30" data-veiksmas-input="perskaiciuoti">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📊 Analizės parengtumas</h2>
+      <div class="desc">Apžvalga, kaip užpildyti analizės skyriai. Prieš teikiant sprendimą priimančiam asmeniui, analizė turėtų būti užpildyta bent 80 %.</div>
+      <div id="completeness_view" class="grid grid-4"></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 2: ALTERNATYVOS ============ -->
+  <div class="panel" id="p2">
+    <div class="card">
+      <h2>2. Alternatyvų apibrėžimas</h2>
+      <div class="desc">Aprašykite svarstomas pirkimo alternatyvas. Rekomenduojama vertinti bent 3 alternatyvas, įskaitant „status quo / nieko nedaryti" scenarijų.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Geros alternatyvos turi būti realios, įgyvendinamos ir tarpusavyje palyginamos. Dažnos klaidos: (1) pateikiamos tik dėl akių sugalvotos alternatyvos, kurios akivaizdžiai blogesnės; (2) neįtraukiamas „status quo" scenarijus; (3) alternatyvos skiriasi tik smulkiomis techninėmis detalėmis. Stenkitės įtraukti skirtingo lygio sprendimus - pvz., naujas pirkimas vs. esamo turto modernizavimas vs. nuoma.
+      </div>
+
+      <div id="alt_tabs" class="alt-tabs"></div>
+      <button class="btn btn-secondary no-print" data-veiksmas="pridetiAlternatyva">+ Pridėti alternatyvą</button>
+
+      <div id="alt_content" style="margin-top:18px"></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 3: KAŠTŲ ANALIZĖ ============ -->
+  <div class="panel" id="p3">
+    <div class="card">
+      <h2>3. Gyvavimo ciklo kaštų analizė (LCC)</h2>
+      <div class="desc">Įveskite kiekvienos alternatyvos kaštus per visą gyvavimo ciklą. Grynoji dabartinė vertė (NPV) apskaičiuojama pagal pasirinktą diskonto normą.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Nurodykite taikomą diskonto normą ir jos šaltinį (pvz., ES fondų investicijų projektams Reglamento (ES) Nr. 480/2014 19 straipsnyje rekomenduojama 4 % finansinė diskonto norma realiomis kainomis; įmonės vidinė norma - pagal jos patvirtintą dokumentą). Visi kaštai turi būti įvedami be PVM, dabartinėmis (realiomis) kainomis.
+      </div>
+
+      <div class="grid grid-3">
+        <div class="field">
+          <label>Diskonto norma (%) <span class="tooltip" data-tip="Nurodykite normą ir jos šaltinį; ES fondų projektams Reglamentas (ES) Nr. 480/2014 - 4 % finansinė norma realiomis kainomis.">ⓘ</span></label>
+          <input type="number" id="discount_rate" value="4" step="0.1" min="0" max="20" data-veiksmas-input="perskaiciuoti">
+        </div>
+        <div class="field">
+          <label>Analizės horizontas (metai)</label>
+          <input type="number" id="horizon" value="20" min="5" max="50" data-veiksmas-input="perskaiciuoti">
+        </div>
+        <div class="field">
+          <label>Likutinė vertė horizonto pabaigoje? <span class="tooltip" data-tip="Jei turtas tarnaus ir po analizės horizonto, jo likutinė vertė įtraukiama kaip teigiamas srautas paskutiniais metais. Sumą kiekvienai alternatyvai įrašykite kaštų lentelėje (eilutė „Likutinė vertė“) ir pagrįskite - pvz., ES fondų projektams Reglamento (ES) Nr. 480/2014 18 straipsnyje likutinė vertė - likusių veiklos metų grynųjų pinigų srautų dabartinė vertė.">ⓘ</span></label>
+          <select id="residual_value" data-veiksmas-change="perskaiciuoti">
+            <option value="no">Ne</option>
+            <option value="yes">Taip - įtraukti įrašytą sumą</option>
+          </select>
+        </div>
+      </div>
+
+      <h3>Kaštų komponentai</h3>
+      <div id="cost_table_wrap"></div>
+
+      <h3>NPV palyginimas</h3>
+      <div class="kpi-row" id="cost_kpis"></div>
+      <div class="chart-wrap"><canvas id="cost_chart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 4: NAUDOS ANALIZĖ ============ -->
+  <div class="panel" id="p4">
+    <div class="card">
+      <h2>4. Naudos analizė</h2>
+      <div class="desc">Įveskite kiekvienos alternatyvos teikiamą kiekybinę ir kokybinę naudą.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Energetikos infrastruktūros pirkimuose tipinė nauda: (a) sumažinti tinklo nuostoliai; (b) padidintas sistemos patikimumas (sumažėjęs nepatiektos energijos kiekis, ENS); (c) sumažinta žala dėl vėluojančio prijungimo; (d) išmetamųjų CO₂ teršalų sumažėjimas; (e) galimybė integruoti AEI; (f) suderinamumas su ENTSO-E reikalavimais. Kiekybinę naudą įveskite EUR. Kokybinę vertinkite skalėje 1-5.
+      </div>
+
+      <h3>Kiekybinė nauda (EUR per metus)</h3>
+      <div id="benefit_table_wrap"></div>
+
+      <h3>Kokybinė nauda (vertinimas 1-5, kur 5 = labai aukšta)</h3>
+      <div id="qualitative_wrap"></div>
+
+      <h3>Naudos NPV</h3>
+      <div class="kpi-row" id="benefit_kpis"></div>
+      <div class="chart-wrap"><canvas id="benefit_chart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 5: RIZIKOS VERTINIMAS ============ -->
+  <div class="panel" id="p5">
+    <div class="card">
+      <h2>5. Rizikos vertinimas</h2>
+      <div class="desc">Įvertinkite kiekvienai alternatyvai būdingas rizikas. Tikimybė ir poveikis vertinami skalėje 1-5.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Tipinės didelės vertės pirkimo rizikos: (1) tiekėjų rinkos koncentracija; (2) projekto vykdymo terminai; (3) kainų svyravimai (medžiagos, valiuta); (4) reguliacinių reikalavimų pasikeitimai; (5) technologinis senėjimas; (6) priklausomybė nuo vieno tiekėjo; (7) leidimų gavimas; (8) viešųjų pirkimų ginčų rizika. Rizikos balas = Tikimybė × Poveikis.
+      </div>
+
+      <div id="risk_wrap"></div>
+      <h3>Bendras rizikos profilis</h3>
+      <div class="chart-wrap"><canvas id="risk_chart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 6: DAUGIAKRITERĖ MATRICA ============ -->
+  <div class="panel" id="p6">
+    <div class="card">
+      <h2>6. Daugiakriterė lyginimo matrica (MCDA)</h2>
+      <div class="desc">Sujungia kiekybinius (NPV) ir kokybinius rodiklius į vieną palyginimo balą. Kiekvienas kriterijus turi savo svorį (proc.). Bendras svoris turi sudaryti 100 %.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Kriterijų svoriai turi būti suderinti SU SPRENDIMŲ PRIĖMĖJAIS PRIEŠ atliekant vertinimą - tai užkerta kelią rezultato manipuliavimui. Rekomenduojami diapazonai Litgrid kontekste: ekonominiai 30-45 %, techniniai 20-30 %, rizikos 15-25 %, strateginiai/ESG 10-20 %.
+      </div>
+
+      <h3>Kriterijų svoriai</h3>
+      <div id="weights_table"></div>
+      <div id="weight_warning" style="margin-top:8px"></div>
+
+      <h3>Rezultatų matrica</h3>
+      <div id="mcda_matrix"></div>
+
+      <h3>Bendras balas pagal alternatyvą</h3>
+      <div class="chart-wrap"><canvas id="mcda_chart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 7: JAUTRUMO ANALIZĖ ============ -->
+  <div class="panel" id="p7">
+    <div class="card">
+      <h2>7. Jautrumo analizė</h2>
+      <div class="desc">Patikrinkite, kaip rezultatai keičiasi kintant pagrindinėms prielaidoms. Jei šiek tiek pakeitus prielaidas pirmoje vietoje atsiduria kita alternatyva, sprendimas nepatikimas.</div>
+      <div class="help">
+        <strong>📘 Rengėjui:</strong> Gerai pagrįsta alternatyva lieka pirmoje vietoje net ±20 % pakeitus pagrindines prielaidas. Jei rezultatai keičiasi prie ±5-10 % pokyčio - reikia papildomos analizės arba detalesnių prielaidų pagrindimo.
+      </div>
+
+      <div class="grid grid-3">
+        <div class="field">
+          <label>CAPEX pokytis (%)</label>
+          <input type="range" id="sens_capex" min="-30" max="30" value="0" step="5" data-veiksmas-input="jautrumas">
+          <div class="hint" id="sens_capex_v">0 %</div>
+        </div>
+        <div class="field">
+          <label>OPEX pokytis (%)</label>
+          <input type="range" id="sens_opex" min="-30" max="30" value="0" step="5" data-veiksmas-input="jautrumas">
+          <div class="hint" id="sens_opex_v">0 %</div>
+        </div>
+        <div class="field">
+          <label>Naudos pokytis (%)</label>
+          <input type="range" id="sens_benefit" min="-30" max="30" value="0" step="5" data-veiksmas-input="jautrumas">
+          <div class="hint" id="sens_benefit_v">0 %</div>
+        </div>
+        <div class="field">
+          <label>Diskonto normos pokytis (procentiniais punktais)</label>
+          <input type="range" id="sens_discount" min="-3" max="3" value="0" step="0.5" data-veiksmas-input="jautrumas">
+          <div class="hint" id="sens_discount_v">0 proc. p.</div>
+        </div>
+      </div>
+
+      <h3>Tornado diagrama (NPV jautrumas)</h3>
+      <div class="chart-wrap"><canvas id="tornado_chart"></canvas></div>
+
+      <h3>Scenarijų palyginimas</h3>
+      <div id="sens_table"></div>
+    </div>
+  </div>
+
+  <!-- ============ PANEL 8: IŠVADA IR REKOMENDACIJA ============ -->
+  <div class="panel" id="p8">
+    <div class="card">
+      <h2>8. Apibendrinimas sprendimų priėmėjui</h2>
+      <div class="desc">Vienos alternatyvos rekomendacija su pagrindiniais skaičiais ir argumentais.</div>
+
+      <div id="recommendation_box"></div>
+
+      <div class="summary-grid">
+        <div>
+          <h3>Pagrindiniai rodikliai</h3>
+          <div id="summary_kpis"></div>
+        </div>
+        <div>
+          <h3>Alternatyvų eilė</h3>
+          <div id="ranking_table"></div>
+        </div>
+      </div>
+
+      <h3>Sprendimo pagrindimas</h3>
+      <div class="field">
+        <label>Pagrindiniai sprendimo argumentai</label>
+        <textarea id="decision_rationale" rows="5" placeholder="Aprašykite, kodėl rekomenduojama būtent ši alternatyva. Atkreipkite dėmesį į kiekybinius ir kokybinius argumentus, taip pat strateginį tinkamumą."></textarea>
+      </div>
+
+      <h3>Sąlygos ir rekomenduoti veiksmai</h3>
+      <div class="grid grid-2">
+        <div class="field">
+          <label>Rizikos mažinimo veiksmai prieš pirkimą</label>
+          <textarea id="risk_actions" placeholder="pvz., rinkos konsultacija, išankstinis informacinis skelbimas, kvalifikacijos reikalavimai..."></textarea>
+        </div>
+        <div class="field">
+          <label>Sutarties valdymo prioritetai</label>
+          <textarea id="contract_priorities" placeholder="pvz., veiklos rodikliai, tarpinės peržiūros, sutarties nutraukimo ir perėjimo prie kito tiekėjo sąlygos..."></textarea>
+        </div>
+      </div>
+
+      <h3>Patvirtinimas</h3>
+      <div class="grid grid-3">
+        <div class="field">
+          <label>Rengėjas (vardas, pavardė, data)</label>
+          <input type="text" id="signoff_author">
+        </div>
+        <div class="field">
+          <label>Padalinio vadovas</label>
+          <input type="text" id="signoff_dept">
+        </div>
+        <div class="field">
+          <label>Pirkimų vadovas</label>
+          <input type="text" id="signoff_proc">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    G-Procure · Kaštų ir naudos analizės įrankis · v1.0 · Analizė rengiama pagal EPSO-G grupės politiką; tai ne įstatymo reikalaujamas dokumentas
+  </footer>
+</div>
+
+<script>
+// =================== STATE ===================
+let state = {
+  alternatives: [],
+  costCategories: [
+    {key:"capex", label:"CAPEX (kapitalo investicijos)", year:0, hint:"Vienkartinė investicija pradžioje"},
+    {key:"opex", label:"OPEX (metinės eksploatacinės sąnaudos)", recurring:true, hint:"Energija, priežiūra, personalas"},
+    {key:"maint", label:"Periodinis remontas (kas N metų)", periodic:true, hint:"Stambusis remontas"},
+    {key:"decom", label:"Eksploatacijos nutraukimas (paskutiniais metais)", end:true, hint:"Demontavimas, utilizavimas"},
+  ],
+  benefitCategories: [
+    {key:"loss_red", label:"Tinklo nuostolių sumažėjimas (EUR/metai)"},
+    {key:"reliab", label:"Patikimumo padidėjimas - mažiau nepatiektos energijos, ENS (EUR/metai)"},
+    {key:"co2", label:"CO₂ išmetimo sumažėjimas (EUR/metai)"},
+    {key:"capacity", label:"Papildomas pajėgumas (EUR/metai)"},
+    {key:"other", label:"Kita kiekybinė nauda (EUR/metai)"},
+  ],
+  qualitativeCriteria: [
+    {key:"strategic", label:"Strateginis tinkamumas (NEPS, ENTSO-E)"},
+    {key:"esg", label:"ESG / aplinkosauginiai aspektai"},
+    {key:"market", label:"Konkurencijos rinkoje išlaikymas"},
+    {key:"flex", label:"Lankstumas / pritaikomumas ateičiai"},
+    {key:"local", label:"Vietinės pridėtinės vertės potencialas"},
+  ],
+  riskCategories: [
+    {key:"market", label:"Tiekėjų rinkos koncentracija"},
+    {key:"price", label:"Kainų svyravimo rizika"},
+    {key:"timing", label:"Įgyvendinimo terminų rizika"},
+    {key:"tech", label:"Technologinis senėjimas ir priklausomybė nuo vieno tiekėjo"},
+    {key:"reg", label:"Reguliacinė rizika"},
+    {key:"perm", label:"Leidimų ir derinimo rizika"},
+    {key:"disp", label:"Pirkimų ginčų rizika"},
+  ],
+  weights: {npv:35, lcc:15, qual:20, risk:15, strat:15},
+  activeAlt: 0
+};
+
+let charts = {};
+
+// =================== INIT ===================
+function init(){
+  // Setup tabs
+  // Žingsnių skirtukai - tik .tabs viduje: dalių nuorodos antraštės juostoje irgi .tab (shared/modulio-antraste.css)
+  document.querySelectorAll('.tabs .tab').forEach(t=>{
+    t.addEventListener('click',()=>switchTab(t.dataset.panel));
+  });
+  // Default 3 alternatives
+  if(state.alternatives.length===0){
+    addAlternative("A1: Status quo / pratęsti dabartinę praktiką",true);
+    addAlternative("A2: Standartinis sprendimas - atviras konkursas");
+    addAlternative("A3: Inovatyvus sprendimas - konkurencinis dialogas");
+  }
+  renderAlternatives();
+  renderCostTable();
+  renderBenefitTable();
+  renderQualitative();
+  renderRisks();
+  renderWeights();
+  recalcAll();
+  checkThreshold();
+  updateCompleteness();
+}
+
+function switchTab(id){
+  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelector(`.tabs .tab[data-panel="${id}"]`).classList.add('active');
+  document.getElementById(id).classList.add('active');
+  setTimeout(recalcAll,100);
+}
+
+// Įvykiai - be onclick= ir kitų įterptų atributų (griežta CSP, 2026-11-25): veiksmai pagal data-veiksmas (shared/ivykiai.js)
+GP_IVYKIAI.veiksmai({
+  issaugoti: () => saveData(),
+  atverti: () => loadData(),
+  eksportuoti: () => exportJSON(),
+  importuotiFaila: () => document.getElementById('import_file').click(),
+  importuoti: (el, ev) => importJSON(ev),
+  riba: () => checkThreshold(),
+  perskaiciuoti: () => recalcAll(),
+  pridetiAlternatyva: () => addAlternative(),
+  jautrumas: () => updateSensitivity(),
+  altPasirinkti: el => { state.activeAlt = Number(el.dataset.i); renderAlternatives(); },
+  altSalinti: (el, ev) => { ev.stopPropagation(); removeAlternative(Number(el.dataset.i)); },
+  altVardas: el => updateAltName(el.value),
+  altVardai: () => refreshAltNames(),
+  altStatusQuo: el => updateAlt('isStatusQuo', el.value === 'true'),
+  altLaukas: el => updateAlt(el.dataset.laukas, el.value),
+  kastai: el => updateCost(el.dataset.alt, el.dataset.k, el.value),
+  nauda: el => updateBenefit(el.dataset.alt, el.dataset.k, el.value),
+  kokybe: el => updateQual(el.dataset.alt, el.dataset.k, el.value),
+  rizika: el => updateRisk(el.dataset.alt, el.dataset.k, el.dataset.r, el.value),
+  svoris: el => updateWeight(el.dataset.k, el.value)
+});
+
+// =================== ALTERNATIVES ===================
+function addAlternative(name,isStatusQuo){
+  const id = "alt_"+Date.now()+"_"+Math.floor(Math.random()*1000);
+  state.alternatives.push({
+    id, name: name || `Alternatyva ${state.alternatives.length+1}`,
+    isStatusQuo: !!isStatusQuo,
+    description:"", supplier_market:"", technical:"", implementation:"",
+    costs:{}, benefits:{}, qualitative:{}, risks:{}
+  });
+  state.activeAlt = state.alternatives.length-1;
+  renderAlternatives();
+  renderCostTable(); renderBenefitTable(); renderQualitative(); renderRisks();
+  recalcAll();
+}
+
+function removeAlternative(idx){
+  if(state.alternatives.length<=1){toast("Privaloma turėti bent vieną alternatyvą.","error");return;}
+  if(!confirm("Ar tikrai norite pašalinti šią alternatyvą?"))return;
+  state.alternatives.splice(idx,1);
+  state.activeAlt = Math.min(state.activeAlt, state.alternatives.length-1);
+  renderAlternatives(); renderCostTable(); renderBenefitTable(); renderQualitative(); renderRisks();
+  recalcAll();
+}
+
+function renderAlternatives(){
+  const tabs = document.getElementById('alt_tabs');
+  tabs.innerHTML = state.alternatives.map((a,i)=>`
+    <div class="alt-tab ${i===state.activeAlt?'active':''}" data-i="${i}" data-veiksmas="altPasirinkti">
+      <span class="alt-label">${escape(a.name)}</span>
+      <span class="close" data-i="${i}" data-veiksmas="altSalinti" aria-label="Pašalinti alternatyvą" title="Pašalinti alternatyvą">×</span>
+    </div>
+  `).join('');
+
+  const a = state.alternatives[state.activeAlt];
+  if(!a){document.getElementById('alt_content').innerHTML='';return;}
+  document.getElementById('alt_content').innerHTML = `
+    <div class="grid grid-2">
+      <div class="field">
+        <label>Alternatyvos pavadinimas</label>
+        <input type="text" value="${escape(a.name)}" data-veiksmas-input="altVardas" data-veiksmas-change="altVardai">
+      </div>
+      <div class="field">
+        <label>Status quo (nieko nedaryti)? <span class="tooltip" data-tip="Žymė informacinė: skaičiavimas jos nenaudoja - status quo vertinamas kaip kitos alternatyvos, jei jam įrašyti kaštai ir nauda.">ⓘ</span></label>
+        <select data-veiksmas-change="altStatusQuo">
+          <option value="false" ${!a.isStatusQuo?'selected':''}>Ne</option>
+          <option value="true" ${a.isStatusQuo?'selected':''}>Taip</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Aprašymas (koks tai sprendimas)</label>
+        <textarea data-laukas="description" data-veiksmas-input="altLaukas">${escape(a.description)}</textarea>
+      </div>
+      <div class="field">
+        <label>Tiekėjų rinka (kandidatai, konkurencija)</label>
+        <textarea data-laukas="supplier_market" data-veiksmas-input="altLaukas">${escape(a.supplier_market)}</textarea>
+      </div>
+      <div class="field">
+        <label>Techninis sprendimas</label>
+        <textarea data-laukas="technical" data-veiksmas-input="altLaukas">${escape(a.technical)}</textarea>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Įgyvendinimo planas (terminai, etapai)</label>
+        <textarea data-laukas="implementation" data-veiksmas-input="altLaukas">${escape(a.implementation)}</textarea>
+      </div>
+    </div>
+  `;
+}
+
+function updateAlt(field,val){
+  state.alternatives[state.activeAlt][field]=val;
+  recalcAll();
+}
+
+// Pavadinimo redagavimas: rasant atnaujinam TIK tab'o etikete (ne visa DOM,
+// kad neprarastume fokuso kas klavisa), o baigus (blur) - visas lenteles
+function updateAltName(val){
+  state.alternatives[state.activeAlt].name = val;
+  const lbl = document.querySelectorAll('#alt_tabs .alt-tab .alt-label')[state.activeAlt];
+  if(lbl) lbl.textContent = val;
+}
+function refreshAltNames(){
+  renderCostTable(); renderBenefitTable(); renderQualitative(); renderRisks();
+  recalcAll();
+}
+
+// =================== COST TABLE ===================
+function renderCostTable(){
+  const wrap = document.getElementById('cost_table_wrap');
+  let html = `<table><thead><tr><th>Kaštų komponentas</th>`;
+  state.alternatives.forEach(a=>{html+=`<th>${escape(a.name)}</th>`});
+  html+=`</tr></thead><tbody>`;
+  state.costCategories.forEach(c=>{
+    html+=`<tr><td><strong>${c.label}</strong><br><span style="font-size:12px;color:var(--muted)">${c.hint||''}</span></td>`;
+    state.alternatives.forEach(a=>{
+      const v = a.costs[c.key]||0;
+      html+=`<td><input type="number" class="num" min="0" value="${v}" data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-veiksmas-input="kastai"></td>`;
+    });
+    html+=`</tr>`;
+  });
+  // Likutinė vertė (K6): teigiamas srautas paskutiniais horizonto metais, įtraukiamas tik pasirinkus „Taip“
+  html+=`<tr><td><strong>Likutinė vertė horizonto pabaigoje (EUR)</strong><br><span style="font-size:12px;color:var(--muted)">Teigiamas srautas paskutiniais metais; įtraukiama tik pasirinkus „Likutinė vertė horizonto pabaigoje? - Taip“. Pagrįskite sumą.</span></td>`;
+  state.alternatives.forEach(a=>{
+    html+=`<td><input type="number" class="num" min="0" value="${a.costs.residual||0}" data-alt="${escape(a.id)}" data-k="residual" data-veiksmas-input="kastai"></td>`;
+  });
+  html+=`</tr>`;
+  // Periodicity input for periodic costs
+  html+=`<tr><td><strong>Periodinio remonto dažnumas (kas N metų)</strong></td>`;
+  state.alternatives.forEach(a=>{
+    const v = a.costs.maint_period||10;
+    html+=`<td><input type="number" class="num" value="${v}" min="1" max="30" data-alt="${escape(a.id)}" data-k="maint_period" data-veiksmas-input="kastai"></td>`;
+  });
+  html+=`</tr>`;
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+}
+
+function updateCost(altId,key,val){
+  const a = state.alternatives.find(x=>x.id===altId);
+  // kastai negali buti neigiami (validacija)
+  a.costs[key] = Math.max(0, parseFloat(val)||0);
+  recalcAll();
+}
+
+// =================== BENEFIT TABLE ===================
+function renderBenefitTable(){
+  const wrap = document.getElementById('benefit_table_wrap');
+  let html = `<table><thead><tr><th>Naudos komponentas</th>`;
+  state.alternatives.forEach(a=>{html+=`<th>${escape(a.name)}</th>`});
+  html+=`</tr></thead><tbody>`;
+  state.benefitCategories.forEach(c=>{
+    html+=`<tr><td><strong>${c.label}</strong></td>`;
+    state.alternatives.forEach(a=>{
+      const v = a.benefits[c.key]||0;
+      html+=`<td><input type="number" class="num" min="0" value="${v}" data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-veiksmas-input="nauda"></td>`;
+    });
+    html+=`</tr>`;
+  });
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+}
+
+function updateBenefit(altId,key,val){
+  const a = state.alternatives.find(x=>x.id===altId);
+  // nauda negali buti neigiama (validacija)
+  a.benefits[key] = Math.max(0, parseFloat(val)||0);
+  recalcAll();
+}
+
+// =================== QUALITATIVE ===================
+function renderQualitative(){
+  const wrap = document.getElementById('qualitative_wrap');
+  let html = `<table><thead><tr><th>Kokybinis kriterijus</th>`;
+  state.alternatives.forEach(a=>{html+=`<th>${escape(a.name)}</th>`});
+  html+=`</tr></thead><tbody>`;
+  state.qualitativeCriteria.forEach(c=>{
+    html+=`<tr><td><strong>${c.label}</strong></td>`;
+    state.alternatives.forEach(a=>{
+      const v = a.qualitative[c.key]||3;
+      html+=`<td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-veiksmas-change="kokybe">
+        ${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==v?'selected':''}>${n} - ${qualLabel(n)}</option>`).join('')}
+      </select></td>`;
+    });
+    html+=`</tr>`;
+  });
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+}
+
+function qualLabel(n){return ["","Labai žemas","Žemas","Vidutinis","Aukštas","Labai aukštas"][n]}
+
+function updateQual(altId,key,val){
+  const a = state.alternatives.find(x=>x.id===altId);
+  a.qualitative[key] = parseInt(val);
+  recalcAll();
+}
+
+// =================== RISKS ===================
+function renderRisks(){
+  const wrap = document.getElementById('risk_wrap');
+  let html=`<table><thead><tr><th>Rizika</th><th>Vertinimas</th>`;
+  state.alternatives.forEach(a=>{html+=`<th colspan="2" style="text-align:center">${escape(a.name)}</th>`});
+  html+=`</tr><tr><th></th><th></th>`;
+  state.alternatives.forEach(()=>{html+=`<th style="font-size:12px">Tikim. (1-5)</th><th style="font-size:12px">Pov. (1-5)</th>`});
+  html+=`</tr></thead><tbody>`;
+  state.riskCategories.forEach(c=>{
+    html+=`<tr><td><strong>${c.label}</strong></td><td></td>`;
+    state.alternatives.forEach(a=>{
+      const r = a.risks[c.key]||{prob:3,impact:3};
+      html+=`<td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-r="prob" data-veiksmas-change="rizika">
+        ${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==r.prob?'selected':''}>${n}</option>`).join('')}
+      </select></td>
+      <td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-r="impact" data-veiksmas-change="rizika">
+        ${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==r.impact?'selected':''}>${n}</option>`).join('')}
+      </select></td>`;
+    });
+    html+=`</tr>`;
+  });
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+}
+
+function updateRisk(altId,key,field,val){
+  const a = state.alternatives.find(x=>x.id===altId);
+  if(!a.risks[key])a.risks[key]={prob:3,impact:3};
+  a.risks[key][field]=parseInt(val);
+  recalcAll();
+}
+
+// =================== WEIGHTS ===================
+function renderWeights(){
+  const wrap = document.getElementById('weights_table');
+  const w = state.weights;
+  wrap.innerHTML = `<table><thead><tr><th>Kriterijus</th><th>Aprašymas</th><th style="width:100px">Svoris (%)</th></tr></thead><tbody>
+    <tr><td><strong>Ekonominis (NPV)</strong></td><td>Grynoji dabartinė vertė (nauda - kaštai)</td><td><input type="number" class="num" value="${w.npv}" min="0" max="100" data-k="npv" data-veiksmas-input="svoris"></td></tr>
+    <tr><td><strong>Gyvavimo ciklo kaštai (LCC)</strong></td><td>Bendri kaštai per visą gyvavimo ciklą</td><td><input type="number" class="num" value="${w.lcc}" min="0" max="100" data-k="lcc" data-veiksmas-input="svoris"></td></tr>
+    <tr><td><strong>Kokybiniai kriterijai</strong></td><td>ESG, lankstumas, vietinė vertė</td><td><input type="number" class="num" value="${w.qual}" min="0" max="100" data-k="qual" data-veiksmas-input="svoris"></td></tr>
+    <tr><td><strong>Rizikos profilis</strong></td><td>Tikimybė × poveikis (mažesnė rizika = didesnis balas)</td><td><input type="number" class="num" value="${w.risk}" min="0" max="100" data-k="risk" data-veiksmas-input="svoris"></td></tr>
+    <tr><td><strong>Strateginis tinkamumas</strong></td><td>Atitiktis Litgrid strategijai ir reguliuotojui</td><td><input type="number" class="num" value="${w.strat}" min="0" max="100" data-k="strat" data-veiksmas-input="svoris"></td></tr>
+  </tbody></table>`;
+}
+
+function updateWeight(k,v){
+  state.weights[k]=parseFloat(v)||0;
+  recalcAll();
+}
+
+// =================== CALCULATIONS ===================
+/* IRR, %: NPV ženklo pokytis tarp -99 ir 1000 %, tada dalijimas pusiau iki 0,0001 %. Nėra ženklo pokyčio - null (neapibrėžta). */
+function vidinePelningumoNorma(flow){
+  const f = r => npv(flow, r);
+  let a = -99, fa = f(a);
+  for(let b = -98; b <= 1000; b += (b < 100 ? 1 : 10)){
+    const fb = f(b);
+    if(!isFinite(fa) || !isFinite(fb)){ a = b; fa = fb; continue; }
+    if(fa === 0) return a;
+    if(fa * fb < 0){
+      let lo = a, hi = b, flo = fa;
+      for(let i = 0; i < 100 && hi - lo > 1e-6; i++){
+        const m = (lo + hi) / 2, fm = f(m);
+        if(flo * fm <= 0) hi = m; else { lo = m; flo = fm; }
+      }
+      return (lo + hi) / 2;
+    }
+    a = b; fa = fb;
+  }
+  return null;
+}
+
+function npv(cashflows, rate){
+  let v=0;
+  for(let t=0;t<cashflows.length;t++){
+    v += cashflows[t]/Math.pow(1+rate/100,t);
+  }
+  return v;
+}
+
+// Horizontas ir diskonto norma - vienodai skaičiavimui, diagramai ir tekstams, kaip įvesta (60 m. ar 25 % - ir skaičiuojama taip);
+// ribojamos tik beprasmės reikšmės: horizontas 1-200 m. (iki 2026-09-28 ranka įvestas 1e20 sukeldavo „Invalid array length“, neigiamas -
+// tuščius srautus), norma > -100 % (0 % iki tol tyliai virsdavo 4 % dėl ||4).
+function horizontas(){ const v = parseInt(document.getElementById('horizon').value); return isFinite(v) && v >= 1 ? Math.min(v, 200) : 20; }
+function diskontas(){ const v = parseFloat(document.getElementById('discount_rate').value); return isFinite(v) && v > -100 ? v : 4; }
+
+function calculateAlt(a, sens){
+  sens = sens || {capex:0,opex:0,benefit:0,discount:0};
+  const horizon = horizontas();
+  const rate = diskontas() + sens.discount;
+  const includeResidual = document.getElementById('residual_value').value==='yes';
+  const eu_funding = Math.min(100, Math.max(0, parseFloat(document.getElementById('proc_eu_funding').value)||0))/100;
+
+  const capex = (a.costs.capex||0)*(1+sens.capex/100)*(1-eu_funding);
+  const opex = (a.costs.opex||0)*(1+sens.opex/100);
+  const maint = (a.costs.maint||0);
+  const maintPeriod = (a.costs.maint_period||10);
+  const decom = (a.costs.decom||0);
+
+  // Cost cashflow (negative)
+  let costFlow = new Array(horizon+1).fill(0);
+  costFlow[0] = -capex;
+  for(let t=1;t<=horizon;t++){
+    costFlow[t] -= opex;
+    if(t%maintPeriod===0 && t<horizon)costFlow[t] -= maint;
+  }
+  costFlow[horizon] -= decom;
+  // K6 (2026-10-26): likutinė vertė - tik rengėjo įrašyta suma (iki tol - nepagrįsti 10 % CAPEX, įjungti pagal numatymą)
+  const residual = includeResidual ? (a.costs.residual || 0) : 0;
+  costFlow[horizon] += residual;
+  const costNPV = -npv(costFlow.map(x=>-x), rate); // negative number
+
+  // Benefit cashflow
+  const annualBenefit = Object.values(a.benefits||{}).reduce((s,v)=>s+v,0)*(1+sens.benefit/100);
+  let benFlow = new Array(horizon+1).fill(0);
+  for(let t=1;t<=horizon;t++)benFlow[t]=annualBenefit;
+  const benNPV = npv(benFlow, rate);
+
+  const npvNet = benNPV - Math.abs(costNPV);
+  const lcc = Math.abs(costNPV); // for LCC comparison
+  const bcr = lcc>0 ? benNPV/lcc : 0;
+
+  // Kokybinis balas: per VISUS kriterijus su numatytu 3 (kaip rodo UI),
+  // kad dalinis pildymas neiskraipytu vidurkio (anksciau vienas 5 duodavo vidurki 5)
+  // D3 (2026-10-26): strateginis tinkamumas - atskiras MCDA kriterijus (svoris w.strat), todėl į kokybės vidurkį neįtraukiamas
+  // (iki tol tas pats įvertinimas skaičiuotas du kartus)
+  const kokybiniai = state.qualitativeCriteria.filter(c=>c.key!=='strategic');
+  const qualScore = kokybiniai.reduce((s,c)=>s+(((a.qualitative||{})[c.key])||3),0)/kokybiniai.length;
+
+  // Rizikos balas: trukstamos kategorijos = 3x3 numatytosios (kaip rodo UI).
+  // Anksciau nevertintos rizikos duodavo 0 (= geriausias balas) ir tuscia
+  // alternatyva nepagristai laimedavo MCDA rizikos kriteriju.
+  const riskScore = state.riskCategories.reduce((s,c)=>{const r=(a.risks||{})[c.key]||{}; return s+((r.prob||3)*(r.impact||3));},0);
+  const maxRiskScore = state.riskCategories.length * 25;
+
+  // D2 (2026-10-26): IRR - grynųjų srautų NPV šaknis dalijimu pusiau (iki tol žingsnis 0,5 nuo -5 %: neigiama grąža rodyta -5 %, kitos - suapvalintos į viršų)
+  const totalFlow = costFlow.map((c,i)=>c + (benFlow[i]||0));
+  const irr = vidinePelningumoNorma(totalFlow);
+
+  // Payback
+  let cum=0,payback=null;
+  for(let t=0;t<totalFlow.length;t++){
+    cum += totalFlow[t];
+    if(cum>=0 && payback===null){payback=t;break;}
+  }
+
+  return {capex,opex,annualBenefit,costNPV,benNPV,npvNet,lcc,bcr,qualScore,riskScore,maxRiskScore,irr,payback};
+}
+
+function recalcAll(){
+  if(state.alternatives.length===0)return;
+  if(typeof scheduleAutosave==='function') scheduleAutosave();
+  const calcs = state.alternatives.map(a=>({alt:a,c:calculateAlt(a)}));
+
+  // Cost KPIs
+  const costKPIs = document.getElementById('cost_kpis');
+  if(costKPIs){
+    costKPIs.innerHTML = calcs.map(({alt,c})=>`
+      <div class="kpi">
+        <div class="label">${escape(alt.name)}</div>
+        <div class="value">${fmtEUR(c.lcc)}</div>
+        <div class="delta">LCC (NPV) per ${horizontas()} m.</div>
+      </div>
+    `).join('');
+  }
+
+  // Benefit KPIs
+  const benKPIs = document.getElementById('benefit_kpis');
+  if(benKPIs){
+    benKPIs.innerHTML = calcs.map(({alt,c})=>`
+      <div class="kpi">
+        <div class="label">${escape(alt.name)}</div>
+        <div class="value">${fmtEUR(c.benNPV)}</div>
+        <div class="delta">Metinė nauda: ${fmtEUR(c.annualBenefit)}</div>
+      </div>
+    `).join('');
+  }
+
+  // Cost chart
+  drawChart('cost_chart','bar',{
+    labels: calcs.map(x=>x.alt.name),
+    datasets:[
+      {label:'CAPEX',data:calcs.map(x=>x.c.capex),backgroundColor:'#00853e'},
+      {label:'OPEX (NPV)',data:calcs.map(x=>{
+        const horizon=horizontas();
+        const rate=diskontas();
+        let v=0;for(let t=1;t<=horizon;t++)v+=x.c.opex/Math.pow(1+rate/100,t);
+        return v;
+      }),backgroundColor:'#3a9b5e'},
+    ]
+  },{stacked:true,title:'Kaštų struktūra (EUR)'});
+
+  // Benefit chart
+  drawChart('benefit_chart','bar',{
+    labels: calcs.map(x=>x.alt.name),
+    datasets:[{label:'Naudos NPV',data:calcs.map(x=>x.c.benNPV),backgroundColor:'#0e7c3a'}]
+  });
+
+  // Risk chart
+  drawChart('risk_chart','bar',{
+    labels: state.riskCategories.map(c=>c.label),
+    datasets: state.alternatives.map((a,i)=>({
+      label: a.name,
+      data: state.riskCategories.map(c=>{
+        const r=a.risks[c.key]||{prob:3,impact:3};
+        return r.prob*r.impact;
+      }),
+      backgroundColor: palette(i)
+    }))
+  });
+
+  // MCDA
+  renderMCDA(calcs);
+
+  // Sensitivity
+  drawTornado(calcs);
+
+  // Summary
+  renderSummary(calcs);
+
+  // Completeness
+  updateCompleteness();
+
+  // Scenariju palyginimo lentele (7 skyrius) atnaujinama kartu su visais
+  // skaiciavimais - kitaip po duomenu pakeitimo rodytu pasenusias reiksmes
+  if(document.getElementById('sens_capex') && typeof updateSensitivity==='function') updateSensitivity();
+}
+
+// Ar alternatyva turi realiu kastu/naudos duomenu (tuscia negali buti reitinguojama)
+const COST_DATA_KEYS = ['capex','opex','maint','decom'];
+function altHasData(a){
+  return COST_DATA_KEYS.some(k=>(((a.costs||{})[k])||0)>0) || Object.values(a.benefits||{}).some(v=>(v||0)>0);
+}
+
+// VIENA MCDA balu skaiciavimo vieta (naudoja renderMCDA, renderSummary ir drawTornado -
+// anksciau logika buvo dubliuota dviejose vietose ir galejo issiskirti)
+function mcdaScores(calcs){
+  const w = state.weights;
+  const totalW = Object.values(w).reduce((s,v)=>s+v,0);
+  const weightsValid = Math.abs(totalW-100)<=0.1;
+  // Normalizuojame TIK vertintu (turinciu kastu/naudos duomenis) aibeje -
+  // kitaip tuscios alternatyvos (NPV=0, LCC=0) tampa min/max ir iskraipo
+  // vertintu alternatyvu balus bei margin tarp 1 ir 2 vietos.
+  const idx = [];
+  calcs.forEach((x,i)=>{ if(altHasData(x.alt)) idx.push(i); });
+  function normalize(arr,higherBetter){
+    const min=Math.min(...arr),max=Math.max(...arr);
+    // K5 (2026-10-26): skirtumas mažesnis nei 1 % didžiausios reikšmės - alternatyvos lygios (iki tol min-max 1 euro skirtumą versdavo 100 : 0)
+    if(max-min <= 0.01*Math.max(Math.abs(max),Math.abs(min),1e-9))return arr.map(()=>50);
+    return arr.map(v=> higherBetter ? (v-min)/(max-min)*100 : (max-v)/(max-min)*100);
+  }
+  const nN = normalize(idx.map(i=>calcs[i].c.npvNet),true);
+  const nL = normalize(idx.map(i=>calcs[i].c.lcc),false);
+  const nQ = normalize(idx.map(i=>calcs[i].c.qualScore),true);
+  const nR = normalize(idx.map(i=>calcs[i].c.riskScore),false);
+  const scores = calcs.map((x,i)=>{
+    const j = idx.indexOf(i);
+    if(j===-1) return {alt:x.alt, c:x.c, hasData:false, score:null, breakdown:null};
+    const strat = ((((x.alt.qualitative||{}).strategic)||3))*20;
+    return {
+      alt:x.alt, c:x.c, hasData:true,
+      score:(nN[j]*w.npv + nL[j]*w.lcc + nQ[j]*w.qual + nR[j]*w.risk + strat*w.strat)/100,
+      breakdown:{npv:nN[j],lcc:nL[j],qual:nQ[j],risk:nR[j],strat:strat}
+    };
+  });
+  const ranked = scores.filter(s=>s.hasData).sort((a,b)=>b.score-a.score);
+  const skipped = scores.filter(s=>!s.hasData);
+  return {scores, ranked, skipped, totalW, weightsValid};
+}
+
+function renderMCDA(calcs){
+  const m = mcdaScores(calcs);
+  const warning = document.getElementById('weight_warning');
+  if(!m.weightsValid){
+    warning.innerHTML=`<div class="badge red">⚠ Svorių suma: ${m.totalW}% (turi būti 100%). Balai neskaičiuojami, kol suma nepataisyta.</div>`;
+  } else {
+    warning.innerHTML=`<div class="badge green">✓ Svorių suma: 100%</div>`;
+  }
+  const scores = m.scores;
+
+  const matrix = document.getElementById('mcda_matrix');
+  matrix.innerHTML = `<table><thead><tr><th>Alternatyva</th><th>NPV (norm.)</th><th>LCC (norm.)</th><th>Kokybė</th><th>Rizikos (mažiau=geriau)</th><th>Strateginė</th><th style="background:var(--color-emerald-strong);color:#fff">BENDRAS BALAS</th></tr></thead><tbody>
+    ${scores.map(s=>`<tr>
+      <td><strong>${escape(s.alt.name)}</strong>${!s.hasData?'<br><span class="badge amber" style="font-size:12px">nevertinta - nėra kaštų ir naudos duomenų</span>':''}</td>
+      ${s.hasData ? `
+      <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.npv}%"></div></div>${s.breakdown.npv.toFixed(0)}</td>
+      <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.lcc}%"></div></div>${s.breakdown.lcc.toFixed(0)}</td>
+      <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.qual}%"></div></div>${s.breakdown.qual.toFixed(0)}</td>
+      <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.risk}%"></div></div>${s.breakdown.risk.toFixed(0)}</td>
+      <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.strat}%"></div></div>${s.breakdown.strat.toFixed(0)}</td>` : '<td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>'}
+      <td style="font-size:16px;font-weight:700;color:var(--color-emerald-strong)">${m.weightsValid && s.hasData ? s.score.toFixed(1) : '-'}</td>
+    </tr>`).join('')}
+  </tbody></table>`;
+
+  drawChart('mcda_chart','bar',{
+    labels: scores.map(s=>s.alt.name),
+    datasets:[{label:'MCDA balas (0-100)',data:scores.map(s=>(m.weightsValid&&s.hasData)?s.score:0),backgroundColor:scores.map((_,i)=>palette(i))}]
+  });
+}
+
+// Isvalo grafika (kai balai neskaiciuojami, kad nerodytume klaidinancios diagramos)
+function clearChart(id){
+  if(charts[id]){ charts[id].destroy(); delete charts[id]; }
+  const el = document.getElementById(id);
+  if(el){ const ctx = el.getContext && el.getContext('2d'); if(ctx) ctx.clearRect(0,0,el.width,el.height); }
+}
+
+function renderSummary(calcs){
+  const m = mcdaScores(calcs);
+  const box = document.getElementById('recommendation_box');
+  const skpis = document.getElementById('summary_kpis');
+  const rt = document.getElementById('ranking_table');
+
+  // Blokas 1: svoriu suma privalo buti 100% - kitaip rekomendacija neskaiciuojama
+  if(!m.weightsValid){
+    if(box) box.innerHTML = `<div class="recommend-box red"><div class="badge red">REKOMENDACIJA NESKAIČIUOJAMA</div>
+      <div style="font-size:13px;margin-top:10px">MCDA svorių suma yra <strong>${m.totalW}%</strong>, o turi būti <strong>100%</strong>. Pataisykite svorius 6 skyriuje.</div></div>`;
+    if(skpis) skpis.innerHTML = '';
+    if(rt) rt.innerHTML = '';
+    return;
+  }
+
+  // Blokas 2: reitinguojamos TIK alternatyvos su kastu/naudos duomenimis
+  if(m.ranked.length===0){
+    if(box) box.innerHTML = `<div class="recommend-box red"><div class="badge red">NĖRA VERTINTŲ ALTERNATYVŲ</div>
+      <div style="font-size:13px;margin-top:10px">Nė viena alternatyva neturi kaštų ar naudos duomenų. Užpildykite 3 ir 4 skyrius - tuščios alternatyvos į eilę neįtraukiamos.</div></div>`;
+    if(skpis) skpis.innerHTML = '';
+    if(rt) rt.innerHTML = '';
+    return;
+  }
+
+  const winner = m.ranked[0];
+  const runnerUp = m.ranked[1];
+  const single = !runnerUp;
+  const margin = runnerUp ? winner.score-runnerUp.score : 0;
+  // Vienintele vertinta alternatyva = joks palyginimas, todel niekada ne "aiski rekomendacija"
+  let level = single ? 'amber' : (margin>15 ? 'green' : margin>5 ? 'amber' : 'red');
+  let levelText = single ? 'REKOMENDACIJA SU SĄLYGOMIS - VERTINTA TIK VIENA ALTERNATYVA'
+    : level==='green' ? 'AIŠKI REKOMENDACIJA' : level==='amber' ? 'REKOMENDACIJA SU SĄLYGOMIS' : 'NEPATIKIMA REKOMENDACIJA - REIKIA PAPILDOMOS ANALIZĖS';
+  // K5 (2026-10-26): „aiški“ - tik kai nauda viršija kaštus ir rizikos bei kokybiniai kriterijai įvertinti (iki tol ir NPV < 0 ar numatytieji 3)
+  const isvados = [];
+  if(winner.c.npvNet < 0 || winner.c.bcr < 1) isvados.push('pinigais įvertinta nauda nepadengia kaštų (NPV ' + fmtEUR(winner.c.npvNet) + ', BCR ' + winner.c.bcr.toFixed(2) + ') - pagrįskite sprendimą kitais motyvais arba peržiūrėkite alternatyvas');
+  const neivertinta = m.ranked.filter(r=>!Object.keys(r.alt.risks||{}).length || !Object.keys(r.alt.qualitative||{}).length).map(r=>r.alt.name);
+  if(neivertinta.length) isvados.push('neįvertintos rizikos ar kokybiniai kriterijai (' + neivertinta.join(', ') + ') - skaičiuojama numatytąja reikšme 3');
+  if(isvados.length && level==='green'){ level='amber'; levelText='REKOMENDACIJA SU SĄLYGOMIS'; }
+
+  if(box){
+    box.innerHTML = `
+      <div class="recommend-box ${level}">
+        <div class="badge ${level}">${levelText}</div>
+        <h3 style="margin-top:10px">Rekomenduojama alternatyva: ${escape(winner.alt.name)}</h3>
+        <div style="font-size:13px;line-height:1.6;margin-top:8px">
+          <strong>Bendras MCDA balas:</strong> ${winner.score.toFixed(1)} / 100<br>
+          ${single
+            ? '<strong>Palyginimas:</strong> kitos alternatyvos neturi kaštų ir naudos duomenų, todėl palyginimas negalimas. Užpildykite bent dvi alternatyvas.'
+            : `<strong>Skirtumas nuo antros vietos:</strong> ${margin.toFixed(1)} balo`
+              + (margin<5 ? ' - <span style="color:var(--danger);font-weight:600">Mažas skirtumas! Rezultatas jautrus prielaidoms.</span>':'')
+              + (margin>=5 && margin<15 ? ' - <span style="color:var(--warn);font-weight:600">Vidutinis skirtumas - atlikite jautrumo analizę.</span>':'')
+              + (margin>=15 && !isvados.length ? ' - <span style="color:var(--ok);font-weight:600">Aiškus skirtumas.</span>':'')}
+          ${isvados.length ? '<br><strong>Išlygos:</strong> ' + isvados.map(x=>escape(x)).join('; ') + '.' : ''}
+          <br><strong>NPV:</strong> ${fmtEUR(winner.c.npvNet)} ·
+          <strong>BCR:</strong> ${winner.c.bcr.toFixed(2)} ·
+          <strong>Atsipirkimas:</strong> ${winner.c.payback!==null ? winner.c.payback+' m.' : 'neatsiperka per analizės laikotarpį'}
+        </div>
+      </div>
+    `;
+  }
+
+  // Summary KPIs
+  if(skpis){
+    skpis.innerHTML = `
+      <div class="kpi"><div class="label">NPV (grynoji)</div><div class="value">${fmtEUR(winner.c.npvNet)}</div></div>
+      <div class="kpi ${winner.c.bcr<1?'warn':''}"><div class="label">BCR (Nauda/Kaštai)</div><div class="value">${winner.c.bcr.toFixed(2)}</div><div class="delta">${winner.c.bcr>=1 ? '✓ Nauda viršija kaštus':'⚠ Kaštai viršija naudą'}</div></div>
+      <div class="kpi"><div class="label">LCC (gyvavimo ciklo kaštai)</div><div class="value">${fmtEUR(winner.c.lcc)}</div></div>
+      <div class="kpi"><div class="label">IRR (vidinė pelningumo norma)</div><div class="value">${winner.c.irr!==null?winner.c.irr.toFixed(1)+' %':'-'}</div></div>
+      <div class="kpi"><div class="label">Atsipirkimas</div><div class="value">${winner.c.payback!==null?winner.c.payback+' m.':'>'+horizontas()+' m.'}</div></div>
+      <div class="kpi"><div class="label">Rizikos balas</div><div class="value">${winner.c.riskScore} / ${winner.c.maxRiskScore}</div></div>
+    `;
+  }
+
+  // Ranking table (vertintos) + nevertintu sarasas atskirai
+  if(rt){
+    rt.innerHTML = `<table><thead><tr><th>Vieta</th><th>Alternatyva</th><th>Balas</th><th>NPV</th><th>BCR</th></tr></thead><tbody>
+      ${m.ranked.map((r,i)=>`<tr style="${i===0?'background:#eaf3ee':''}"><td><strong>${i+1}</strong></td><td>${escape(r.alt.name)}</td><td><strong>${r.score.toFixed(1)}</strong></td><td>${fmtEUR(r.c.npvNet)}</td><td>${r.c.bcr.toFixed(2)}</td></tr>`).join('')}
+    </tbody></table>`
+    + (m.skipped.length ? `<div class="help" style="margin-top:10px">⚠ <strong>Nevertintos alternatyvos</strong> (nėra kaštų ir naudos duomenų, todėl į eilę neįtraukiamos): ${m.skipped.map(s=>escape(s.alt.name)).join(', ')}</div>` : '');
+  }
+}
+
+function updateSensitivity(){
+  const s = {
+    capex: parseFloat(document.getElementById('sens_capex').value),
+    opex: parseFloat(document.getElementById('sens_opex').value),
+    benefit: parseFloat(document.getElementById('sens_benefit').value),
+    discount: parseFloat(document.getElementById('sens_discount').value)
+  };
+  document.getElementById('sens_capex_v').textContent = (s.capex>=0?'+':'')+s.capex+' %';
+  document.getElementById('sens_opex_v').textContent = (s.opex>=0?'+':'')+s.opex+' %';
+  document.getElementById('sens_benefit_v').textContent = (s.benefit>=0?'+':'')+s.benefit+' %';
+  document.getElementById('sens_discount_v').textContent = (s.discount>=0?'+':'')+s.discount+' proc. p.';
+
+  const calcs = state.alternatives.map(a=>({alt:a,c:calculateAlt(a,s),baseC:calculateAlt(a)}));
+
+  const tbl = document.getElementById('sens_table');
+  tbl.innerHTML = `<table><thead><tr><th>Alternatyva</th><th>Bazinis NPV</th><th>Modifikuotas NPV</th><th>Pokytis</th><th>Pokytis %</th></tr></thead><tbody>
+    ${calcs.map(x=>{
+      const change = x.c.npvNet - x.baseC.npvNet;
+      const pct = x.baseC.npvNet!==0 ? change/Math.abs(x.baseC.npvNet)*100 : 0;
+      return `<tr><td>${escape(x.alt.name)}</td><td>${fmtEUR(x.baseC.npvNet)}</td><td><strong>${fmtEUR(x.c.npvNet)}</strong></td><td style="color:${change>=0?'var(--ok)':'var(--danger)'}">${change>=0?'+':''}${fmtEUR(change)}</td><td>${pct>=0?'+':''}${pct.toFixed(1)} %</td></tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+function drawTornado(calcs){
+  if(!calcs.length)return;
+  // Analizuojame REKOMENDUOJAMA alternatyva (MCDA lyderi), ne pirma sarase -
+  // anksciau tornado rodydavo calcs[0] (dazniausiai status quo) jautruma
+  const m = mcdaScores(calcs);
+  if(!m.weightsValid || !m.ranked.length){
+    // nera pagristos rekomendacijos - nerodome klaidinancios diagramos
+    clearChart('tornado_chart');
+    return;
+  }
+  const winner = m.ranked[0];
+
+  const sensitivities = [
+    {label:'CAPEX +20%',param:{capex:20}},
+    {label:'CAPEX -20%',param:{capex:-20}},
+    {label:'OPEX +20%',param:{opex:20}},
+    {label:'OPEX -20%',param:{opex:-20}},
+    {label:'Nauda +20%',param:{benefit:20}},
+    {label:'Nauda -20%',param:{benefit:-20}},
+    {label:'Diskonto norma +1 proc. p.',param:{discount:1}},
+    {label:'Diskonto norma -1 proc. p.',param:{discount:-1}}
+  ];
+  const baseNPV = winner.c.npvNet;
+  const data = sensitivities.map(s=>{
+    const c = calculateAlt(winner.alt, {capex:0,opex:0,benefit:0,discount:0,...s.param});
+    return c.npvNet - baseNPV;
+  });
+  drawChart('tornado_chart','bar',{
+    labels: sensitivities.map(s=>s.label),
+    datasets:[{
+      label:`NPV pokytis (€) - ${winner.alt.name}`,
+      data,
+      backgroundColor: data.map(v=>v>=0?'#00853e':'#b3261e')
+    }]
+  },{indexAxis:'y'});
+}
+
+// =================== HELPERS ===================
+function fmtEUR(v){
+  if(v===null||v===undefined||isNaN(v))return '-';
+  const abs = Math.abs(v);
+  if(abs>=1e6)return (v/1e6).toFixed(2)+' mln. €';
+  if(abs>=1e3)return (v/1e3).toFixed(0)+' tūkst. €';
+  return v.toFixed(0)+' €';
+}
+function escape(s){if(!s)return '';return String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))}
+function palette(i){return ['#00853e','#3a9b5e','#7ab685','#1864ab','#a05a00','#9c1f17'][i%6]}
+
+function drawChart(id,type,data,opts){
+  // Grafiku biblioteka nepasiekiama (pvz., failas neperkeltas) - skaiciavimai
+  // ir lenteles vis tiek turi veikti, tik be diagramu
+  const el = document.getElementById(id);
+  if(typeof Chart==='undefined'){ if(window.GP_BIBLIOTEKOS && el) GP_BIBLIOTEKOS.vietoje(el, "Chart.js"); return; }
+  if(!el)return;
+  if(window.GP_BIBLIOTEKOS) GP_BIBLIOTEKOS.nuimk(el);
+  if(charts[id])charts[id].destroy();
+  charts[id]=new Chart(el,{
+    type, data,
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{size:11}}}},
+      scales: opts && opts.indexAxis==='y' ? {x:{ticks:{callback:v=>fmtEUR(v)}}} : {y:{ticks:{callback:v=>fmtEUR(v)}}, x:opts && opts.stacked?{stacked:true}:{}},
+      indexAxis: opts && opts.indexAxis || 'x'
+    }
+  });
+}
+
+function checkThreshold(){
+  const v = parseFloat(document.getElementById('proc_value').value)||0;
+  const hint = document.getElementById('threshold_hint');
+  // Ribos is shared/thresholds.js (vienas tiesos saltinis); atsarga, jei shared nepasiekiamas
+  const cba = (window.GP_THRESHOLDS && window.GP_THRESHOLDS.CBA) || {privaloma:20000000, rekomenduojama:10000000};
+  if(v >= cba.privaloma){
+    hint.innerHTML='<span class="badge red">⚠ Vertė ≥ '+(cba.privaloma/1e6)+' mln. EUR - pagal EPSO-G politiką (politika dar svarstoma; tai ne įstatymo nuostata) kaštų ir naudos analizė privaloma</span>';
+  } else if(v >= cba.rekomenduojama){
+    hint.innerHTML='<span class="badge amber">Didelės vertės pirkimas - analizė rekomenduojama</span>';
+  } else if(v > 0){
+    hint.innerHTML='<span class="badge green">Mažesnė už ribą, nuo kurios analizė privaloma</span>';
+  } else hint.innerHTML='';
+}
+
+function updateCompleteness(){
+  const wrap = document.getElementById('completeness_view');
+  if(!wrap)return;
+  const items = [
+    {label:'Pirkimo aprašymas', done: !!document.getElementById('proc_name').value && !!document.getElementById('proc_value').value},
+    {label:'Alternatyvos (≥3)', done: state.alternatives.length>=3},
+    {label:'Kaštų ir naudos duomenys visoms alternatyvoms', done: state.alternatives.length>0 && state.alternatives.every(a=>altHasData(a))},
+    {label:'Naudos duomenys', done: state.alternatives.some(a=>Object.values(a.benefits||{}).some(v=>v>0))},
+    {label:'Rizikų vertinimas (bent vienas įrašas kiekvienai)', done: state.alternatives.length>0 && state.alternatives.every(a=>Object.keys(a.risks||{}).length>0)},
+    {label:'Kokybiniai kriterijai (bent vienas įrašas kiekvienai)', done: state.alternatives.length>0 && state.alternatives.every(a=>Object.keys(a.qualitative||{}).length>0)},
+    {label:'MCDA svoriai = 100%', done: Math.abs(Object.values(state.weights).reduce((s,v)=>s+v,0)-100)<0.1},
+    {label:'Sprendimo pagrindimas', done: !!(document.getElementById('decision_rationale')&&document.getElementById('decision_rationale').value)}
+  ];
+  wrap.innerHTML = items.map(i=>`<div class="kpi" style="border-left-color:${i.done?'var(--ok)':'var(--muted)'}">
+    <div class="label">${i.done?'✓ Atlikta':'○ Trūksta'}</div>
+    <div style="font-size:13px;font-weight:500;margin-top:6px">${i.label}</div>
+  </div>`).join('');
+}
+
+/* Darnos su taksonomija patikra: proc_procedure dropdown etiketės (reikšmės)
+   turi atsivaizduoti į kanoninį būdą (shared/procurement-methods.js). Reikšmės
+   NEkeičiamos - tik tikrinama, kad liktų suderintos su vienu tiesos šaltiniu. */
+(function tikrintiCbaBudus(){
+  if(!window.GP_METHODS){ console.warn('GP_METHODS neįkelta - pp-cost-benefit būdai netikrinami'); return; }
+  ['Atviras konkursas','Ribotas konkursas','Skelbiamos derybos','Konkurencinis dialogas',
+   'Inovacijų partnerystė','Neskelbiamos derybos'].forEach(v => {
+    if(!GP_METHODS.fromLegacy('pp-cost-benefit', v))
+      console.warn('pp-cost-benefit procedūra nerasta taksonomijoje:', v);
+  });
+})();
+
+// =================== SAVE / LOAD ===================
+const SCHEMA_VERSION = 2;
+const STORAGE_KEY = 'litgrid_cba';
+
+// Trumpi pranešimai - bendras shared/pranesimas.js (B5, 2026-09-28; iki tol - modulio kopija)
+function toast(msg, type){ GP_PRANESIMAS.rodyk(msg, { tipas: type }); }
+
+// Autosave: issaugo automatiskai po 800 ms nuo paskutinio pakeitimo.
+// KRITINIS SAUGIKLIS: autosave neveikia, kol vartotojas realiai nieko nepakeite -
+// kitaip vien puslapio atidarymas (init -> recalcAll) perrasytu ankstesne
+// issaugota analize tuscia numatytaja busena.
+// beforeunload ispeja tik jei dar nespejo issisaugoti.
+let _autosaveT = null, _pendingSave = false, _userTouched = false;
+/* K4 (2026-10-26): naršyklėje yra išsaugota analizė, kuri dar neatverta - automatinis išsaugojimas jos neperrašo, kol žmogus jos
+   neatvers arba aiškiai nepasirinks pradėti naują (iki tol vienas įvedimas prieš „Atverti“ ją tyliai perrašydavo tuščia). */
+let _neatverta = null;
+function rodykNeatverta(){
+  if(!_neatverta) return;
+  GP_BUSENA.juosta({ raktas: 'neatverta', tipas: 'nezinoma',
+    tekstas: 'Šioje naršyklėje yra išsaugota analizė' + (_neatverta.pav ? ' „' + _neatverta.pav + '“' : '') + (_neatverta.data ? ' (' + _neatverta.data + ')' : '')
+      + '. Kol jos neatversite arba nepasirinksite pradėti naują, pakeitimai automatiškai neišsaugomi - kitaip ji būtų perrašyta.',
+    mygtukai: [{ tekstas: 'Atverti išsaugotą', veiksmas: () => loadData() }, { tekstas: 'Pradėti naują (perrašyti išsaugotą)', veiksmas: pradetiNauja }] });
+}
+function pradetiNauja(){
+  if(!confirm('Išsaugota analizė bus perrašyta šia nauja. Jei jos reikia, pirmiausia ją atverkite ir atsisiųskite mygtuku „Eksportuoti JSON“. Pradėti naują?')) return;
+  _neatverta = null; GP_BUSENA.juostaSlepk('neatverta');
+  _userTouched = true; scheduleAutosave();
+}
+function scheduleAutosave(){
+  if(!_userTouched) return;
+  if(_neatverta){ _pendingSave = true; rodykNeatverta(); return; }
+  _pendingSave = true;
+  clearTimeout(_autosaveT);
+  _autosaveT = setTimeout(()=>{
+    // Q3: „✓ Išsaugota“ - tik pavykus. Anksčiau klaida buvo praryjama, o ženklas vis tiek rodomas.
+    // kitasSkirtukas: analizė atverta ir kitame skirtuke - jo pakeitimai neperrašomi (iki 2026-09-28 laimėdavo paskutinis įrašęs)
+    const r = GP_SAUGYKLA.rasyk(STORAGE_KEY, collectData(), { kitasSkirtukas: 'Kaštų ir naudos analizė' });
+    const el = document.getElementById('autosave_hint');
+    if (r.ok){
+      _pendingSave = false;
+      GP_BUSENA.juostaSlepk('irasymas');
+      if(el) el.textContent = '✓ Išsaugota ' + new Date().toLocaleTimeString('lt-LT',{hour:'2-digit',minute:'2-digit'});
+    } else {
+      if(el) el.textContent = 'Neišsaugota';
+      GP_BUSENA.juosta({ raktas:'irasymas', tipas:'klaida', tekstas: GP_SAUGYKLA.pranesimas(r, 'Kaštų ir naudos analizė') });
+    }
+  }, 800);
+}
+window.addEventListener('beforeunload', e=>{
+  if(_pendingSave){ e.preventDefault(); e.returnValue=''; }
+});
+
+function saveData(){
+  if(_neatverta && !confirm('Šioje naršyklėje yra išsaugota, dar neatverta analizė - ji bus perrašyta. Tęsti?')) return;
+  _neatverta = null; GP_BUSENA.juostaSlepk('neatverta');
+  const r = GP_SAUGYKLA.rasyk(STORAGE_KEY, collectData(), { kitasSkirtukas: 'Kaštų ir naudos analizė' });
+  if (r.ok){
+    _pendingSave = false; _userTouched = true;
+    GP_BUSENA.juostaSlepk('irasymas');
+    toast('Duomenys išsaugoti naršyklėje. Naudokite "Atverti" kitą kartą.');
+    window.GP_ANALITIKA && GP_ANALITIKA.ivykis('modulio_veiksmas', { veiksmas: 'kna_issaugota', dalis: 'kna' });   // statistika (tik su sutikimu)
+  } else toast(GP_SAUGYKLA.pranesimas(r, 'Kaštų ir naudos analizė'),'error');
+}
+function loadData(){
+  // Per bendrą saugyklą: sugadinto įrašo kopija išsaugoma (šeštoji peržiūra - anksčiau „Atverti“ ją praleisdavo, o kitas
+  // automatinis išsaugojimas perrašydavo be kopijos); kitasSkirtukas - šio lango matyta reikšmė
+  const r = GP_SAUGYKLA.skaityk(STORAGE_KEY, { kitasSkirtukas: 'Kaštų ir naudos analizė' });
+  if(r.busena === 'nera'){ toast('Nerasta išsaugotų duomenų.','error'); return; }
+  if(r.busena !== 'yra'){ toast(GP_SAUGYKLA.pranesimas(r, 'Kaštų ir naudos analizė'),'error'); return; }
+  if(applyData(r.reiksme)) toast('Duomenys įkelti.');
+}
+function exportJSON(){
+  const data = collectData();
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=GP_EKSPORTAS.failoVardas({ numeris: (document.getElementById('proc_code') || {}).value, dokumentas: 'litgrid_cba', pletinys: 'json' });
+  a.click();
+}
+function importJSON(ev){
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try{ data = JSON.parse(reader.result); }
+    catch(e){ toast('Failas nėra tinkamas JSON.','error'); return; }
+    if(applyData(data)) toast('Analizė importuota iš failo.');
+  };
+  reader.onerror = () => toast('Nepavyko perskaityti failo.','error');
+  reader.readAsText(f);
+}
+function collectData(){
+  const fields = ['proc_name','proc_code','proc_dept','proc_author','proc_value','proc_type','proc_procedure','proc_duration','proc_strategic','proc_functional','proc_status_quo','proc_related','proc_legal','proc_regulated','proc_eu_funding','discount_rate','horizon','residual_value','decision_rationale','risk_actions','contract_priorities','signoff_author','signoff_dept','signoff_proc'];
+  const formData={};
+  fields.forEach(f=>{const e=document.getElementById(f);if(e)formData[f]=e.value;});
+  // Saugome TIK vartotojo duomenis (alternatyvas + svorius) su schemos versija.
+  // Kategoriju apibrezimai lieka kode - seni issaugojimai ju nebeuzsaldo.
+  return {schemaVersion:SCHEMA_VERSION, savedAt:new Date().toISOString(),
+    state:{alternatives:state.alternatives, weights:state.weights}, formData};
+}
+// Importuotu duomenu valymas: tik zinomi laukai, skaiciai koercuojami, tekstai - string.
+// Apsauga nuo sukurpto JSON (XSS per value atributus, sugadinta busena).
+function sanitizeAlternative(raw, idx){
+  const a = raw && typeof raw==='object' ? raw : {};
+  const num = v => Math.max(0, parseFloat(v)||0);
+  const int15 = v => Math.min(5, Math.max(1, parseInt(v)||3));
+  const str = v => typeof v==='string' ? v : '';
+  const clean = {
+    // D5 (2026-10-26): id patenka į oninput atributus - tik raidės, skaitmenys, „_“ ir „-“ (iki tol bet koks tekstas vykdė kodą)
+    id: /^[A-Za-z0-9_-]{1,60}$/.test(str(a.id)) ? str(a.id) : ('alt_'+Date.now()+'_'+idx),
+    name: str(a.name) || ('Alternatyva '+(idx+1)),
+    isStatusQuo: !!a.isStatusQuo,
+    description: str(a.description), supplier_market: str(a.supplier_market),
+    technical: str(a.technical), implementation: str(a.implementation),
+    costs:{}, benefits:{}, qualitative:{}, risks:{}
+  };
+  COST_DATA_KEYS.forEach(k=>{ if(a.costs && a.costs[k]!==undefined) clean.costs[k]=num(a.costs[k]); });
+  if(a.costs && a.costs.maint_period!==undefined) clean.costs.maint_period = Math.max(1, parseInt(a.costs.maint_period)||10);
+  if(a.costs && a.costs.residual!==undefined) clean.costs.residual = num(a.costs.residual);
+  state.benefitCategories.forEach(c=>{ if(a.benefits && a.benefits[c.key]!==undefined) clean.benefits[c.key]=num(a.benefits[c.key]); });
+  state.qualitativeCriteria.forEach(c=>{ if(a.qualitative && a.qualitative[c.key]!==undefined) clean.qualitative[c.key]=int15(a.qualitative[c.key]); });
+  state.riskCategories.forEach(c=>{ if(a.risks && a.risks[c.key]){ clean.risks[c.key]={prob:int15(a.risks[c.key].prob), impact:int15(a.risks[c.key].impact)}; } });
+  return clean;
+}
+
+function applyData(data){
+  if(!data || typeof data!=='object' || !data.state || !Array.isArray(data.state.alternatives) || data.state.alternatives.length===0){
+    toast('Netinkamas duomenų formatas (nėra alternatyvų).','error'); return false;
+  }
+  if(data.schemaVersion && data.schemaVersion > SCHEMA_VERSION){
+    toast('Failas sukurtas naujesne įrankio versija - dalis duomenų gali būti neperkelta.','info');
+  }
+  // Migracija per merge (ne perrasymas): kategorijos is kodo, duomenys is iraso
+  // (isvalyti per sanitizeAlternative). Veikia ir su senais (v1) irasais.
+  state.alternatives = data.state.alternatives.map((a,i)=>sanitizeAlternative(a,i));
+  const w = data.state.weights||{};
+  Object.keys(state.weights).forEach(k=>{ if(w[k]!==undefined) state.weights[k]=Math.max(0,parseFloat(w[k])||0); });
+  state.activeAlt = 0;
+  Object.entries(data.formData||{}).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.value=String(v==null?'':v);});
+  renderAlternatives(); renderCostTable(); renderBenefitTable(); renderQualitative(); renderRisks(); renderWeights();
+  _userTouched = true;   // ikelti/importuoti duomenys gali buti autosave'inami
+  _neatverta = null; GP_BUSENA.juostaSlepk('neatverta');   // atverta (ar importuota) - toliau saugoma įprastai
+  recalcAll(); checkThreshold();
+  if (window.KORTELE) KORTELE.skirtumai(true);   // atverta analize - zmogaus darbas: kortele tik parodo skirtumus
+  return true;
+}
+
+// Init
+window.addEventListener('DOMContentLoaded',()=>{
+  init();
+  // jei yra ankstesne issaugota analize - pasiulom atverti (netaikome automatiskai).
+  // Q3: neperskaitoma analize is karto nukopijuojama atskirai (saugykla.js) - kitaip pirmas
+  // automatinis issaugojimas ja negriztamai perrasytu; virsuje - „būsena nežinoma“.
+  const r = GP_SAUGYKLA.skaityk(STORAGE_KEY, { kitasSkirtukas: 'Kaštų ir naudos analizė' });
+  // Paleidžiant išsaugota analizė neatveriama, todėl pakeitus kitame skirtuke - „Atverti“, ne perkrovimas (perkrovus būtų tuščia,
+  // o rašant ji perrašytų kito skirtuko analizę; penktoji peržiūra, 2026-09-28)
+  // Šiame skirtuke neišsaugoti pakeitimai atvėrus dingtų - klausiama (šeštoji peržiūra; perkraunant klausdavo naršyklė)
+  GP_SAUGYKLA.atnaujinimas(STORAGE_KEY, { tekstas: 'Atverti naujausią analizę', veiksmas: () => {
+    if (_pendingSave && !confirm('Šiame skirtuke yra neišsaugotų pakeitimų - atvėrus naujausią analizę jie dings. Jei jų reikia, pirmiausia atsisiųskite kopiją mygtuku „Eksportuoti JSON“. Atverti naujausią?')) return;
+    loadData();
+  } });
+  if (r.busena === 'yra') {
+    const fd = (r.reiksme && r.reiksme.formData) || {};
+    _neatverta = { pav: String(fd.proc_name || '').trim(), data: r.reiksme && r.reiksme.savedAt ? String(r.reiksme.savedAt).slice(0, 10) : '' };
+    rodykNeatverta();
+  }
+  else if (r.busena !== 'nera') GP_BUSENA.juosta({ raktas:'skaitymas', tipas:'nezinoma', tekstas: GP_SAUGYKLA.pranesimas(r, 'Kaštų ir naudos analizė') });
+});
+// Reali vartotojo saveika ijungia autosave (input + select/checkbox change)
+// Pirkimo kortelės juosta ([data-darbas-ne]) - ne analizės darbas: jos pasirinkimas autosave neįjungia,
+// kitaip vien kortelės pasirinkimas perrašytų dar neatvertą išsaugotą analizę.
+window.addEventListener('input',e=>{
+  if(e.target && e.target.closest && e.target.closest('[data-darbas-ne]')) return;
+  if(['proc_name','proc_value','decision_rationale'].includes(e.target.id))updateCompleteness();
+  _userTouched = true;
+  scheduleAutosave();
+});
+window.addEventListener('change',e=>{
+  if(e.target && e.target.id==='import_file') return; // importa tvarko importJSON
+  if(e.target && e.target.closest && e.target.closest('[data-darbas-ne]')) return;
+  _userTouched = true;
+  scheduleAutosave();
+});
+</script>
+
+<!-- Q4 (2026-09-26): informacinė skiltis „Kas tai ir kaip naudotis“ - bendras komponentas
+     shared/gprocure-info-panel.js (turinys - šio modulio, stilius ir elgsena - bendri). -->
+<script src="../shared/gprocure-info-panel.js"></script>
+<script>
+(function () {
+  if (!window.GProcureInfoPanel || !document.getElementById("infoPanelMount")) return;
+  var C = window.GP_THRESHOLDS && GP_THRESHOLDS.CBA;
+  var mln = function (n) { return (n / 1e6).toLocaleString("lt-LT") + " mln. EUR"; };
+  var RIBA = C ? "nuo " + mln(C.privaloma) + " (rekomenduojama nuo " + mln(C.rekomenduojama) + ")" : "didelės vertės pirkimams";
+  var INFO = { lt: {
+    title: "Kas tai ir kaip naudotis",
+    purpose: "Kaštų ir naudos analizė bei alternatyvų palyginimas didelės vertės pirkimams - " + RIBA + ".",
+    stepsTitle: "Kaip naudotis",
+    steps: [
+      "<b>Aprašykite pirkimą</b> ir pagrįskite poreikį; „Analizės parengtumas“ rodo, ko dar trūksta. Jei pirkimas turi <b>pirkimo kortelę</b>, pasirinkite ją viršuje - pavadinimas, numeris, vertė, tipas, procedūra, trukmė ir teisinis pagrindas bus užpildyti iš jos (įrankis kortelės nekeičia).",
+      "<b>Apibrėžkite alternatyvas</b> ir suskaičiuokite jų gyvavimo ciklo kaštus (LCC).",
+      "<b>Įvertinkite naudą ir rizikas</b>, palyginkite alternatyvas daugiakrite matrica (MCDA).",
+      "<b>Patikrinkite jautrumą</b> ir parenkite apibendrinimą sprendimų priėmėjui - spausdinkite ar išsaugokite PDF."
+    ],
+    noteTitle: "Duomenys ir riba",
+    note: "Analizė saugoma <b>tik šioje naršyklėje</b> (automatiškai) ir niekur nesiunčiama. Riba - EPSO-G politikos, ne įstatymo nuostata (politika dar svarstoma, riba bus tikslinama ją patvirtinus).",
+    moreLabel: "Plačiau",
+    details: {
+      title: "Kaštų ir naudos analizė - išsami instrukcija",
+      intro: "Didelės vertės pirkimo sprendimas turi remtis ne tik kaina: palyginamos realios alternatyvos per visą gyvavimo ciklą, jų nauda, rizikos ir jautrumas prielaidoms. Rezultatas - apibendrinimas, kurį sprendimų priėmėjas gali perskaityti per kelias minutes.",
+      processTitle: "Aštuoni žingsniai",
+      process: [
+        { title: "Aprašymas", text: "Objektas ir poreikio pagrindimas." },
+        { title: "Alternatyvos", text: "Realios galimybės, įskaitant „nieko nedaryti“." },
+        { title: "LCC ir nauda", text: "Kaštai per gyvavimo ciklą ir nauda." },
+        { title: "Rizikos ir MCDA", text: "Rizikos vertinimas ir daugiakriterė matrica." },
+        { title: "Jautrumas ir išvada", text: "Kaip keičiasi rezultatas; apibendrinimas." }
+      ],
+      conceptsTitle: "Pagrindinės sąvokos",
+      concepts: [
+        { code: "LCC", term: "Gyvavimo ciklo kaštai", def: "Visos išlaidos nuo įsigijimo iki eksploatacijos pabaigos: kaina, eksploatacija, priežiūra, utilizavimas." },
+        { code: "MCDA", term: "Daugiakriterė analizė", def: "Alternatyvų palyginimas pagal kelis svertinius kriterijus, ne vien pinigais." },
+        { term: "Jautrumo analizė", def: "Kaip pasikeičia išvada, pakeitus svarbiausias prielaidas (kainas, apimtis, svorius)." }
+      ],
+      faqTitle: "Dažniausi klausimai",
+      faq: [
+        { q: "Ar analizė privaloma pagal įstatymą?", a: "Ne. Riba nustatyta EPSO-G politikoje, kuri dar svarstoma; ją patvirtinus riba bus tikslinama." },
+        { q: "Kaip pateikti analizę vadovybei?", a: "Užpildę žingsnius, naudokite spausdinimą: išsaugotame PDF lieka apibendrinimas ir lentelės, be redagavimo mygtukų." }
+      ],
+      closeLabel: "Uždaryti ir grįžti"
+    }
+  } };
+  GProcureInfoPanel.mount({
+    target: "#infoPanelMount",
+    moduleId: "pp-cost-benefit-kna",
+    getLang: function () { return "lt"; },
+    content: INFO
+  });
+})();
+</script>
+<script>
+/* Bendra pirkimo kortelė (A1 2 etapas, 2026-09-26). 1 žingsnio laukai pildomi iš kortelės: tušti ir numatytieji
+   (tipas „Darbai“, procedūra „Atviras konkursas“, 20 metų, PSĮ) - kol pavadinimas tuščias ir žmogus jų nekeitė;
+   kitokie tik parodomi su „Taikyti“. Reikšmės įrašomos BE įvykių: kortelės duomenys analizės darbu netampa ir
+   automatinio saugojimo neįjungia, tad išsaugota, bet dar neatverta analizė neperrašoma. Modulis kortelės nekeičia. */
+(function () {
+  if (!window.GP_KORTELE) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var RANKA = new Set();
+  ['input', 'change'].forEach(function (t) {
+    document.addEventListener(t, function (e) { if (e.isTrusted && e.target && e.target.id) RANKA.add(e.target.id); }, true);
+  });
+  function reiksme(id) { var e = $(id); return e ? e.value : undefined; }
+  function sviezia() { return !String(reiksme('proc_name') || '').trim(); }
+  function numatyta(id, v) { return function () { return sviezia() && !RANKA.has(id) && reiksme(id) === v; }; }
+  function irasyk(id, v) {                     // be įvykių - žr. aukščiau
+    var e = $(id); if (!e) return;
+    e.value = v;
+    if (id === 'proc_value' && typeof checkThreshold === 'function') checkThreshold();
+    if (typeof updateCompleteness === 'function') updateCompleteness();
+  }
+  var TIPAI = { prekes: 'Prekės', paslaugos: 'Paslaugos', paslaugos_it: 'Paslaugos', darbai: 'Darbai', misrus: 'Mišrus pirkimas' };
+  var TIPAI_ATGAL = { 'Prekės': 'prekes', 'Paslaugos': 'paslaugos', 'Darbai': 'darbai', 'Mišrus pirkimas': 'misrus' };
+  var TEISE = { PI: 'PSĮ įstatymas (utilities)', VPI: 'VPĮ įstatymas (klasikinis)' };
+  var TEISE_ATGAL = { 'PSĮ įstatymas (utilities)': 'PI', 'VPĮ įstatymas (klasikinis)': 'VPI' };
+
+  window.KORTELE = GP_KORTELE.mount({
+    modulis: 'PP-cost-benefit',
+    klaustiKitoPirkimo: true,
+    laukai: [
+      { kortele: 'numeris', gauk: function () { return reiksme('proc_code'); }, dek: function (v) { irasyk('proc_code', v); } },
+      { kortele: 'verte', gauk: function () { return reiksme('proc_value'); },
+        i: function (v) { return String(Math.round(v * 100) / 100); },
+        is: function (s) { var v = parseFloat(s); return v > 0 ? v : undefined; },
+        dek: function (v) { irasyk('proc_value', v); } },
+      { kortele: 'objektas', gauk: function () { return reiksme('proc_type'); },
+        i: function (v) { return TIPAI[v] || null; }, is: function (s) { return TIPAI_ATGAL[s]; },
+        lygu: function (s, v) { return s === TIPAI[v]; },
+        numatyta: numatyta('proc_type', 'Darbai'), dek: function (v) { irasyk('proc_type', v); } },
+      { kortele: 'budas', gauk: function () { return reiksme('proc_procedure'); },
+        i: function (v) { return GP_METHODS.toModule('pp-cost-benefit', v); },
+        is: function (s) { var m = s ? GP_METHODS.fromLegacy('pp-cost-benefit', s) : null; return m ? m.id : undefined; },
+        lygu: function (s, v) { return s === GP_METHODS.toModule('pp-cost-benefit', v); },
+        numatyta: numatyta('proc_procedure', 'Atviras konkursas'), dek: function (v) { irasyk('proc_procedure', v); },
+        neimanoma: 'analizės procedūrų sąraše jo nėra' },
+      { kortele: 'trukmeMen', gauk: function () { return reiksme('proc_duration'); },
+        i: function (v) { return v % 12 === 0 ? String(v / 12) : null; },
+        is: function (s) { var n = parseInt(s, 10); return n > 0 ? n * 12 : undefined; },
+        lygu: function (s, v) { return parseInt(s, 10) * 12 === v; },
+        numatyta: numatyta('proc_duration', '20'), dek: function (v) { irasyk('proc_duration', v); },
+        neimanoma: 'trukmė čia - sveikais metais' },
+      { kortele: 'rezimas', gauk: function () { return reiksme('proc_legal'); },
+        i: function (v) { return TEISE[v] || null; }, is: function (s) { return TEISE_ATGAL[s]; },
+        lygu: function (s, v) { return s === TEISE[v]; },
+        numatyta: numatyta('proc_legal', TEISE.PI), dek: function (v) { irasyk('proc_legal', v); } },
+      { kortele: 'vykdytojas', gauk: function () { return 'litgrid'; },
+        i: function (v) { return v === 'litgrid' ? v : null; }, dek: function () {},
+        neimanoma: 'analizės forma - LITGRID AB' },
+      { kortele: 'pavadinimas', gauk: function () { return reiksme('proc_name'); }, dek: function (v) { irasyk('proc_name', v); } }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

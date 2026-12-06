@@ -1,0 +1,196 @@
+/* ==========================================================================
+ * shared/osp-indeksai.js - kainų indeksų reikšmės sutarties kainos perskaičiavimui (GP_OSP_INDEKSAI)
+ *
+ * Valstybės duomenų agentūros Oficialiosios statistikos portalo (osp.stat.gov.lt) atvirų duomenų sąsaja,
+ * kreipiamasi tiesiai iš naršyklės (be slapukų). Siunčiamas tik duomenų rinkinio kodas ir laikotarpis -
+ * jokių sutarties duomenų.
+ *
+ * Katalogas - tik indeksai, kuriais remiasi LITGRID sutarčių formų kainos peržiūros nuostatos:
+ *   sski_visos - Statybos sąnaudų elementų kainų indeksas „Visos statybos sąnaudos“ (sutartyse - Bendras Indeksas);
+ *   sski_du, sski_med, sski_mas - to paties rodiklio grupės (sutartyse - Konkretūs Indeksai);
+ *   vki - vartotojų kainų indeksas „Vartojimo prekės ir paslaugos“ (prekių ir paslaugų sutartys).
+ * Rinkinių kodai sutampa su PP-market-KPI/osp.js (sargas - PP-sutartys/testai.html); patikrinta prie šaltinio
+ * 2026-11-28: 2024 m. rugpjūčio ir 2026 m. rugsėjo reikšmės sutapo su paskelbtuose LITGRID susitarimuose naudotomis.
+ *
+ * EUROSTAT (nuo 2026-11-30, parengto susitarimo patikrai): hicp - ES suderintas vartotojų kainų indeksas (Eurostat rinkinys
+ *   prc_hicp_minr, „Visos prekės ir paslaugos“), kurį LITGRID AB prekių sutartys vadina „Europos Sąjungos metinės infliacijos
+ *   indeksu“. Eurostat jį skelbia kelioms šalių grupėms ir dviem bazėms, todėl gaunamos visos serijos (SERIJOS: ES, euro zona,
+ *   Lietuva; 2015 m. = 100 ir 2025 m. = 100), o kurią naudojo susitarimas, parenka patikra pagal reikšmes. Rinkinys prc_hicp_midx
+ *   (iki 2025-12) pakeistas šiuo; 2022-2025 m. reikšmės sutapo, išskyrus vieną (ES 2024-02: 127,95 ir 127,94) - Eurostat kartais
+ *   patikslina paskelbtas reikšmes 0,01. Tiesiai iš naršyklės (Access-Control-Allow-Origin: *), kaip PP-market-KPI/rinka.js;
+ *   siunčiamas tik rinkinio kodas, serijos ir laikotarpis. Į KATALOGAS neįtraukta - sutarties kainos perskaičiavimo taisyklėse
+ *   (PP-sutartys generatoriuje) jo nėra.
+ *
+ * gauk(id, nuo, iki, { fetch, signal }) -> Promise<{ ok, reiksmes: { "2024-10": 126.868 }, paskutinis, indeksas }>
+ *   (hicp - ir serijos: { "EU27_2020|I15": { "2025-03": 132.04 } }; reiksmes - ES, 2015 m. = 100)
+ *   arba { ok: false, indeksas, rusis: "indeksas" | "laikotarpis" | "rysys" | "saltinis" | "pjuvis" | "atsaukta", klaida }.
+ * Nepavykęs gavimas NIEKADA nėra „reikšmės nėra“ - modulis rodo klaidą ir leidžia reikšmę įrašyti ranka.
+ * ========================================================================== */
+;(function (global) {
+  "use strict";
+
+  var BAZE = "https://osp-rs.stat.gov.lt/ords/ipospp/ospp/rest_json/data/";
+  var SALTINIS = { lt: "Valstybės duomenų agentūra, Oficialiosios statistikos portalas (osp.stat.gov.lt)", en: "State Data Agency, Official Statistics Portal (osp.stat.gov.lt)" };
+  var SSKI = "Statybos sąnaudų elementų kainų indeksas (2021 m. - 100)";
+
+  var KATALOGAS = {
+    sski_visos: { flow: "S7R287_M2020424_2", pjuvis: "Visos statybos sąnaudos", rodiklis: SSKI,
+      pav: "Statybos sąnaudų elementų kainų indeksas „Visos statybos sąnaudos“", trumpai: "Bendras Indeksas" },
+    sski_du: { flow: "S7R287_M2020424_2", pjuvis: "Darbo užmokestis ir pridėtinės išlaidos", rodiklis: SSKI,
+      pav: "Statybos sąnaudų elementų kainų indeksas „Darbo užmokestis ir pridėtinės išlaidos“", trumpai: "Konkretus Indeksas „Darbo užmokestis ir pridėtinės išlaidos“" },
+    sski_med: { flow: "S7R287_M2020424_2", pjuvis: "Medžiagos ir gaminiai", rodiklis: SSKI,
+      pav: "Statybos sąnaudų elementų kainų indeksas „Medžiagos ir gaminiai“", trumpai: "Konkretus Indeksas „Medžiagos ir gaminiai“" },
+    sski_mas: { flow: "S7R287_M2020424_2", pjuvis: "Mašinų ir mechanizmų darbas", rodiklis: SSKI,
+      pav: "Statybos sąnaudų elementų kainų indeksas „Mašinų ir mechanizmų darbas“", trumpai: "Konkretus Indeksas „Mašinų ir mechanizmų darbas“" },
+    vki: { flow: "S7R330_M2020121_2", pjuvis: "Visos vartojimo prekės ir paslaugos", rodiklis: "Vartotojų kainų indeksas",
+      pav: "Vartotojų kainų indeksas „Vartojimo prekės ir paslaugos“", trumpai: "indeksas „Vartojimo prekės ir paslaugos“" }
+  };
+
+  var EUROSTAT_BAZE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/";
+  var EUROSTAT = {
+    hicp: { flow: "prc_hicp_minr", coicop18: "TOTAL", geo: ["EU27_2020", "EA", "EA20", "EA21", "LT"], unit: ["I15", "I25"], numatyta: "EU27_2020|I15",
+      pav: "ES suderintas vartotojų kainų indeksas (Eurostat)", trumpai: "ES suderintas vartotojų kainų indeksas",
+      saltinis: { lt: "Eurostat (Europos Komisija), rinkinys prc_hicp_minr", en: "Eurostat (European Commission), dataset prc_hicp_minr" } }
+  };
+  var GEO_PAV = { EU27_2020: ["Europos Sąjungos (27 šalių)", "European Union (27 countries)"], EA: ["euro zonos", "euro area"],
+    EA20: ["euro zonos (20 šalių)", "euro area (20 countries)"], EA21: ["euro zonos (21 šalies)", "euro area (21 countries)"], LT: ["Lietuvos", "Lithuania"] };
+  var UNIT_PAV = { I15: ["2015 m. = 100", "2015 = 100"], I25: ["2025 m. = 100", "2025 = 100"] };
+  /* "EU27_2020|I15" -> "Europos Sąjungos (27 šalių), 2015 m. = 100" */
+  function serijosPav(raktas, kalba) {
+    var p = String(raktas || "").split("|"), i = kalba === "en" ? 1 : 0;
+    return (GEO_PAV[p[0]] ? GEO_PAV[p[0]][i] : p[0]) + ", " + (UNIT_PAV[p[1]] ? UNIT_PAV[p[1]][i] : p[1]);
+  }
+
+  /* "2024-10-15", "2024-10", "2024M10" -> "2024-10"; kita - null. */
+  function menuo(s) {
+    var m = /^(\d{4})[-M](\d{1,2})(?:-\d{1,2})?$/.exec(String(s == null ? "" : s).trim());
+    if (!m) return null;
+    var y = +m[1], n = +m[2];
+    if (y < 2000 || y > 2100 || n < 1 || n > 12) return null;
+    return y + "-" + (n < 10 ? "0" : "") + n;
+  }
+  function menesiuTarp(nuo, iki) {
+    var a = menuo(nuo), b = menuo(iki);
+    if (!a || !b) return null;
+    return (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5) - +a.slice(5));
+  }
+  var MEN_K = ["sausio", "vasario", "kovo", "balandžio", "gegužės", "birželio", "liepos", "rugpjūčio", "rugsėjo", "spalio", "lapkričio", "gruodžio"];
+  /* "2024-10" -> "2024 m. spalio mėn." */
+  function menuoZodziais(s) {
+    var m = menuo(s);
+    return m ? m.slice(0, 4) + " m. " + MEN_K[+m.slice(5) - 1] + " mėn." : "";
+  }
+
+  /* SDMX atsakymas -> { "2024-10": reikšmė } vienam pjūviui. Meta klaidą su priežastimi, jei pjūvio ar laikotarpio nėra. */
+  function eilute(d, pjuvis) {
+    if (!d || !d.structure || !d.dataSets || !d.dataSets[0] || !d.structure.dimensions) throw new Error("tuščias atsakymas");
+    var dims = d.structure.dimensions.observation || [], lp = -1, pd = -1, pi = -1;
+    dims.forEach(function (dim, i) {
+      if (/aikotarp/.test(dim.name || "") || dim.id === "LAIKOTARPIS") lp = i;
+      (dim.values || []).forEach(function (v, j) { if (v && v.name === pjuvis) { pd = i; pi = j; } });
+    });
+    if (lp < 0) throw new Error("atsakyme nėra laikotarpio");
+    if (pd < 0) { var e = new Error("pjūvis „" + pjuvis + "“ nerastas"); e.rusis = "pjuvis"; throw e; }
+    var obs = d.dataSets[0].observations || {}, out = {};
+    Object.keys(obs).forEach(function (k) {
+      var idx = k.split(":").map(Number);
+      if (idx[pd] !== pi) return;
+      var lv = dims[lp].values[idx[lp]], m = lv && menuo(lv.name || lv.id), v = obs[k] && obs[k][0];
+      if (m && typeof v === "number" && isFinite(v) && v > 0) out[m] = v;
+    });
+    return out;
+  }
+
+  /* Eurostat JSON-stat atsakymas -> { "EU27_2020|I15": { "2025-03": 132.04 } }; laiko matmuo - paskutinis, kiti - pagal id. */
+  function serijos(d, ap) {
+    if (!d || !Array.isArray(d.id) || !Array.isArray(d.size) || !d.dimension || !d.value) throw new Error("tuščias atsakymas");
+    var ids = d.id, sz = d.size, ti = ids.indexOf("time"), gi = ids.indexOf("geo"), ui = ids.indexOf("unit");
+    if (ti < 0 || gi < 0 || ui < 0) throw new Error("atsakyme nėra laikotarpio, šalių ar bazės");
+    var kat = function (k) { var c = d.dimension[k] && d.dimension[k].category; return c && c.index ? c.index : null; };
+    var vardai = ids.map(function (k) { var ix = kat(k) || {}, v = []; Object.keys(ix).forEach(function (n) { v[ix[n]] = n; }); return v; });
+    var out = {};
+    Object.keys(d.value).forEach(function (raktas) {
+      var n = +raktas, v = d.value[raktas], pos = [];
+      if (!isFinite(n) || typeof v !== "number" || !isFinite(v) || v <= 0) return;
+      for (var i = ids.length - 1; i >= 0; i--) { pos[i] = n % sz[i]; n = Math.floor(n / sz[i]); }
+      var geo = vardai[gi][pos[gi]], unit = vardai[ui][pos[ui]], m = menuo(vardai[ti][pos[ti]]);
+      if (!m || ap.geo.indexOf(geo) < 0 || ap.unit.indexOf(unit) < 0) return;
+      (out[geo + "|" + unit] = out[geo + "|" + unit] || {})[m] = v;
+    });
+    return out;
+  }
+
+  var ATMINTIS = {};
+  function gauk(id, nuo, iki, o) {
+    o = o || {};
+    var es = Object.prototype.hasOwnProperty.call(EUROSTAT, id) ? EUROSTAT[id] : null;
+    var ap = es || (Object.prototype.hasOwnProperty.call(KATALOGAS, id) ? KATALOGAS[id] : null);
+    if (!ap) return Promise.resolve({ ok: false, indeksas: id, rusis: "indeksas", klaida: "nežinomas indeksas" });
+    var a = menuo(nuo), b = menuo(iki);
+    if (!a || !b || a > b) return Promise.resolve({ ok: false, indeksas: id, rusis: "laikotarpis", klaida: "netinkamas laikotarpis" });
+    if (o.signal && o.signal.aborted) return Promise.resolve({ ok: false, indeksas: id, rusis: "atsaukta" });
+    var f = o.fetch || global.fetch;
+    if (typeof f !== "function") return Promise.resolve({ ok: false, indeksas: id, rusis: "rysys", klaida: "naršyklė negali kreiptis į šaltinį" });
+    var raktas = (es ? "es|" : "") + ap.flow + "|" + a + "|" + b;
+    if (!ATMINTIS[raktas] || o.fetch) {
+      var u = es ? EUROSTAT_BAZE + encodeURIComponent(ap.flow) + "?format=JSON&lang=EN&coicop18=" + ap.coicop18 +
+        ap.geo.map(function (g) { return "&geo=" + g; }).join("") + ap.unit.map(function (x) { return "&unit=" + x; }).join("") + "&sinceTimePeriod=" + a + "&untilTimePeriod=" + b
+        : BAZE + encodeURIComponent(ap.flow) + "?startPeriod=" + a + "&endPeriod=" + b;
+      var p = f(u, { credentials: "omit", referrerPolicy: "no-referrer", signal: o.signal }).then(function (r) {
+        if (!r.ok) { var e = new Error("HTTP " + r.status); e.rusis = "saltinis"; throw e; }
+        return r.json();
+      }).then(function (d) {
+        if (d && d.errors && d.errors.length) { var e = new Error("šaltinio klaida"); e.rusis = "saltinis"; throw e; }
+        return d;
+      });
+      if (o.fetch) ATMINTIS[raktas] = null; else ATMINTIS[raktas] = p;
+      p.catch(function () { if (ATMINTIS[raktas] === p) delete ATMINTIS[raktas]; });
+      return p.then(function (d) { return rezultatas(d, ap, id); }, function (e) { return klaida(e, id); });
+    }
+    return ATMINTIS[raktas].then(function (d) { return rezultatas(d, ap, id); }, function (e) { return klaida(e, id); });
+  }
+  function rezultatas(d, ap, id) {
+    try {
+      if (ap.coicop18) {
+        var S = serijos(d, ap), sk = Object.keys(S).sort();
+        if (!sk.length) return { ok: false, indeksas: id, rusis: "saltinis", klaida: "šaltinis laikotarpiui reikšmių nepateikė" };
+        var nm = S[ap.numatyta] ? ap.numatyta : sk[0], ks0 = Object.keys(S[nm]).sort();
+        return { ok: true, indeksas: id, reiksmes: S[nm], serijos: S, serija: nm, paskutinis: ks0[ks0.length - 1] };
+      }
+      var r = eilute(d, ap.pjuvis), ks = Object.keys(r).sort();
+      if (!ks.length) return { ok: false, indeksas: id, rusis: "saltinis", klaida: "šaltinis laikotarpiui reikšmių nepateikė" };
+      return { ok: true, indeksas: id, reiksmes: r, paskutinis: ks[ks.length - 1] };
+    } catch (e) { return { ok: false, indeksas: id, rusis: e.rusis || "saltinis", klaida: e.message }; }
+  }
+  function klaida(e, id) {
+    if (e && e.name === "AbortError") return { ok: false, indeksas: id, rusis: "atsaukta" };
+    return { ok: false, indeksas: id, rusis: (e && e.rusis) || "rysys", klaida: (e && e.message) || "" };
+  }
+
+  /* id - indeksas, kurio gauti nepavyko (Eurostat indeksui - Eurostat tekstai) */
+  function klaidosTekstas(rusis, kalba, id) {
+    var en = kalba === "en";
+    if (id && Object.prototype.hasOwnProperty.call(EUROSTAT, id)) {
+      var E = {
+        rysys: ["Indekso reikšmių gauti nepavyko: nėra ryšio su Eurostat duomenų baze. Bandykite dar kartą arba palyginkite reikšmes Eurostat duomenų bazėje.", "The index values could not be fetched: no connection to the Eurostat database. Try again or compare the values in the Eurostat database."],
+        saltinis: ["Eurostat duomenų bazė reikšmių nepateikė. Bandykite vėliau arba palyginkite reikšmes Eurostat duomenų bazėje.", "The Eurostat database returned no values. Try later or compare the values in the Eurostat database."]
+      };
+      if (E[rusis]) return E[rusis][en ? 1 : 0];
+    }
+    var T = {
+      rysys: ["Indekso reikšmių gauti nepavyko: nėra ryšio su Oficialiosios statistikos portalu. Bandykite dar kartą arba įrašykite reikšmę ranka.", "The index values could not be fetched: no connection to the Official Statistics Portal. Try again or enter the value by hand."],
+      saltinis: ["Oficialiosios statistikos portalas reikšmių nepateikė. Bandykite vėliau arba įrašykite reikšmę ranka.", "The Official Statistics Portal returned no values. Try later or enter the value by hand."],
+      pjuvis: ["Šaltinyje toks indeksas nerastas - gali būti, kad pasikeitė duomenų rinkinys. Įrašykite reikšmę ranka.", "The index was not found at the source - the dataset may have changed. Enter the value by hand."],
+      laikotarpis: ["Nurodykite laikotarpio pradžios ir pabaigos mėnesį.", "Enter the first and the last month of the period."],
+      indeksas: ["Šio indekso reikšmės automatiškai negaunamos - įrašykite jas ranka.", "The values of this index are not fetched automatically - enter them by hand."],
+      atsaukta: ["Atšaukta.", "Cancelled."]
+    };
+    return (T[rusis] || T.rysys)[en ? 1 : 0];
+  }
+
+  global.GP_OSP_INDEKSAI = {
+    KATALOGAS: KATALOGAS, SALTINIS: SALTINIS, EUROSTAT: EUROSTAT,
+    menuo: menuo, menesiuTarp: menesiuTarp, menuoZodziais: menuoZodziais, serijosPav: serijosPav,
+    eilute: eilute, serijos: serijos, gauk: gauk, klaidosTekstas: klaidosTekstas
+  };
+})(typeof window !== "undefined" ? window : this);
