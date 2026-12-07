@@ -1520,8 +1520,9 @@
     else if (p1224) nust(p1224, e1224 ? { tekstas: R.velavimas.trim(), tekstasEN: e1224 } : { palikti: "neatsakyta" });
     // 12.2.3 - vertinimo kriterijų įsipareigojimų nevykdymas, „kai pasiūlymas vertintas pagal kainos ... ir kokybės santykį“: vertinant tik kainą ar
     // sąnaudas - „Punktas netaikomas.“ (ketvirtas pilotas 2026-12-07; paskelbtame LITGRID projekte punktas pašalintas, numeriai - kaip šablone).
-    // Tik paslaugų SS: prekių LT/EN SS patikra be paso (GP_PALYGINIMAS) „Punktas netaikomas.“ suporuoja su kito punkto pasirinkimu - nukrypimas
-    var a1223 = paslaugos(ctx) && ctx.kriterijus === "kaina" ? atkarpa(Z, A1223_LT) : null;
+    // Paslaugų ir prekių SS (prekių - nuo ketvirto piloto likučių 2026-12-07, kai patikra be paso „Punktas netaikomas.“ nebesuporuoja su kito punkto
+    // pasirinkimu); kitų šeimų SS šio sakinio neturi (atkarpa nerandama - nieko nekeičiama)
+    var a1223 = ctx.kriterijus === "kaina" ? atkarpa(Z, A1223_LT) : null;
     if (a1223) nust({ raktas: "tx:12.2.3" }, { vieta: "12.2.3", frag: a1223, fragEN: LTEN(ctx) ? atkarpa(Z, A1223_EN) : null, tekstas: "Punktas netaikomas.",
       tekstasEN: "The clause does not apply.", kodel: "pasiūlymai vertinami tik pagal kainą ar sąnaudas (SPS)" });
 

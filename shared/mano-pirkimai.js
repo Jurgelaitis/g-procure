@@ -25,6 +25,9 @@
  *    ar etapą, paieška, išsamios eilutės, CVP IS patikra), be rezimo - ankstesnis sąrašas (eilutės, „Rodyti visus“).
  *    „Reikia dėmesio“ - tik iš kortelės ir jau turimų duomenų: trūksta duomenų, paskelbto pirkimo terminas praėjo, įrankių rezultatai
  *    sudaryti pagal ankstesnius kortelės duomenis, CVP IS skirtumai (tik po patikros). Teisės pokyčiai - informacija, ne dėmesys.
+ *  - Kelių etapų terminai (2026-12-07, ketvirto piloto likučiai): sąraše, laiko juostoje, savaitės plane, .ics ir santraukoje - visi
+ *    įrašyti kortelės terminai (GP_KORTELE.TERMINU_LAUKAI) su pavadinimu pagal būdą; artimiausias - artimiausias dar nepraėjęs iš jų.
+ *    CVP IS tolesnio etapo terminas lyginamas su to etapo lauku (GP_VPT.skirtumai `tolesnioEtapo`), etapas nežinomas - pasakoma.
  * Nieko nesaugo.
  * ==========================================================================*/
 (function (global) {
@@ -34,7 +37,7 @@
     lt: {
       kortelesPav: "Pirkimų kortelės", pradzia: "Pirkimo pradžia", paskelbimas: "Paskelbimas", pasiulymuTerminas: "Pasiūlymų terminas",
       siandien: "šiandien", rytoj: "rytoj", po: "po", dd: "d. d.", kd: "d.", praejo: "praėjo", beTerminu: "Terminų kortelėje nėra",
-      paskelbtasPraejo: "pasiūlymų terminas praėjo - jei pasiūlymai vertinami, pakeiskite kortelės būseną",
+      paskelbtasPraejo: "{t} praėjo - jei pasiūlymai vertinami, pakeiskite kortelės būseną", kitiTerm: "Kiti terminai: ",
       trukstaPrad: "Papildykite kortelę: trūksta ", zingsnis: "Kitas žingsnis: ",
       planuojamas: "pirkimo grafikas", rengiamas: "pirkimo dokumentai",
       paskelbtas: "laukiama pasiūlymų", vertinamas: "pasiūlymų vertinimas ir komisijos sprendimai",
@@ -58,7 +61,8 @@
       cvpSutampa: "Sutampa su CVP IS duomenimis: {l}.", cvpLTerminas: "pasiūlymų terminas", cvpLPaskelbimas: "paskelbimo data", cvpLBusena: "būsena",
       cvpNeraDuomenu: "CVP IS duomenyse termino, paskelbimo datos ir būsenos nėra.",
       cvpAbejotina: " Su kortele sutarties trukmė nelyginta.",
-      cvpTolesnis: "CVP IS pasiūlymų terminas {d} skirtas tolesniam pirkimo etapui ({e} etapas), todėl su kortelės terminu nelygintas. Pirmo etapo terminą rasite skelbime.",
+      cvpTolesnis: "CVP IS pasiūlymų terminas {d} skirtas tolesniam pirkimo etapui ({e} etapas), bet pagal kortelės būdą nežinoma, kurio etapo kortelės terminas tai yra, todėl su kortele nelygintas. Patikrinkite kortelės būdą ir kvietimą CVP IS.",
+      cvpTermGen: "CVP IS {p}: {v}", cvpEtapas: " - CVP IS duomenimis pirkimas {e} etape; etapo CVP IS duomenys nenurodo, todėl sutikrinkite su kvietimu CVP IS",
       cvpNera: "CVP IS numerio {nr} VPT sąraše nėra - patikrinkite numerį kortelėje.",
       cvpKlaida: "Šios kortelės CVP IS duomenų gauti nepavyko.",
       cvpAtnaujinti: "Atnaujinti kortelę", cvpAtverti: "Atverti CVP IS",
@@ -83,7 +87,7 @@
       pirmaKortele: "Sukurti pirmą kortelę",
       eksportH: "Atsisiųsti", icsMyg: "Terminai į kalendorių (.ics)", icsFailas: "Pirkimų-terminai", icsKal: "G-Procure pirkimų terminai",
       icsTerm: ["terminas", "terminai", "terminų"], icsNr: "Pirkimo numeris", icsBus: "Būsena",
-      icsOk: "Atsisiųsta: {f} ({n}). Atverkite failą - kalendoriaus programa (pvz., Outlook) pridės terminus; prieš pasiūlymų terminą - priminimas dieną anksčiau.",
+      icsOk: "Atsisiųsta: {f} ({n}). Atverkite failą - kalendoriaus programa (pvz., Outlook) pridės terminus; prieš kiekvieną paraiškų ar pasiūlymų terminą - priminimas dieną anksčiau.",
       icsNera: "Šiandien ir vėliau terminų kortelėse nėra - kalendoriaus failas nesudarytas.",
       icsSalt: "Šaltinis - G-Procure pirkimo kortelė šioje naršyklėje ({d}). Prieš terminą patikrinkite CVP IS.",
       planMyg: "Savaitės planas (Word)", planFailas: "Savaitės-planas", planEiga: "Sudaromas savaitės planas...", planKlaida: "Savaitės plano sudaryti nepavyko",
@@ -99,13 +103,13 @@
       demPoveikisKa: "Peržiūrėkite įrankių rezultatus - jie sudaryti pagal ankstesnius kortelės duomenis.", demCvpKa: "Kortelės duomenys skiriasi nuo CVP IS - atnaujinkite kortelę.",
       dienos: ["sekmadienis", "pirmadienis", "antradienis", "trečiadienis", "ketvirtadienis", "penktadienis", "šeštadienis"],
       pinOn: "Prisegti portale", pinOff: "Atsegti nuo portalo", pinZyma: "Prisegta", pinKlaida: "Prisegti nepavyko",
-      kruvis: "Terminų per savaitę", kruvisSav: "nuo {d}: {n}", kruvisDaug: "Savaitė, kai terminų {n} ir daugiau",
+      kruvis: "Terminų per savaitę", kruvisSav: "nuo {d}: {n}", kruvisDaug: "Savaitė, kai terminų {n} ir daugiau", tlTerminai: "Paraiškų ir pasiūlymų terminai",
       nerasta: "Pagal pasirinkimą pirkimų nerasta.", menesiai: ["Sau", "Vas", "Kov", "Bal", "Geg", "Bir", "Lie", "Rgp", "Rgs", "Spa", "Lap", "Gru"]
     },
     en: {
       kortelesPav: "Procurement cards", pradzia: "Procurement start", paskelbimas: "Publication", pasiulymuTerminas: "Tender deadline",
       siandien: "today", rytoj: "tomorrow", po: "in", dd: "working days", kd: "days", praejo: "passed", beTerminu: "No dates on the card",
-      paskelbtasPraejo: "the tender deadline has passed - if the tenders are being evaluated, change the card status",
+      paskelbtasPraejo: "the {t} has passed - if the tenders are being evaluated, change the card status", kitiTerm: "Other deadlines: ",
       trukstaPrad: "Complete the card: missing ", zingsnis: "Next step: ",
       planuojamas: "procurement schedule", rengiamas: "procurement documents",
       paskelbtas: "waiting for tenders", vertinamas: "tender evaluation and committee decisions",
@@ -129,7 +133,8 @@
       cvpSutampa: "Matches the CVP IS data: {l}.", cvpLTerminas: "tender deadline", cvpLPaskelbimas: "publication date", cvpLBusena: "status",
       cvpNeraDuomenu: "The CVP IS data have no deadline, publication date or status.",
       cvpAbejotina: " The contract duration was not compared with the card.",
-      cvpTolesnis: "The CVP IS tender deadline {d} is for a later stage of the procurement (stage {e}), so it was not compared with the card deadline. The first-stage deadline is in the notice.",
+      cvpTolesnis: "The CVP IS tender deadline {d} is for a later stage of the procurement (stage {e}), but from the card procedure it is not known which card deadline it is, so it was not compared with the card. Check the card procedure and the invitation in CVP IS.",
+      cvpTermGen: "CVP IS {p}: {v}", cvpEtapas: " - according to CVP IS the procurement is at stage {e}; the CVP IS data do not name the stage, so check the invitation in CVP IS",
       cvpNera: "CVP IS number {nr} is not in the VPT list - check the number on the card.",
       cvpKlaida: "Could not get the CVP IS data for this card.",
       cvpAtnaujinti: "Update the card", cvpAtverti: "Open in CVP IS",
@@ -153,7 +158,7 @@
       pirmaKortele: "Create the first card",
       eksportH: "Download", icsMyg: "Dates to calendar (.ics)", icsFailas: "Procurement-dates", icsKal: "G-Procure procurement dates",
       icsTerm: ["date", "dates", "dates"], icsNr: "Procurement number", icsBus: "Status",
-      icsOk: "Downloaded: {f} ({n}). Open the file - the calendar app (e.g. Outlook) will add the dates, with a reminder one day before each tender deadline.",
+      icsOk: "Downloaded: {f} ({n}). Open the file - the calendar app (e.g. Outlook) will add the dates, with a reminder one day before each deadline for requests to participate or tenders.",
       icsNera: "The cards have no dates from today onwards - no calendar file was created.",
       icsSalt: "Source - G-Procure procurement card in this browser ({d}). Check CVP IS before the deadline.",
       planMyg: "Weekly plan (Word)", planFailas: "Weekly-plan", planEiga: "Preparing the weekly plan...", planKlaida: "The weekly plan could not be prepared",
@@ -169,7 +174,7 @@
       demPoveikisKa: "Review the tool results - they were prepared with earlier card data.", demCvpKa: "The card data differ from CVP IS - update the card.",
       dienos: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       pinOn: "Pin to the portal", pinOff: "Unpin from the portal", pinZyma: "Pinned", pinKlaida: "Could not pin",
-      kruvis: "Dates per week", kruvisSav: "from {d}: {n}", kruvisDaug: "Week with {n} or more dates",
+      kruvis: "Dates per week", kruvisSav: "from {d}: {n}", kruvisDaug: "Week with {n} or more dates", tlTerminai: "Deadlines for requests and tenders",
       nerasta: "No procurements match the selection.", menesiai: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     }
   };
@@ -227,7 +232,20 @@
   /* „Trūksta ...“ - kilmininkas (LT), be jo „trūksta vertė“. */
   var TRUKSTA = { lt: { verte: "vertės", budas: "būdo", vykdytojas: "vykdytojo", rezimas: "taikomo įstatymo", busena: "būsenos" },
                   en: { verte: "value", budas: "procedure", vykdytojas: "contracting body", rezimas: "legal regime", busena: "status" } };
-  var TERMINAI = ["pasiulymuTerminas", "paskelbimas", "pradzia"];
+  /* Kelių etapų terminai (ketvirto piloto likučiai 2026-12-07): kortelės terminų laukai - GP_KORTELE.TERMINU_LAUKAI (pirmas, pirminių ir
+     galutinių pasiūlymų); pavadinimas - pagal būdą (GP_KORTELE.terminoPav), vieno termino būdui pirmas - kaip iki tol „Pasiūlymų terminas“.
+     Artimiausias - artimiausias dar nepraėjęs iš visų įrašytų. */
+  function terminuLaukai() { var K = global.GP_KORTELE; return K && Array.isArray(K.TERMINU_LAUKAI) ? K.TERMINU_LAUKAI : ["pasiulymuTerminas"]; }
+  function arTerminas(f) { return terminuLaukai().indexOf(f) >= 0; }
+  function kelEtapu(k) { var K = global.GP_KORTELE; return !!(k && K && typeof K.terminuEtapai === "function" && K.terminuEtapai(k.budas).length > 1); }
+  function pav(f, k, t, l) {
+    var K = global.GP_KORTELE;
+    if (K && typeof K.terminoPav === "function" && arTerminas(f) && (f !== "pasiulymuTerminas" || kelEtapu(k))) return K.terminoPav(f, k ? k.budas : "", l);
+    return t[f] || f;
+  }
+  function maz(s) { var K = global.GP_KORTELE; return K && K.mazaja ? K.mazaja(s) : s; }
+  function praejoTekstas(f, k, t, l) { return fmt(t.paskelbtasPraejo, { t: maz(pav(f, k, t, l)) }); }
+  function terminai() { return terminuLaukai().concat(["paskelbimas", "pradzia"]); }
   /* CVP IS patikra: vienu paspaudimu - ne daugiau kaip MAX_CVP numerių (nginx riba - 30 užklausų iš karto), po 3 lygiagrečiai. */
   var MAX_CVP = 25, LYGIAGRECIAI = 3;
   var CVP_ET = { pasiulymuTerminas: "cvpTerminas", paskelbimas: "cvpPaskelbimas", busena: "cvpBusena", trukmeMen: "cvpTrukme" };
@@ -266,7 +284,7 @@
      ir terminas 09.00 22 valandą rodyti „šiandien“). */
   function terminas(k, dabar) {
     var siandien = new Date(dabar.getFullYear(), dabar.getMonth(), dabar.getDate()), buvusiu = [], busimu = [];
-    TERMINAI.forEach(function (f) {
+    terminai().forEach(function (f) {
       if (!k[f]) return;
       var d = dienos(k[f]);
       if (isNaN(d.getTime())) return;
@@ -300,9 +318,8 @@
   function isoData(d) { return d.getFullYear() + "-" + du(d.getMonth() + 1) + "-" + du(d.getDate()); }
   function eilId(k) { return /^[A-Za-z0-9_-]{1,80}$/.test(String(k && k.id)) ? "gpmp-" + k.id : ""; }
   /* Laiko juostos taškai ir grafiko etapai */
-  var TL_TASKAI = ["pradzia", "paskelbimas", "pasiulymuTerminas", "sutartiesData"];
   function taskai(k) {
-    return TL_TASKAI.filter(function (f) { return k[f]; }).map(function (f) {
+    return ["pradzia", "paskelbimas"].concat(terminuLaukai(), ["sutartiesData"]).filter(function (f) { return k[f]; }).map(function (f) {
       var d = dienos(k[f]);
       return isNaN(d.getTime()) ? null : { laukas: f, data: d, tekstas: String(k[f]).replace("T", " ") };
     }).filter(Boolean);
@@ -356,7 +373,8 @@
     "BEGIN:STANDARD", "TZOFFSETFROM:+0300", "TZOFFSETTO:+0200", "TZNAME:EET", "DTSTART:19701025T040000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD",
     "END:VTIMEZONE"];
   /* Kalendoriaus failas (2026-11-25): kiekviena šiandienos ir vėlesnė kortelės data - įvykis; pasiūlymų terminas su laiku (Vilniaus laikas,
-     30 min., priminimas dieną anksčiau), kitos datos - visos dienos. UID pastovus (kortelė ir laukas), todėl tas pats terminas - tas pats įvykis.
+     30 min., priminimas dieną anksčiau; nuo 2026-12-07 - kiekvienas kelių etapų terminas su pavadinimu pagal būdą), kitos datos - visos
+     dienos. UID pastovus (kortelė ir laukas), todėl tas pats terminas - tas pats įvykis.
      sar - [{ k }] arba kortelės; o - { kalba, dabar }. Grąžina { tekstas, kiek }. Nieko nesiunčia. */
   function icsTekstas(sar, o) {
     o = o || {};
@@ -371,7 +389,7 @@
       if (!k) return;
       taskai(k).forEach(function (p) {
         if (praejusi(p, k, siand, dabar)) return;
-        var lm = laikasMin(k, p.laukas), sum = t[p.laukas] + ": " + (k.pavadinimas || "?");
+        var lm = laikasMin(k, p.laukas), sum = pav(p.laukas, k, t, l) + ": " + (k.pavadinimas || "?");
         var apr = [k.numeris ? t.icsNr + ": " + k.numeris : "", cvpNr(k) ? "CVP IS: " + cvpNr(k) : "",
           K && k.busena ? t.icsBus + ": " + (K.busenosPav(k.busena, l) || k.busena) : "", fmt(t.icsSalt, { d: isoData(siand) })].filter(Boolean).join("\n");
         var e = ["BEGIN:VEVENT", "UID:" + String(k.id).replace(/[^A-Za-z0-9_-]/g, "_") + "-" + p.laukas + "@g-procure.com", "DTSTAMP:" + utc(dabar)];
@@ -381,7 +399,7 @@
             "DTEND;TZID=Europe/Vilnius:" + g.getUTCFullYear() + du(g.getUTCMonth() + 1) + du(g.getUTCDate()) + "T" + du(g.getUTCHours()) + du(g.getUTCMinutes()) + "00");
         } else e.push("DTSTART;VALUE=DATE:" + dd(p.data), "DTEND;VALUE=DATE:" + dd(new Date(p.data.getFullYear(), p.data.getMonth(), p.data.getDate() + 1)));
         e.push("SUMMARY:" + icsEsc(sum), "DESCRIPTION:" + icsEsc(apr), "TRANSP:TRANSPARENT");
-        if (p.laukas === "pasiulymuTerminas") e.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsEsc(sum), "TRIGGER:-P1D", "END:VALARM");
+        if (arTerminas(p.laukas)) e.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsEsc(sum), "TRIGGER:-P1D", "END:VALARM");
         e.push("END:VEVENT");
         ivykiai.push({ data: p.data.getTime() + (lm ? lm.min : 0), e: e });
       });
@@ -390,9 +408,23 @@
     L.push("END:VCALENDAR");
     return { tekstas: L.map(icsLankstyk).join("\r\n") + "\r\n", kiek: ivykiai.length };
   }
-  function demKa(d, k, t, l) {
+  /* Kiti kortelės terminai eilutėje (2026-12-07): kai įrašyti keli kelių etapų terminai - visi, išskyrus rodomą artimiausią (praėję - pažymėti);
+     vieno termino kortelei - nieko, kaip iki tol */
+  function kitiTerminai(k, trm, t, l, dabar) {
+    var tl = terminuLaukai().filter(function (f) { return /^\d{4}-\d{2}-\d{2}/.test(String(k[f] || "")) && !isNaN(dienos(k[f]).getTime()); });
+    if (tl.length < 2) return "";
+    var siand = new Date(dabar.getFullYear(), dabar.getMonth(), dabar.getDate());
+    var x = tl.filter(function (f) { return !trm || f !== trm.laukas; }).map(function (f) {
+      return pav(f, k, t, l) + " " + String(k[f]).replace("T", " ") + (praejusi({ laukas: f, data: dienos(k[f]) }, k, siand, dabar) ? " (" + t.praejo + ")" : "");
+    });
+    return x.length ? t.kitiTerm + x.join("; ") : "";
+  }
+  /* CVP IS patikra: kortelė skiriasi - ir tolesnio etapo termino skirtumas (GP_VPT.skirtumai `tolesnioEtapo`, 2026-12-07) */
+  function skiriasi(s) { return !!(s && (s.skirtumai.length || (s.tolesnioEtapo || []).length)); }
+  function demKa(d, x, t, l) {
+    var k = x.k;
     return d === "demTruksta" ? t.trukstaPrad + trukstaLauku(k).map(function (f) { return TRUKSTA[l][f]; }).join(", ") + "."
-      : d === "demPraejo" ? t.zingsnis + t.paskelbtasPraejo + "."
+      : d === "demPraejo" ? t.zingsnis + praejoTekstas(x.t ? x.t.laukas : "pasiulymuTerminas", k, t, l) + "."
       : d === "demPoveikis" ? t.demPoveikisKa : d === "demCvp" ? t.demCvpKa : (t[d] || d);
   }
   /* Teisės pokyčiai savaitės planui (2026-12-05): tie patys kaip darbo stale (shared/teises-poveikis.js - įsigalios ir pasikeitė pirkimo
@@ -446,7 +478,7 @@
           if (p.data < s.nuo || p.data > s.iki) return;
           var lm = laikasMin(k, p.laukas), trm = { praejo: praejusi(p, k, siand, dabar), kd: Math.round((p.data - siand) / 864e5), dd: darboDienos(siand, p.data) };
           s.eil.push({ data: p.data.getTime() + (lm ? lm.min : 0), tekstas: isoData(p.data) + ", " + t.dienos[p.data.getDay()] + (lm ? " " + lm.h + ":" + lm.m : ""),
-            terminas: t[p.laukas], pirkimas: k.pavadinimas || "?", numeris: k.numeris || "", busena: bus(k), liko: likoTekstas(trm, t) });
+            terminas: pav(p.laukas, k, t, l), pirkimas: k.pavadinimas || "?", numeris: k.numeris || "", busena: bus(k), liko: likoTekstas(trm, t) });
           su[k.id] = true;
         });
       });
@@ -457,11 +489,11 @@
       terminu: sav[0].eil.length + sav[1].eil.length,
       savaites: sav.map(function (s) { return { pav: s.pav + " (" + isoData(s.nuo) + " - " + isoData(s.iki) + ")", eil: s.eil }; }),
       demesys: (sar || []).filter(function (x) { return x.dem && x.dem.length; }).map(function (x) {
-        return { pirkimas: x.k.pavadinimas || "?", numeris: x.k.numeris || "", ka: x.dem.map(function (d) { return demKa(d, x.k, t, l); }) };
+        return { pirkimas: x.k.pavadinimas || "?", numeris: x.k.numeris || "", ka: x.dem.map(function (d) { return demKa(d, x, t, l); }) };
       }),
       kiti: (sar || []).filter(function (x) { return !su[x.k.id]; }).map(function (x) {
         return { pirkimas: x.k.pavadinimas || "?", numeris: x.k.numeris || "", busena: bus(x.k),
-          artimiausias: x.t ? t[x.t.laukas] + " " + x.t.tekstas + (x.t.praejo ? " (" + t.praejo + ")" : "") : t.beTerminu };
+          artimiausias: x.t ? pav(x.t.laukas, x.k, t, l) + " " + x.t.tekstas + (x.t.praejo ? " (" + t.praejo + ")" : "") : t.beTerminu };
       }),
       teise: teisesPlanui(sar, o.teise, dabar, l)
     };
@@ -630,7 +662,7 @@
       ".gpmp-tl-siand{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--color-emerald-strong,#007554)}",
       ".gpmp-tl-et{position:absolute;top:10px;height:6px;border-radius:3px;background:var(--color-emerald-strong,#007554)}.gpmp-tl-et--pasirengimas{background:#737483}",
       ".gpmp-tl-tk{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;box-sizing:border-box;border:2px solid #fff;background:var(--color-graphite,#2E3641)}",
-      ".gpmp-tl-tk--pasiulymuTerminas{transform:rotate(45deg);border-radius:2px}.gpmp-tl-tk--greit{background:#8A5A00}",
+      ".gpmp-tl-tk--pasiulymuTerminas,.gpmp-tl-tk--pirminiuTerminas,.gpmp-tl-tk--galutiniuTerminas{transform:rotate(45deg);border-radius:2px}.gpmp-tl-tk--greit{background:#8A5A00}",
       ".gpmp-tl-tk--paskelbimas{border-radius:50%;background:var(--color-emerald-strong,#007554)}",
       ".gpmp-tl-tk--pradzia{border-radius:50%;background:#fff;border-color:#5B6470}.gpmp-tl-tk--sutartiesData{border-radius:2px;background:#5B6470}",
       ".gpmp-tl-trasa--tekstas{height:auto;min-height:26px;display:flex;align-items:center}",
@@ -816,8 +848,8 @@
       if (rid) r.id = rid;
       // 1. Pavadinimas, numeriai, santrauka
       var a = el("div");
-      var pav = el("a", "gpmp-pav", k.pavadinimas || "?");
-      pav.href = saknis + "pirkimu-korteles.html#kortele=" + id;
+      var pavA = el("a", "gpmp-pav", k.pavadinimas || "?");   // ne „pav“ - tai termino pavadinimo funkcija (2026-12-07)
+      pavA.href = saknis + "pirkimu-korteles.html#kortele=" + id;
       if (rid) {
         var pe = el("div", "gpmp-pav-eil"), on = PR.indexOf(k.id) >= 0, pb = el("button", "gpmp-pin");
         pb.type = "button"; pb.innerHTML = PIN_SVG;
@@ -826,8 +858,8 @@
         pb.title = on ? t.pinOff : t.pinOn;
         pb.setAttribute("data-gpmp-pin", k.id);
         pb.addEventListener("click", function () { perjunkPin(k.id); });
-        pe.appendChild(pav); pe.appendChild(pb); a.appendChild(pe);
-      } else a.appendChild(pav);
+        pe.appendChild(pavA); pe.appendChild(pb); a.appendChild(pe);
+      } else a.appendChild(pavA);
       var nr = [k.numeris, k.cvpisNr ? t.CVP + k.cvpisNr : ""].filter(Boolean).join(" · ");
       if (nr) a.appendChild(el("span", "gpmp-mazas", nr));
       var sant = K.santrauka(k, l);
@@ -836,10 +868,12 @@
       // 2. Artimiausias terminas
       var b = el("div");
       if (trm) {
-        b.appendChild(el("span", "gpmp-et", t[trm.laukas]));
+        b.appendChild(el("span", "gpmp-et", pav(trm.laukas, k, t, l)));
         b.appendChild(el("span", "gpmp-data", trm.tekstas));
         var liko = likoTekstas(trm, t);
         b.appendChild(el("span", "gpmp-liko" + (!trm.praejo && trm.dd <= 5 ? " gpmp-liko--greit" : ""), liko));
+        var kt = kitiTerminai(k, trm, t, l, dabarD());
+        if (kt) b.appendChild(el("span", "gpmp-mazas gpmp-kiti-term", kt));
       } else b.appendChild(el("span", "gpmp-mazas", t.beTerminu));
       r.appendChild(b);
       // 3. Būsena ir kitas žingsnis (tik iš kortelės duomenų)
@@ -849,9 +883,9 @@
       /* Kitas žingsnis sako tik tai, ką siūlo mygtukai (2026-11-06: iki tol „kvalifikacija, sąlygos, TS“ ir tada, kai jų nebuvo);
          paskelbtam pirkimui su praėjusiu terminu - priminimas pakeisti būseną (kortelė nežino, kas padaryta). */
       var dok = k.busena === "rengiamas" ? irankiai(k).filter(function (r) { return r === "ts" || r === "kvalifikacija" || r === "salygos"; }) : [];
-      var praejo = k.busena === "paskelbtas" && trm && trm.laukas === "pasiulymuTerminas" && trm.praejo;
+      var praejo = k.busena === "paskelbtas" && trm && arTerminas(trm.laukas) && trm.praejo;
       var zingsnis = truksta.length ? t.trukstaPrad + truksta.map(function (f) { return TRUKSTA[l][f]; }).join(", ") + "."
-        : praejo ? t.zingsnis + t.paskelbtasPraejo + "."
+        : praejo ? t.zingsnis + praejoTekstas(trm.laukas, k, t, l) + "."
         : (t[k.busena] ? t.zingsnis + (k.busena === "vertinamas" && mazosVertes(k) ? t.vertinamasMV : t[k.busena])
            + (dok.length ? " (" + dok.map(function (r) { return t[r].toLowerCase() === "ts" ? "TS" : t[r].toLowerCase(); }).join(", ") + ")" : "") + "." : "");
       if (zingsnis) c.appendChild(el("div", "gpmp-zingsnis", zingsnis));
@@ -894,10 +928,10 @@
     function demesys(x) {
       var k = x.k, r = [];
       if (trukstaLauku(k).length) r.push("demTruksta");
-      if (k.busena === "paskelbtas" && x.t && x.t.laukas === "pasiulymuTerminas" && x.t.praejo) r.push("demPraejo");
+      if (k.busena === "paskelbtas" && x.t && arTerminas(x.t.laukas) && x.t.praejo) r.push("demPraejo");
       if (global.GP_POVEIKIS && global.GP_POVEIKIS.poveikis(k, { juodrasciai: jd, kalba: "lt" }).rezultatai.length) r.push("demPoveikis");
       var cr = cvp.busena === "baigta" && cvpNr(k) ? cvp.rez[cvpNr(k)] : null;
-      if (cr && cr.ok && global.GP_VPT && global.GP_VPT.skirtumai(k, cr.pirkimas).skirtumai.length) r.push("demCvp");
+      if (cr && cr.ok && global.GP_VPT && skiriasi(global.GP_VPT.skirtumai(k, cr.pirkimas))) r.push("demCvp");
       return r;
     }
     function kalendorius(trm, t) {
@@ -944,7 +978,7 @@
       a.appendChild(el("span", "gpmp-plyt-pav", k.pavadinimas || "?"));
       var trm = el("span", "gpmp-plyt-trm");
       if (x.t) {
-        trm.appendChild(document.createTextNode(t[x.t.laukas] + " "));
+        trm.appendChild(document.createTextNode(pav(x.t.laukas, k, t, l) + " "));
         trm.appendChild(el("span", "gpmp-sr", x.t.tekstas + " "));
         trm.appendChild(document.createTextNode("· "));
         trm.appendChild(el(greit(x) ? "b" : "span", greit(x) ? null : "gpmp-liko-t", likoTekstas(x.t, t)));
@@ -1077,7 +1111,9 @@
       if (!sar.some(function (x) { return taskai(x.k).length || etapai(x.k).length; })) {
         B.appendChild(el("p", "gpmp-apacia", t.tlNera)); S.tlLeg.hidden = true; return;
       }
-      S.tlLeg.hidden = false; legenda(t);
+      S.tlLeg.hidden = false;
+      /* Legenda (2026-12-07): rombas - visi paraiškų ir pasiūlymų terminai, kai juostoje yra kelių etapų pirkimas; kitaip - kaip iki tol */
+      legenda(t, sar.some(function (x) { return kelEtapu(x.k) || terminuLaukai().some(function (f) { return f !== "pasiulymuTerminas" && x.k[f]; }); }));
       var pirm = [];
       for (var d = new Date(s0); d < s1; d.setDate(d.getDate() + 1)) if (d.getDay() === 1) pirm.push(new Date(d));
       var ol = el("ol", "gpmp-tl"), gv = el("li", "gpmp-tl-eil gpmp-tl-galva"), gt = el("div", "gpmp-tl-trasa");
@@ -1120,12 +1156,12 @@
           if (p.data < s0) { if (!pries || p.data > pries.data) pries = p; return; }
           if (p.data >= s1) { if (!po || p.data < po.data) po = p; return; }
           lange++;
-          var gr = p.laukas === "pasiulymuTerminas" && p.data >= siand && darboDienos(siand, p.data) <= 5;
+          var gr = arTerminas(p.laukas) && p.data >= siand && darboDienos(siand, p.data) <= 5;
           var tk = el("span", "gpmp-tl-tk gpmp-tl-tk--" + p.laukas + (gr ? " gpmp-tl-tk--greit" : ""));
           tk.style.left = (poz(p.data) + puse) + "%";
-          tk.title = t[p.laukas] + ": " + p.tekstas;
+          tk.title = pav(p.laukas, k, t, l) + ": " + p.tekstas;
           tr.appendChild(tk);
-          sr.push(t[p.laukas] + " " + p.tekstas);
+          sr.push(pav(p.laukas, k, t, l) + " " + p.tekstas);
         });
         if (!lange && !langeE.length) {
           var tx = el("span", "gpmp-tl-tekstas", !visiT.length && !visiE.length ? t.beTerminu
@@ -1142,10 +1178,10 @@
       });
       B.appendChild(ol);
     }
-    function legenda(t) {
+    function legenda(t, keli) {
       var U = S.tlLeg;
       U.innerHTML = "";
-      [["gpmp-tl-tk gpmp-tl-tk--pasiulymuTerminas", t.pasiulymuTerminas], ["gpmp-tl-tk gpmp-tl-tk--paskelbimas", t.paskelbimas],
+      [["gpmp-tl-tk gpmp-tl-tk--pasiulymuTerminas", keli ? t.tlTerminai : t.pasiulymuTerminas], ["gpmp-tl-tk gpmp-tl-tk--paskelbimas", t.paskelbimas],
         ["gpmp-tl-tk gpmp-tl-tk--pradzia", t.pradzia], ["gpmp-tl-tk gpmp-tl-tk--sutartiesData", t.sutartiesData],
         ["gpmp-tl-et", t.tlEtapai], ["gpmp-tl-siand", t.tlSiand], ["gpmp-tl-kv gpmp-tl-kv--daug", fmt(t.kruvisDaug, { n: KRUVIS_DAUG }), String(KRUVIS_DAUG)]].forEach(function (a) {
         var li = el("li"), z = el("span", a[0], a[2] || null);
@@ -1271,20 +1307,33 @@
         var s = V.skirtumai(k, cr.pirkimas);
         /* Abejotina CVP IS trukmė („36_years“, 2026-11-12) - ne skirtumas: pasakoma, kodėl nelyginta */
         var abej = (s.abejotini || []).map(function (x) { return el("p", "gpmp-cvp-abej", (V.trukmesAbejone ? V.trukmesAbejone(x.cd, l) : "") + t.cvpAbejotina); });
-        /* Tolesnio etapo terminas (2026-11-20, trečias pilotas) - nelygintas: pasakoma kodėl, ne „sutampa“ */
+        /* Tolesnio etapo terminas (2026-11-20, trečias pilotas) - nelygintas: pasakoma kodėl, ne „sutampa“. Nuo 2026-12-07 nelyginamas tik tada,
+           kai etapas nežinomas (kortelės būdas vieno termino ar nenurodytas); kitaip lyginamas su to etapo lauku - `tolesnioEtapo` */
         (s.nelyginta || []).filter(function (x) { return x.priezastis === "tolesnisEtapas"; }).forEach(function (x) {
           abej.push(el("p", "gpmp-cvp-abej", fmt(t.cvpTolesnis, { d: rodomas(x.vpt), e: x.etapas })));
         });
-        if (!s.skirtumai.length) {
+        /* Termino pavadinimas pagal kortelės būdą (2026-12-07): vieno termino būdui - kaip iki tol „pasiūlymų terminas“ */
+        var pagalBuda = function (f) { return arTerminas(f) && (f !== "pasiulymuTerminas" || kelEtapu(k)); };
+        var lbl = function (f) { return pagalBuda(f) ? maz(pav(f, k, t, l)) : t[CVP_PAV[f]]; };
+        if (!skiriasi(s)) {
           p.className += " gpmp-cvp--ok";
           p.appendChild(el("span", null, s.palyginta.length
-            ? fmt(t.cvpSutampa, { l: s.palyginta.map(function (f) { return t[CVP_PAV[f]]; }).join(", ") }) : t.cvpNeraDuomenu));
+            ? fmt(t.cvpSutampa, { l: s.palyginta.map(lbl).join(", ") }) : t.cvpNeraDuomenu));
           abej.forEach(function (x) { p.appendChild(x); });
           return p;
         }
         p.className += " gpmp-cvp--skiriasi";
         var ul = el("ul");
+        /* Tolesnio etapo termino skirtumas - to etapo laukas pagal kortelės būdą, su pastaba, kad CVP IS etapo nenurodo */
+        (s.tolesnioEtapo || []).forEach(function (x) {
+          ul.appendChild(el("li", null, fmt(t.cvpTermGen, { p: lbl(x.laukas), v: rodomas(x.vpt) })
+            + (x.kortele ? fmt(t.cvpKortelejeYra, { k: rodomas(x.kortele) }) : t.cvpKortelejeNera) + fmt(t.cvpEtapas, { e: x.etapas })));
+        });
         s.skirtumai.forEach(function (x) {
+          if (pagalBuda(x.laukas)) {
+            ul.appendChild(el("li", null, fmt(t.cvpTermGen, { p: lbl(x.laukas), v: rodomas(x.vpt) }) + (x.kortele ? fmt(t.cvpKortelejeYra, { k: rodomas(x.kortele) }) : t.cvpKortelejeNera)));
+            return;
+          }
           var b = x.laukas === "busena";
           var vk = b && !x.vpt && V.kodas ? V.kodas(x.kodas, V.BUSENOS, l) : null;
           var tr = x.laukas === "trukmeMen";
@@ -1322,7 +1371,7 @@
         c.n++;
         if (r.ok || r.rusis === "nera") laikas = laikas || (r.meta && r.meta.atnaujinta) || null;
         if (r.ok) {
-          if (kk.some(function (x) { return global.GP_VPT.skirtumai(x.k, r.pirkimas).skirtumai.length; })) c.p++; else c.s++;
+          if (kk.some(function (x) { return skiriasi(global.GP_VPT.skirtumai(x.k, r.pirkimas)); })) c.p++; else c.s++;
         } else if (r.rusis === "nera") c.nera++;
         else c.k++;
       });

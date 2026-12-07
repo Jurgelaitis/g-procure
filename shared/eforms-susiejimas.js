@@ -114,6 +114,8 @@
     galutiniuTerminas: { lt: "galutinių pasiūlymų terminas nustatomas kvietime pateikti galutinius pasiūlymus, ne skelbime - su eForms skelbimo laukais nesiejama", en: "the final tender deadline is set in the invitation to submit final tenders, not in the notice - not mapped to eForms notice fields" },
     grafikas: { lt: "pirkimo grafiko eForms nėra", en: "eForms has no procurement schedule" },
     derybos: { lt: "derybų apimtis pagal pirkimo sąlygas (dėl ko deramasi, sutarties specialiųjų sąlygų punktai) - G-Procure derybų įrankiui; su eForms nesiejama", en: "negotiation scope under the procurement conditions (what is negotiated, special contract conditions clauses) - for the G-Procure negotiation tool; not mapped to eForms" },
+    // 2026-12-07 (ketvirto piloto likučiai): derybų eiga - ne skelbimo duomenys
+    derybuRezultatai: { lt: "derybų rezultatai (paskutiniai tiekėjų siūlymai) - G-Procure protokolų įrankiui; tai derybų eigos duomenys, ne skelbimo, su eForms nesiejama", en: "negotiation results (the suppliers' last offers) - for the G-Procure minutes tool; these are negotiation records, not notice data, not mapped to eForms" },
     iniciatorius: { lt: "asmens duomenys - į ES duomenų modelio dalį sąmoningai neperkeliami", en: "personal data - deliberately not mapped" },
     organizatorius: { lt: "asmens duomenys - į ES duomenų modelio dalį sąmoningai neperkeliami", en: "personal data - deliberately not mapped" },
     organizatoriausKontaktai: { lt: "asmens duomenys - į ES duomenų modelio dalį sąmoningai neperkeliami", en: "personal data - deliberately not mapped" },

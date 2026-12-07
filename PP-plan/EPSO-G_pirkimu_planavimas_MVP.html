@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ECTis7bDEuylre5Kyu6X4IwEzD4vYYe5hDrh5sqeuVQ=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I78MRO5yqKiC/0Woe0JkGDtP0aGGlqu+b/XtBEEkHj4=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3396,7 +3396,7 @@ function piesSutarciuZemelapi(){
   } else {
     html += grupes.map(g => {
       const yra = szGrupesPlane(k, g), kc = g.koncentracija, gid = escapeHtml(g.grupe);
-      const konc = kc ? `<p class="sz-konc">Per 3 metus grupėje sudaryta sutarčių nuo 10 000 Eur: ${kc.sutarciu} (${fmtMoney(kc.suma)}), tiekėjų - ${kc.tiekeju}. Didžiausio tiekėjo dalis - <strong>${String(kc.didziausioDalis).replace(".", ",")} %</strong>${kc.didziausias && !kc.didziausias.paslepta ? " (" + escapeHtml(kc.didziausias.pav) + ")" : ""}.`
+      const konc = kc ? `<p class="sz-konc">Per 3 metus grupėje sudaryta sutarčių, kurių paskelbta vertė nuo 10 000 Eur: ${kc.sutarciu} (${fmtMoney(kc.suma)}), tiekėjų - ${kc.tiekeju}. Didžiausio tiekėjo dalis - <strong>${String(kc.didziausioDalis).replace(".", ",")} %</strong>${kc.didziausias && !kc.didziausias.paslepta ? " (" + escapeHtml(kc.didziausias.pav) + ")" : ""}.`
         + (kc.didziausioDalis > 50 ? ` Daugiau nei pusė grupės vertės - vieno tiekėjo: rengiant pirkimą verta apsvarstyti rinkos konsultaciją (${escapeHtml(GP_TEISE.cit("rinkos_konsultacijos", COMPANIES[k].law))}).` : "") + `</p>` : "";
       // Grupės aprėptis - informacija; „Įtraukti į planą“ - prie kiekvienos sutarties (2026-11-20: buvo tik pirmajai grupės sutarčiai)
       const planas = yra.length
@@ -3409,12 +3409,13 @@ function piesSutarciuZemelapi(){
       };
       return `<div class="sz-grupe" id="sz-${gid}"><h4>${gid} - ${escapeHtml(BVPZ3(g.grupe) || "BVPŽ grupė")}</h4>
         <div class="table-wrap" style="max-height:none"><table class="sz-lent"><caption class="sr-only">Sutartys, kurios baigiasi: BVPŽ grupė ${gid}</caption>
-        <thead><tr><th scope="col">Sutarties objektas</th><th scope="col">Tiekėjas</th><th scope="col">Vertė be PVM</th><th scope="col">Galioja iki</th><th scope="col">Planas</th></tr></thead><tbody>`
+        <thead><tr><th scope="col">Sutarties objektas</th><th scope="col">Tiekėjas</th><th scope="col">Paskelbta vertė</th><th scope="col">Galioja iki</th><th scope="col">Planas</th></tr></thead><tbody>`
         + g.sutartys.slice(0, 10).map(c => `<tr><td>${escapeHtml(c.pav || "objektas nenurodytas")}${c.pirkimoNr ? ` <span class="muted">Nr. ${escapeHtml(c.pirkimoNr)}</span>` : ""}</td><td>${szTiekejas(c)}</td><td>${c.verte != null ? fmtMoney(c.verte) : "-"}</td><td>${escapeHtml(c.galioja)} <span class="muted">(po ${+c.menesiu || 0} mėn.)</span></td><td>${veiksmas(c)}</td></tr>`).join("")
         + `</tbody></table></div>${g.sutartys.length > 10 ? `<p class="muted">Rodoma 10 iš ${g.sutartys.length}.</p>` : ""}${planas}${konc}</div>`;
     }).join("");
   }
-  html += `<p class="muted sz-saltinis">${escapeHtml(V.saltiniuTekstas(["vda"], "lt"))} Tai viešų duomenų pagalba planuojant, ne sutarčių apskaita: ar ir kada pirkti, sprendžiate jūs.</p>`;
+  /* Vertės pagrindimo bandymas (2026-12-07): LITGRID sutarčių vertės VDA duomenyse - su PVM (4 iš 4), o stulpelis vadinosi „Vertė be PVM“ */
+  html += `<p class="muted sz-saltinis">${escapeHtml(V.saltiniuTekstas(["vda"], "lt"))} Vertės - kaip paskelbtos: viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM, todėl numatomai pirkimo vertei be PVM jos tiesiogiai netinka. Tai viešų duomenų pagalba planuojant, ne sutarčių apskaita: ar ir kada pirkti, sprendžiate jūs.</p>`;
   host.innerHTML = html;
   host.querySelectorAll("[data-sz-itraukti]").forEach(b => b.addEventListener("click", () => szItraukti(b.dataset.szItraukti, b.dataset.szSutartis)));
   // Įrašius pirkimą iš žemėlapio fokusas - į tos sutarties eilutę (mygtukas perpieštas, žyma „Įtraukta“)
@@ -3431,7 +3432,7 @@ function szItraukti(grupe, sutartis){
   openProcModal(undefined, {
     imone: k, rusis: SZ_RUSIS(grupe), objektas: c.pav || BVPZ3(grupe) || "", bvpz: cpv,
     sutarciesData: c.galioja,
-    pastabos: `Pagal viešą CVP IS sutartį, kuri baigiasi ${c.galioja}${c.verte != null ? ` (vertė ${fmtMoney(c.verte)} be PVM)` : ""}${c.pirkimoNr ? `, pirkimo Nr. ${c.pirkimoNr}` : ""}. Vertę, būdą ir datas nustatykite patys.`,
+    pastabos: `Pagal viešą CVP IS sutartį, kuri baigiasi ${c.galioja}${c.verte != null ? ` (paskelbta vertė ${fmtMoney(c.verte)}; viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM)` : ""}${c.pirkimoNr ? `, pirkimo Nr. ${c.pirkimoNr}` : ""}. Vertę, būdą ir datas nustatykite patys.`,
     szSutartis: SZ_ID.test(String(c.id)) ? String(c.id) : undefined
   });
 }

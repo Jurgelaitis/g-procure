@@ -43,7 +43,9 @@
     priedu_sarasas: "priedų sąrašas", priedo_numeris: "SPS priedo numeris (likę priedai pernumeruoti)", perkelta: "perkelta", antraste: "skyriaus antraštė", kita_versija: "ankstesnės oficialios formos tekstas",
     po_generavimo: "pakeista po generavimo", pazymeta: "užpildyta pildoma sutarties vieta",
     nauja_redakcija: "formos taisymas, kurio dokumento redakcijoje nebuvo", pasirinkimas: "pasirinktas formos sąrašo variantas",
-    ne_is_saraso: "pasirinkimo vietoje - tekstas, kurio formos sąraše nėra", salinama: "pašalintas šablono nurodymas ar pildymo vieta" };
+    ne_is_saraso: "pasirinkimo vietoje - tekstas, kurio formos sąraše nėra", salinama: "pašalintas šablono nurodymas ar pildymo vieta",
+    sujungta: "tas pats tekstas kitaip suskaidytas į pastraipas (pvz., etiketė ir reikšmė vienoje eilutėje)", parasai: "parašų bloko duomenys",
+    velesnis_punktas: "formos punktas, kurio dokumento redakcijoje nebuvo (tolesni punktai sunumeruoti be jo)" };
   var SEIMOS = { AK: "Atviras konkursas", AKV: "Atviras konkursas VPĮ", SSD: "Skelbiamos derybos (supaprastintas)", TSD: "Skelbiamos derybos (tarptautinis)",
     ND: "Neskelbiamos derybos", MVP: "Mažos vertės pirkimas", DPSK: "DPS sukūrimas", DPSP: "Konkretus pirkimas pagal DPS",
     PREKES: "Prekių pirkimo-pardavimo sutartis", PASLAUGOS: "Paslaugų pirkimo-pardavimo sutartis", PSR: "Projektavimo ir statybos rangos sutartis",
@@ -109,6 +111,15 @@
     return indeksas;
   }
   function formosIrasas(id) { return (indeksas && indeksas.formos[id]) || null; }
+  /* Formos redakcijos palyginimui (ketvirto piloto likučiai 2026-12-07, A10; GP_PALYGINIMAS.lygink `versijos`, nuo seniausios): pirkimo sąlygų
+     formoms - formu-versijos.json versijos ir jų „naujos“ (dabartinės formos pastraipos, kurių toje versijoje nebuvo); sutartims - registro
+     versijos (sutarciu-versijos.json; naujos - nuo pradinės LITGRID redakcijos). */
+  function formosRedakcijos(ir) {
+    if (!ir.sutartis) return P().redakcijos(ir, (indeksas && indeksas.tvarka) || []);
+    var aibe = function (a) { var o = {}; (a || []).forEach(function (h) { o[h] = 1; }); return o; };
+    var nj = aibe(ir.naujos);
+    return Object.keys(ir.kitos || {}).map(function (k) { return { pav: k, kitos: aibe(ir.kitos[k]), naujos: nj }; });
+  }
   function gaukForma(id) {
     if (!sablonai[id]) sablonai[id] = (async function () {
       var ir = formosIrasas(id) || {};
@@ -534,8 +545,9 @@
         x.pasoVersija = !x.pasas.forma ? "" : (dab && x.pasas.forma === dab ? "dabartine" : "kita");
       } else {
         var ir = indeksas.formos[x.forma];
-        var naujos = {}; (ir.naujos || []).forEach(function (h) { naujos[h] = 1; });
-        x.rez = P().lygink(f.ps, ir.imone && x.psOrg ? x.psOrg : x.ps, { zemelapis: f.zem, kitosVersijos: P().kitosVersijos(ir.sutartis ? ir.kitos : ir), sutartis: !!ir.sutartis, naujos: naujos });
+        var naujos = {}; (ir.sutartis ? ir.naujos || [] : []).forEach(function (h) { naujos[h] = 1; });   // formu-versijos.json „naujos“ - pagal versijas
+        x.rez = P().lygink(f.ps, ir.imone && x.psOrg ? x.psOrg : x.ps, { zemelapis: f.zem, kitosVersijos: P().kitosVersijos(ir.sutartis ? ir.kitos : ir), sutartis: !!ir.sutartis, naujos: naujos,
+                                                                         versijos: formosRedakcijos(ir) });
       }
       x.pagalPasa = pagalPasa;
       // Citata - tikras dokumento tekstas (trečias pilotas 2026-11-20, P3-A6): bendro LITGRID AB ir AB „Amber Grid“ dokumento pastraipos lyginamos
@@ -934,8 +946,20 @@
       : (x.pagal === "atpazinta" && B.formos[d.id] === undefined ? "Forma atpažinta: " : "Forma pasirinkta: ") + formosPav(x.forma) +
         (x.idf && x.idf[0] && x.idf[0].id === x.forma ? " (panašumas " + Math.round(x.idf[0].balas * 100) + " %; siūloma - patikrinkite)" : "");
     return kaip + ". Pastraipų: nepakeistos " + s.vienodos + ", nukrypimai " + s.nukrypimas + ", leistini pakeitimai " + (s.neprivaloma + s.uzpildyta + s.techninis) + "." +
-      (x.rez.senaVersija && (formosIrasas(x.forma) || {}).sutartis ? " Dokumentas parengtas pagal ankstesnę formos redakciją (LITGRID „0922“): jos tekstas ir G-Procure taisymai nukrypimais nelaikomi. " +
-        "Jei rengėjas pašalino pastraipą, kurią G-Procure pataisė, palyginus to nustatyti negalima - tokias vietas (leistinuose pakeitimuose) peržiūrėkite." : "");
+      redakcijosTekstas(x);
+  }
+  /* Su kokia formos redakcija lyginta (ketvirto piloto likučiai 2026-12-07, A10): visada - su dabartine; atpažinus ankstesnę redakciją - kuri ir
+     kiek vėlesnių formos papildymų nelaikoma pašalintais; ankstesnės redakcijos tekstas be atpažintos redakcijos - kad papildymai gali būti rodomi
+     kaip „Pašalinta“ */
+  function redakcijosTekstas(x) {
+    if (x.pagalPasa || !x.rez) return "";
+    var r = x.rez;
+    if (r.redakcija) return " Lyginama su dabartine forma; dokumentas parengtas pagal ankstesnę formos redakciją („" + r.redakcija + "“): jos tekstas ir G-Procure taisymai nukrypimais nelaikomi" +
+      (r.velesniPapildymai ? ", vėlesni formos papildymai, kurių toje redakcijoje nebuvo (" + r.velesniPapildymai + "), - techniniuose pakeitimuose, ne „Pašalinta“" : "") + ". " +
+      "Jei rengėjas pašalino pastraipą, kurią vėliau pataisė LITGRID ar G-Procure, palyginus to nustatyti negalima - tokias vietas (leistinuose pakeitimuose) peržiūrėkite.";
+    if (r.senaVersija) return " Lyginama su dabartine forma; dokumente yra ankstesnės formos redakcijos teksto, bet redakcija neatpažinta: formos pastraipos, kurių dokumente nėra, " +
+      "rodomos kaip „Pašalinta“, nors gali būti vėlesni formos papildymai.";
+    return " Lyginama su dabartine forma.";
   }
   function dokumentaiHtml() {
     if (!B.docs) return "";

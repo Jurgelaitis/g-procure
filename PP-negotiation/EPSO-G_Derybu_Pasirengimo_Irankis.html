@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Tnm5tbl/pf70Odep9Uh2ynQTwfkL0J9J0868zUJIpMU=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-Bam+YgzoFMaJlj2LfNer+dM68weSGo+A944EAthvj68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0MpjXSKwwg9lk70HmKIIQmUTdM9PNWimvbuByT30yac=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-Bam+YgzoFMaJlj2LfNer+dM68weSGo+A944EAthvj68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2057,7 +2057,7 @@ const views = {
         <button class="btn btn--secondary btn--sm" id="btnDerybosIKortele" style="white-space: normal; max-width: 100%; text-align: left;">${L('Įrašyti derybų rezultatus į pirkimo kortelę', 'Save the negotiation results to the procurement card')}</button>
         <span class="muted" id="derybosIKorteleUz" aria-live="polite" style="font-size: 13px;"></span>
       </div>
-      <p class="muted" style="font-size: 12px; margin: 6px 0 0;">${L('Kiekvienam tiekėjui - paskutinis užfiksuotas siūlymas ir jo data, kaip priminimas perkelti į derybų protokolą ir galutinių pasiūlymų vertinimą. Įrašoma tik paspaudus.', 'For each supplier, the last recorded offer and its date, as a reminder to transfer them to the negotiation minutes and the final offer evaluation. Saved only on click.')}</p>
+      <p class="muted" style="font-size: 12px; margin: 6px 0 0;">${L('Kiekvienam tiekėjui - pavadinimas, paskutinis užfiksuotas siūlymas (EUR be PVM), jo data ir raundas. Protokolų įrankis juos pasiūlys derybų protokole ir galutinių pasiūlymų formose - tvirtins žmogus. Įrašoma tik paspaudus; įrašius dar kartą, atnaujinama.', 'For each supplier, the name, the last recorded offer (EUR excl. VAT), its date and round. The minutes tool will suggest them in the negotiation minutes and the final offer forms, to be confirmed by a person. Saved only on click; saving again updates them.')}</p>
     </div>
   `,
 
@@ -3445,16 +3445,22 @@ function renderSessionRound() {
   };
 }
 
-/* N2 (ketvirtas pilotas 2026-12-07): derybų rezultatai į pirkimo kortelę - tik paspaudus, per GP_KORTELE.pridekVeiksmus. Kortelėje atskiro
-   derybų rezultatų lauko nėra (irasykDerybas saugo tik derybų apimtį), todėl įrašomas veiksmas: kiekvienam tiekėjui - paskutinis
-   užfiksuotas siūlymas ir data; raktas pastovus, todėl įrašius dar kartą atnaujinama. Tekstas kortelėje - lietuviškai, kaip kitų įrankių. */
+/* N2 (ketvirtas pilotas 2026-12-07): derybų rezultatai į pirkimo kortelę - tik paspaudus. Ketvirto piloto likučiai (naudotojo „Taip,
+   pradėkime ... likučius“ 2026-12-07): rašoma per GP_KORTELE.irasykDerybas su `rezultatai` į kortelės lauką `derybuRezultatai` - kiekvienam
+   tiekėjui pavadinimas (kaip įvestas čia; kontaktų ir asmenų vardų nėra), paskutinis užfiksuotas siūlymas EUR be PVM, jo data ir kelintame
+   raunde jis užfiksuotas. Protokolų įrankis juos siūlo derybų protokole ir galutinių pasiūlymų formose („Siūloma (nepatvirtinta)“).
+   Ryto sprendimas (rekomenduoti veiksmai per pridekVeiksmus) pakeistas: kortelės poveikio skaičiavimas (GP_POVEIKIS) visus ne TS veiksmus
+   laiko rinkos apžvalgos veiksmais, todėl derybų įrašas paslėptų vėlesnius pakeitimus, o veiksmo teksto protokolų įrankis pasiūlyti negali.
+   Anksčiau įrašyti veiksmai kortelėje lieka (žmogus juos pažymi atliktais). Sąrašas kortelėje keičiamas visas - įrašius dar kartą
+   atnaujinama, ne dubliuojama; ankstesni tiekėjai, kurių sesijoje nebėra, pasakomi. Sumos kortelėje - EUR be PVM: kitos valiutos ar
+   projekto „PVM įtraukta - Taip“ atveju neįrašoma (kaip ir vertė, žr. kortelės juostą). */
 function derybuRezultatai() {
   const s = APP.state;
   return s.suppliers.map(sup => {
     const R = s.session.rounds.filter(x => x.supplierId === sup.id), r = R.filter(x => Number(x.offer) > 0).pop();
     if (!r) return null;
     const pask = (r.decisions || []).filter(d => d && Number(d.offer) === Number(r.offer)).pop();
-    return { sup, offer: Number(r.offer), data: GP_KORTELE.irasoData((pask && pask.at) || r.endedAt || r.startedAt), raundu: R.length };
+    return { sup, offer: Number(r.offer), data: GP_KORTELE.irasoData((pask && pask.at) || r.endedAt || r.startedAt), raundas: R.indexOf(r) + 1 };
   }).filter(Boolean);
 }
 function derybosIKortele() {
@@ -3463,13 +3469,18 @@ function derybosIKortele() {
   if (!k || !window.GP_KORTELE) { uz.textContent = L('Neįrašyta: pirma pasirinkite pirkimo kortelę puslapio viršuje.', 'Not saved: first select a procurement card at the top of the page.'); return; }
   const R = derybuRezultatai(), p = APP.state.project;
   if (!R.length) { uz.textContent = L('Neįrašyta: sesijoje nėra užfiksuotų tiekėjų siūlymų.', 'Not saved: no supplier offers are recorded in the session.'); return; }
-  const r = GP_KORTELE.pridekVeiksmus(k.id, R.map(x => ({ raktas: 'pp-negotiation:rezultatas:' + x.sup.id, saltinis: 'pp-negotiation',
-    tekstas: `Derybų rezultatas: ${x.sup.name} - paskutinis užfiksuotas siūlymas ${GP_MONEY.formatEUR(x.offer)} ${p.currency} ${p.vatIncluded ? 'su PVM' : 'be PVM'}`
-      + `${x.data ? ' (' + x.data + ')' : ''}. Perkelkite į derybų protokolą ir galutinių pasiūlymų vertinimą.`,
-    kontekstas: `Derybų sesija, raundų su tiekėju: ${x.raundu}`, atlikta: false })));
-  uz.textContent = r && r.ok ? L(`Įrašyta į kortelę „${k.pavadinimas}“ (tiekėjų: ${R.length}).`, `Saved to the card “${k.pavadinimas}” (suppliers: ${R.length}).`)
-    : L('Įrašyti nepavyko: ', 'Saving failed: ') + ((r && r.r && (r.r.klaida || r.r.kodas)) || L('nežinoma priežastis', 'unknown reason')) + '.';
-  if (r && r.ok && window.KORTELE.atnaujink) window.KORTELE.atnaujink();
+  if ((p.currency || 'EUR') !== 'EUR') { uz.textContent = L(`Neįrašyta: kortelėje sumos - EUR be PVM, o projekto valiuta - ${p.currency}.`, `Not saved: the card holds amounts in EUR excl. VAT, while the project currency is ${p.currency}.`); return; }
+  if (p.vatIncluded) { uz.textContent = L('Neįrašyta: projekte nurodyta „PVM įtraukta? - Taip“, o kortelėje sumos - be PVM. Pakeiskite nustatymą projekte, jei siūlymai be PVM.', 'Not saved: the project says “VAT included? - Yes”, while the card holds amounts excl. VAT. Change the project setting if the offers are excl. VAT.'); return; }
+  const r = GP_KORTELE.irasykDerybas(k.id, { rezultatai: { tiekejai: R.map(x => ({ pavadinimas: x.sup.name, suma: x.offer, data: x.data, raundas: x.raundas })) } });
+  if (!r || !r.ok) {
+    uz.textContent = L('Įrašyti nepavyko: ', 'Saving failed: ') + ((r && r.r && (r.r.klaida || r.r.kodas)) || L('nežinoma priežastis', 'unknown reason')) + '.';
+    return;
+  }
+  const pas = r.pasalinti && r.pasalinti.length ? L(` Ankstesni kortelės tiekėjai, kurių sesijoje nebėra, pašalinti: ${r.pasalinti.join(', ')}.`, ` Earlier suppliers no longer in the session were removed from the card: ${r.pasalinti.join(', ')}.`) : '';
+  uz.textContent = r.nepakeista
+    ? L(`Kortelėje „${k.pavadinimas}“ jau tie patys derybų rezultatai (tiekėjų: ${R.length}) - iš naujo neįrašyta.`, `The card “${k.pavadinimas}” already has the same negotiation results (suppliers: ${R.length}) - not saved again.`)
+    : L(`Įrašyta į kortelę „${k.pavadinimas}“ (tiekėjų: ${R.length}).`, `Saved to the card “${k.pavadinimas}” (suppliers: ${R.length}).`) + pas;
+  if (!r.nepakeista && window.KORTELE.atnaujink) window.KORTELE.atnaujink();
 }
 
 function renderSessionLog() {

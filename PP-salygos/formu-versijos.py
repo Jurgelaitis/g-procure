@@ -27,6 +27,8 @@ VERSIJOS = [
     # paskutinė: pastraipa, buvusi ir ankstesnėse versijose, žymima šia (galiojo iki LITGRID 2026 m. lapkričio BPS papildymo)
     ('iki 2026-11', 'b7719c9', 'LITGRID bendrosios pirkimo sąlygos iki 2026 m. lapkričio papildymo (neigiama ir nulinė kaina)'),
 ]
+# versijų eilė nuo seniausios (GP_PALYGINIMAS.redakcijos: dokumento redakcija - seniausia, kurios savitų pastraipų jame yra bent 2)
+TVARKA = ['iki 2026-08-07', 'LITGRID 2026-08-07', 'iki 2026-11']
 
 def tekstai(b):
     root = ET.fromstring(zipfile.ZipFile(io.BytesIO(b)).read('word/document.xml'))
@@ -70,16 +72,25 @@ def main():
                   # ženklai (pirmas maišos ženklas visada 0 arba 1 - 53 bitai); tas pats ketvirtis imamas ir iš dokumento
                   # (GP_PALYGINIMAS.identifikuok), todėl tikslumas ir aprėptis lieka teisingi
                   'pozymiai': ' '.join(sorted({h[-8:] for h in (maisa(n) for n in dab if len(n) > 40) if int(h[-1], 16) < 4}))}
+        naujos = {}
         for pav, rev, _ in VERSIJOS:
             r = subprocess.run(['git', '-C', str(REPO), 'show', f'{rev}:PP-salygos/templates/{f.name}'], capture_output=True)
             if r.returncode or not r.stdout: continue
-            kitos = sorted({maisa(n) for n in (norm(x) for x in tekstai(r.stdout)) if n not in D})
+            sen = [norm(x) for x in tekstai(r.stdout)]
+            kitos = sorted({maisa(n) for n in sen if n not in D})
             if kitos: irasas[pav] = kitos
+            # dabartinės formos pastraipos, kurių šioje versijoje nebuvo (vėlesni papildymai ir taisymai; ketvirto piloto likučiai 2026-12-07,
+            # A10): šios redakcijos dokumente jų nebūna - tai ne pašalinta nuostata
+            S = set(sen)
+            nj = sorted({maisa(n) for n in dab if n and n not in S})
+            if nj: naujos[pav] = nj
+        if naujos: irasas['naujos'] = naujos
         formos[f.stem] = irasas
     duom = {'paaiskinimas': 'Generuoja PP-salygos/formu-versijos.py. Kiekvienai formai: dabartines formos maisa ir ankstesniu versiju '
                             'pastraipu, kuriu dabartineje nera, maisos (GP_PALYGINIMAS.norm + maisa); pozymiai - dabartines formos ilgesniu pastraipu '
-                            'maisos formai atpazinti (GP_PALYGINIMAS.identifikuok).',
-            'versijos': {pav: apie for pav, _, apie in VERSIJOS}, 'formos': formos}
+                            'maisos formai atpazinti (GP_PALYGINIMAS.identifikuok); naujos - kiekvienai versijai dabartines formos pastraipos, kuriu '
+                            'joje nebuvo; tvarka - versijos nuo seniausios (GP_PALYGINIMAS.redakcijos).',
+            'versijos': {pav: apie for pav, _, apie in VERSIJOS}, 'tvarka': TVARKA, 'formos': formos}
     OUT.write_text(json.dumps(duom, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(OUT, len(formos), 'formų;', sum(len(v.get(p, [])) for v in formos.values() for p, _, _ in VERSIJOS), 'maišų')
 

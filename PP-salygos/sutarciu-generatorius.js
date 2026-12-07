@@ -912,8 +912,19 @@ const GP_SUTARCIU_GEN = (() => {
           neisspresta.add(i);
           return;
         }
-        if (!keisk(P[i], a, b, k.nauja)){ A.klaidos.push(`${k.x.vieta} p.: nepavyko pakeisti teksto`); return; }
-        R[i] = R[i].slice(0, a) + k.nauja + R[i].slice(b);
+        // Kelių eilučių tekstas, kuris užima visą pastraipą (paslaugų SS 10.1.1-10.1.3, 10.2.1-10.2.2; ketvirto piloto likučiai 2026-12-07: eilutės
+        // pabaigos ženklas likdavo <w:t> viduje - Word rodė vieną pastraipą): pirma eilutė - šioje pastraipoje, kitos - naujos pastraipos po jos
+        // (6b žingsnis, jos savybėmis); šablono skyrybos ženklas po vietos - paskutinės eilutės gale, jei ji be sakinio ženklo
+        let nauja = k.nauja;
+        const eil = String(nauja || '').split(/\r?\n/).map(tarpai).filter(Boolean), likutis = R[i].slice(b);
+        if (eil.length > 1 && !tarpai(R[i].slice(0, a)) && /^\s*[.;:]?\s*$/.test(likutis)){
+          const zenklas = likutis.trim();
+          if (zenklas && !/[.!?;:]$/.test(eil[eil.length - 1])) eil[eil.length - 1] += zenklas;
+          b = R[i].length; nauja = eil[0];
+          (papildymai[i] = papildymai[i] || []).push({ tekstas: eil.slice(1).join('\n'), x: k.x, tesinys: true });
+        }
+        if (!keisk(P[i], a, b, nauja)){ A.klaidos.push(`${k.x.vieta} p.: nepavyko pakeisti teksto`); return; }
+        R[i] = R[i].slice(0, a) + nauja + R[i].slice(b);
         if (k.lt) A.pakeista.push(Object.assign({ raktas: k.x.raktas, vieta: k.x.vieta, ka: k.x.rusis, buvo: k.frag, tapo: k.nauja }, k.kodel ? { kodel: k.kodel } : {}));
         if (k.x.rusis !== 'organizacija') isspresta.add(i);
       });
@@ -1011,7 +1022,7 @@ const GP_SUTARCIU_GEN = (() => {
         if (rp0){ const kk = be(rp0.cloneNode(true)); svarus(kk); r.appendChild(kk); }
         const t = naujas(d, 't'); t.setAttribute('xml:space', 'preserve'); t.textContent = eil; r.appendChild(t); np.appendChild(r);
         po.parentNode.insertBefore(np, po.nextSibling); po = np;
-        A.pakeista.push({ raktas: k.x.raktas, vieta: k.x.vieta, ka: 'papildyta', tapo: eil });
+        if (!k.tesinys) A.pakeista.push({ raktas: k.x.raktas, vieta: k.x.vieta, ka: 'papildyta', tapo: eil });   // tęsinys - jau įrašytame tekste
       }
     }
 
@@ -1144,6 +1155,21 @@ const GP_SUTARCIU_GEN = (() => {
       // darbų pirkimo-pardavimo SS: nurodymas rengėjui laužtiniuose skliaustuose („[skyrius pasirenkamas, kai ...]“) - tik paliktose vietose
       if (/^\[[^\[\]]*pasirenkam[^\[\]]*\]$/.test(t) && !neisspresta.has(i)) A.klaidos.push(`liko šablono nurodymas „${t.slice(0, 70)}“ (${vietaPagalI(Z, i)} p.)`);
       if (PASIRINKITE.test(t) && !virsSdt(p, null)) A.klaidos.push(`liko „${t}“ ne valdiklyje (${vietaPagalI(Z, i)} p.)`);
+    });
+    // 9c. Kelių eilučių tekstas pastraipos dalyje (laukas, valdiklis, vieta ne visoje pastraipoje; ketvirto piloto likučiai 2026-12-07): eilutės
+    //     pabaigos ženklo <w:t> viduje Word nerodo - eilutės skiriamos <w:br/>. Eilutės gale lieka tarpas: palyginimas su forma (GP_PALYGINIMAS)
+    //     <w:br/> neskaito, todėl pastraipos tekstas jam - toks pat kaip iki tol (žodžiai nesulimpa)
+    visi(d, 't').forEach(t => {
+      const s = t.textContent;
+      if (s.indexOf('\n') < 0) return;
+      const eil = s.split(/\r?\n/);
+      t.textContent = eil[0] + ' '; t.setAttribute('xml:space', 'preserve');
+      let po = t;
+      eil.slice(1).forEach((x, k) => {
+        const br = naujas(d, 'br'), nt = naujas(d, 't');
+        nt.setAttribute('xml:space', 'preserve'); nt.textContent = x + (k < eil.length - 2 ? ' ' : '');
+        po.parentNode.insertBefore(br, po.nextSibling); br.parentNode.insertBefore(nt, br.nextSibling); po = nt;
+      });
     });
 
     // 10. Lentelės (Pages nedalija eilučių per puslapius ir kerpa - GPLent), generavimo pasas

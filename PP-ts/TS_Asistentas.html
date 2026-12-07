@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-aBiO+VQp6xS2j85B0lhIyd4q7B/QkMd38Yz0+7JspkM=' 'sha256-ZyXj6djBr4rYcELnGYYndTMzsXDO1D4UucJZOs8c8dA=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-p2CYHkqv/uKnFajaLh1YiU083f1ypua8jDW7MYoGXkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-0ZVF4jxvu6F17yebwnd6J9WiAGFi2nYnFNDCSy/xJeg=' 'sha256-/H5et6pNSA56vnjz/YRQ/LVToHdka6vSvTRFnPuBRVo=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-p2CYHkqv/uKnFajaLh1YiU083f1ypua8jDW7MYoGXkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -4876,6 +4876,7 @@ const App = (() => {
     }
     const { ts, kaina, rinka } = rez.reiksme;
     gen.priceData = kaina.r || null;
+    gen.priceAnalogu = selectedAnalogues.length;   // vertės pagrindimo bandymas 2026-12-07: kiek CVP IS analogų DI iš tikrųjų gavo
     gen.priceKlaida = kaina.klaida ? kodel(kaina.klaida) : '';
     gen.marketData = rinka.r || null;
     gen.marketKlaida = rinka.klaida ? kodel(rinka.klaida) : '';
@@ -5172,6 +5173,9 @@ const App = (() => {
     const p = gen.priceData;
     const fmt = n => n == null ? '-' : Number(n).toLocaleString('lt-LT', { maximumFractionDigits: 0 });
     const e = p.estimate || {};
+    /* Vertės pagrindimo bandymas (2026-12-07): DI „Šaltiniai“ buvo rodomi kaip faktai, nors G-Procure jų netikrina, o gavus 0 analogų
+       DI nurodydavo CVP IS ir grupės sutarčių sumas bei tiekėjus, kurių G-Procure jam nedavė. Rodoma, ką DI iš tikrųjų gavo. */
+    const nAnalogu = gen.priceAnalogu || 0;
     const confLbl = { high: 'Aukštas', medium: 'Vidutinis', low: 'Žemas' }[e.confidence] || '-';
     /* K1 (2026-10-27): DI kainos įvertis - ne numatoma pirkimo vertė (ją apskaičiuoja perkantysis subjektas). Pažymimas kaip DI,
        į vertės laukus, DI užklausas ir pirkimo kortelę NEPERKELIAMAS (iki tol „Redaguoti“ jį įrašydavo vietoj žmogaus vertės). */
@@ -5182,6 +5186,9 @@ const App = (() => {
         <div class="price-range">Rėžis: ${fmt(e.min)} – ${fmt(e.max)} EUR</div>
         ${e.perUnit ? `<div class="price-range" style="margin-top:4px;">Vieneto kaina: ${fmt(e.perUnit)} EUR</div>` : ''}
       </div>
+      <p class="mt-2" style="font-size: 13px;" id="genPriceDuomenys">${nAnalogu
+        ? `DI gavo ${nAnalogu} pasirinktų CVP IS analogų (sutarčių vertės - kaip paskelbtos; viešuose duomenyse jos dažniausiai su PVM).`
+        : '<strong>Įvertis be G-Procure duomenų:</strong> CVP IS analogų nerasta arba jie nepasirinkti, todėl DI rėmėsi tik pirkimo aprašu ir atsakymais.'}</p>
       <p class="card-subtitle mt-2" id="genPriceNe">Tai ne numatoma pirkimo vertė - ją apskaičiuoja <span data-vsav="v" data-maza>${escapeHtml(Vykdytojas.s('v', true))}</span> (<span data-vteise="verte">${escapeHtml(teise('verte'))}</span>). Įvertis į vertės laukus ir pirkimo kortelę neperkeliamas.</p>
       <p class="mt-2" style="font-size: 13px;" data-di="sugeneruota">${escapeHtml(p.rationale || '')}</p>
       <div class="mt-2">
@@ -5191,7 +5198,8 @@ const App = (() => {
 
       ${p.sources?.length ? `
       <details class="mt-2">
-        <summary>Šaltiniai (${p.sources.length})</summary>
+        <summary>DI nurodyti šaltiniai (${p.sources.length}) - nepatikrinta</summary>
+        <p class="mt-1" style="font-size: 13px;">G-Procure šių šaltinių netikrino.${nAnalogu ? ` DI gavo tik ${nAnalogu} CVP IS analogų iš sąrašo 3 žingsnyje.` : ' DI negavo nė vieno CVP IS analogo, todėl čia nurodytos sutartys, sumos ar tiekėjai nėra iš G-Procure duomenų.'}</p>
         <ul class="price-source-list mt-1">
           ${p.sources.map(s => `<li class="price-source-item"><span class="price-source-icon">📊</span><div><strong>${escapeHtml(s.title)}</strong><br/>${escapeHtml(s.description)}</div></li>`).join('')}
         </ul>
@@ -5566,7 +5574,7 @@ const App = (() => {
     // Anksčiau liko ankstesnio pirkimo CVP IS analogai, rinkos duomenys ir klausimų kontekstas -
     // 3 žingsnis jų iš naujo neparsiųsdavo, ir jie keliaudavo į naujo pirkimo AI užklausas.
     Object.assign(gen, { meta: {}, questions: [], answers: [], references: [], ts: null, tsApimtis: null, priceData: null, marketData: null,
-      priceKlaida: '', marketKlaida: '', cvpisLinks: [], cvpisAnalogues: [], cvpisSelected: new Set(), cvpisKeywords: [],
+      priceKlaida: '', priceAnalogu: 0, marketKlaida: '', cvpisLinks: [], cvpisAnalogues: [], cvpisSelected: new Set(), cvpisKeywords: [],
       cvpisStats: null, cvpisRaktas: '', extraContext: null });
     ['#genQuestionsList', '#genAnaloguesList', '#genAnalogueStats', '#genCvpisLinks'].forEach(id => { const el = $(id); if (el) el.innerHTML = ''; });
     const fs = $('#genFetchStatus'); if (fs) { fs.className = 'badge badge-neutral'; fs.textContent = 'Laukiama…'; }
@@ -8591,7 +8599,7 @@ const PriceEstimator = (() => {
         const dt = a.date ? GP_WORKDAYS.fmtDate(a.date) : '-';
         return `${i+1}. „${a.name}" · ${fmt(a.value)} · ${dt}`;
       }).join('\n');
-      cvpisBlock = `\n\nREALŪS CVP IS DUOMENYS (sutarčių sudarymo vertės, paviešintos viešųjų pirkimų sistemoje):\n${lines}`;
+      cvpisBlock = `\n\nREALŪS CVP IS DUOMENYS (sutarčių sudarymo vertės, paviešintos viešųjų pirkimų sistemoje; viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM):\n${lines}`;
     }
     let statsBlock = '';
     if (cvpisStats && cvpisStats.count > 0) {

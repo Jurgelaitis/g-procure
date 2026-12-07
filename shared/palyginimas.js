@@ -162,7 +162,7 @@
     for (var w in x.o) if (y.o[w]) bend++;
     return bend / Math.min(x.n, y.n);
   }
-  function sulygink(A, B, vietos, leidz, pozicija, variantai, beInkaro) {
+  function sulygink(A, B, vietos, leidz, pozicija, variantai, beInkaro, numeriai) {
     pozicija = pozicija || vietos;
     // beInkaro[i] (2026-11-12, rangos SS derinimo terminai „Per 20 d. d.“ -> „Per 15 d. d.“): formos pastraipa nepriskiriama dokumento pastraipai
     // pagal tikslų tekstą - tas pats tekstas („Per 15 d. d.“) yra ir kitoje lentelės eilutėje; poruojama tarpe pagal leidžiamą formą (leidz)
@@ -221,6 +221,29 @@
     }
     poros.forEach(function (p) { tarpas(pa, p[0], pb, p[1]); ops.push({ op: "=", a: p[0], b: p[1] }); pa = p[0] + 1; pb = p[1] + 1; });
     tarpas(pa, A.length, pb, B.length);
+    // pasirinkimo vieta ir jos variantas skirtingose vietose (LT/EN lentelės eilutė suskaidyta - pastraipų eilė kita): pora per visą dokumentą -
+    // pirmoji tinkama pridėta pastraipa (eilė išlieka; artimiausia - ne: ji atima žymą iš gretimos nuostatos su nuoroda į pašalintą punktą,
+    // išmatuota tikruose paketuose). Prieš perkėlimus (ketvirto piloto likučiai 2026-12-07): prekių LT/EN SS „12.2.3. Punktas netaikomas.“ kitaip
+    // būdavo „perkelta“ į kitą formos pastraipą „Punktas netaikomas.“, o 12.2.3 rodytas pašalintu
+    // Pridėta pastraipa, kurios tekstas lygus pašalintai formos pastraipai, lieka jos perkėlimui (antraštė be sąlygos ir to paties teksto 10.1
+    // punktas), išskyrus žymą „Punktas netaikomas.“ - ji reikšminga tik savo vietoje. Vietos pačios formos tekstas dokumente yra (perkeltas) - vieta
+    // kitos pastraipos nepasiima. Kelios žymos (prekių LT/EN SS: 9.8 ir 12.2.3 „Punktas netaikomas.“) - pirmiausia to paties punkto numerio
+    // (`numeriai` - punktų numeriai iš pastraipų teksto), tada be numerio, tada pirmoji
+    var minusT = {}, nrA = numeriai ? numeriai.a : [], nrB = numeriai ? numeriai.b : [];
+    if (leidz) ops.forEach(function (o) { if (o.op === "-") minusT[A[o.a]] = 1; });
+    if (leidz) ops.forEach(function (o) {
+      if (o.op !== "-" || !leidz[o.a]) return;
+      var tinka = [];
+      for (var k = 0; k < ops.length; k++) {
+        var q = ops[k];
+        if (q.op !== "+") continue;
+        if (B[q.b] === A[o.a]) return;
+        if (leidz[o.a].test(B[q.b]) && (!minusT[B[q.b]] || NETAIKOMA_ZYME.test(B[q.b]))) tinka.push(q);
+      }
+      var na = nrA[o.a] || "", pas = (na && tinka.filter(function (y) { return nrB[y.b] === na; })[0]) ||
+        (na && tinka.filter(function (y) { return !nrB[y.b]; })[0]) || tinka[0];
+      if (pas) { o.op = "~"; o.b = pas.b; o.r = 0; pas.op = "x"; }
+    });
     // perkėlimai: pašalinta ir pridėta to paties teksto pastraipa
     var prid = {};
     ops.forEach(function (o, k) { if (o.op === "+") (prid[B[o.b]] = prid[B[o.b]] || []).push(k); });
@@ -228,12 +251,6 @@
       if (o.op !== "-") return;
       var sar = prid[A[o.a]];
       if (sar && sar.length) { var k = sar.shift(); o.op = "perkelta"; o.b = ops[k].b; ops[k].op = "x"; }
-    });
-    // pasirinkimo vieta ir jos variantas skirtingose vietose (LT/EN lentelės eilutė suskaidyta - pastraipų eilė kita): pora per visą dokumentą
-    if (leidz) ops.forEach(function (o) {
-      if (o.op !== "-" || !leidz[o.a]) return;
-      var k = ops.findIndex(function (q) { return q.op === "+" && leidz[o.a].test(B[q.b]); });
-      if (k >= 0) { o.op = "~"; o.b = ops[k].b; o.r = 0; ops[k].op = "x"; }
     });
     // sutartis: pasirinkimo vietoje - ne formos variantas, bet į jį panašus tekstas (pakeistas variantas) - pora su artimiausiu variantu
     if (leidz && variantai) ops.forEach(function (o, k) {
@@ -398,9 +415,99 @@
      nuo 2026-10-13 - ir „Netaikoma“ bei „Nėra“ (eksploatavimo darbų SS lentelės eilutėse: tie patys žodžiai, kuriuos LITGRID įrašė
      trasų valymo darbų sutarties formos netaikomose eilutėse). Žyma skaitoma tik pasirenkamos dalies vietoje - kitur ji yra nukrypimas. */
   var NETAIKOMA_ZYME = /^((punktas|skyrius) netaikomas|netaikoma|nėra)\.?$/i;
+  // punkto numeris pastraipos teksto pradžioje („12.2.3. Punktas netaikomas.“ -> „12.2.3“), Word numeracijos pastraipoje - ""
+  function punktoNr(x) { var m = /^\s*(\d+(?:\.\d+)+)\.?(?=\s|$)/.exec((x && x.t) || ""); return m ? m[1] : ""; }
   function netaikoma(formosT, dokT) {
     var d = beNr(dokT).trim(), f = beNr(formosT).trim().replace(/[;.]\s*$/, "");
     return NETAIKOMA_ZYME.test(d) || (!!f && d.replace(/[;.]\s*$/, "") === f + " - netaikoma");
+  }
+
+  /* Viena pastraipa vienoje pusėje - kelios gretimos kitoje (ketvirto piloto likučiai 2026-12-07, A10): formos lentelės langeliai - rekvizitų
+     etiketė ir reikšmė („1.1.2. Juridinio asmens kodas“ + „302564383“), priedo numeris ir pavadinimas („15.1. Priedas Nr. 1“ + „Techninė
+     specifikacija“) - dokumente dažnai viena eilutė su tabuliacija (ir atvirkščiai). Gretimos pastraipos be poros (ar su šia pora), kurių tekstas
+     kartu lygus kitos pusės pastraipai, - viena pora `sujungta` (techninis skirtumas); kai sutampa pirmoji (etiketė), o likusi dalis kita (pvz.
+     el. pašto adresas), - pakeista pastraipa su visu formos tekstu, ir ji vertinama kaip kiekviena pakeista pastraipa. ops keičiamas vietoje. */
+  var BET_KOKS_TESINYS = "qzx papildomas rengėjo sakinys qzx.";
+  function sujunkPastraipas(forma, dok, ops) {
+    var opA = {}, opB = {};
+    ops.forEach(function (x, k) { if (x.a != null) opA[x.a] = k; if (x.b != null) opB[x.b] = k; });
+    var tekstas = function (ps, s, e) { return ps.slice(s, e + 1).map(function (y) { return y.t; }).join(" "); };
+    // viena: pastraipa (P[x[ka]]), kitos: gretimų pastraipų pusė (K); laisva - be poros arba šios operacijos pora
+    function ieskok(k, P, ka, K, kk, opK, laisvaOp) {
+      var x = ops[k], dn = P[x[ka]].n, lo = Infinity, hi = -1, gera = null;
+      for (var q = Math.max(0, k - 6); q <= Math.min(ops.length - 1, k + 6); q++) if (ops[q][kk] != null) { lo = Math.min(lo, ops[q][kk]); hi = Math.max(hi, ops[q][kk]); }
+      if (hi < 0 || !dn) return null;
+      var laisva = function (i) { var j = opK[i]; return j != null && (j === k || ops[j].op === laisvaOp); };
+      for (var s = Math.max(0, lo - 1); s <= Math.min(K.length - 1, hi + 1); s++) {
+        if (!laisva(s) || !K[s].n) continue;
+        var J = K[s].n;
+        for (var e = s + 1; e < K.length && e <= s + 5 && laisva(e) && K[e].n; e++) {
+          J += " " + K[e].n;
+          if (J.length > (P[x[ka]].leidziami ? 4 * dn.length + 400 : dn.length + 40)) break;
+          if (x[kk] != null && (x[kk] < s || x[kk] > e)) continue;
+          // pirmoji pastraipa (etiketė) sutampa: dviejų pastraipų pora - ir kai reikšmė visai kita (kitas priedo pavadinimas), ilgesnė - tik labai panaši
+          var etik = K[s].n.length >= 6 && /\p{L}/u.test(K[s].n) && dn.indexOf(K[s].n + " ") === 0;
+          var r = J === dn ? 1 : (etik ? panasumas(J, dn) : 0);
+          // sutarties išskleidžiamas sąrašas: etiketė ir pasirinkimas atskirose eilutėse („5.5.2. Apmokėjimo sąlygos:“ + „mokama ne dažniau ...“) -
+          // kartu leidžiamas formos tekstas (pasirinkimas, ne sujungimas). Vieta su laisvu tekstu (leidžiamas bet koks tęsinys, pvz. „[...]“) to
+          // neįrodo: po pasirinkimo pridėta rengėjo pastraipa (prekių SS 4.1.2, išmatuota tikruose paketuose) lieka nukrypimu
+          var lz = P[x[ka]].leidziami;
+          if (r < 1 && lz && lz.test(J) && !lz.test(J + " " + BET_KOKS_TESINYS)) r = 0.99;
+          // mažesnė riba - tik kai kelios formos pastraipos yra viena dokumento pastraipa (formos etiketė + kita reikšmė); atvirkščiai dokumento
+          // pastraipos sujungiamos tik tiksliai, pagal leidžiamą formos tekstą ar labai panašios (LT/EN antraštė + kitos kalbos eilutė - ne pora)
+          if (r >= (ka === "b" && e === s + 1 && etik ? 0.3 : 0.85) && (!gera || r > gera.r || (r === gera.r && e - s > gera.e - gera.s))) gera = { s: s, e: e, r: r, n: J };
+        }
+      }
+      return gera;
+    }
+    ops.forEach(function (x, k) {
+      if (x.op === "x") return;
+      var g, i;
+      // dokumento pastraipa = kelios formos pastraipos
+      if ((x.op === "~" || x.op === "+") && x.b != null && (g = ieskok(k, dok, "b", forma, "a", opA, "-"))) {
+        for (i = g.s; i <= g.e; i++) if (opA[i] !== k) ops[opA[i]].op = "x";
+        x.op = "~"; x.a = g.s; x.aIki = g.e; x.r = g.r; x.sujungta = g.r === 1;
+        x.fs = Object.assign({}, forma[g.s], { t: tekstas(forma, g.s, g.e), n: g.n });
+        for (i = g.s; i <= g.e; i++) opA[i] = k;
+        return;
+      }
+      // formos pastraipa = kelios dokumento pastraipos
+      if ((x.op === "~" || x.op === "-") && x.a != null && (g = ieskok(k, forma, "a", dok, "b", opB, "+"))) {
+        for (i = g.s; i <= g.e; i++) if (opB[i] !== k) ops[opB[i]].op = "x";
+        x.op = "~"; x.b = g.s; x.bIki = g.e; x.r = g.r; x.sujungta = g.r === 1;
+        x.ds = Object.assign({}, dok[g.s], { t: tekstas(dok, g.s, g.e), n: g.n });
+        for (i = g.s; i <= g.e; i++) opB[i] = k;
+      }
+    });
+  }
+
+  /* Formos redakcijos (ketvirto piloto likučiai 2026-12-07, A10) lygink parinkčiai `versijos`: [{ pav, kitos: { maiša: 1 }, naujos: { maiša: 1 } }]
+     nuo seniausios. formu-versijos.json formos įrašas: versija -> pastraipų, kurių dabartinėje formoje nėra, maišos; „naujos“ - { versija:
+     dabartinės formos pastraipos, kurių toje versijoje nebuvo }; tvarka - versijų pavadinimai nuo seniausios (be jos - įrašo eilė). */
+  function rinkinys(a) { var o = {}; (a || []).forEach(function (h) { o[h] = 1; }); return o; }
+  function redakcijos(irasas, tvarka) {
+    irasas = irasas || {};
+    var nj = irasas.naujos && !Array.isArray(irasas.naujos) ? irasas.naujos : {};
+    var vardai = Object.keys(irasas).filter(function (k) { return Array.isArray(irasas[k]) && k !== "naujos"; });
+    if (tvarka && tvarka.length) {
+      var vt = function (k) { var i = tvarka.indexOf(k); return i < 0 ? tvarka.length : i; };
+      vardai.sort(function (a, b) { return vt(a) - vt(b); });
+    }
+    return vardai.map(function (k) { return { pav: k, kitos: rinkinys(irasas[k]), naujos: rinkinys(nj[k]) }; });
+  }
+  /* Dokumento redakcija: seniausia, kurios savitų (vėlesnėse redakcijose nebūtų) ilgesnių pastraipų dokumente yra bent 2; kitaip - naujausia,
+     kurios pastraipų dokumente yra bent 2 (formoje jų nėra). null - dokumentas pagal dabartinę formą arba redakcija neatpažinta. */
+  function dokRedakcija(dok, formoje, vers) {
+    if (!vers || !vers.length) return null;
+    var hs = dok.filter(function (y) { return y.n.length > 40 && !formoje[y.n]; }).map(function (y) { return maisa(y.n); });
+    var sk = vers.map(function (v, k) {
+      var savos = 0, visos = 0;
+      hs.forEach(function (h) { if (!v.kitos[h]) return; visos++; if (!vers.slice(k + 1).some(function (w) { return w.kitos[h]; })) savos++; });
+      return { savos: savos, visos: visos };
+    });
+    for (var i = 0; i < vers.length; i++) if (sk[i].savos >= 2) return vers[i];
+    for (i = vers.length - 1; i >= 0; i--) if (sk[i].visos >= 2) return vers[i];
+    return null;
   }
 
   /* forma, dok - pastraipos(); grąžina { pakeitimai: [{ op, rusis, poRusis, a, b, forma, dok, skyrius, svarbus }], statistika } */
@@ -414,7 +521,8 @@
       sut ? forma.map(function (x) { return x.leidziami || null; }) : null,
       sut ? forma.map(function (x, k) { return vietos[k] && !x.salinama && !x.leidziami; }) : null,
       sut ? forma.map(function (x) { return x.variantai || null; }) : null,
-      sut ? forma.map(function (x) { return !!x.beInkaro; }) : null);
+      sut ? forma.map(function (x) { return !!x.beInkaro; }) : null,
+      sut ? { a: forma.map(punktoNr), b: dok.map(punktoNr) } : null);
     // pakeista skyriaus antraštė („14. PRIEDAI (koreguojama pagal poreikį)“ -> „PRIEDAI“): pašalinta ir pridėta antraštė greta - pora
     ops.forEach(function (x, k) {
       if (x.op !== "-" || !forma[x.a].antraste) return;
@@ -453,13 +561,47 @@
       });
     }
     ops = ops.filter(function (x) { return x.op !== "x"; });
+    sujunkPastraipas(forma, dok, ops);
+    ops = ops.filter(function (x) { return x.op !== "x"; });
+    var vers = o.versijos && o.versijos.length ? o.versijos : null;
     var kitos = o.kitosVersijos || null;      // { maiša: "versija" } - oficialių formų versijų pastraipos, kurių dabartinėje nėra
+    if (!kitos && vers) { kitos = {}; vers.forEach(function (v) { Object.keys(v.kitos).forEach(function (h) { kitos[h] = v.pav; }); }); }
     // naujos - { maiša: 1 } formos pastraipos, kurių pradinėje redakcijoje nebuvo (sutarčių registras): dokumente pagal ankstesnę redakciją
     // (bent viena jo pastraipa - iš kitos versijos) jų nebuvimas - techninis, ne nukrypimas
     var naujos = o.naujos || null, formoje = {};
     forma.forEach(function (y) { formoje[y.n] = 1; });
     // ankstesnė redakcija - bent 2 ilgesnės jos pastraipos, kurių formoje nėra (trumpi pasirinkimai, pvz., „Punktas netaikomas.“, - ne požymis)
     var sena = !!kitos && dok.filter(function (y) { return y.n.length > 40 && !formoje[y.n] && kitos[maisa(y.n)]; }).length >= 2;
+    // atpažinta redakcija (A10): jos „naujos“ - vėlesni formos papildymai, kurių tos redakcijos dokumente nebūna (ne „Pašalinta“)
+    var redakcija = dokRedakcija(dok, formoje, vers);
+    if (redakcija && Object.keys(redakcija.naujos).length) {
+      var vn = {};
+      Object.keys((sena && naujos) || {}).forEach(function (h) { vn[h] = 1; });
+      Object.keys(redakcija.naujos).forEach(function (h) { vn[h] = 1; });
+      naujos = vn; sena = true;
+    }
+    // Formos punktas, kurio dokumento redakcijoje nebuvo (ketvirto piloto likučiai 2026-12-07, A10: 2025 m. paslaugų SS be 9.13 „bauda už
+    // šiurkštų Partnerių etikos kodekso pažeidimą“): pašalintas visas punktas, o kitas to paties lygio punktas dokumente sunumeruotas jo numeriu
+    // (formos 9.14 - dokumento 9.13). Netaikomas punktas rašomas „Punktas netaikomas.“, numeriai nesikeičia, todėl tai ankstesnė redakcija, ne
+    // rengėjo pašalinimas; tik dokumentui pagal ankstesnę redakciją (sena) - kitaip pašalinimas ir pernumeravimas lieka nukrypimu. Tik dviejų lygių
+    // punktas (9.13): sąrašo punktą (12.2.2) Word numeracija pernumeruoja pati, kai rengėjas jį ištrina, - toks pernumeravimas redakcijos neįrodo
+    // (išmatuota tikruose paketuose: 2025 m. SS be 12.2.2 - lieka nukrypimu)
+    var velesni = {};
+    if (sena) {
+      var nrRe = /^\s*(\d+(?:\.\d+)+)\.?(?=\s|$)/, opA = {};
+      ops.forEach(function (x) { if (x.a != null) opA[x.a] = x; });
+      forma.forEach(function (f0, a) {
+        var m = nrRe.exec(f0.t);
+        if (!m || m[1].split(".").length !== 2 || !opA[a] || opA[a].op !== "-") return;
+        var dalys = m[1].split("."), kitas = dalys.slice(0, -1).concat(String(+dalys[dalys.length - 1] + 1)).join("."), j, q, mj;
+        for (j = a + 1; j < forma.length && j <= a + 40; j++) if ((mj = nrRe.exec(forma[j].t)) && mj[1].split(".").length <= dalys.length) break;
+        if (!mj || j >= forma.length || j > a + 40 || mj[1] !== kitas) return;
+        for (q = a; q < j; q++) if (!opA[q] || opA[q].op !== "-") return;
+        var yj = opA[j], md = yj && yj.b != null && (yj.op === "=" || yj.op === "~") ? nrRe.exec(dok[yj.b].t) : null;
+        if (!md || md[1] !== m[1]) return;
+        for (q = a; q < j; q++) velesni[q] = 1;
+      });
+    }
     var nepriv = neprivalomos(forma, o.zemelapis, sut), skF = skyriai(forma), skD = skyriai(dok);
     // Tikrinami tik pašalinimo pagrindai („Tiekėjų kvalifikacija nėra tikrinama šiame Pirkime“, 2026-10-23): kvalifikacijos reikalavimų atitikimo
     // taisyklės (SPS 3.4-3.6 p.) netaikomos - jų pašalinimas yra pasirinkimas (PP-salygos juos pašalina kartu su 2 lentele, kaip LITGRID paketuose)
@@ -474,15 +616,39 @@
       tarpoId[k] = tid;
       if (x.op === "-" && nepriv["i" + forma[x.a].i]) zymiuLiko[tid] = (zymiuLiko[tid] || 0) + 1;
     });
+    // sutartis, pridėta pastraipa (ketvirto piloto likučiai 2026-12-07, A10): poruotos dokumento pastraipos ir formos pastraipų operacijos
+    var bPora = {}, aOp = {};
+    ops.forEach(function (x) {
+      var i;
+      if (x.a != null) for (i = x.a; i <= (x.aIki != null ? x.aIki : x.a); i++) aOp[i] = x;
+      if (x.b != null && x.a != null && (x.op === "=" || x.op === "~")) for (i = x.b; i <= (x.bIki != null ? x.bIki : x.b); i++) bPora[i] = x;
+    });
+    // tarpe tarp gretimų poruotų dokumento pastraipų - pašalintas formos nurodymas ar pildoma vieta: pridėta pastraipa - ją užpildžiusi
+    // (pridėtos pastraipos tarpe rašomos po visų tarpo formos pastraipų, todėl vien ankstesnės operacijos neužtenka). Pasirinkimo nurodymas
+    // („(rengiant sutartį pasirenkama: ... arba ...)“, statybos rangos SS etapų priedas) - ne: kitas tekstas jo vietoje yra nukrypimas
+    function pildomaTarpe(b) {
+      var pr = null, pk = null, i;
+      for (i = b - 1; i >= 0 && !pr; i--) pr = bPora[i] || null;
+      for (i = b + 1; i < dok.length && !pk; i++) pk = bPora[i] || null;
+      var nuo = pr ? (pr.aIki != null ? pr.aIki : pr.a) + 1 : 0, iki = Math.min(pk ? pk.a : forma.length, nuo + 15);
+      for (i = nuo; i < iki; i++) if (aOp[i] && aOp[i].op === "-" && forma[i].vieta && !forma[i].leidziami && !forma[i].variantai && !/pasirenkam|pasirinkt/i.test(forma[i].t)) return true;
+      return false;
+    }
+    // parašų blokas: pridėtos pareigos, vardai, „(parašas)“ - užpildyta vieta (iki 15 pastraipų po „ŠALIŲ ATSTOVŲ PARAŠAI“ / „SIGNATURES“)
+    var parasuNuo = -1;
+    if (sut) dok.forEach(function (y, i) { if (y.t.length < 150 && /PARAŠAI|SIGNATURES/.test(y.t) && (y.antraste || /^\s*\d+\.\s/.test(y.t))) parasuNuo = i; });
     ops.forEach(function (x, opk) {
-      var po = ankst, poLiko = liko; if (x.a != null) ankst = forma[x.a];
-      if (x.a != null && x.op !== "-") liko = forma[x.a];   // paskutinė dokumente likusi formos pastraipa (rangos SS esminės sąlygos, 2026-10-10)
+      var po = ankst, poLiko = liko, ax = x.aIki != null ? x.aIki : x.a; if (x.a != null) ankst = forma[ax];
+      if (x.a != null && x.op !== "-") liko = forma[ax];   // paskutinė dokumente likusi formos pastraipa (rangos SS esminės sąlygos, 2026-10-10)
       if (x.op === "=") { st.vienodos++; return; }
-      var f = x.a != null ? forma[x.a] : null, d = x.b != null ? dok[x.b] : null, r, pr = null;
+      // sujungta ar išskaidyta pastraipa - visas kelių pastraipų tekstas (sujunkPastraipas)
+      var f = x.a != null ? (x.fs || forma[x.a]) : null, d = x.b != null ? (x.ds || dok[x.b]) : null, r, pr = null;
       if (x.op === "perkelta") { r = "techninis"; pr = "perkelta"; }
+      else if (x.sujungta) { r = "techninis"; pr = "sujungta"; }
       else if (f && (f.toc || (d && d.toc))) { r = "techninis"; pr = "turinys"; }
       else if (x.antraste) { r = "techninis"; pr = "antraste"; }
       else if (d && kitos && kitos[maisa(d.n)]) { r = "techninis"; pr = "kita_versija"; }
+      else if (x.op === "-" && velesni[x.a]) { r = "techninis"; pr = "velesnis_punktas"; }
       else if (x.op === "-" && sena && naujos && naujos[maisa(f.n)]) { r = "techninis"; pr = "nauja_redakcija"; }
       else if ((x.op === "-" && !f.n) || (x.op === "+" && !d.n)) { r = "techninis"; pr = "numeracija"; }   // pastraipa - tik punkto numeris („14.1.“)
       // sutartis: pasirenkamos dalies pastraipa pakeista žyma, kad dalis netaikoma („Punktas netaikomas.“, „... - netaikoma;“ - punktų ir priedų
@@ -500,7 +666,10 @@
       else if (x.op === "+" && sut) {
         // pridėta pastraipa iškart po pildomos vietos (pvz., kokybinių kriterijų tvarka keliomis pastraipomis) - užpildyta vieta
         if (d.toc) { r = "techninis"; pr = "turinys"; }
-        else if ((po && ((po.vieta && !po.leidziami) || po.vietaPo)) || (poLiko && poLiko.vietaPo)) { r = "uzpildyta"; pr = "pazymeta"; } else r = "nukrypimas";
+        else if ((po && ((po.vieta && !po.leidziami) || po.vietaPo)) || (poLiko && poLiko.vietaPo)) { r = "uzpildyta"; pr = "pazymeta"; }
+        else if (pildomaTarpe(x.b)) { r = "uzpildyta"; pr = "pazymeta"; }
+        else if (parasuNuo >= 0 && x.b > parasuNuo && x.b <= parasuNuo + 15) { r = "uzpildyta"; pr = "parasai"; }
+        else r = "nukrypimas";
       } else if (x.op === "+") {
         r = d.toc ? "techninis" : (d.lent ? "uzpildyta" : "nukrypimas");
         if (r === "techninis") pr = "turinys"; else if (d.lent) pr = "lentele";
@@ -516,7 +685,9 @@
                  rusis: r, poRusis: pr, a: x.a, b: x.b, forma: x.variantas || (f ? f.t : ""), dok: d ? d.t : "",
                  skyrius: sk || "", svarbus: svarbSk.test(sk || "") || SVARBUS_TURINYS.test((f ? f.t : "") + " " + (d ? d.t : "")) });
     });
-    return { pakeitimai: pak, statistika: st, formosPastraipu: forma.length, dokPastraipu: dok.length, senaVersija: sena };
+    return { pakeitimai: pak, statistika: st, formosPastraipu: forma.length, dokPastraipu: dok.length, senaVersija: sena,
+             redakcija: redakcija ? redakcija.pav : null,
+             velesniPapildymai: pak.filter(function (p) { return p.poRusis === "nauja_redakcija" || p.poRusis === "velesnis_punktas"; }).length };
   }
 
   /* Su generavimo pasu: pastraipos lyginamos su paso maišomis - kas skiriasi, pakeista PO generavimo. Formos tekstas (forma)
@@ -612,5 +783,5 @@
   global.GP_PALYGINIMAS = { version: "1.0", NS_PASAS: NS_PASAS, norm: norm, maisa: maisa, pastraipos: pastraipos, skaityk: skaityk,
     formosMaisa: formosMaisa, pasoXml: pasoXml, skaitykPasa: skaitykPasa, sulygink: sulygink, zodziai: zodziai, panasumas: panasumas,
     neprivalomos: neprivalomos, lygink: lygink, pagalPasa: pagalPasa, atpazink: atpazink, identifikuok: identifikuok,
-    kitosVersijos: kitosVersijos, raktas: raktas, techninis: techninis };
+    kitosVersijos: kitosVersijos, redakcijos: redakcijos, raktas: raktas, techninis: techninis };
 })(typeof window !== "undefined" ? window : this);

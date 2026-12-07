@@ -21,7 +21,8 @@
  *    (srautu, serveris nieko nesaugo) -> { ok: true, blob, baitai, vardas } arba { ok: false, rusis }; dokumentuKlaida(rusis, kalba).
  *  - skirtumai(kortele, pirkimas) - kortelės pasiūlymų termino, paskelbimo datos ir būsenos skirtumai nuo VPT duomenų
  *    („Mano pirkimai“ patikra „Patikrinti CVP IS duomenis“, kortelių puslapio ?vpt=1); abejotina trukmė - `abejotini`, ne skirtumas;
- *    tolesnio etapo terminas (activeCycle >= 2 kelių etapų būde) nelyginamas - `nelyginta` (2026-11-20).
+ *    tolesnio etapo terminas (activeCycle >= 2 kelių etapų būde) su pirmu kortelės terminu nelyginamas (2026-11-20); nuo 2026-12-07 -
+ *    lyginamas su to etapo kortelės lauku (GP_KORTELE.terminasIsVpt), skirtumas - `tolesnioEtapo`, etapas nežinomas - `nelyginta`.
  *  - dvikalbis(pavadinimas) - „LT dalis/EN dalis“ -> { lt, en } arba null; korteles() siūlo lietuvišką dalį (2026-11-20).
  *  - korteles(): tolesnio etapo terminas nesiūlomas (pastaba), dalys - pagal contractAwardedInLots (false - „neskaidomas“ iš anksto
  *    nepažymėtas, true - pastaba; DPS ir sistemoms - ne), 2026-11-20.
@@ -596,20 +597,38 @@
   /* Kortelės ir VPT duomenų skirtumai „Mano pirkimai“ patikrai (2026-10-18) - tik tai, ką CVP IS keičia pirkimo eigoje:
      pasiūlymų terminas (pratęsimai), paskelbimo data ir būsena. Būsena - tik kai VPT būsena vėlesnė už kortelės arba pirkimas
      nutrauktas (ankstesnė - ne: kortelę žmogus galėjo pažengti pats; rinkos konsultacijai - ne). Grąžina
-     { skirtumai: [{ laukas, kortele, vpt, kodas? }], palyginta: [laukai, kuriuos VPT duomenyse buvo su kuo palyginti] }. */
+     { skirtumai: [{ laukas, kortele, vpt, kodas? }], palyginta: [laukai, kuriuos VPT duomenyse buvo su kuo palyginti], abejotini, nelyginta,
+       tolesnioEtapo: [{ laukas, kortele, vpt, etapas }] } (tolesnio etapo termino skirtumai - abejotini, žr. žemiau). */
   var EIGA = ["planuojamas", "rengiamas", "paskelbtas", "vertinamas", "sutartis"];
   /* VPT būsenos po vertinimo (2026-11-06): kortelėje atitikmens nėra (laimėtojas nustatytas, pirkimas užbaigtas ar uždarytas - ar sutartis
      sudaryta, VPT nesako), bet pirkimas pažengęs toliau už „Vertinami pasiūlymai“ - kortelės būsenai iki jos rodoma kaip skirtumas.
      Iki tol šios būsenos nebuvo atpažįstamos ir „Mano pirkimai“ rašydavo „sutampa“. */
   var PO_VERTINIMO = { "Awarded": 1, "Concluded": 1, "Closed": 1 };
   var TARPTAUTINIO_SKELBIMAS_IKI = 5;      // ES leidinių biuras skelbia ne vėliau kaip per 5 d. nuo išsiuntimo
+  /* Kurio kortelės termino lauko yra tolesnio etapo CVP IS terminas (ketvirto piloto likučiai 2026-12-07): taisyklė viena - GP_KORTELE.terminasIsVpt
+     (ją naudoja ir kortelių puslapio CVP IS pasiūlymai): activeCycle n - n-tasis kortelės būdo terminas, būdo nėra - pagal CVP IS procedūrą.
+     Nerastas (būdas vieno termino ar nežinomas, nėra shared/pirkimo-kortele.js) - "" (etapas nežinomas, nespėjama). */
+  function tolesnioLaukas(k, p) {
+    var K = global.GP_KORTELE;
+    var v = K && typeof K.terminasIsVpt === "function" ? K.terminasIsVpt(p, typeof k.budas === "string" ? k.budas : "", "lt") : null;
+    return v && typeof v.laukas === "string" ? v.laukas : "";
+  }
   function skirtumai(k, p) {
-    var r = { skirtumai: [], palyginta: [], abejotini: [], nelyginta: [] };
+    var r = { skirtumai: [], palyginta: [], abejotini: [], nelyginta: [], tolesnioEtapo: [] };
     if (!k || typeof k !== "object" || !p || typeof p !== "object") return r;
     var iso = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}$/;
     var tm = typeof p.tenderSubmissionDeadline === "string" && iso.exec(p.tenderSubmissionDeadline);
-    /* Tolesnio etapo terminas (2026-11-20): kortelėje - pirmo etapo terminas, todėl nelyginama (kitaip „Atnaujinti kortelę“ jį perrašytų) */
-    if (tm && tolesnisEtapas(p)) { r.nelyginta.push({ laukas: "pasiulymuTerminas", priezastis: "tolesnisEtapas", vpt: tm[1] + "T" + tm[2], etapas: p.activeCycle }); tm = null; }
+    /* Tolesnio etapo terminas (2026-11-20): pasiulymuTerminas - pirmo etapo terminas, todėl su juo nelyginama (kitaip „Atnaujinti kortelę“ jį
+       perrašytų). Nuo 2026-12-07 (ketvirto piloto likučiai) lyginama su to etapo kortelės lauku (tolesnioLaukas): skirtumas - `tolesnioEtapo`,
+       ne `skirtumai`, nes CVP IS duomenys etapo nenurodo (kortelių puslapis tokio lauko iš anksto nepažymi); etapas nežinomas - `nelyginta`. */
+    if (tm && tolesnisEtapas(p)) {
+      var tl = tolesnioLaukas(k, p), tv = tm[1] + "T" + tm[2];
+      if (tl) {
+        r.palyginta.push(tl);
+        if (tv !== String(k[tl] || "")) r.tolesnioEtapo.push({ laukas: tl, kortele: String(k[tl] || ""), vpt: tv, etapas: p.activeCycle });
+      } else r.nelyginta.push({ laukas: "pasiulymuTerminas", priezastis: "tolesnisEtapas", vpt: tv, etapas: p.activeCycle });
+      tm = null;
+    }
     if (tm) {
       r.palyginta.push("pasiulymuTerminas");
       if (tm[1] + "T" + tm[2] !== String(k.pasiulymuTerminas || "")) r.skirtumai.push({ laukas: "pasiulymuTerminas", kortele: String(k.pasiulymuTerminas || ""), vpt: tm[1] + "T" + tm[2] });
