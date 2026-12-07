@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CnBUd3EJpxsKsT8u6JrX0LIMdb/izsDZZNx1gWLqYrQ=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-X17tYw1/Jl48hJN7v+PTceeSCKqWyEY6oKhkqdPM1AI=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -237,6 +237,9 @@ table.data tr:nth-child(even) td{background:var(--color-graphite-5);}
 .rp-klaida{color:var(--color-error-strong);font-size:13px;}
 .rp-laukai .rp-klaida{margin-top:4px;}
 .rp-tarpt{margin-top:var(--space-2);}
+/* Skaičiuoklės laukas su kortelės siūloma reikšme (2026-12-07): ne žalsvas kaip žmogaus įvestas - punktyrinis rėmelis ir žyma po laukais */
+#view-calc input[data-siuloma], #view-calc select[data-siuloma]{border-style:dashed;border-color:var(--color-warning);background:#FFF8EC;}
+#calc-kortele{margin:0 0 var(--space-2);}
 @media(max-width:660px){.rp-laukai{grid-template-columns:minmax(0,1fr);}}
 @media(max-width:660px){.calc-out{grid-template-columns:1fr;}}
 .calc-card{background:var(--color-green-5);border:1px solid var(--color-green-15);border-radius:var(--radius-sm);padding:var(--space-2);}
@@ -463,6 +466,7 @@ footer .container{display:flex;justify-content:space-between;gap:var(--space-2);
           <div class="hint">Parenkamas pagal vertės kategoriją; galite pakeisti.</div>
         </div>
       </div>
+      <div class="warn-block" id="calc-kortele" role="status" hidden></div>
       <div class="hint" id="calc-kat-info"></div>
       <div id="calc-results"></div>
       <div class="rp" id="rinkosPajegumas">
@@ -656,7 +660,7 @@ function switchView(v){
     }
     b.dataset.init='1';
   }
-  if(v==='calc'){ runCalc(); rpInit(); }
+  if(v==='calc'){ calcIsKorteles(); runCalc(); rpInit(); }
 }
 
 /* ---------------- Settings ---------------- */
@@ -1215,7 +1219,8 @@ function jungiKortele(){
       if(tikKortelesDuomenys()){ naujasPirkimas(); return true; }   // tik ankstesnės kortelės duomenys - keičiama be klausimo
       return klauskDelKorteles(k);
     },
-    onPasirinkta:k=>{ PPQ.kortele=k ? k.id : null; },
+    onPasirinkta:k=>{ PPQ.kortele=k ? k.id : null;
+      if($('view-calc') && $('view-calc').classList.contains('active')){ calcIsKorteles(k); runCalc(); } },   // skaičiuoklė - pagal kortelę (2026-12-07)
     poTaikymo:()=>{   // po „Pradėti naują“ formos tuščios - nupiešiamos iš būsenos
       const v=aktyviForma();
       if(v==='p' && !$('wizard-body').innerHTML.trim()) renderWizard();
@@ -1782,6 +1787,7 @@ GP_IVYKIAI.veiksmai({
   rankinis: el => { el.dataset.rankinis = "1"; },
   rankinisSkaiciuok: el => { el.dataset.rankinis = "1"; runCalc(); },
   rpGauti: () => rpGauti(),
+  calcPatvirtinti: () => calcPatvirtinti(),
   pasirinktiFaila: el => document.getElementById(el.dataset.failas).click(),
   tsFailas: el => handleTsFile(el.files[0]),
   auditoFailas: el => handleAuditFile(el.files[0]),
@@ -2029,7 +2035,42 @@ function kategorijaNumatyta(pr){
     +'. Trukmė: '+rasti('trukme').reiksme+(c.trukme?' ('+(c.ilgalaike?'ilgalaikė':'trumpalaikė')+')':'')+'.';
 }
 
+/* Skaičiuoklė pagal pirkimo kortelę (ketvirtas pilotas 2026-12-07, naudotojo „Taisyti visas“; pirmą kartą pastebėta 2026-11-09): kortelės
+   vertė, objekto tipas ir trukmė įrašomi tik į TUŠČIUS skaičiuoklės laukus (arba vietoj ankstesnės dar nepatvirtintos kortelės reikšmės) ir
+   rodomi kaip „Siūloma (nepatvirtinta)“ su kilme. Laukas siūlomas, kol jo reikšmė tokia, kokią įrašė kortelė: žmogui pakeitus - jo reikšmė,
+   „Patvirtinti“ - žyma dingsta. Kortelę atsiejus, nepatvirtintos kortelės reikšmės išvalomos. Nieko nesaugo. */
+const CALC_KORT={ siuloma:{}, pav:'' };
+const CALC_LAUKAI=[
+  { id:'calc-value', is:k=>k.verte>0 ? String(k.verte) : '' },
+  { id:'calc-type', is:k=>(KORTELES_OBJEKTAI[k.objektas] && OBJECT_TYPES.includes(KORTELES_OBJEKTAI[k.objektas])) ? KORTELES_OBJEKTAI[k.objektas] : '' },
+  { id:'calc-men', is:k=>k.trukmeMen>0 ? String(k.trukmeMen) : '' }
+];
+function calcSiulomi(){ return CALC_LAUKAI.filter(l=>{ const el=$(l.id), s=CALC_KORT.siuloma[l.id]; return el && s!=null && s!=='' && el.value===s; }); }
+function calcIsKorteles(kort){
+  const k=kort!==undefined ? kort : (typeof KORTELE!=='undefined' && KORTELE && KORTELE.pasirinkta ? KORTELE.pasirinkta() : null);
+  CALC_LAUKAI.forEach(l=>{
+    const el=$(l.id); if(!el) return;
+    const ankst=CALC_KORT.siuloma[l.id], dar=ankst!=null && ankst!=='' && el.value===ankst;   // dar nepatvirtinta kortelės reikšmė
+    const nauja=k ? l.is(k) : '';
+    if(!k){ if(dar) el.value=''; delete CALC_KORT.siuloma[l.id]; return; }
+    if(nauja && (el.value==='' || dar)){ el.value=nauja; CALC_KORT.siuloma[l.id]=nauja; }
+    else if(dar && !nauja){ el.value=''; delete CALC_KORT.siuloma[l.id]; }
+  });
+  CALC_KORT.pav=k ? (k.pavadinimas||'') : '';
+  kategorijaNumatyta('calc');
+}
+function calcPatvirtinti(){ CALC_KORT.siuloma={}; calcKortelesZyma(); window.GP_PRIEINAMUMAS && GP_PRIEINAMUMAS.jeiDingo($('view-calc')); }
+function calcKortelesZyma(){
+  const host=$('calc-kortele'); if(!host) return;
+  const S=calcSiulomi(), pav={ 'calc-value':'vertė', 'calc-type':'objekto tipas', 'calc-men':'trukmė' };
+  CALC_LAUKAI.forEach(l=>{ const el=$(l.id); if(el) el.toggleAttribute('data-siuloma', S.includes(l)); });
+  if(!S.length){ host.hidden=true; host.innerHTML=''; return; }
+  const r=l=>l.id==='calc-value' ? fmtEur(parseFloat($(l.id).value)) : l.id==='calc-men' ? $(l.id).value+' mėn.' : '„'+$(l.id).value+'“';
+  host.hidden=false;
+  host.innerHTML=`<strong>Siūloma (nepatvirtinta)</strong> - iš pirkimo kortelės${CALC_KORT.pav?' „'+esc(CALC_KORT.pav)+'“':''}: ${S.map(l=>esc(pav[l.id])+' '+esc(r(l))).join(', ')}. Patikrinkite; pakeitus lauką skaičiuojama pagal jūsų reikšmę. <button type="button" class="btn btn-secondary btn-sm" data-veiksmas="calcPatvirtinti">Patvirtinti</button>`;
+}
 function runCalc(){
+  calcKortelesZyma();
   const val=parseFloat($('calc-value').value)||0, menTxt=$('calc-men').value;
   if(!(val>0)){ $('calc-results').innerHTML='<p class="muted" style="margin-top:var(--space-2)">'+(val<0?'Pirkimo vertė negali būti neigiama - įveskite vertę, didesnę už nulį (EUR be PVM).':'Įveskite pirkimo vertę.')+'</p>'; return; }
   if(menTxt && !(parseFloat(menTxt)>0)){ $('calc-results').innerHTML='<p class="muted" style="margin-top:var(--space-2)">Sutarties trukmė turi būti didesnė už nulį (mėnesiais).</p>'; return; }
@@ -2098,8 +2139,9 @@ async function rpGauti(){
   $('rp-rez').innerHTML=''; RP.rez=null;
   const r=await B.vykdyk('#rp-busena',{ tipas:'eiga', tekstas:'Skaičiuojamas rinkos pajėgumas pagal viešus duomenis...', klaidosPriesdelis:'Nepavyko įvertinti rinkos pajėgumo',
     kartoti:()=>rpGauti(),
-    veiksmas:async()=>{
-      const x=await V.pajegumas(k,{ apyvarta:ap||undefined, patirtis:pt||undefined, eiga:()=>B.rodyk('#rp-busena',{ tipas:'eiga', tekstas:V.klaida('ruosiamaEiga','lt') }) });
+    // Serveriui dar renkant (202) - tik eigos tekstas per h.atnaujink (ketvirtas pilotas 2026-12-07: B.rodyk perimdavo vietą ir klaida nebuvo rodoma)
+    veiksmas:async(signal,h)=>{
+      const x=await V.pajegumas(k,{ apyvarta:ap||undefined, patirtis:pt||undefined, eiga:()=>h.atnaujink(V.klaida('ruosiamaEiga','lt')) });
       if(!x.ok) throw new Error(V.klaida(x.rusis,'lt'));
       return x;
     } });
@@ -2107,6 +2149,34 @@ async function rpGauti(){
   RP.rez={ p:r.reiksme.pajegumas, meta:r.reiksme.meta, prefiksas:r.reiksme.prefiksas, ap:ap, pt:pt };
   B.slepk('#rp-busena');
   rpPiesk();
+}
+/* BVPŽ grupės pavadinimas prie rezultato (ketvirtas pilotas 2026-12-07: rodytas tik kodas „7225“ - nematyti, kad imtis yra kitos rinkos
+   paslaugos). Žodynas shared/cpv-data.js (~790 KB) įkeliamas tik dabar; įkėlus rezultatas perpiešiamas, nepavykus - tai pasakoma. */
+let RP_CPV=null;   // įkėlimo pažadas (true - įkeltas, false - nepavyko)
+function rpKraukCpv(){
+  if(window.GP_CPV_DATA) return Promise.resolve(true);
+  if(!RP_CPV) RP_CPV=new Promise(res=>{
+    const sc=document.createElement('script'); sc.src='../shared/cpv-data.js';
+    sc.onload=()=>res(!!window.GP_CPV_DATA); sc.onerror=()=>{ RP_CPV=null; res(false); };
+    document.head.appendChild(sc);
+  });
+  return RP_CPV;
+}
+function rpBvpzGrupe(prefiksas){
+  const k=String(prefiksas||'').replace(/\D/g,''), D=window.GP_CPV_DATA;
+  if(!k || !D || !Array.isArray(D.codes)) return null;
+  const g=(k+'00000000').slice(0,8), c=D.codes.find(x=>String(x[0]).slice(0,8)===g);
+  return c ? { kodas:c[0], pav:c[1] } : null;
+}
+function rpBvpzPavHtml(x){
+  const kod='BVPŽ kodai, prasidedantys '+esc(x.prefiksas);
+  if(!window.GP_CPV_DATA){
+    if(x.cpvNepavyko) return '<p class="hint rp-bvpz-pav">Imtis - '+kod+' (BVPŽ žodyno įkelti nepavyko - grupės pavadinimas nerodomas).</p>';
+    rpKraukCpv().then(ok=>{ if(RP.rez!==x) return; if(!ok) x.cpvNepavyko=true; rpPiesk(); });
+    return '<p class="hint rp-bvpz-pav">Imtis - '+kod+'.</p>';
+  }
+  const g=rpBvpzGrupe(x.prefiksas);
+  return '<p class="hint rp-bvpz-pav">Imtis - '+kod+(g?': '+esc(g.kodas)+' „'+esc(g.pav)+'“ ir smulkesni šios grupės kodai.':' (tokios grupės BVPŽ žodyne nėra).')+'</p>';
 }
 function rpPiesk(){
   const x=RP.rez, host=$('rp-rez'); if(!x||!host) return;
@@ -2116,10 +2186,14 @@ function rpPiesk(){
     host.innerHTML='<div class="rp-klaida">Viešų sutarčių duomenų gauti nepavyko - pajėgumo įvertinti negalima.</div>'; return;
   }
   if(!p.visi){
-    host.innerHTML='<div class="info-block">BVPŽ grupėje '+esc(x.prefiksas)+' per 3 metus panašių sutarčių (nuo 10 000 Eur) viešuose duomenyse nerasta - rinkos pajėgumo pagal šiuos duomenis įvertinti negalima. Pabandykite trumpesnę BVPŽ kodo pradžią.</div>'; return;
+    host.innerHTML='<div class="info-block">BVPŽ grupėje '+esc(x.prefiksas)+' per 3 metus panašių sutarčių (nuo 10 000 Eur) viešuose duomenyse nerasta - rinkos pajėgumo pagal šiuos duomenis įvertinti negalima. Pabandykite trumpesnę BVPŽ kodo pradžią.</div>'+rpBvpzPavHtml(x); return;
   }
   h.push('<p class="rp-sv">Per 3 metus panašias sutartis (BVPŽ '+esc(x.prefiksas)+', nuo 10 000 Eur) Lietuvoje laimėjo <strong>'+sk(p.visi)+'</strong> Lietuvos juridinių asmenų'+(p.sutarciu!=null?' (Lietuvos CVP IS sutarčių: '+sk(p.sutarciu)+(p.apribota?', įvertintos naujausios':'')+')':'')+'.'
     +(!p.saltiniai.lt?' Lietuvos CVP IS sutarčių duomenų gauti nepavyko - įvertinta tik pagal TED.':'')+(!p.saltiniai.ted?' TED duomenų gauti nepavyko - įvertinta tik pagal Lietuvos CVP IS sutartis.':'')+'</p>');
+  h.push(rpBvpzPavHtml(x));
+  // Dalinis rezultatas (ketvirtas pilotas 2026-12-07: antras bandymas po 45 ms grąžino tą patį dalinį rezultatą, ekrane apie tai nepasakyta)
+  if(!p.saltiniai.lt || !p.saltiniai.ted || (x.ap && !p.saltiniai.finansai))
+    h.push('<div class="warn-block rp-dalinis">Rezultatas dalinis - ne visi šaltiniai atsakė. G-Procure serveris dalinį rezultatą laiko trumpiau nei pilną, todėl pakartojus netrukus rodomas tas pats rezultatas; visus duomenis bandykite gauti vėliau.</div>');
   // Imtis (2026-11-20, trečias pilotas): tik Lietuvos įmonės ir tik Lietuvos viešos sutartys - tarptautiniame pirkime tai ne visa rinka
   h.push('<p class="hint rp-imtis">Kas įskaičiuota: Lietuvos įmonės, laimėjusios Lietuvos CVP IS sutartis ar TED skelbimus, kuriuose pirkėjas - Lietuvos perkančioji organizacija ar perkantysis subjektas. Užsienio tiekėjų čia nėra, o įmonių patirtis kitose šalyse ir privačiose sutartyse nežinoma: kai panašios sutarties Lietuvos viešuose duomenyse nėra, tai dar nereiškia, kad įmonė reikalavimo neatitiktų.</p>');
   if(rpTarptautinis()) h.push('<div class="info-block rp-tarpt">Pirkimas tarptautinis - pasiūlymus gali teikti ir užsienio tiekėjai, todėl šie skaičiai rodo tik Lietuvos rinką. Visos rinkos pajėgumą vertinkite ir pagal rinkos konsultaciją ar ES pirkimų duomenis (TED).</div>');
@@ -2333,11 +2407,26 @@ async function parseRequirementsFromText(txt){
   // (imituotas atsakymas 900 000 EUR pavertė 90 000 EUR ir pridėjo nebuvusį ISO 14001 reikalavimą)
   const S=saltinioForma(txt);
   PPQ.requirements.forEach(r=>{ if(!S.includes(saltinioForma(r.text).replace(/^\d+(?:\.\d+)*[.)]\s*/,''))){ r.nesutampa=true; r.status='review'; } });
-  PPQ.generavimas={ nutruko:!!info.nutruko };
+  PPQ.generavimas={ nutruko:!!info.nutruko, praleistos:praleistosEilutes(txt, PPQ.requirements) };
   PPQ.audit=naujasAuditas();
   PPQ.vertimoKlaida='';
 }
 
+/* Įklijuoto teksto eilutės, kurių DI išskirtų reikalavimų tekste ir pateikiamuose dokumentuose pažodžiui nėra (ketvirtas pilotas 2026-12-07:
+   DI tyliai praleido „Su Pasiūlymu pateikiamas tik EBVPD.“, „Su Paraiška pateikiamas tik EBVPD.“, dalies antraštę „Finansinis ir ekonominis
+   pajėgumas“ ir pastabas - nenuoseklumų nebuvo matyti). Trumpesnės nei 3 žodžių eilutės (lentelės antraštės, „arba“, „PATEIKIAMA:“) ir
+   eilučių numeriai nevertinami; vienodos eilutės sujungiamos su skaičiumi. -> [{ t, n }] */
+function praleistosEilutes(txt, reqs){
+  const be=s=>saltinioForma(s).replace(/^(?:\d+(?:\.\d+)*[.)]?|[a-z]\))\s*/,'').replace(/[\s.;:,]+$/,'');
+  const visa=saltinioForma((reqs||[]).map(r=>(r.text||'')+'\n'+(r.evidence||'')).join('\n'));
+  const out=[], kur={};
+  String(txt||'').split(/\r?\n/).forEach(e=>{
+    const t=e.trim(), k=be(t);
+    if((k.match(/[\p{L}\d]+/gu)||[]).length<3 || visa.includes(k)) return;
+    if(kur[k]) kur[k].n++; else out.push(kur[k]={ t:noDash(t), n:1 });
+  });
+  return out;
+}
 /* Palyginimui su įklijuotu tekstu: kabutės, brūkšniai, tarpai ir raidžių dydis nesvarbūs */
 function saltinioForma(s){
   return String(s||'').normalize('NFC').replace(/[„“”«»]/g,'"').replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/\s+/g,' ').trim().toLowerCase();
@@ -2635,6 +2724,12 @@ function tikraDiNuoroda(ref){
   const yra=x=>new RegExp('(?:^|[^\\p{L}])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'u').test(sis);
   return rastos.every(yra) ? r : '';
 }
+/* DI nuoroda, kurios dalis ne iš registro (teismo byla, „LAT praktika“ ir pan.), G-Procure nepatikrinta - rodoma kaip DI pasiūlymas su
+   žyma (ketvirtas pilotas 2026-12-07: DI „LAT Nr. ...“ rodyta pagrindo eilutėje kaip patikrinta nuoroda) */
+const NUOR_JUNG=new Set(['ir','bei','taikant','pagal','kartu','su','žr','and','applying','see','with']);
+function diNuorodaNepatikrinta(ref){
+  return (String(ref||'').replace(NUOR_RE,' ').toLowerCase().match(/[\p{L}\d]+/gu)||[]).some(z=>!NUOR_JUNG.has(z));
+}
 function aiPastaba(f, revs){
   if(!f || typeof f!=='object') return null;
   const reqId=String(f.reqId==null?'':f.reqId).replace(/^\[|\]$/g,'').trim();
@@ -2654,6 +2749,7 @@ function aiPastaba(f, revs){
     sev:SEV_AI[String(f.sev||'').toLowerCase().trim()]||'med',
     title:noDash(f.title||''), body:noDash(f.body||''), ref:tikraDiNuoroda(noDash(f.ref||'')),
     refAtmesta:!!String(f.ref||'').trim() && !tikraDiNuoroda(noDash(f.ref||'')),
+    refNepatikrinta:diNuorodaNepatikrinta(tikraDiNuoroda(noDash(f.ref||''))),
     action, proposedText, proposedEvidence, fix:noDash(f.fix||'') };
 }
 
@@ -2691,8 +2787,9 @@ async function vykdykAudita(A){
       r.ruleIssues=issues;
     });
     // K2: reikalavimai išskaidyti DI iš įklijuoto teksto - taisyklės ir pačiam tekstui; radinys, kurio reikalavimuose nėra
-    // (DI galėjo pakeisti skaičių), - „Įklijuotame tekste“
-    if(PPQ.requirements.some(r=>r.nesutampa) && PPQ.sourceText){
+    // (DI galėjo pakeisti skaičių), - „Įklijuotame tekste“. Taip pat, kai dalis įklijuoto teksto eilučių į reikalavimus nepateko
+    // (ketvirtas pilotas 2026-12-07) - jos patikrinamos bent taisyklėmis
+    if((PPQ.requirements.some(r=>r.nesutampa) || (PPQ.generavimas.praleistos||[]).length) && PPQ.sourceText){
       const zinomi=new Set(ruleFindings.map(f=>f.rule+'|'+f.title));
       rulesEngine({ id:'saltinis', text:PPQ.sourceText, category:'C' }).forEach(is=>{
         if(zinomi.has(is.rule+'|'+is.title)) return;
@@ -2896,7 +2993,8 @@ function pastabosHtml(f, kiek, grupeje){
     <div class="finding-title">${sevLabel[f.sev]||''} ${esc(beIdu(f.title))} <span class="badge ${f.source==='rule'?'badge-cat':'badge-ai'}" style="margin-left:auto">${f.source==='rule'?'Taisyklė '+(f.rule||''):'DI'}</span></div>
     ${kam}
     <div class="finding-body">${esc(beIdu(f.body))}</div>
-    ${f.ref?`<div class="finding-ref">${esc(f.ref)}</div>`:''}${f.refAtmesta?`<div class="finding-ref">DI nurodė teisės nuorodą, kurios nėra G-Procure teisės nuorodų sąraše - nerodoma.</div>`:''}
+    ${f.ref && f.refNepatikrinta ? `<div class="finding-ref" data-di="sugeneruota">${window.GP_DI ? GP_DI.zyme({ tekstas:'DI pasiūlymas, nepatikrinta' }) : '(DI pasiūlymas, nepatikrinta)'} ${esc(f.ref)} <span class="muted">- šaltinio G-Procure neperskaitė; prieš remdamiesi juo, perskaitykite.</span></div>`
+      : f.ref ? `<div class="finding-ref">${esc(f.ref)}</div>` : ''}${f.refAtmesta?`<div class="finding-ref">DI nurodė teisės nuorodą, kurios nėra G-Procure teisės nuorodų sąraše - nerodoma.</div>`:''}
     ${f.fix?`<div class="finding-fix"><strong>Rekomendacija:</strong> ${esc(beIdu(f.fix))}</div>`:''}
     ${veiksmas}
   </div>`;
@@ -2912,6 +3010,16 @@ function pastabuGrupesHtml(findings, kiek){
   const kitos=findings.filter(f=>!rast(f.reqId));
   return grupes.map(g=>`<div class="pastabu-grupe"><div class="grupe-galva">${nr[g.r.id]}. ${esc(g.r.category)} - ${esc(g.r.text.slice(0,180))}${g.r.text.length>180?'...':''}</div>${g.fs.map(f=>pastabosHtml(f,kiek,true)).join('')}</div>`).join('')
     + (kitos.length ? `<div class="pastabu-grupe"><div class="grupe-galva">Reikalavimų visuma ir kitos pastabos</div>${kitos.map(f=>pastabosHtml(f,kiek)).join('')}</div>` : '');
+}
+/* Įklijuoto teksto eilutės, nepatekusios į DI išskirtus reikalavimus (praleistosEilutes) - rodomos visos, ne tyliai praleidžiamos */
+function praleistuHtml(yra){
+  const L=(PPQ.generavimas && PPQ.generavimas.praleistos)||[];
+  if(!L.length) return '';
+  const n=L.reduce((s,x)=>s+x.n,0);
+  return `<div class="warn-block praleistos" style="margin-top:var(--space-2)"><strong>Į reikalavimus nepateko įklijuoto teksto eilučių: ${n}.</strong>
+    Šių eilučių DI išskirtų reikalavimų tekste ir pateikiamuose dokumentuose pažodžiui nėra (DI jas praleido arba perrašė kitaip), todėl DI jų nevertino${yra?'; taisyklėmis patikrintas visas įklijuotas tekstas':''}.
+    Patikrinkite, ar jose nėra reikalavimų ar sąlygų (pvz., dalies antraštė, kada pateikiamas EBVPD, pastabos), ir, jei reikia, papildykite reikalavimą.
+    <details style="margin-top:6px"><summary>Rodyti eilutes</summary><ul>${L.map(x=>`<li>${esc(x.t)}${x.n>1?' <span class="muted">('+x.n+' k.)</span>':''}</li>`).join('')}</ul></details></div>`;
 }
 function renderAuditResults(){
   if(!PPQ.requirements.length){ renderAuditInput(); return; }
@@ -2945,6 +3053,7 @@ function renderAuditResults(){
     </div>
     <p class="muted" style="margin-top:8px;font-size:13px">Skaičiuojami reikalavimai pagal rimčiausią jų pastabą; to paties reikalavimo taisyklių ir DI pastabos sugrupuotos (pastabų iš viso: ${s.pastabu||0}${s.bendros?', iš jų apie reikalavimų visumą ar neatpažintus: '+s.bendros:''}).</p>`:''}
     <p class="muted" style="margin-top:var(--space-2);font-size:13px">Sprendimų kilmė: 🤖 DI parengė ${R.filter(r=>r.status==='ai').length} &middot; 👤 žmogus tvirtino ${R.filter(patvirtintas).length} &middot; ✏️ redaguota ${R.filter(r=>r.status==='edited').length} &middot; ⚠️ reikia peržiūros ${R.filter(r=>r.status==='review').length}</p>
+    ${praleistuHtml(yra)}
   </div>
   ${yra?`<div class="card card-pad-lg">
     <div class="toolbar" style="margin-bottom:var(--space-2)"><h3 style="color:var(--color-graphite);margin:0">Pastabos (${findings.length})</h3>${taikyti}</div>

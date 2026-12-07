@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4MHd3mcZQEMBWJsGpqyfc/04nK/w0N0Xmu1wExh2mb4=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ECTis7bDEuylre5Kyu6X4IwEzD4vYYe5hDrh5sqeuVQ=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -449,7 +449,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
   <div class="grid grid-2" style="margin-top:12px">
     <div class="card"><h3>Pasiskirstymas pagal įmonę</h3><div class="chartbox"><canvas id="chartByCompany"></canvas></div></div>
     <div class="card"><h3>Vertės kategorijos</h3>
-      <p class="muted" style="margin:2px 0 10px">Mažos vertės · Supaprastintas · Tarptautinis (pagal VPT ribas)</p>
+      <p class="muted" style="margin:2px 0 10px">Mažos vertės · Supaprastintas · Tarptautinis - pagal to paties tipo pirkimų grupės vertę, kaip „Ribos ir grupės“</p>
       <div id="catBars"></div>
     </div>
   </div>
@@ -857,6 +857,7 @@ function orgSkaityk(){
 }
 function orgIrasyk(){
   if(ORG_SKAITYMAS === "sugadinta" || ORG_SKAITYMAS === "neprieinama") return { ok: false, kodas: "neperskaityta" };
+  KAT_A = null;
   const r = GP_SAUGYKLA.rasyk(ORG_KEY, ORG);
   if(r.ok) ORG_SKAITYMAS = "yra";
   return r;
@@ -1092,6 +1093,7 @@ const THRESHOLDS = window.GP_THRESHOLDS;
 const PLANO_PAV = "Metinis pirkimų planas";
 let PLANO_SKAITYMAS = "nera";          // yra | nera | sugadinta | neprieinama
 function save(){
+  KAT_A = null;   // grupių analizė (procCategory) - iš naujo
   // kitasSkirtukas: planas atvertas ir kitame skirtuke - jo pakeitimai neperrašomi (iki 2026-09-28 laimėdavo paskutinis įrašęs)
   const r = GP_SAUGYKLA.rasyk(STORAGE_KEY, DATA, { kitasSkirtukas: PLANO_PAV });
   if (r.ok) GP_BUSENA.juostaSlepk("irasymas");
@@ -2491,6 +2493,16 @@ function grupesPastabosPirkimui(g, p){
   return out;
 }
 
+/* Ar būdą lemia grupės vertė: pirkimas grupėje, o grupės lygis ne žemesnis už būdo (supaprastinto ar tarptautinio) kategoriją - tada
+   būdo patikros „Patikrinkite“ pagal paties pirkimo vertę - ne neatitikimas (P2-V1; vertės skaičiavimo metodikos 37 p.). Vienas
+   sprendimas pirkimų sąrašui ir Apžvalgos rizikos rodikliui (ketvirtas pilotas 2026-12-07, A1-P1: rodiklis rodė „Būdas neatitinka
+   rekomendacijos“ tarptautiniam pirkimui tarptautinės vertės grupėje). */
+function budasPagalGrupe(p, A){
+  const g = A && A.pagalId[p.id];
+  if(!g) return false;
+  const kat = grupesKategorija(p), lyg = { mv: 0, s: 1, t: 2 };
+  return (kat === "t" || kat === "s") && lyg[g.lygis] >= lyg[kat];
+}
 /* Visos vieno pirkimo pastabos pagal sritis (vieningas sąrašas). */
 const SRITYS = [["duomenys", "Duomenys"], ["budas", "Pirkimo būdas"], ["grupe", "To paties tipo pirkimų grupė"], ["datos", "Datos"], ["dublikatai", "Galimi dublikatai"]];
 function pirkimoPastabos(p, A, W){
@@ -2499,8 +2511,7 @@ function pirkimoPastabos(p, A, W){
   if(g){
     // Būdo patikra pagal paties pirkimo vertę: kai grupės lygis ne žemesnis už būdo, „Patikrinkite“ (pvz., tarptautinis būdas
     // mažesnei už ribą daliai) - informacija, nes būdą lemia grupės vertė (P2-V1; vertės skaičiavimo metodikos 37 p.)
-    const kat = grupesKategorija(p), lyg = { mv: 0, s: 1, t: 2 };
-    if((kat === "t" || kat === "s") && lyg[g.lygis] >= lyg[kat]) iss.forEach(i => { if(i.budoVerte && i.sev === "warn"){ i.sev = "info"; i.msg = `Būdas atitinka grupės vertę (${fmtMoney(g.verte)} - ${LYGIO_PAV[g.lygis].toLowerCase()} lygis). Pagal paties pirkimo vertę: ${i.msg}`; } });
+    if(budasPagalGrupe(p, A)) iss.forEach(i => { if(i.budoVerte && i.sev === "warn"){ i.sev = "info"; i.msg = `Būdas atitinka grupės vertę (${fmtMoney(g.verte)} - ${LYGIO_PAV[g.lygis].toLowerCase()} lygis). Pagal paties pirkimo vertę: ${i.msg}`; } });
     grupesPastabosPirkimui(g, p).forEach(i => iss.push(Object.assign({ sritis:"grupe" }, i)));
   }
   else if(beProceduros(p)){ /* į grupes neįskaičiuojama - pasakyta būdo pastaboje */ }
@@ -3326,8 +3337,10 @@ async function gaukSutarciuZemelapi(){
   SZ = { imone: null, z: null, meta: null };
   const r = await B.vykdyk("#szBusena", { tipas: "eiga", tekstas: "Gaunami viešų sutarčių duomenys...", klaidosPriesdelis: "Nepavyko gauti viešų sutarčių duomenų",
     kartoti: () => gaukSutarciuZemelapi(),
-    veiksmas: async () => {
-      const x = await V.pirkejas(kodas, { eiga: () => B.rodyk("#szBusena", { tipas: "eiga", tekstas: V.klaida("ruosiamaEiga", "lt") }) });
+    // Serveriui dar renkant (202) - tik eigos tekstas per h.atnaujink: ketvirtame pilote (2026-12-07) B.rodyk šioje vietoje perimdavo
+    // vietą, todėl vėlesnė klaida nebuvo rodoma ir likdavo amžinas „Serveris renka duomenis...“
+    veiksmas: async (signal, h) => {
+      const x = await V.pirkejas(kodas, { eiga: () => h.atnaujink(V.klaida("ruosiamaEiga", "lt")) });
       if(!x.ok) throw new Error(V.klaida(x.rusis, "lt"));
       return x;
     } });
@@ -4120,11 +4133,23 @@ function setTimeDim(d){
 }
 
 /* ---- Isvestines reiksmes pjuviams (is JAU importuojamu lauku) ---- */
+/* Vertės kategorija - pagal to paties tipo pirkimų grupės vertę, kaip „Ribos ir grupės“ (ketvirtas pilotas 2026-12-07, A1-P1; pranešta
+   ir 2026-11-07): iki tol Apžvalga rėmėsi paties pirkimo verte, todėl 363 000 Eur pirkimas 813 000 Eur grupėje Apžvalgoje buvo
+   „Supaprastintas“, o grupėje - „Tarptautinis“. Pirkimas be grupės (be BVPŽ kodo ir pan.) - pagal savo vertę. Grupių analizė
+   skaičiuojama vieną kartą vienam piešimui (procCategory kviečiama kiekvienam pirkimui ir pjūviui): išvaloma po užduoties ir įrašius
+   planą ar organizacijas (var - save() kviečiama ir įkeliant, prieš šią eilutę). */
+var KAT_A = null;
+function grupiuAnalize(){
+  if(!KAT_A){ KAT_A = analizuokPlana(); Promise.resolve().then(() => { KAT_A = null; }); }
+  return KAT_A;
+}
 function procCategory(p){
   const co = imonesTeise(p), r = rusisK(p.rusis);
   if(beProceduros(p)) return "Be pirkimo procedūros";   // vidaus sandoris, iš susijusios įmonės - ribos netaikomos
   if(!p.verte || !r || !co) return "Nenurodyta";   // be įmonės įstatymas (PĮ / VPĮ) nežinomas - kategorija neskaičiuojama
-  return recommendMethod(p.verte, r, co.law, specP(p), co.org, co.cva).category;  // Mazos vertes | Supaprastintas | Tarptautinis
+  const g = grupiuAnalize().pagalId[p.id];
+  if(g && LYGIO_PAV[g.lygis]) return LYGIO_PAV[g.lygis];   // Mažos vertės | Supaprastintas | Tarptautinis
+  return recommendMethod(p.verte, r, co.law, specP(p), co.org, co.cva).category;
 }
 function procQuarter(p){
   const d = parseDate(p.sutarciesData) || parseDate(p.pirkimoData) || parseDate(p.inicData);
@@ -4315,7 +4340,7 @@ function renderPivot(){
 }
 
 /* ---- Rizikos suvestine (vertė EUR) - kiekvienas rodiklis pinigine israiska ---- */
-function methodMismatch(p){ const b = budoPatikra(p); return b.busena === "kliutis" || b.busena === "tikrinti"; }
+function methodMismatch(p){ const b = budoPatikra(p); return b.busena === "kliutis" || (b.busena === "tikrinti" && !budasPagalGrupe(p, grupiuAnalize())); }
 function boardPending(p){
   const company = imonesTeise(p), r = rusisK(p.rusis);
   if(!company || !r || beProceduros(p)) return false;
@@ -4360,7 +4385,7 @@ function riskAction(key){ const r = RISK_DEFS.find(x=>x.key===key); if(r && r.ac
 
 function renderDashboard(){
   renderEmptyHint();
-  const A = analizuokPlana(), W = computeWarnings();
+  KAT_A = null; const A = grupiuAnalize(), W = computeWarnings();   // ta pati grupių analizė - ir vertės kategorijoms
   renderWarningCenter(A, W);
   atnaujinkSkaitiklius(A, W);
   initPivotSelectors();

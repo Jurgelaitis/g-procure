@@ -123,14 +123,36 @@
      neperrašo to, ką toje vietoje jau parodė naujesnis (pvz., naujas failas nutraukė seną analizę). */
   var laikmaciai = typeof WeakMap !== "undefined" ? new WeakMap() : null;
   var kartai = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  /* Vykdomi veiksmai (ketvirtas pilotas 2026-12-07): vieta -> { kartas, h } kol jos vykdyk() nebaigtas. Iki tol modulis, veiksmo
+     viduje atgaliniu kvietimu parodęs eigą toje pačioje vietoje (pvz., viešų sutarčių užklausa: serveris pirma atsako 202 „ruošiama“ ->
+     rodyk(vieta, { tipas: "eiga", tekstas: "Serveris renka duomenis..." })), perimdavo vietą: vykdyk() ją laikė „ne savo“, o vėlesnės
+     klaidos su „Bandyti dar kartą“ neberodė - ekrane amžinai suktukas. Dabar rodyk() su eigos tipu („eiga“, „ai“) be mygtukų vietoje,
+     kurią valdo vykdomas vykdyk(), tik pakeičia tekstą (ir eigos juostą) - kaip h.atnaujink / h.eiga - ir vietos neperima: galutinę
+     būseną (klaidą, sėkmę, „Atšaukta“) visada parodo vykdyk(). Galutinė būsena (gerai, klaida, tuscia, nezinoma), mygtukai ar slepk()
+     vietą perima kaip iki tol (naujesnis veiksmas ar žmogaus pataisymas lieka). Moduliuose veiksmo eigai naudok h.atnaujink(tekstas). */
+  var vykdomi = typeof WeakMap !== "undefined" ? new WeakMap() : null;
   function naujasKartas(el) { if (!kartai) return 0; var k = (kartai.get(el) || 0) + 1; kartai.set(el, k); return k; }
   function kartas(el) { return kartai ? (kartai.get(el) || 0) : 0; }
+  function eigosTipas(t) { return !t || t === "eiga" || t === "ai"; }
   function rodyk(v, o) {
     var el = vieta(v);
     if (!el) return null;
+    o = o || {};
+    var vyk = vykdomi && vykdomi.get(el);
+    if (vyk && vyk.kartas === kartas(el) && eigosTipas(o.tipas) && !o.atsaukti && !o.kartoti && !(o.mygtukai && o.mygtukai.length)) {
+      if (typeof o.procentai === "number") vyk.h.eiga(o.procentai, o.tekstas != null ? o.tekstas : null);
+      else if (o.tekstas != null) vyk.h.atnaujink(o.tekstas);
+      return vyk.h;
+    }
+    return piesk(el, o);
+  }
+  // Būsenos piešimas vietą perimant (vykdyk() savo būsenas piešia tiesiai - naujas veiksmas visada perima vietą iš seno)
+  function piesk(v, o) {
+    var el = vieta(v);
+    if (!el) return null;
+    o = o || {};
     stilius();
     naujasKartas(el);
-    o = o || {};
     var tipas = o.tipas || "eiga";
     var sen = laikmaciai && laikmaciai.get(el);
     if (sen) { clearInterval(sen); laikmaciai.delete(el); }
@@ -210,10 +232,14 @@
     o = o || {};
     var valdiklis = o.valdiklis || (typeof AbortController !== "undefined" && o.atsaukiama ? new AbortController() : null);
     var signal = valdiklis ? valdiklis.signal : undefined;
-    var h = rodyk(v, { tipas: o.tipas || "eiga", tekstas: o.tekstas || "", procentai: o.procentai,
+    var h = piesk(v, { tipas: o.tipas || "eiga", tekstas: o.tekstas || "", procentai: o.procentai,
                laikmatis: o.laikmatis, atsaukti: valdiklis ? function () { valdiklis.abort(); } : null });
     var el = vieta(v), manoKartas = el ? kartas(el) : 0;
     var dar = function () { return el && kartas(el) === manoKartas; };   // vieta vis dar šio veiksmo
+    var zyma = el && h ? { kartas: manoKartas, h: h } : null;
+    if (zyma && vykdomi) vykdomi.set(el, zyma);
+    // Baigus - vieta nebežymima kaip vykdoma (tik jei ji vis dar šio veiksmo: naujesnis vykdyk jau įrašė savo)
+    var baik = function () { if (zyma && vykdomi && vykdomi.get(el) === zyma) vykdomi.delete(el); };
     /* „Bandyti dar kartą“: modulio funkcija (visas jo srautas su rezultato taikymu) arba
        true - pakartoti tą patį veiksmą, kai jis pats viską pritaiko. Be jo mygtuko nėra:
        pakartojus tik veiksmą, rezultatas niekur nepatektų. */
@@ -229,21 +255,23 @@
     return Promise.resolve().then(function () { return o.veiksmas(signal, h); }).then(function (r) {
       if (r && r.ok === false && r.error) throw new Error(r.error);
       if (signal && signal.aborted) throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+      baik();
       if (dar()) {
-        if (o.sekme) rodyk(v, { tipas: "gerai", tekstas: typeof o.sekme === "function" ? o.sekme(r) : o.sekme });
+        if (o.sekme) piesk(v, { tipas: "gerai", tekstas: typeof o.sekme === "function" ? o.sekme(r) : o.sekme });
         else slepk(v);
       }
       statistika("pavyko");
       return { ok: true, reiksme: r };
     }).catch(function (e) {
+      baik();
       if (arAtsaukta(e, signal)) {
-        if (dar()) rodyk(v, { tipas: "tuscia", tekstas: o.atsauktaTekstas || ui().atsaukta });
+        if (dar()) piesk(v, { tipas: "tuscia", tekstas: o.atsauktaTekstas || ui().atsaukta });
         statistika("atsaukta");
         return { ok: false, atsaukta: true };
       }
       statistika("klaida");
       var t = (o.klaidosPriesdelis || ui().klaida) + ": " + klaidosTekstas(e);
-      if (dar()) rodyk(v, { tipas: "klaida", tekstas: t, kartoti: kartoti });
+      if (dar()) piesk(v, { tipas: "klaida", tekstas: t, kartoti: kartoti });
       return { ok: false, klaida: e };
     });
   }

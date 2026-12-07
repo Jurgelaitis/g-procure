@@ -251,7 +251,7 @@
       h += '<ul class="ps-rz-sar">' + rodoma.map(function (r, i) { return rezEilute(r, i, R.zodziai); }).join("") + "</ul>";
       if (R.rasta.length > rodoma.length) h += '<div class="ps-rez-d"><button type="button" class="ps-btn" data-veiksmas="psDaugiau">Rodyti daugiau (liko ' + (R.rasta.length - rodoma.length) + ")</button></div>";
     }
-    h += '<p class="ps-uz ps-rez-salt">' + (V ? esc(V.saltiniuTekstas(["vda"], "lt")) : "") + (kada ? " Sąrašas atnaujintas " + esc(kada) + "." : "") + " Galiojimas rodomas pagal paskelbtą datą - pratęsta sutartis gali būti tarp pasibaigusių." + (d.apribota ? " Rodomos tik naujausios sutartys - sąrašas apribotas." : "") +
+    h += '<p class="ps-uz ps-rez-salt">' + (V ? esc(V.saltiniuTekstas(["vda"], "lt")) : "") + (kada ? " Sąrašas atnaujintas " + esc(kada) + "." : "") + (d.iki ? ' <span class="ps-rez-iki">' + esc(G.duomenuIkiTekstas(d.iki, siandien())) + "</span>" : "") + " Galiojimas rodomas pagal paskelbtą datą - pratęsta sutartis gali būti tarp pasibaigusių." + (d.apribota ? " Rodomos tik naujausios sutartys - sąrašas apribotas." : "") +
       (d.meta && d.meta.klaida ? " Naujesnio sąrašo gauti nepavyko - rodomas ankstesnis." : "") + "</p>";
     return h;
   }
@@ -284,7 +284,8 @@
       if (P.kraunama === org) P.kraunama = "";
       if (!rez || !rez.ok) return rez;
       var r = rez.reiksme;
-      P.sar[org] = { sutartys: G.viesasSarasas(r.sutartys), viso: r.viso, apribota: r.apribota, meta: r.meta };
+      var sar = G.viesasSarasas(r.sutartys);
+      P.sar[org] = { sutartys: sar, viso: r.viso, apribota: r.apribota, meta: r.meta, iki: G.duomenuIki(sar, siandien()) };
       if (!S && P.org === org) pieskRez();
       return rez;
     });
@@ -301,7 +302,7 @@
     S = G.naujaSutartis(naujasId());
     if (oi) { S.sutartis.vykdytojas = oi.id; S.sutartis.pirkejoPav = TEISINIS[oi.id] || oi.pavadinimas; S.sutartis.pirkejoKodas = rk ? rk.kodas : (oi.jarKodas || ""); S.sutartis.pirkejoAdresas = rk ? rk.adresas : ""; }
     var r = G.isSaraso(S, x, { dabar: siandien() });
-    PASIRINKTA = r && r.ok ? { pildyta: r.pildyta, pakeitimu: r.pakeitimu, kelios: !!r.keliosSutartys, abejotini: r.abejotini || [] } : null;
+    PASIRINKTA = r && r.ok ? { pildyta: r.pildyta, pakeitimu: r.pakeitimu, kelios: !!r.keliosSutartys, abejotini: r.abejotini || [], iki: P.sar[P.org] ? P.sar[P.org].iki : null } : null;
     ZING = 1; TVIRTINA = ""; B.visos.unshift(S); rasyk();
     piesk("#psKortele"); global.scrollTo(0, 0);
   }
@@ -440,7 +441,8 @@
     h += '<div id="psTruk">' + trukstaHtml() + "</div>";
     if (PASIRINKTA) h += '<p class="ps-pastaba ps-pastaba--ok" role="status"><b>Sutarties duomenys užpildyti iš viešų CVP IS duomenų.</b> ' +
       (PASIRINKTA.pildyta.length ? "Užpildyta: " + esc(PASIRINKTA.pildyta.join(", ")) + ". " : "") +
-      (PASIRINKTA.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + PASIRINKTA.pakeitimu + ". " : "Paskelbtų pakeitimų nerasta (naujausi pakeitimai viešuose duomenyse atsiranda po kelių savaičių, o dalis jų prie sutarties nepriskiriami) - jei Sutartis jau keista, pridėkite pakeitimus 1 žingsnio sąraše. ") +
+      (PASIRINKTA.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + PASIRINKTA.pakeitimu + ". " : "Paskelbtų pakeitimų nerasta: viešuose duomenyse pakeitimai paskelbiami vėliau, nei sudaromi, o dalis jų prie sutarties nepriskiriami - jei Sutartis jau keista, pridėkite pakeitimus 1 žingsnio sąraše. ") +
+      (PASIRINKTA.iki ? esc(G.duomenuIkiTekstas(PASIRINKTA.iki, siandien())) + " " : "") +
       (PASIRINKTA.kelios ? "Šis pirkimas turi kelias sutartis - patikrinkite, ar visi pakeitimai priklauso šiai. " : "") + "Patikrinkite ir įrašykite, ko trūksta.</p>";
     var abej = PASIRINKTA ? PASIRINKTA.abejotini.filter(function (p) { return !S.ankstesni.some(function (a) { return a.regNr === p.nr && (a.data || "") === (p.sudaryta || ""); }); }) : [];
     var abBendri = abej.filter(function (p) { return p.priezastis === "bendras"; }), abPanasus = abej.filter(function (p) { return p.priezastis === "panasus"; }),
@@ -1046,7 +1048,7 @@
       lauk({ k: K + "ispejimas", pav: "Įspėjimo terminas, dienos", tipas: "sveikas", v: b.ispejimas, privalomas: pran, pvz: "pvz., 14", uz: "Kiek dienų iki nutraukimo įspėjama pagal Sutartį; jei Sutartyje nenustatyta - 30 dienų." }) +
       lauk({ k: K + "kitaDiena", pav: "Sutartis laikoma nutraukta kitą dieną po įspėjimo termino pabaigos", tipas: "bool", v: b.kitaDiena, klase: "ps-lauk--plati" }) +
       (pran ? lauk({ k: K + "nutraukimoData", pav: "Sutartis laikoma nutraukta nuo (neprivaloma)", tipas: "data", v: b.nutraukimoData,
-        uz: S.rengiamas.data ? "Pagal pranešimo datą ir įspėjimo terminą - ne anksčiau kaip " + G.dataZ(G.nutrAnksciausia(b, S.rengiamas)) + ". Nenurodžius pranešime rašoma, kad Sutartis nutraukiama pasibaigus įspėjimo terminui nuo pranešimo gavimo dienos." : "Nenurodžius pranešime rašoma, kad Sutartis nutraukiama pasibaigus įspėjimo terminui nuo pranešimo gavimo dienos." }) : "") + "</div>" +
+        uz: S.rengiamas.data ? G.beDviejuTasku("Pagal pranešimo datą ir įspėjimo terminą - ne anksčiau kaip " + G.dataZ(G.nutrAnksciausia(b, S.rengiamas)) + ".") + " Nenurodžius pranešime rašoma, kad Sutartis nutraukiama pasibaigus įspėjimo terminui nuo pranešimo gavimo dienos." : "Nenurodžius pranešime rašoma, kad Sutartis nutraukiama pasibaigus įspėjimo terminui nuo pranešimo gavimo dienos." }) : "") + "</div>" +
       (f ? '<p class="ps-uz">' + esc(f.hint) + (b.punktasS === "forma" ? " Punktas ir terminas pasiūlyti pagal šią formą - patikrinkite pagal savo Sutartį." : "") + "</p>" : "");
     if (pg === "ck_esminis_pazeidimas") h += '<fieldset class="ps-esm"><legend>Ar pažeidimas esminis?</legend><p class="ps-uz">Nurodykite Sutarties punktą, kuriame toks pažeidimas įvardytas esminiu, arba atsakykite į klausimus (' + esc(G.cit("ck_esminio_kriterijai")) + ") - pakanka bent vieno „Taip“ į 1-4 klausimą; 5 klausimas vertinamas prieš nutraukimą.</p>" +
       lauk({ k: K + "esmPunktas", pav: "Sutarties punktas, kuriame pažeidimas įvardytas esminiu (jei yra)", v: b.esmPunktas, klase: "ps-lauk--plati", pvz: "pvz., specialiųjų sąlygų 12.2.1.2" }) +
@@ -1426,14 +1428,14 @@
       if (!rez || !rez.ok || !S || S.id !== sid) return rez;
       var r = rez.reiksme;
       if (!r.ok) { busena(sel, "tuscia", "Sutartis Nr. " + nr + " viešuose duomenyse nerasta. Patikrinkite numerį arba įrašykite duomenis ranka (ne visos sutartys viešuose duomenyse turi numerį)."); return rez; }
-      var x = G.isViesu(S, r), rv = r.sutartis || {};
+      var x = G.isViesu(S, r), rv = r.sutartis || {}, ds = P.sar[s.vykdytojas], iki = ds && ds.iki ? " " + G.duomenuIkiTekstas(ds.iki, siandien()) : "";
       /* Įrašytas pakeitimo numeris - sutarties numeris pakeičiamas tikruoju */
       if (rv.nr && rv.nr !== nr && S.sutartis.nr === nr) { S.sutartis.nr = String(rv.nr).slice(0, 60); x.pildyta.unshift("sutarties numeris " + rv.nr + " (įrašytas " + nr + " - pakeitimo numeris)"); }
       G.papildyk(S, rv, x.pildyta);
       S.sutartis.gauta = siandien();
       issaugok(); piesk();
       busena(sel, "gerai", "Rasta: „" + (S.sutartis.viesaPav || nr) + "“. " + (x.pildyta.length ? "Užpildyta: " + x.pildyta.join(", ") + ". " : "Jau įrašyti laukai nepakeisti. ") +
-        (x.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + x.pakeitimu + " - įrašykite, dėl ko jie sudaryti ir kaip keitėsi kaina." : "Naujų paskelbtų pakeitimų nerasta.") +
+        (x.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + x.pakeitimu + " - įrašykite, dėl ko jie sudaryti ir kaip keitėsi kaina." : "Naujų paskelbtų pakeitimų nerasta.") + iki +
         (r.keliosSutartys ? " Šis pirkimas turi kelias sutartis - patikrinkite, kurie pakeitimai priklauso šiai." : ""));
       var m = doc.querySelector('[data-veiksmas="psRask"]'); if (m) m.focus();
       return rez;

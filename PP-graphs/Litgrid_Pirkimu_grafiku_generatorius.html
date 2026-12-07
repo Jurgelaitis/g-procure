@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-U+kG30V1Cxt+TJbGkX+GTpUylxpel9Zdi2XQfc+aSQQ=' 'sha256-fr+pGelmrrtB70YVvXVXKSGKL1uj9XxzzViqMVqb/EE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YH212paLIji2NcoydTV1tIb/PczlLfd94eR9FJMhjes=' 'sha256-fr+pGelmrrtB70YVvXVXKSGKL1uj9XxzzViqMVqb/EE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo grafikas ir terminai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -490,6 +490,8 @@
   .action-bar-info{font-size:13px;color:var(--text-secondary)}
   .kortele-grafikas{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--c-emerald);background:var(--c-graphite-5);font-size:13px;color:var(--c-graphite)}
   .kortele-grafikas:empty{display:none}
+  .kortele-pratesti{margin:8px 0 0}
+  .kortele-pratesti .btn[hidden]{display:none}
   .action-bar-info strong{color:var(--c-graphite);font-weight:700}
   .action-buttons{display:flex;gap:10px;flex-wrap:wrap}
   .btn{
@@ -823,7 +825,7 @@
   /* ===== PRINT ===== */
   @media print{
     body{background:#fff}
-    .app-header,.tabbar,.group-banner,.action-bar,#section-info,#section-phases,.kortele-grafikas,.preview-tabs,.lang-toggle,.calc-actions,.inline-link-btn,.no-print{display:none !important}
+    .app-header,.tabbar,.group-banner,.action-bar,#section-info,#section-phases,.kortele-grafikas,.kortele-pratesti,.preview-tabs,.lang-toggle,.calc-actions,.inline-link-btn,.no-print{display:none !important}
     .container{max-width:none;padding:0;margin:0}
     .card{border:none;box-shadow:none;padding:0;margin:0}
     .card-header{display:none}
@@ -1192,6 +1194,7 @@
   </div>
   <!-- Grafikas į pirkimo kortelę (2026-11-09): kas įrašyta, ir plano sutarties datos palyginimas su grafiku -->
   <div id="kortele-grafikas" class="kortele-grafikas hidden-print" role="status" aria-live="polite"></div>
+  <div class="kortele-pratesti hidden-print"><button type="button" class="btn btn-ghost" id="btn-pratesti" data-veiksmas="pratesti" hidden></button></div>
 
 </div><!-- /view-generator -->
 
@@ -1361,6 +1364,8 @@
 <script src="../shared/trukmes.js"></script>
 <!-- Įstatymo minimumų nuorodos - iš bendro registro (PĮ ir VPĮ atskirai) -->
 <script src="../shared/teises-nuorodos.js"></script>
+<!-- Trumpiausi terminai (pirminių pasiūlymų minimumas, 2026-12-07) - iš bendrų taisyklių -->
+<script src="../shared/taisykles.js"></script>
 <!-- Bendra pirkimo kortelė (A1): modulis ją tik SKAITO - pats nieko nesaugo -->
 <script src="../shared/saugykla.js"></script>
 <script src="../shared/money.js"></script>
@@ -1893,7 +1898,7 @@ const METHODS = {
       {code:'1.4',name:'Paraiškų gavimas',stage:'vykdymas',duration:25,legalMinDD:22,legalMinKD:30,teise:['terminas_sd'],subPhases:[]},
       {code:'1.5',name:'Paraiškų nagrinėjimas',stage:'vykdymas',duration:11,subPhases:[]},
       {code:'1.6',name:'Kvietimo pateikti pirminius pasiūlymus rengimas',stage:'vykdymas',duration:3,subPhases:[]},
-      {code:'1.7',name:'Pirminių pasiūlymų gavimas',stage:'vykdymas',duration:10,info:'terminas_sd_pirminiai',subPhases:[]},
+      {code:'1.7',name:'Pirminių pasiūlymų gavimas',stage:'vykdymas',duration:10,info:'terminas_sd_pirminiai',pirmMin:true,subPhases:[]},
       {code:'1.8',name:'Pirminių pasiūlymų nagrinėjimas',stage:'vykdymas',duration:5,subPhases:[]},
       {code:'1.9',name:'Derybos',stage:'vykdymas',duration:5,subPhases:[]},
       {code:'1.10',name:'Kvietimo pateikti galutinius pasiūlymus rengimas',stage:'vykdymas',duration:3,subPhases:[]},
@@ -2078,6 +2083,7 @@ GP_IVYKIAI.veiksmai({
   etapoPrideti: () => confirmAddPhase(),
   isvalyti: () => resetForm(),
   iKortele: () => grafikasIKortele(),
+  pratesti: () => pratestiEtapa(),
   spausdintiGrafika: () => printSchedule(),
   perkelti: el => calcTransfer(Number(el.dataset.n))
 });
@@ -2569,16 +2575,27 @@ function teisesNuoroda(raktai){
 function getLegalMin(code){
   const m = METHODS[state.methodCode];
   if(!m) return null;
-  const is = x => ({dd: x.legalMinDD, kd: x.legalMinKD || null, teise: x.teise || [], vienas: !!x.vienas});
+  const is = x => x.pirmMin ? pirmMinimumas(x) : ({dd: x.legalMinDD, kd: x.legalMinKD || null, teise: x.teise || [], vienas: !!x.vienas});
   for(const g of m.groups){
-    if(g.code===code && g.legalMinDD) return is(g);
+    if(g.code===code && (g.legalMinDD || g.pirmMin)) return is(g);
     if(g.subPhases){
       for(const sp of g.subPhases){
-        if(sp.code===code && sp.legalMinDD) return is(sp);
+        if(sp.code===code && (sp.legalMinDD || sp.pirmMin)) return is(sp);
       }
     }
   }
   return null;
+}
+/* Pirminių pasiūlymų etapo minimumas (2026-12-07, ketvirtas pilotas A1-G1: tarptautinių skelbiamų derybų 1.7 etapas buvo be patikros, nors 1.4 -
+   su ja). Skaičius - iš bendrų taisyklių (GP_TAISYKLES.TERMINAI.skelb_derybos pirmMin, tarptautinis pirkimas) pagal taikomą įstatymą, nes PĮ
+   ir VPĮ minimumai skiriasi; darbo dienos - kaip kitų etapų (kalendorinės × 5/7, į viršų). Įstatymas nežinomas (įmonė nepasirinkta) -
+   minimumas nežinomas, netikrinama (etapo užuomina - kaip iki šiol). PĮ leidžia terminą susiderinti su atrinktais kandidatais - įspėjime
+   ši išlyga (ta pati, kurią sako etapo užuomina iš registro). */
+function pirmMinimumas(x){
+  const r = istatymas(), T = window.GP_TAISYKLES && GP_TAISYKLES.TERMINAI && GP_TAISYKLES.TERMINAI.skelb_derybos;
+  const kd = r && T && T[r] && T[r].pirmMin ? T[r].pirmMin.T : null;
+  if(!kd) return null;
+  return { dd: Math.ceil(kd * 5 / 7), kd, teise: x.info ? [x.info] : [], vienas: false, islyga: r === 'PI' };
 }
 /* Minimumo tekstas: kalendorinės dienos su darbo dienų atitikmeniu arba (supaprastinto pirkimo atidėjimas) - darbo dienos */
 function minimumoTekstas(lm){ return lm.kd ? `${lm.kd} k.d. ≈ ${lm.dd} d.d.` : `${lm.dd} d.d.`; }
@@ -2605,6 +2622,7 @@ function infoEilute(virs, tekstas, id){
    Kai duration vėl pakeliama iki minimumo - prefiksas pašalinamas, palaiekant naudotojo tekstą.
    Atpažįsta ir ankstesnį „⚠ PĮ NUKRYPIMAS“ tekstą (iki 2026-10-26 - visoms įmonėms PĮ). */
 const LEGAL_WARN_RE = /^⚠ (?:PĮ|VPĮ|ĮSTATYMO) NUKRYPIMAS:[\s\S]*?Reikalingas teisinis pagrindimas\.\s*\n?\s*/;
+const ISLYGA_PIRMINIAI = ', jei terminas nesuderintas su visais atrinktais kandidatais';
 function applyLegalWarning(phaseCode, currentDur){
   const lm = getLegalMin(phaseCode);
   if(!lm) return;
@@ -2613,7 +2631,7 @@ function applyLegalWarning(phaseCode, currentDur){
   if(Number(currentDur) < lm.dd){
     const z = istatymoZyme(), cit = teisesNuoroda(lm.teise);
     const kur = cit ? cit + ' nustatytas' : 'įstatymo nustatytas';
-    const warn = `⚠ ${z || 'ĮSTATYMO'} NUKRYPIMAS: nurodytas ${currentDur} d.d. terminas trumpesnis nei ${kur} minimumas (${minimumoTekstas(lm)}). Reikalingas teisinis pagrindimas.\n\n`;
+    const warn = `⚠ ${z || 'ĮSTATYMO'} NUKRYPIMAS: nurodytas ${currentDur} d.d. terminas trumpesnis nei ${kur} minimumas (${minimumoTekstas(lm)})${lm.islyga ? ISLYGA_PIRMINIAI : ''}. Reikalingas teisinis pagrindimas.\n\n`;
     state.notes[phaseCode] = warn + userText;
   } else {
     state.notes[phaseCode] = userText;
@@ -2644,7 +2662,7 @@ function isLegalViolation(code, duration){
 /* Įstatymo minimumo žyma etapų lentelėje */
 function legalBadgeHtml(lm){
   const z = istatymoZyme(), cit = teisesNuoroda(lm.teise);
-  return `<span class="legal-min-badge" title="${escapeHtml(cit || 'Įstatymo nustatytas minimumas')}">⚠ ${z || 'Įstatymo'} min: ${minimumoTekstas(lm)}${cit ? ' · ' + escapeHtml(cit) : ''}</span>`;
+  return `<span class="legal-min-badge" title="${escapeHtml(cit || 'Įstatymo nustatytas minimumas')}">⚠ ${z || 'Įstatymo'} min: ${minimumoTekstas(lm)}${cit ? ' · ' + escapeHtml(cit) : ''}${lm.islyga ? escapeHtml(ISLYGA_PIRMINIAI) : ''}</span>`;
 }
 /* Standartiniai etapai su įstatymo minimumu, kurių grafike nebėra (pašalinti) */
 function pasalintiTeisesEtapai(){
@@ -2654,8 +2672,8 @@ function pasalintiTeisesEtapai(){
   state.groups.forEach(g => { yra.add(g.code); (g.subPhases||[]).forEach(sp => yra.add(sp.code)); });
   const out = [];
   m.groups.forEach(g => {
-    if(g.legalMinDD && !yra.has(g.code)) out.push(g);
-    (g.subPhases||[]).forEach(sp => { if(sp.legalMinDD && !yra.has(sp.code)) out.push(sp); });
+    if((g.legalMinDD || (g.pirmMin && getLegalMin(g.code))) && !yra.has(g.code)) out.push(g);
+    (g.subPhases||[]).forEach(sp => { if((sp.legalMinDD || (sp.pirmMin && getLegalMin(sp.code))) && !yra.has(sp.code)) out.push(sp); });
   });
   return out;
 }
@@ -3775,36 +3793,97 @@ function grafikasKortelei(){
 }
 /* Kortelės paskelbimo data ir pasiūlymų terminas prieš grafiką (2026-11-12, antras pilotas: paskelbtam pirkimui grafikas nuo pasirinktos
    pradžios apskaičiavo pasiūlymus iki 10-01, nors kortelėje terminas 10-13, ir be įspėjimo perdavė į SPS). Grafiko paskelbimas - skelbimo etapo
-   pabaiga, pasiūlymų ar paraiškų terminas - pirmo „... gavimas“ etapo pabaiga (kaip pasiulymuLaikotarpis); kortelės terminas lyginamas pagal datą. */
+   pabaiga, pasiūlymų ar paraiškų terminas - pirmo „... gavimas“ etapo pabaiga (kaip pasiulymuLaikotarpis); kortelės terminas lyginamas pagal datą.
+   Kelių etapų terminai (2026-12-07, ketvirtas pilotas): kortelės pirminių ir galutinių pasiūlymų terminai (GP_KORTELE.terminuEtapai) lyginami
+   su etapais „Pirminių pasiūlymų gavimas“ ir „Galutinių pasiūlymų rengimas ir gavimas“; termino pavadinimas - pagal būdą (skelbiamose derybose
+   pirmas - paraiškų, ne „pasiūlymų terminas“). Kortelės terminas vėlesnis už grafiko - `pratesti`: tikėtina, terminas pratęstas. */
+const TERMINO_ETAPAS = { pirminiuTerminas: /^Pirmini\S* pasiūlymų gavimas/i, galutiniuTerminas: /^Galutini\S* pasiūlymų (rengimas ir )?gavimas/i };
+function terminoPavKortelei(laukas){
+  const K = window.GP_KORTELE;
+  if(!K || !K.terminuEtapai) return 'pasiūlymų terminas';
+  if(laukas === 'pasiulymuTerminas' && K.terminuEtapai(state.methodCode).length < 2) return 'pasiūlymų terminas';
+  return K.mazaja(K.terminoPav(laukas, state.methodCode, 'lt'));
+}
 function grafikoNesutapimai(k){
   if(!k || !state.methodCode || !getStartDate()) return [];
   const sched = computeSchedule(), out = [];
   const skelb = sched.find(r => r.group.stage === 'vykdymas' && /^Skelbimas/i.test(r.group.name || ''));
-  const gav = sched.find(r => /gavimas/i.test(r.group.name || ''));
-  const gp = skelb ? isoData(skelb.end) : '', gt = gav ? isoData(gav.end) : '';
+  const gp = skelb ? isoData(skelb.end) : '';
   const kp = /^\d{4}-\d{2}-\d{2}/.test(k.paskelbimas || '') ? k.paskelbimas.slice(0, 10) : '';
-  const kt = /^\d{4}-\d{2}-\d{2}/.test(k.pasiulymuTerminas || '') ? k.pasiulymuTerminas.slice(0, 10) : '';
   if(kp && gp && kp !== gp) out.push({ laukas: 'paskelbimas', kortele: kp, grafike: gp,
     tekstas: `Kortelėje paskelbimo data - ${kp}, pagal šį grafiką (nuo pradžios ${els.pradzia.value}) skelbimas baigiasi ${gp}.` });
-  if(kt && gt && kt !== gt) out.push({ laukas: 'pasiulymuTerminas', kortele: kt, grafike: gt,
-    tekstas: `Kortelėje pasiūlymų terminas - ${k.pasiulymuTerminas.replace('T', ' ')}, pagal šį grafiką etapas „${gav.group.name}“ baigiasi ${gt}.` });
+  ['pasiulymuTerminas', 'pirminiuTerminas', 'galutiniuTerminas'].forEach(f => {
+    const v = String(k[f] || '');
+    if(!/^\d{4}-\d{2}-\d{2}/.test(v)) return;
+    const gav = f === 'pasiulymuTerminas' ? sched.find(r => /gavimas/i.test(r.group.name || '')) : sched.find(r => TERMINO_ETAPAS[f].test(r.group.name || ''));
+    const kt = v.slice(0, 10), gt = gav ? isoData(gav.end) : '';
+    if(!gt || kt === gt) return;
+    const x = { laukas: f, kortele: kt, grafike: gt,
+      tekstas: `Kortelėje ${terminoPavKortelei(f)} - ${v.replace('T', ' ')}, pagal šį grafiką etapas „${gav.group.name}“ baigiasi ${gt}.` };
+    // pratęsti galima tik etapą be poetapių (jo trukmė - vienas laukas)
+    if(kt > gt && !(gav.group.subPhases && gav.group.subPhases.length)) x.pratesti = { kodas: gav.group.code, pavadinimas: gav.group.name, iki: kt };
+    out.push(x);
+  });
   return out;
 }
 var NESUTAPIMO_PATARIMAS = 'Jei pirkimas jau paskelbtas, pradžios datą parinkite taip, kad grafiko datos sutaptų su tikromis, - kitaip į kortelę ir pirkimo sąlygas (SPS) pateks kitos datos.';
+/* Pratęstas terminas (2026-12-07, ketvirtas pilotas A1-G2): patarimas keisti pradžios datą klaidino - pasislinktų ir paskelbimas. Pratęsus
+   terminą (pvz., patikslinus pirkimo sąlygas), ilginamas tik to termino etapas; ilgesniam už standartą etapui pastaba privaloma - joje
+   nurodoma pratęsimo priežastis (įrankis jos neišgalvoja). */
+function pratesimoPatarimas(x){
+  return `Jei ${x.laukas === 'pasiulymuTerminas' ? 'terminas' : terminoPavKortelei(x.laukas)} pratęstas (pvz., patikslinus pirkimo sąlygas), pradžios datos nekeiskite - pailginkite tik etapą „${x.pratesti.pavadinimas}“ (mygtukas „Pratęsti etapą iki kortelės termino“) ir pastaboje nurodykite pratęsimo priežastį.`;
+}
+function nesutapimoPatarimai(nes){
+  const p = [], pr = nes.find(x => x.pratesti);
+  if(nes.some(x => !x.pratesti)) p.push(NESUTAPIMO_PATARIMAS);
+  if(pr) p.push(pratesimoPatarimas(pr));
+  return p.join(' ');
+}
+/* Etapo trukmė (d.d.), kad jis baigtųsi ne anksčiau kaip kortelės termino dieną */
+function trukmeIki(start, iki, nuo){
+  for(let n = Math.max(1, nuo || 1); n <= 400; n++) if(isoData(addWorkingDays(start, n)) >= iki) return n;
+  return null;
+}
+function pratestiEtapa(){
+  const k = typeof KORTELE !== 'undefined' && KORTELE ? KORTELE.pasirinkta() : null;
+  const x = k ? grafikoNesutapimai(k).find(y => y.pratesti) : null;
+  if(!x) { kortelesGrafikoBusena(); return; }
+  const r = computeSchedule().find(y => y.group.code === x.pratesti.kodas);
+  const g = r && state.groups.find(y => y.code === x.pratesti.kodas);
+  const n = r && r.start ? trukmeIki(r.start, x.pratesti.iki, Number(g.duration) || 0) : null;
+  if(!g || !n) { kortelesGrafikoBusena(`Etapo „${x.pratesti.pavadinimas}“ pratęsti iki ${x.pratesti.iki} nepavyko - pakeiskite jo trukmę lentelėje.`); return; }
+  const buvo = Number(g.duration) || 0;
+  g.duration = n;
+  applyLegalWarning(g.code, n);
+  refreshAll();
+  kortelesGrafikoBusena(`Etapas „${g.name}“ pratęstas iki ${x.pratesti.iki}: ${buvo} → ${n} d.d. Pastaboje nurodykite pratęsimo priežastį (pvz., patikslintos pirkimo sąlygos).`);
+  const pst = document.querySelector(`.notes-input[data-note="${g.code}"]`);
+  if(pst) pst.focus();
+}
 function kortelesGrafikoBusena(pranesimas){
   const el = document.getElementById('kortele-grafikas'); if(!el) return;
+  const myg = document.getElementById('btn-pratesti');
   const k = typeof KORTELE !== 'undefined' && KORTELE ? KORTELE.pasirinkta() : null;
   const eil = [];
+  let pr = null;
   if(pranesimas) eil.push(pranesimas);
   if(k && state.methodCode && getStartDate()){
     const nes = grafikoNesutapimai(k);
-    if(nes.length) eil.push('Dėmesio: ' + nes.map(x => x.tekstas).join(' ') + ' ' + NESUTAPIMO_PATARIMAS);
+    pr = nes.find(x => x.pratesti) || null;
+    if(nes.length) eil.push('Dėmesio: ' + nes.map(x => x.tekstas).join(' ') + ' ' + nesutapimoPatarimai(nes));
     const pab = isoData(([...computeSchedule()].reverse().find(r => r.end) || {}).end);
+    // Sudarytos sutarties data grafiko neperrašoma (2026-12-07, A1-G3) - GP_KORTELE.grafikasNekeicia
     if(k.sutartiesData && pab && k.sutartiesData !== pab)
-      eil.push(`Kortelėje planuojama sutarties sudarymo data - ${k.sutartiesData} (iš plano ar anksčiau įrašyto grafiko), pagal šį grafiką - ${pab}. Įrašius grafiką į kortelę, data bus pakeista.`);
+      eil.push(GP_KORTELE.grafikasNekeicia && GP_KORTELE.grafikasNekeicia(k, 'sutartiesData')
+        ? `Kortelėje sutarties sudarymo data - ${k.sutartiesData}, būsena „${GP_KORTELE.busenosPav(k.busena, 'lt')}“, todėl įrašant grafiką ši data nekeičiama (pagal grafiką - ${pab}).`
+        : `Kortelėje planuojama sutarties sudarymo data - ${k.sutartiesData} (iš plano ar anksčiau įrašyto grafiko), pagal šį grafiką - ${pab}. Įrašius grafiką į kortelę, data bus pakeista.`);
     if(k.grafikas && k.grafikas.sudaryta && !pranesimas) eil.push(`Kortelėje jau yra grafikas, įrašytas ${isoData(new Date(k.grafikas.sudaryta)) || '-'} (${GP_KORTELE.reiksmesTekstas('grafikas', k.grafikas, 'lt')}).`);
   }
   el.textContent = eil.join(' ');
+  if(myg){
+    myg.hidden = !pr;
+    if(pr) myg.textContent = `Pratęsti etapą „${pr.pratesti.pavadinimas}“ iki kortelės termino (${pr.pratesti.iki})`;
+  }
 }
 function grafikasIKortele(){
   const k = KORTELE && KORTELE.pasirinkta();
@@ -3814,16 +3893,27 @@ function grafikasIKortele(){
   const sen = (v) => v || 'neįrašyta';
   // Kortelės paskelbimo data ar pasiūlymų terminas kiti nei grafike - pasakoma klausimo pradžioje (2026-11-12)
   const nes = grafikoNesutapimai(k);
-  const dem = nes.length ? `DĖMESIO: grafiko datos nesutampa su kortele.\n- ${nes.map(x => x.tekstas).join('\n- ')}\n${NESUTAPIMO_PATARIMAS}\n\n` : '';
+  const dem = nes.length ? `DĖMESIO: grafiko datos nesutampa su kortele.\n- ${nes.map(x => x.tekstas).join('\n- ')}\n${nesutapimoPatarimai(nes)}\n\n` : '';
   const pakeitimai = [`grafikas - ${GP_KORTELE.reiksmesTekstas('grafikas', grafikas, 'lt')}${k.grafikas ? ' (ankstesnis bus pakeistas)' : ''}`];
-  if(datos.paskelbimas && datos.paskelbimas !== k.paskelbimas) pakeitimai.push(`planuojama paskelbimo data: ${sen(k.paskelbimas)} → ${datos.paskelbimas}`);
-  if(datos.sutartiesData && datos.sutartiesData !== k.sutartiesData) pakeitimai.push(`planuojama sutarties sudarymo data: ${sen(k.sutartiesData)} → ${datos.sutartiesData}`);
-  if(!confirm(`${dem}Įrašyti į pirkimo kortelę „${k.pavadinimas}“?\n\n- ${pakeitimai.join('\n- ')}\n\nKiti kortelės laukai nekeičiami. Įrankis „Pirkimo sąlygos ir sutarties projektas“ vykdymo etapus įterps į SPS skyrių „Preliminarus pirkimo procedūrų vykdymo grafikas“.`)) return;
+  // Įvykusios datos (paskelbtam - paskelbimo, sudarytai sutarčiai - sutarties) neperrašomos (2026-12-07, A1-G3): pasakoma, kad lieka
+  const lieka = [], nekeis = f => k[f] && GP_KORTELE.grafikasNekeicia && GP_KORTELE.grafikasNekeicia(k, f);
+  const busena = GP_KORTELE.busenosPav(k.busena, 'lt');
+  if(datos.paskelbimas && datos.paskelbimas !== k.paskelbimas){
+    if(nekeis('paskelbimas')) lieka.push(`paskelbimo data ${k.paskelbimas} nekeičiama - kortelės būsena „${busena}“ (pagal grafiką - ${datos.paskelbimas})`);
+    else pakeitimai.push(`planuojama paskelbimo data: ${sen(k.paskelbimas)} → ${datos.paskelbimas}`);
+  }
+  if(datos.sutartiesData && datos.sutartiesData !== k.sutartiesData){
+    if(nekeis('sutartiesData')) lieka.push(`sutarties sudarymo data ${k.sutartiesData} nekeičiama - kortelės būsena „${busena}“ (pagal grafiką - ${datos.sutartiesData})`);
+    else pakeitimai.push(`planuojama sutarties sudarymo data: ${sen(k.sutartiesData)} → ${datos.sutartiesData}`);
+  }
+  const liekaT = lieka.length ? `\n\nNekeičiama:\n- ${lieka.join('\n- ')}` : '';
+  if(!confirm(`${dem}Įrašyti į pirkimo kortelę „${k.pavadinimas}“?\n\n- ${pakeitimai.join('\n- ')}${liekaT}\n\nKiti kortelės laukai nekeičiami. Įrankis „Pirkimo sąlygos ir sutarties projektas“ vykdymo etapus įterps į SPS skyrių „Preliminarus pirkimo procedūrų vykdymo grafikas“.`)) return;
   const r = GP_KORTELE.irasykGrafika(k.id, grafikas, datos);
   if(!r.ok){ kortelesGrafikoBusena('Įrašyti nepavyko: ' + (window.GP_SAUGYKLA ? GP_SAUGYKLA.pranesimas(r.r) : 'saugykla neprieinama')); return; }
   KORTELE.atnaujink && KORTELE.atnaujink();
   const n = grafikas.etapai.filter(e => e.stadija === 'vykdymas' && (e.nuo || e.iki)).length;
-  kortelesGrafikoBusena(`Grafikas įrašytas į kortelę „${k.pavadinimas}“ (${grafikas.etapai.length} ${etapuZodis(grafikas.etapai.length)}, iš jų vykdymo - ${n}).`);
+  const palikta = (r.palikta || []).map(x => `${x.laukas === 'sutartiesData' ? 'sutarties sudarymo data' : 'paskelbimo data'} (${x.kortele})`);
+  kortelesGrafikoBusena(`Grafikas įrašytas į kortelę „${k.pavadinimas}“ (${grafikas.etapai.length} ${etapuZodis(grafikas.etapai.length)}, iš jų vykdymo - ${n}).${palikta.length ? ' Nepakeista: ' + palikta.join(', ') + '.' : ''}`);
   window.GP_PRANESIMAS && GP_PRANESIMAS.rodyk('Grafikas įrašytas į pirkimo kortelę', { tipas: 'gerai' });
 }
 /* Rinkos duomenys pagal BVPŽ (2026-10-18b): tik paspaudus, į G-Procure serverį - BVPŽ kodo pradžia; būdas - iš formos.

@@ -3421,12 +3421,19 @@ const GPAudit = (() => {
         if (s >= 0 && a.some(x => /pateikiam\S*\s+dokument/i.test(x))){ hi = k; stulp = s; }
       }
       if (hi < 0) continue;                             // ne kvalifikacijos lentele
+      // Aukštos eilutės tęsinys (GPLent skaido Pages; ketvirtas pilotas 2026-12-07 - tęsinio tuščias reikalavimo langelis buvo rodomas kaip
+      // „tuščias“): visų langelių viršutinis rėmelis „nil“, o ankstesnės eilutės visų apatinis - „nil“. Tikrinama visa suskaidyta eilutė.
+      const krastas = (tc, k) => { const pr = kids(tc,'tcPr')[0], b = pr && kids(pr,'tcBorders')[0], e = b && kids(b,k)[0]; return !!e && (e.getAttributeNS(GPDocx.NS_W,'val') || e.getAttribute('w:val')) === 'nil'; };
+      const tesinys = (tr, ankst) => { const c = kids(tr,'tc'), a = ankst ? kids(ankst,'tc') : []; return !!c.length && a.length === c.length && c.every(x => krastas(x,'top')) && a.every(x => krastas(x,'bottom')); };
+      const eilutes = [];
       for (let ri = hi + 1; ri < eil.length; ri++){
         const c = kids(eil[ri],'tc');
         if (c.length < 3) continue;                     // kategorijos antraste (1 langelis)
-        if (!cellTxt(c[stulp] || c[1]))
-          patikrinti.push({ i:-1, text:'(tuščias kvalifikacijos reikalavimo langelis - įrašykite reikalavimą arba pagrįskite, kad taikoma tik EBVPD)' });
+        const tekst = cellTxt(c[stulp] || c[1]);
+        if (eilutes.length && ri > hi + 1 && tesinys(eil[ri], eil[ri - 1])){ eilutes[eilutes.length - 1] += tekst; continue; }
+        eilutes.push(tekst);
       }
+      eilutes.forEach(t => { if (!t) patikrinti.push({ i:-1, text:'(tuščias kvalifikacijos reikalavimo langelis - įrašykite reikalavimą arba pagrįskite, kad taikoma tik EBVPD)' }); });
     }
     const komentarai = GPDocx.els(d,'commentReference').length;
     // TIEKEJO FORMOS: tuscios vietos ir raudonos pastabos jose yra pasiulymu

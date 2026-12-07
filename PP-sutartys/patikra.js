@@ -541,6 +541,50 @@
     if (subIsip || /perima\w*[^.]{0,80}teises ir pareigas|reorganiz/.test(n)) o.salis = true;
     return o;
   }
+  function utc(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; }
+  function dienuTarp(a, b) { var x = utc(a), y = utc(b); return x == null || y == null ? null : Math.round((y - x) / 864e5); }
+  function pridekDienas(iso, n) { var x = utc(iso); return x == null ? "" : new Date(x + n * 864e5).toISOString().slice(0, 10); }
+  var DATA_RE = /\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\./g;
+  /* Tarpas tame pačiame punkte: be „;“ ir be naujo punkto pradžios eilutėje („b)“, „5.“, „5.1.“) - PDF eilutės laužomos sakinio viduryje */
+  function vienasPunktas(seg) { return !/;|\n\s*([a-z]\)|\d+(\.\d+)*\.\s)/.test(seg); }
+  /* Tiekėjo (Šalies) kreipimosi dėl kainos perskaičiavimo data: data prieš žodį „kreipėsi“ / „prašymą“ (iki 140 ženklų, tame pačiame sakinyje) arba po jo */
+  function prasymoData(n) {
+    var re = /kreipesi|kreipimasi|kreipimusi|prasym\w*\s+(?:pakeisti|perskaiciuoti|perziureti|del)|prase\s+(?:pakeisti|perskaiciuoti|perziureti)/g, m;
+    while ((m = re.exec(n))) {
+      var a0 = Math.max(0, m.index - 140), seg = n.slice(a0, m.index), md, last = null;
+      DATA_RE.lastIndex = 0;
+      while ((md = DATA_RE.exec(seg))) last = md;
+      if (last && vienasPunktas(seg.slice(last.index))) return { data: dataIs(n, a0 + last.index), poz: a0 + last.index, ilgis: last[0].length };
+      var po = n.slice(m.index, m.index + 90), mp = /\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\./.exec(po);
+      if (mp && vienasPunktas(po.slice(0, mp.index))) return { data: dataIs(n, m.index + mp.index), poz: m.index + mp.index, ilgis: mp[0].length };
+    }
+    return null;
+  }
+  /* Viešųjų pirkimų įstatymo (VPĮ) ir Pirkimų įstatymo (PĮ) paminėjimai. „VPĮ / PĮ“, „VPĮ ir PĮ“ (formos tekstas abiem įstatymams) - neskaičiuojami. */
+  function istatymuMinejimai(n) {
+    var out = { VPI: [], PI: [] }, m;
+    function poroje(p, il) {
+      return /^\s*(\/|,|ir|ar|arba)\s*(v?pi|psi)([^a-z\d]|$)/.test(n.slice(p + il, p + il + 14)) || /(^|[^a-z\d])(v?pi|psi)\s*(\/|,|ir|ar|arba)\s*$/.test(n.slice(Math.max(0, p - 14), p));
+    }
+    var reV = /(^|[^a-z\d])vpi(?=[^a-z\d]|$)|viesuju\s+pirkimu\s+istatym\w*/g;
+    while ((m = reV.exec(n))) { var p = m.index + (m[1] || "").length, il = m[0].length - (m[1] || "").length; if (!poroje(p, il)) out.VPI.push({ poz: p, ilgis: il }); }
+    var reP = /(^|[^a-z\d])(pi|psi)(?=[^a-z\d]|$)|pirkimu,?\s+atliekamu\s+vandentvarkos|perkanciuju\s+subjektu,?\s+istatym\w*|(^|[^a-z])pirkimu\s+istatym\w*/g;
+    while ((m = reP.exec(n))) {
+      var pre = m[1] != null ? m[1] : m[3] != null ? m[3] : "", q = m.index + pre.length, ql = m[0].length - pre.length;
+      if (/^pirkimu\s+istatym/.test(m[0].slice(pre.length)) && /viesuju\s+$/.test(n.slice(Math.max(0, q - 10), q))) continue;
+      /* trumpinys „PĮ“ - tik kai šalia straipsnis, nuostatos ar „pagal“ (kitaip gali būti kas kita) */
+      if (m[2] && !/^\s*\d+\s*(str|straipsn)|^\s*(nuostat|reikalavim)/.test(n.slice(q + ql, q + ql + 20)) && !/(pagal|vadovaujant\w*|laikantis)\s*$/.test(n.slice(Math.max(0, q - 20), q))) continue;
+      if (!poroje(q, ql)) out.PI.push({ poz: q, ilgis: ql });
+    }
+    return out;
+  }
+  /* „Perskaičiuoti įkainiai taikomi tik užsakymams, pateiktiems po šio Susitarimo pasirašymo“ / „... nuo Susitarimo įsigaliojimo“ */
+  function taikymasPoSusitarimo(n) {
+    var res = [/(?:ikain|kain)\w*[^;]{0,160}?taikom\w*[^;]{0,120}?(?:po|nuo)\s+(?:sio\s+)?susitarimo\s+(?:pasirasym|isigaliojim|sudarym)\w*/g,
+      /(?:po|nuo)\s+(?:sio\s+)?susitarimo\s+(?:pasirasym|isigaliojim|sudarym)\w*[^;]{0,120}?taikom\w*[^;]{0,40}?(?:ikain|kain)\w*/g], m;
+    for (var i = 0; i < res.length; i++) while ((m = res[i].exec(n))) { if (vienasPunktas(m[0])) return { poz: m.index, ilgis: m[0].length }; res[i].lastIndex = m.index + 1; }
+    return null;
+  }
   function analizuok(docs) {
     var T = (Array.isArray(docs) ? docs : []).filter(function (d) { return d && d.parseStatus !== "failed"; }).map(tekstas);
     var a = { dokumentai: T.map(function (x) { return x.vardas; }), pagrindinis: -1, priedai: [] };
@@ -567,6 +611,15 @@
     a.sutartiesData = mDel ? dataIs(n, mDel.index + 4) : "";
     var mSud = /salys\s+(\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\.)\s+sudare/.exec(n);
     a.sudareData = mSud ? dataIs(n, mSud.index + 6) : "";
+    /* ketvirtas pilotas 2026-12-07: susitarimo data (antraštėje prieš „Nr.“), tiekėjo prašymo data, įstatymų paminėjimai, statistikos šaltinis ir
+       perskaičiuotų kainų taikymo pradžia - patikroms (a)-(d) ir 30 dienų terminui */
+    var mSD = /\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\.\s*nr\b/.exec(h);
+    a.susitarimoData = mSD ? dataIs(n, mSD.index) : "";
+    a.prasymas = prasymoData(n);
+    a.istatymai = istatymuMinejimai(n);
+    var mStat = /statistikos\s+departament\w*/.exec(n);
+    a.statDep = mStat ? { poz: mStat.index, ilgis: mStat[0].length } : null;
+    a.taikymasPo = taikymasPoSusitarimo(n);
     var mPav = /d\.\s+(.+?)\s+sutarties\s+nr\./.exec(h.replace(/\n/g, " "));
     a.pavadinimas = mPav ? mPav[1] : "";
     a.tipai = tipai(n);
@@ -742,13 +795,23 @@
     var datuSk = a.sutartiesData && a.sudareData && a.sutartiesData !== a.sudareData;
     if (datuSk) rad("Sutartis", "klaida", "Susitarimo antraštėje ir preambulėje nurodytos skirtingos Sutarties sudarymo datos (" + a.sutartiesData + " ir " + a.sudareData + ").", P, 0, 0);
     if (a.sutartisVardininku) rad("Sutartis", "tikrinti", "Antraštėje parašyta „... SUTARTIS NR. ... PAKEITIMO“ - turi būti kilmininkas „SUTARTIES NR. ...“.", P, a.sutartisPoz, 12);
+    /* ketvirtas pilotas 2026-12-07 (a): data lyginama ir su šioje naršyklėje įrašyta Sutartimi - kai viešų duomenų negauta (serveris grąžino 503), radinys dingdavo */
+    var ird = /^\d{4}-\d{2}-\d{2}$/.test(ctx.irasytaData || "") ? ctx.irasytaData : "";
+    var susDatos = [a.sutartiesData, a.sudareData].filter(function (x, i, q) { return x && q.indexOf(x) === i; });
+    var irSk = ird ? susDatos.filter(function (x) { return x !== ird; }) : [];
+    if (irSk.length) rad("Sutartis", "tikrinti", "Susitarime nurodyta Sutarties sudarymo data " + irSk.join(" ir ") + ", o šioje naršyklėje įrašytoje Sutartyje - " + ird + ".", P, 0, 0);
+    /* kodėl su viešais duomenimis nepalyginta - nepatikrintos dalies priežastis (19 / S2) */
+    var viesaPriez = ctx.viesaKlaida ? "viešų CVP IS duomenų gauti nepavyko (" + String(ctx.viesaKlaida).replace(/[.\s]+$/, "") + ")"
+      : ctx.viesaNerasta ? "Sutartis Nr. " + a.sutartiesNr + " viešuose CVP IS duomenyse nerasta"
+      : "dar nepalyginta - paspauskite „Palyginti su viešais CVP IS duomenimis“";
     if (!a.sutartiesNr) { rad("Sutartis", "tikrinti", "Susitarimo antraštėje nerastas Sutarties numeris („... SUTARTIES NR. ...“).", P, 0, 0); pt("sutartis", "Sutartis ir jos duomenys", "radinys"); }
     else if (v) {
-      var bus = datuSk ? "radinys" : "gerai", vd = v.sudaryta || "";
+      var bus = datuSk || irSk.length ? "radinys" : "gerai", vd = v.sudaryta || "";
       var d = a.sutartiesData || a.sudareData;
       if (d && vd && d !== vd) { bus = "radinys"; rad("Sutartis", "tikrinti", "Susitarime nurodyta Sutarties sudarymo data " + d + ", o viešuose CVP IS duomenyse - " + vd + ".", P, 0, 0); }
-      pt("sutartis", "Sutartis ir jos duomenys", bus, "Sutartis Nr. " + a.sutartiesNr + " rasta viešuose CVP IS duomenyse" + (vd ? " (sudaryta " + vd + ")" : "") + ".");
-    } else pt("sutartis", "Sutartis ir jos duomenys", datuSk ? "radinys" : "nepatikrinta", "Sutartis Nr. " + a.sutartiesNr + " viešuose CVP IS duomenyse nerasta arba jie negauti - datos su paskelbta sutartimi nepalygintos.");
+      pt("sutartis", "Sutartis ir jos duomenys", bus, "Sutartis Nr. " + a.sutartiesNr + " rasta viešuose CVP IS duomenyse" + (vd ? " (sudaryta " + vd + ")" : "") + "." + (ird ? " Įrašytoje Sutartyje - " + ird + "." : ""));
+    } else if (ird) pt("sutartis", "Sutartis ir jos duomenys", datuSk || irSk.length ? "radinys" : "gerai", "Sudarymo data palyginta su šioje naršyklėje įrašyta Sutartimi (" + ird + "). Su viešais CVP IS duomenimis nepalyginta: " + viesaPriez + ".");
+    else pt("sutartis", "Sutartis ir jos duomenys", datuSk ? "radinys" : "nepatikrinta", "Sutarties sudarymo data nepalyginta: Sutartis šioje naršyklėje neįrašyta, su viešais CVP IS duomenimis - " + viesaPriez + ".");
 
     /* 2. Pakeitimo pagrindas pagal rūšį */
     var tip = Object.keys(a.tipai || {}), pg = (a.pagrindai || []).filter(function (p) { return p.str === STR; });
@@ -788,6 +851,37 @@
       });
       if (a.tipai.ind && !a.sutartiesPunktas) { bus2 = "radinys"; rad("Pagrindas", "tikrinti", "Kainos perskaičiavimas grindžiamas Sutarties peržiūros sąlyga (" + cit("perziuros_salygos") + "), bet susitarime nenurodytas Sutarties punktas, kuriame ji nustatyta.", P, pg[0].poz, pg[0].ilgis); }
       pt("pagrindas", "Pakeitimo pagrindas", bus2, "Nurodyta: " + SA + " " + STR + " str. " + turimi.map(function (k) { var q = k.split("."); return q[0] + " d." + (q[1] ? " " + q[1] + " p." : ""); }).join(", ") + (tip.length ? "; pakeitimo rūšis pagal tekstą - " + tip.map(function (t) { return TIPO_PAGRINDAI[t] ? TIPO_PAGRINDAI[t].pav : t; }).join(", ") : "") + ".");
+    }
+
+    /* 2a. Kito įstatymo paminėjimai (ketvirtas pilotas 2026-12-07, (b): PĮ subjekto susitarime - „ir VPĮ nuostatomis“). Tik kai taikomas įstatymas
+       žinomas (įrašyta Sutartis arba pirkimo vykdytojas pagal GP_ORG), ne spėjamas; straipsniai iš kito įstatymo jau įvertinti aukščiau (kitas). */
+    var rezZinomas = ctx.rezimas === "VPI" || ctx.rezimas === "PI", kitasIst = REZ === "VPI" ? "PI" : "VPI";
+    var mins = ((a.istatymai || {})[kitasIst] || []).filter(function (x) { return !kitas.some(function (p) { return x.poz >= p.poz - 320 && x.poz < p.poz + p.ilgis; }); });
+    var kitoPav = kitasIst === "VPI" ? "Viešųjų pirkimų įstatymas (VPĮ)" : "Pirkimų įstatymas (PĮ)", kas = ctx.pirkejas || "pirkimo vykdytojas";
+    if (rezZinomas && mins.length) {
+      rad("Taikomas įstatymas", "tikrinti", "Susitarime minimas " + kitoPav + ", o " + kas + (REZ === "VPI" ? " yra perkančioji organizacija: Sutarties keitimą reglamentuoja Viešųjų pirkimų įstatymas (" : " yra perkantysis subjektas: Sutarties keitimą reglamentuoja Pirkimų įstatymas (") + cit("sutarties_keitimas") + ").", P, mins[0].poz, mins[0].ilgis);
+      pt("istatymas", "Taikomas įstatymas", "radinys", (REZ === "VPI" ? "Viešųjų pirkimų įstatymas" : "Pirkimų įstatymas") + "; susitarime kito įstatymo paminėjimų: " + mins.length + ".");
+    } else if (rezZinomas) pt("istatymas", "Taikomas įstatymas", "gerai", (REZ === "VPI" ? "Viešųjų pirkimų įstatymas" : "Pirkimų įstatymas") + (ctx.pirkejas ? " (" + ctx.pirkejas + ")" : "") + "; kito įstatymo paminėjimų nerasta.");
+    else if (mins.length) pt("istatymas", "Taikomas įstatymas", "nepatikrinta", "Nežinoma, kurį įstatymą taiko pirkimo vykdytojas (Sutartis šioje naršyklėje neįrašyta, pirkimo vykdytojo kodas neatpažintas) - susitarime minimas " + kitoPav + " nevertintas.");
+
+    /* 2b. Kainų indeksų šaltinio pavadinimas (c): Lietuvos statistikos departamento nuostatai neteko galios 2023-01-01, oficialiąją statistiką tvarko
+       Valstybės duomenų agentūra, statistinė informacija skelbiama Oficialiosios statistikos portale (Vyriausybės 2022-12-21 nutarimas Nr. 1295,
+       3, 4 p. ir nuostatų 9.4 p.; perskaityta e-tar 2026-12-07). Svetainės adresas stat.gov.lt nežymimas - jis tas pats. */
+    if (a.statDep) rad("Indeksų šaltinis", "tikrinti", "Indeksų šaltinis nurodytas Lietuvos statistikos departamentas. Nuo 2023 m. sausio 1 d. oficialiąją statistiką tvarko Valstybės duomenų agentūra, kainų indeksai skelbiami Oficialiosios statistikos portale (Vyriausybės 2022 m. gruodžio 21 d. nutarimas Nr. 1295).", P, a.statDep.poz, a.statDep.ilgis);
+
+    /* 2c. Peržiūrėtų kainų taikymas ir susitarimo terminas (d) - kai Sutarties forma tai nustato (IND[forma].prasymas, LITGRID prekių ir paslaugų SS 5.3.1.2.9) */
+    var PR = ctx.prasymas;
+    if (PR && PR.punktas && a.tipai && a.tipai.ind) {
+      var PRV = "Sutarties formos " + (PR.dok ? PR.dok + " " : "") + PR.punktas + " papunktį", bus8 = "gerai", tx8 = [];
+      if (a.taikymasPo) { bus8 = "radinys"; rad("Peržiūrėtų kainų taikymas", "tikrinti", "Susitarime perskaičiuotos kainos (įkainiai) taikomos tik po Susitarimo pasirašymo (sudarymo, įsigaliojimo). Pagal " + PRV + " peržiūrėtos kainos (įkainiai) taikomos ir " + PR.kam + ".", P, a.taikymasPo.poz, a.taikymasPo.ilgis); }
+      else tx8.push("perskaičiuotų kainų taikymo tik po Susitarimo pasirašymo nerasta");
+      var pd = a.prasymas && a.prasymas.data, sd = a.susitarimoData, dn = pd && sd ? dienuTarp(pd, sd) : null;
+      if (!pd) tx8.push("tiekėjo kreipimosi data nerasta - " + PR.dienos + " dienų terminas nepatikrintas");
+      else if (dn == null) { rad("Peržiūrėtų kainų taikymas", "info", "Tiekėjas kreipėsi " + pd + ". Pagal " + PRV + " susitarimas sudaromas per " + PR.dienos + " dienų nuo tinkamo prašymo gavimo dienos (gavus tą pačią dieną - iki " + pridekDienas(pd, PR.dienos) + ").", P, a.prasymas.poz, a.prasymas.ilgis); tx8.push("susitarimo data neįrašyta"); }
+      else if (dn < 0) { bus8 = "radinys"; rad("Peržiūrėtų kainų taikymas", "tikrinti", "Susitarimo data " + sd + " ankstesnė už tiekėjo kreipimosi datą " + pd + ".", P, a.prasymas.poz, a.prasymas.ilgis); }
+      else if (dn > PR.dienos) { bus8 = "radinys"; rad("Peržiūrėtų kainų taikymas", "tikrinti", "Susitarimo data " + sd + " - " + dn + " d. po tiekėjo kreipimosi (" + pd + "). Pagal " + PRV + " susitarimas sudaromas per " + PR.dienos + " dienų nuo tinkamo prašymo gavimo dienos (gavimo diena gali būti vėlesnė už rašto datą).", P, a.prasymas.poz, a.prasymas.ilgis); }
+      else tx8.push("susitarimo data " + sd + " - " + dn + " d. po kreipimosi (" + pd + ")");
+      pt("prasymas", "Peržiūrėtų kainų taikymas ir susitarimo terminas", bus8 === "gerai" && !pd ? "nepatikrinta" : bus8, tx8.length ? tx8.join("; ").replace(/^./, function (c) { return c.toUpperCase(); }) + "." : "");
     }
 
     /* 3. Sumos: be PVM + PVM = su PVM, PVM - pagal tarifą */
@@ -1355,9 +1449,10 @@
       var pask = v.pakeitimai.filter(function (p) { return !p.bendras && !p.panasus && !p.dublis && !(a.susitarimoReg && String(p.nr || "").toUpperCase() === a.susitarimoReg); }).length, bus5 = "gerai";
       if (a.susitarimoNr != null && a.susitarimoNr < pask + 1) { bus5 = "radinys"; rad("Ankstesni pakeitimai", "tikrinti", "Susitarimas pažymėtas Nr. " + a.susitarimoNr + ", o viešuose CVP IS duomenyse šiai Sutarčiai jau paskelbta pakeitimų: " + pask + " - patikrinkite numerį ir ar visi ankstesni susitarimai paminėti.", P, 0, 0); }
       if (a.susitarimoNr > 1 && !a.ankstesni.length) { bus5 = "radinys"; rad("Ankstesni pakeitimai", "tikrinti", "Tai Susitarimas Nr. " + a.susitarimoNr + ", bet ankstesni susitarimai tekste nepaminėti - nurodykite juos preambulėje (kuo Sutartis jau buvo pakeista).", P, 0, 0); }
-      pt("ankstesni", "Ankstesni pakeitimai", bus5, "Viešai paskelbta šios Sutarties pakeitimų: " + pask + "; susitarimo numeris - " + (a.susitarimoNr != null ? a.susitarimoNr : "nenurodytas") + ". Naujausi pakeitimai viešuose duomenyse atsiranda po kelių savaičių.");
+      pt("ankstesni", "Ankstesni pakeitimai", bus5, "Viešai paskelbta šios Sutarties pakeitimų: " + pask + "; susitarimo numeris - " + (a.susitarimoNr != null ? a.susitarimoNr : "nenurodytas") + "." +
+        (/^\d{4}-\d{2}-\d{2}$/.test(ctx.viesaIki || "") ? " Vieši duomenys iki " + ctx.viesaIki + " (naujausia paskelbta pirkimo vykdytojo sutartis ar pakeitimas) - vėliau sudarytų juose nėra." : " Viešuose duomenyse pakeitimai paskelbiami vėliau, nei sudaromi."));
     } else if (a.susitarimoNr > 1 && !a.ankstesni.length) { rad("Ankstesni pakeitimai", "tikrinti", "Tai Susitarimas Nr. " + a.susitarimoNr + ", bet ankstesni susitarimai tekste nepaminėti.", P, 0, 0); pt("ankstesni", "Ankstesni pakeitimai", "radinys"); }
-    else pt("ankstesni", "Ankstesni pakeitimai", "nepatikrinta", "Viešų CVP IS duomenų apie šios Sutarties pakeitimus nėra - susitarimo numeris su paskelbtais pakeitimais nepalygintas.");
+    else pt("ankstesni", "Ankstesni pakeitimai", "nepatikrinta", "Susitarimo numeris su paskelbtais pakeitimais nepalygintas: " + viesaPriez + ".");
 
     /* 6. Priedai */
     var pr = a.priedai || { sarasas: [] };
@@ -1472,6 +1567,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.9.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.10.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
     koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, vkiTeiginiai: vkiTeiginiai, laukuKlaidos: laukuKlaidos, menesiai: menesiai, ospUzklausa: ospUzklausa, hicpSerija: hicpSerija, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);

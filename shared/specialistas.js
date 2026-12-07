@@ -66,8 +66,18 @@
   var VIETININKAS_RE = /^(?:sertifikat|atestat)(?:e|uose)$/iu;
   var VADYBA_RE = /vadybos\s+sistem|(?:^|[^\p{L}])EMAS(?![\p{L}])/iu;
   // lygiavertiškumas: „arba lygiavertis“, „ar kitą lygiavertį dokumentą“, „ar kitų dokumentų“, „ar analogiškų sertifikatų“, „or equivalent“
+  // Nuo 2026-12-07 (ketvirtas pilotas) - ir „atestatų (arba pažymėjimų)“, „sertifikato ar kvalifikacijos liudijimo“ (kitas bendras kvalifikacijos
+  // dokumentas), ir alternatyva užsieniečiams „Jei ... neturi ... atestato, tai pateikia ... dokumento ... kopiją“ (tas pats dokumentas ar kitas)
   var LYGIAVERTIS_RE = new RegExp("lygiaver|(?:^|[^\\p{L}])(?:ar|arba|ir\\s*/\\s*ar(?:ba)?)\\s+(?:kit|analogišk)[\\p{L}]*\\s+(?:[\\p{L}()-]+\\s+){0,4}?"
-    + "(?:dokument|sertifikat|atestat|pažym|liudijim|įrodym|licencij|leidim)|equivalent", "iu");
+    + "(?:dokument|sertifikat|atestat|pažym|liudijim|įrodym|licencij|leidim)|equivalent"
+    + "|(?:sertifikat|atestat)[\\p{L}]*\\s*\\(?\\s*(?:ar|arba)\\s+(?:[\\p{L}]+\\s+){0,2}?(?:pažymėjim|liudijim)"
+    + "|(?:^|[^\\p{L}])neturi[^.;]{0,300}?(?:sertifikat|atestat|licencij|leidim)[^.;]{0,400}?pateik[\\p{L}]*[^.;]{0,300}?dokument", "iu");
+  // atestuotas asmuo („gamintojo atestuotą specialistą“) - tai įrodo bet kuris kvalifikacijos dokumentas: sertifikatas, atestatas, pažymėjimas
+  var KVAL_DOK_RE = /sertifikat|atestat|pažymėjim|liudijim|diplom/iu;
+  // kitas kelias atitikti tame pačiame sakinyje: „... atestuotą dirbti su X arba ne mažesnę kaip 1 metų patirtį ...“ (Word langelio pastraipos
+  // gali būti suklijuotos: „arbane mažesnę“)
+  var ARBA_RE = /(?:^|[^\p{L}])arba(?=ne\s|[^\p{L}])/iu;
+  var KELIAS_RE = /patirt|staž/iu;
   // bendra nuostata be dokumento žodžio: „Priimami ir lygiaverčiai dokumentai“, „... pripažįsta kitus lygiaverčius dokumentus“
   var PRIIMA_RE = /(?:^|[^\p{L}])(?:priim|pripaž|accept)/iu;
   // sakinio pabaiga: taškas, šauktukas ar klaustukas, po kurio - didžioji raidė, skaitmuo ar kabutė; ne po santrumpos ar skaičiaus
@@ -93,8 +103,21 @@
     });
     return sak.map(function (x) { return x.trim(); }).filter(Boolean);
   }
-  // dokumento grupė: sertifikatai (ir santrumpos) ir atestatai - alternatyva turi būti apie tą pačią
-  function grupeDok(z) { return /^atest/i.test(z) ? "atest" : "sert"; }
+  // dokumento grupė: sertifikatai (ir santrumpos) ir atestatai - alternatyva turi būti apie tą pačią; „atestuotas“ (asmuo) - bet kuri
+  // (ketvirtas pilotas 2026-12-07: „gamintojo atestuotą specialistą“ ir „kvalifikacijos pažymėjimo, sertifikato ar kito lygiaverčio dokumento
+  // kopija“ buvo skirtingos grupės, todėl R17 suveikdavo, nors lygiavertis dokumentas priimamas)
+  function grupeDok(z) { return /^atestuot/i.test(z) ? "bet" : /^atest/i.test(z) ? "atest" : "sert"; }
+  function tinkaGrupei(z, y) {
+    var g = grupeDok(z);
+    return g === "bet" ? y.grupes.length > 0 || KVAL_DOK_RE.test(y.t) : y.grupes.some(function (x) { return x === g; });
+  }
+  // sakinyje yra kitas kelias atitikti be dokumento (dalis po ar prieš „arba“ - apie patirtį ar stažą ir be dokumento žodžio)
+  function kitasKelias(t) {
+    var d = t.split(ARBA_RE);
+    if (d.length < 2) return false;
+    var su = function (x) { DOKUMENTAS_RE.lastIndex = 0; return DOKUMENTAS_RE.test(x); };
+    return d.some(function (x) { return KELIAS_RE.test(x) && !su(x); }) && d.some(su);
+  }
   function reikalaujami(s) {
     var out = [], m;
     DOKUMENTAS_RE.lastIndex = 0;
@@ -114,9 +137,9 @@
     var bendra = S.some(function (x) { return !x.grupes.length && x.lyg && PRIIMA_RE.test(x.t); });
     for (var i = 0; i < S.length; i++) {
       var x = S[i];
-      if (!x.reik.length || x.lyg || bendra) continue;
+      if (!x.reik.length || x.lyg || bendra || kitasKelias(x.t)) continue;
       var alternatyva = S.some(function (y, j) {
-        return j !== i && y.lyg && y.grupes.some(function (g) { return x.reik.some(function (z) { return grupeDok(z) === g; }); });
+        return j !== i && y.lyg && x.reik.some(function (z) { return tinkaGrupei(z, y); });
       });
       if (!alternatyva) return { taip: true, zodis: x.reik[0] };
     }

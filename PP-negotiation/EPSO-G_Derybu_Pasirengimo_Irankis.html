@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rdXb3M3ePgxNNbb8jDghcJSMYE80Ez4bf/xsaXwCS2Q=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-AiDks/Rq92L+yrOtPN5TPK1s8NgvRxt8f0sqF73M1qg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Tnm5tbl/pf70Odep9Uh2ynQTwfkL0J9J0868zUJIpMU=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-Bam+YgzoFMaJlj2LfNer+dM68weSGo+A944EAthvj68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1031,12 +1031,19 @@ const APP = {
   });
 })();
 
+/* Pirkimo vykdytojai - iš shared/organizacijos.js (GP_ORG), pavadinimai kaip registre („LITGRID AB“). Ketvirtas pilotas 2026-12-07: iki tol
+   įrašyta „AB „Litgrid"“ (ne įmonės pavadinimas, ASCII kabutė) - seni projektai ir kortelės susiejimas atpažįsta ir senus pavadinimus. */
+const VYKDYTOJAI = ['litgrid', 'amber-grid', 'epso-g', 'energy-cells'];
+const SENI_VYKDYTOJAI = { 'AB „Litgrid"': 'litgrid', 'AB „Amber Grid"': 'amber-grid', 'UAB „EPSO-G"': 'epso-g', 'UAB „Energy cells"': 'energy-cells' };
+const vykdytojoPav = id => ((window.GP_ORG && GP_ORG.pagalId(id)) || {}).pavadinimas || '';
+const vykdytojasIsSeno = pav => SENI_VYKDYTOJAI[pav] ? (vykdytojoPav(SENI_VYKDYTOJAI[pav]) || pav) : pav;
+
 function defaultState() {
   return {
     project: {
       id: uid(),
       name: '',
-      contractingEntity: 'AB „Litgrid"',
+      contractingEntity: vykdytojoPav('litgrid') || 'LITGRID AB',
       procedureType: 'derybos_skelb', // derybos_skelb, derybos_neskelb, konkurencinis_dialogas, kt.
       law: 'PSI', // PSI (Pirkimų sektorinis įst.) arba VPI
       plannedValue: 0,
@@ -1142,6 +1149,9 @@ function derybuProjektui(d) {
     salygos: d.vykdomos ? t(d.salygos, 1000) : '', punktai: d.vykdomos ? t(d.punktai, 300) : '',
     saltinis: d.saltinis === 'kortele' ? 'kortele' : 'ranka', sudaryta: t(d.sudaryta, 40) };
 }
+/* Pagal pirkimo sąlygas deramasi tik dėl Pasiūlymo kainos (N3, ketvirtas pilotas 2026-12-07): tada mainų pavyzdžiai ir „Realus“ scenarijus
+   kitų sąlygų nesiūlo, DI užklausa prašo tik kainos argumentų. */
+const derybuTikKaina = () => { const d = APP.state.project.derybos; return !!(d && d.vykdomos && d.apimtis === 'kaina'); };
 /* Kortelės forma (be šaltinio) - juostai palyginti ir naujai kortelei */
 function derybuKortelei(d) { return d ? { vykdomos: d.vykdomos, apimtis: d.apimtis, salygos: d.salygos, punktai: d.punktai, sudaryta: d.sudaryta } : null; }
 const derybuTurinys = d => d ? JSON.stringify([d.vykdomos, d.vykdomos ? d.apimtis || '' : '', d.vykdomos ? d.salygos || '' : '', d.vykdomos ? d.punktai || '' : '']) : '';
@@ -1163,7 +1173,7 @@ function normalizuokProjekta(st) {
   const tarp = {}, idOf = (v, sritis) => { if (typeof v === 'string' && SAUGUS_ID.test(v)) return v; const k = sritis + '|' + String(v); return tarp[k] || (tarp[k] = uid()); };
   const D = defaultState(), P = obj(st.project) ? st.project : D.project;
   st.project = Object.assign({}, D.project, {
-    id: tx(P.id, D.project.id), name: tx(P.name), contractingEntity: tx(P.contractingEntity, D.project.contractingEntity),
+    id: tx(P.id, D.project.id), name: tx(P.name), contractingEntity: vykdytojasIsSeno(tx(P.contractingEntity, D.project.contractingEntity)),
     procedureType: PROCEDUROS.includes(P.procedureType) ? P.procedureType : D.project.procedureType, law: P.law === 'VPI' ? 'VPI' : 'PSI',
     plannedValue: sk(P.plannedValue, 0, 0), currency: /^[A-Z]{3}$/.test(P.currency) ? P.currency : 'EUR', vatIncluded: P.vatIncluded === true,
     criteriaModel: P.criteriaModel === 'meat' ? 'meat' : 'price', priceWeight: sk(P.priceWeight, 100, 0, 100), qualityWeight: sk(P.qualityWeight, 0, 0, 100),
@@ -1448,29 +1458,40 @@ const strategy = {
     const sup = APP.state.suppliers.find(s => s.id === supId);
     if (!sup) return [];
     const t = strategy.suggestTargets(supId);
+    /* Nė vieno scenarijaus tikslas ir pradinis siūlymas neviršija rezervinės ribos (dabartinis pasiūlymas, bet ne daugiau už PV). Ketvirtas
+       pilotas 2026-12-07: „Atsargus“ tikslas (104 % tikslo) būdavo virš PV ir rezervinės ribos. Pradinis siūlymas lieka ne didesnis už tikslą
+       (suggestTargets: pradinis <= 96 % tikslo, riba - nemažėjanti). */
+    const riba = v => t.reservation > 0 ? Math.min(v, Math.floor(t.reservation)) : v;
+    const ribos = (tikslas, pradzia) => ({ target: riba(Math.round(tikslas)), opener: riba(Math.round(pradzia)) });
+    const ag = ribos(t.target * 0.94, t.opener * 0.92), re = ribos(t.target, t.opener), at = ribos(t.target * 1.04, t.opener * 1.05);
+    const tikKaina = derybuTikKaina();
     return [
       {
         type: 'aggressive', label: L('Agresyvus', 'Aggressive'),
-        target: Math.round(t.target * 0.94),
-        opener: Math.round(t.opener * 0.92),
+        target: ag.target,
+        opener: ag.opener,
         chance: L('Vidutinė–žema', 'Medium to low'),
-        narrative: L(`Pradžia ${fmtMoney(Math.round(t.opener * 0.92))} – stiprus atskaitos taškas, derybos dėl maksimalios nuolaidos. Tinka, kai turime alternatyvių tiekėjų ir tvirtą rinkos analizę.`,
-          `Opening at ${fmtMoney(Math.round(t.opener * 0.92))} - a strong anchor, negotiating for the maximum discount. Suitable when we have alternative suppliers and a solid market analysis.`),
+        narrative: L(`Pradžia ${fmtMoney(ag.opener)} – stiprus atskaitos taškas, derybos dėl maksimalios nuolaidos. Tinka, kai turime alternatyvių tiekėjų ir tvirtą rinkos analizę.`,
+          `Opening at ${fmtMoney(ag.opener)} - a strong anchor, negotiating for the maximum discount. Suitable when we have alternative suppliers and a solid market analysis.`),
         riskTags: [L('Tiekėjas gali atsisakyti', 'The supplier may walk away'), L('Reikia patikimos atsarginės išeities (BATNA)', 'Requires a strong BATNA')],
       },
       {
         type: 'realistic', label: L('Realus', 'Realistic'),
-        target: Math.round(t.target),
-        opener: Math.round(t.opener),
+        target: re.target,
+        opener: re.opener,
         chance: L('Aukšta', 'High'),
-        narrative: L(`Subalansuotas požiūris: tikslas ${fmtMoney(Math.round(t.target))}, pradinis siūlymas ${fmtMoney(Math.round(t.opener))}. Aišku, ką siūlome mainais į nuolaidą.`,
-          `A balanced approach: target ${fmtMoney(Math.round(t.target))}, opening offer ${fmtMoney(Math.round(t.opener))}. A clear trade-off proposal.`),
+        // N3 (ketvirtas pilotas 2026-12-07): kai pagal pirkimo sąlygas deramasi tik dėl kainos - mainų nesiūloma
+        narrative: tikKaina
+          ? L(`Subalansuotas požiūris: tikslas ${fmtMoney(re.target)}, pradinis siūlymas ${fmtMoney(re.opener)}. Deramasi tik dėl kainos - kitų sąlygų mainais nesiūloma.`,
+            `A balanced approach: target ${fmtMoney(re.target)}, opening offer ${fmtMoney(re.opener)}. Only the price is negotiated - no trade-offs on other terms.`)
+          : L(`Subalansuotas požiūris: tikslas ${fmtMoney(re.target)}, pradinis siūlymas ${fmtMoney(re.opener)}. Aišku, ką siūlome mainais į nuolaidą.`,
+            `A balanced approach: target ${fmtMoney(re.target)}, opening offer ${fmtMoney(re.opener)}. A clear trade-off proposal.`),
         riskTags: [L('Subalansuota', 'Balanced'), L('Tinka standartinėms situacijoms', 'Suits standard situations')],
       },
       {
         type: 'safe', label: L('Atsargus', 'Cautious'),
-        target: Math.round(t.target * 1.04),
-        opener: Math.round(t.opener * 1.05),
+        target: at.target,
+        opener: at.opener,
         chance: L('Labai aukšta', 'Very high'),
         narrative: L(`Saugus scenarijus su mažesne, bet labiau garantuota nuolaida. Tinka, kai tiekėjas yra strateginis arba alternatyvų mažai.`,
           `A safe scenario with a smaller but more certain discount. Suitable when the supplier is strategic or there are few alternatives.`),
@@ -1613,10 +1634,7 @@ const views = {
         <div class="field">
           <label class="field__label">${L('Pirkimo vykdytojas', 'Contracting authority or entity')}</label>
           <select class="select" data-pf="contractingEntity">
-            <option>AB „Litgrid"</option>
-            <option>AB „Amber Grid"</option>
-            <option>UAB „EPSO-G"</option>
-            <option>UAB „Energy cells"</option>
+            ${VYKDYTOJAI.map(id => `<option>${escapeHtml(vykdytojoPav(id))}</option>`).join('')}
             <option value="Kita EPSO-G grupės įmonė">${L('Kita EPSO-G grupės įmonė', 'Other EPSO-G group company')}</option>
           </select>
         </div>
@@ -2035,6 +2053,11 @@ const views = {
         <div class="card__title">${L('Derybų protokolas', 'Negotiation log')}</div>
       </div>
       <div id="sessionLog"></div>
+      <div class="flex gap-1 mt-2 items-center" style="flex-wrap: wrap;">
+        <button class="btn btn--secondary btn--sm" id="btnDerybosIKortele" style="white-space: normal; max-width: 100%; text-align: left;">${L('Įrašyti derybų rezultatus į pirkimo kortelę', 'Save the negotiation results to the procurement card')}</button>
+        <span class="muted" id="derybosIKorteleUz" aria-live="polite" style="font-size: 13px;"></span>
+      </div>
+      <p class="muted" style="font-size: 12px; margin: 6px 0 0;">${L('Kiekvienam tiekėjui - paskutinis užfiksuotas siūlymas ir jo data, kaip priminimas perkelti į derybų protokolą ir galutinių pasiūlymų vertinimą. Įrašoma tik paspaudus.', 'For each supplier, the last recorded offer and its date, as a reminder to transfer them to the negotiation minutes and the final offer evaluation. Saved only on click.')}</p>
     </div>
   `,
 
@@ -2951,7 +2974,7 @@ function renderDerybuPastaba() {
   if (d && !d.vykdomos) {
     el.innerHTML = ispejimas(L('Pirkimo sąlygose nurodyta, kad derybos nevykdomos. Tada derybų strategija ir sesija šiam pirkimui netaikomos.', 'The procurement conditions state that there is no negotiation. Then the negotiation strategy and session do not apply to this procurement.'));
   } else if (d && d.apimtis === 'kaina' && (mainai.length || pageid.length)) {
-    el.innerHTML = ispejimas(`<p style="margin: 0;">${L('Pirkimo sąlygose nurodyta, kad deramasi tik dėl Pasiūlymo kainos. Kitų sąlygų derybose aptarti pirkimo sąlygos neleidžia. Patikrinkite, ar šie punktai liečia tik kainą:', 'The procurement conditions state that only the tender price is negotiated, so other terms cannot be discussed in the negotiation. Check that these items concern the price only:')}</p>`
+    el.innerHTML = ispejimas(`<p style="margin: 0;">${d.saltinis === 'ranka' ? L('Nurodyta, kad pagal pirkimo sąlygas deramasi tik dėl Pasiūlymo kainos.', 'It is stated that under the procurement conditions only the tender price is negotiated.') + ' ' + L('Kitų sąlygų derybose aptarti pirkimo sąlygos neleidžia. Patikrinkite, ar šie punktai liečia tik kainą:', 'The procurement conditions do not allow other terms to be discussed in the negotiation. Check that these items concern the price only:') : L('Pirkimo sąlygose nurodyta, kad deramasi tik dėl Pasiūlymo kainos. Kitų sąlygų derybose aptarti pirkimo sąlygos neleidžia. Patikrinkite, ar šie punktai liečia tik kainą:', 'The procurement conditions state that only the tender price is negotiated, so other terms cannot be discussed in the negotiation. Check that these items concern the price only:')}</p>`
       + sar(L('Mainai', 'Trade-offs'), mainai) + sar(L('Pageidaujamos sąlygos', 'Nice-to-haves'), pageid));
   } else if (d && (d.apimtis === 'kaina_kitos' || d.apimtis === 'kita') && (mainai.length || pageid.length)) {
     el.innerHTML = `<p class="muted" style="font-size: 13px; margin: 6px 0 0;">${L('Mainai ir pageidaujamos sąlygos turi atitikti derėtinas sąlygas', 'Trade-offs and nice-to-haves must fall within the negotiable terms')}${d.salygos ? ' („' + escapeHtml(d.salygos) + '“)' : ''}${d.punktai ? L(' ir sutarties specialiųjų sąlygų punktus ', ' and the special contract conditions, clauses ') + escapeHtml(d.punktai) : ''}.</p>`;
@@ -2978,7 +3001,7 @@ function renderConcessions() {
   c.innerHTML = !arr.length ? `<p class="muted" style="font-size:13px;">${L('Tuščia.', 'Empty.')}</p>` : arr.map((item, i) => `
     <div style="background: var(--color-green-5); padding: 10px; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid var(--color-emerald);">
       <div class="flex gap-1 mb-1">
-        <input class="inline" placeholder="${L('Mainai (pvz., Ilgesnis sutarties terminas)', 'Trade-off (e.g. longer contract term)')}" value="${escapeHtml(item.label || '')}" data-conc="${i}|label" style="flex:1; border: 1px solid var(--color-graphite-15); background: var(--color-white); padding: 4px 8px;">
+        <input class="inline" placeholder="${derybuTikKaina() ? L('Kainos argumentas (pvz., pozicijos įkainis virš medianos)', 'Price argument (e.g. an item unit price above the median)') : L('Mainai (pvz., ilgesnis sutarties terminas)', 'Trade-off (e.g. longer contract term)')}" value="${escapeHtml(item.label || '')}" data-conc="${i}|label" style="flex:1; border: 1px solid var(--color-graphite-15); background: var(--color-white); padding: 4px 8px;">
         <button class="btn btn--ghost btn--icon btn--sm" data-del-conc="${i}" aria-label="${L('Pašalinti nuolaidą', 'Remove concession')}" title="${L('Pašalinti', 'Remove')}">×</button>
       </div>
       <div class="grid grid--2" style="gap: 6px;">
@@ -3354,7 +3377,7 @@ function renderSessionRound() {
   const s = APP.state;
   const round = s.session.rounds[s.session.rounds.length - 1];
   if (!round || round.endedAt) {
-    c.innerHTML = `<p class="muted mt-2" style="font-size:13px;">${L('Aktyvių raundų nėra. Pasirinkite tiekėją ir spauskite „Pradėti raundą".', 'No active round. Select a supplier and click “Start round”.')}</p>`;
+    c.innerHTML = `<p class="muted mt-2" style="font-size:13px;">${L('Aktyvių raundų nėra. Pasirinkite tiekėją ir spauskite „Pradėti raundą“.', 'No active round. Select a supplier and click “Start round”.')}</p>`;
     return;
   }
   const t = strategy.suggestTargets(round.supplierId);
@@ -3420,6 +3443,33 @@ function renderSessionRound() {
     toast(L('Raundas baigtas', 'Round ended'), 'success');
     renderSessionRound(); renderSessionLog(); renderSessionHud();
   };
+}
+
+/* N2 (ketvirtas pilotas 2026-12-07): derybų rezultatai į pirkimo kortelę - tik paspaudus, per GP_KORTELE.pridekVeiksmus. Kortelėje atskiro
+   derybų rezultatų lauko nėra (irasykDerybas saugo tik derybų apimtį), todėl įrašomas veiksmas: kiekvienam tiekėjui - paskutinis
+   užfiksuotas siūlymas ir data; raktas pastovus, todėl įrašius dar kartą atnaujinama. Tekstas kortelėje - lietuviškai, kaip kitų įrankių. */
+function derybuRezultatai() {
+  const s = APP.state;
+  return s.suppliers.map(sup => {
+    const R = s.session.rounds.filter(x => x.supplierId === sup.id), r = R.filter(x => Number(x.offer) > 0).pop();
+    if (!r) return null;
+    const pask = (r.decisions || []).filter(d => d && Number(d.offer) === Number(r.offer)).pop();
+    return { sup, offer: Number(r.offer), data: GP_KORTELE.irasoData((pask && pask.at) || r.endedAt || r.startedAt), raundu: R.length };
+  }).filter(Boolean);
+}
+function derybosIKortele() {
+  const uz = $('#derybosIKorteleUz'), k = window.KORTELE && window.KORTELE.pasirinkta && window.KORTELE.pasirinkta();
+  if (!uz) return;
+  if (!k || !window.GP_KORTELE) { uz.textContent = L('Neįrašyta: pirma pasirinkite pirkimo kortelę puslapio viršuje.', 'Not saved: first select a procurement card at the top of the page.'); return; }
+  const R = derybuRezultatai(), p = APP.state.project;
+  if (!R.length) { uz.textContent = L('Neįrašyta: sesijoje nėra užfiksuotų tiekėjų siūlymų.', 'Not saved: no supplier offers are recorded in the session.'); return; }
+  const r = GP_KORTELE.pridekVeiksmus(k.id, R.map(x => ({ raktas: 'pp-negotiation:rezultatas:' + x.sup.id, saltinis: 'pp-negotiation',
+    tekstas: `Derybų rezultatas: ${x.sup.name} - paskutinis užfiksuotas siūlymas ${GP_MONEY.formatEUR(x.offer)} ${p.currency} ${p.vatIncluded ? 'su PVM' : 'be PVM'}`
+      + `${x.data ? ' (' + x.data + ')' : ''}. Perkelkite į derybų protokolą ir galutinių pasiūlymų vertinimą.`,
+    kontekstas: `Derybų sesija, raundų su tiekėju: ${x.raundu}`, atlikta: false })));
+  uz.textContent = r && r.ok ? L(`Įrašyta į kortelę „${k.pavadinimas}“ (tiekėjų: ${R.length}).`, `Saved to the card “${k.pavadinimas}” (suppliers: ${R.length}).`)
+    : L('Įrašyti nepavyko: ', 'Saving failed: ') + ((r && r.r && (r.r.klaida || r.r.kodas)) || L('nežinoma priežastis', 'unknown reason')) + '.';
+  if (r && r.ok && window.KORTELE.atnaujink) window.KORTELE.atnaujink();
 }
 
 function renderSessionLog() {
@@ -4205,7 +4255,7 @@ Atsakymą pateik lietuvių kalba, struktūruotai, su konkrečiais pavyzdžiais.`
 1. SWOT analizę tiekėjui (stiprybės, silpnybės derybose, galimybės, grėsmės)
 2. Tris derybų scenarijus: agresyvų / realų / atsargų (${pv > 0 ? 'su ribomis procentais nuo PV' : 'be konkrečių sumų - PV nenurodyta'})
 3. Konkrečius argumentus, kuriais paremti kainos mažinimą
-4. Mainų pasiūlymus (ką galime duoti, ko prašome)
+${derybuTikKaina() ? '4. Tik kainos argumentus: pagal pirkimo sąlygas deramasi tik dėl Pasiūlymo kainos, todėl kitų sąlygų mainais nesiūlyk' : '4. Mainų pasiūlymus (ką galime duoti, ko prašome)'}
 5. Galimas tiekėjo gynybos linijas ir mūsų atsakymus
 
 ${ctxBlock}
@@ -4373,7 +4423,7 @@ Answer in English, in a structured way, with concrete examples.`,
 1. A SWOT analysis of the supplier (strengths, weaknesses in the negotiation, opportunities, threats)
 2. Three negotiation scenarios: aggressive / realistic / cautious (${pv > 0 ? 'with limits as a percentage of PV' : 'without specific amounts - PV not specified'})
 3. Concrete arguments to support a price reduction
-4. Trade-off proposals (what we can give, what we ask for)
+${derybuTikKaina() ? '4. Price arguments only: under the procurement conditions only the tender price is negotiated, so do not propose trade-offs on other terms' : '4. Trade-off proposals (what we can give, what we ask for)'}
 5. The supplier’s likely lines of defence and our responses
 
 ${ctxBlock}
@@ -4824,7 +4874,7 @@ function bindGlobalEvents() {
       APP.state.project.derybos = derybuIsFormos();
       APP.state.project.updatedAt = new Date().toISOString();
       storage.save();
-      if (e.target.id === 'derApimtis') renderDerybuApimtis(); else { const k = $('#derybuKilme'), d = APP.state.project.derybos;
+      if (e.target.id === 'derApimtis') { renderDerybuApimtis(); renderConcessions(); renderScenarios(); } else { const k = $('#derybuKilme'), d = APP.state.project.derybos;
         k.textContent = d ? L('Įvesta ranka', 'Entered manually') + ': ' + derybuApimtiesTekstas(d, LANG) + '.' : ''; renderDerybuPastaba(); }
       renderDerybuSesija();
       return;
@@ -4892,6 +4942,7 @@ function bindViewEvents() {
       APP.state.quality.criteria.push({ id: uid(), name: L('Naujas kriterijus', 'New criterion'), weight: 0, scale: 10 });
       storage.save(); render.meatView();
     }
+    if (e.target.id === 'btnDerybosIKortele') derybosIKortele();
     if (e.target.id === 'btnStartRound') {
       const supId = $('#sessionSupplier').value;
       if (!supId) { toast(L('Pasirinkite tiekėją', 'Select a supplier'), 'error'); return; }
@@ -5090,13 +5141,14 @@ document.addEventListener('DOMContentLoaded', init);
      tik atsakius „Ne“ arba, kai „Taip“, žmogui patvirtinus siuntimą šiam pirkimui. Atsakymą pildo ir pirkimo kortelė; jis neįrašomas į projektą. */
   if (window.GP_NS_DI) { GP_NS_DI.ijunk({ variantas: 'pirkimas' }); GP_NS_DI.mount('#nsDiJuosta', { id: 'nsDi', klase: 'select' }); }
   if (!window.GP_KORTELE || typeof APP === 'undefined') return;   // APP - const, ne window savybė
-  var ORG = { 'litgrid': 'AB „Litgrid"', 'amber-grid': 'AB „Amber Grid"', 'epso-g': 'UAB „EPSO-G"', 'energy-cells': 'UAB „Energy cells"' };
+  var ORG = {};   // kortelės vykdytojas -> pavadinimas iš GP_ORG (ketvirtas pilotas 2026-12-07; žr. VYKDYTOJAI)
+  VYKDYTOJAI.forEach(function (id) { if (vykdytojoPav(id)) ORG[id] = vykdytojoPav(id); });
   var P = function () { return APP.state.project; };
   /* Dar nepavadintas projektas - jo numatytosios reikšmės laikomos tuščiomis. Pavadinimas pildomas paskutinis,
      tad vėliau (jau su pavadinimu) žmogaus pakeistos reikšmės rodomos kaip skirtumai. */
   function sviezias() { return !String(P().name || '').trim(); }
   function dek(f, v) { P()[f] = v; P().updatedAt = new Date().toISOString(); storage.save(); render.all(); }
-  function orgId(tekstas) { for (var k in ORG) if (ORG[k] === tekstas) return k; return ''; }
+  function orgId(tekstas) { for (var k in ORG) if (ORG[k] === tekstas) return k; return SENI_VYKDYTOJAI[tekstas] || ''; }
   window.KORTELE = GP_KORTELE.mount({
     modulis: 'PP-negotiation',
     vieta: '#kortelesVieta',

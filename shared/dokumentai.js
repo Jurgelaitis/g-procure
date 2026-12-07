@@ -191,7 +191,8 @@
   function versijosPozymiai(name) {
     var n = String(name || "");
     // „aktuali versija“ - irgi aktuali redakcija (2026-10-22, Amber Grid paketas: „Pirkimo dokumentai (aktuali versija 10.12)“)
-    var out = { aktualiRedakcija: /aktuali\s*(redakcij|versij)/i.test(n), paaiskinimas: /atsakym|paaiškin|paaiskin|patikslin|klausim/i.test(n),
+    // „tikslin“, ne „patikslin“: „Dėl pirkimo sąlygų tikslinimo“ (ketvirtas pilotas 2026-12-07)
+    var out = { aktualiRedakcija: /aktuali\s*(redakcij|versij)/i.test(n), paaiskinimas: /atsakym|paaiškin|paaiskin|tikslin|klausim/i.test(n),
                 pratesimas: /prat[eę]s/i.test(n), pakeitimas: /pakeit|pakeis/i.test(n), data: null };
     var d = /(20\d{2})[ ._-]?(\d{2})[ ._-]?(\d{2})/.exec(n);
     if (d) out.data = d[1] + "-" + d[2] + "-" + d[3];
@@ -237,7 +238,32 @@
     if (/(^|[^a-z\u0105\u010d\u0119\u0117\u012f\u0161\u0173\u016b\u017e])form(a|os|\u0105)?([^a-z\u0105\u010d\u0119\u0117\u012f\u0161\u0173\u016b\u017e]|$)|[iį]kaini|[iį]sipareigojim|deklaracij/.test(n)) return "Forma";
     if (/skelbim|notice/.test(n)) return "Skelbimas";
     if (/pried/.test(n)) return "Priedas";
+    // „4_Dėl pirkimo sąlygų tikslinimo (2025 09 11).pdf“ - pirkimo vykdytojo raštas (ketvirtas pilotas 2026-12-07: iki tol „Kita“, nes
+    // tikrinta tik „patikslin“); po formų, skelbimų ir priedų: „Patikslinta pasiūlymo forma“ lieka forma, „patikslintas priedas“ - priedas
+    if (/tikslin/.test(n)) return "Paaiškinimas";
     return "Kita";
+  }
+  /* Rūšis pagal dokumento pradžią - tik kai pavadinimas nieko nepasako („Kita“ ar tik „N priedas“; ketvirtas pilotas 2026-12-07:
+     „3_Raštas tiekėjams.pdf“ su antrašte „KLAUSIMAI IR ATSAKYMAI“ buvo „Kita“, todėl tiekėjui nesiūlytas klausimas apie paaiškinimus, o DI
+     fragmentų parinkimas rašto nelaikė papildymu). Žiūrima tik į antraštę: pirmųjų 15 eilučių eilutę didžiosiomis raidėmis arba rašto temą
+     („Dėl ...“), ne į tekstą, kuriame klausimai ir atsakymai tik minimi. Išmatuota su 22 tikrais CVP IS paketais (693 failai): antraštė
+     atpažinta 29 failuose - visi tikri atsakymų ar paaiškinimų raštai (24 jau pagal vardą); rūšis pasikeitė 5 raštams („Raštas tiekėjams“,
+     „Rašto projektas“, trys „N priedas. Rašto projektas“); pretenzijų ir termino pratęsimo raštai, tvarkų aprašai, sutarčių priedai
+     lieka kaip buvo. */
+  var ANTRASTE_PAAISK = /klausimai ir atsakymai|atsakym\S* i (\S+ ){0,2}klausim|(salyg\S*|dokument\S*) (pa)?tikslinim|(salyg\S*|dokument\S*) paaiskinim|^del (\S+ ){0,3}(paaiskinim|atsakym)|^paaiskinima[is]?\b|questions and answers|^clarifications?\b|answers? to (\S+ ){0,2}questions|clarification of (the )?(procurement|tender)/;
+  function beDiakritiku(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function rusisPagalTurini(blocks) {
+    var eil = [];
+    for (var i = 0; i < (blocks || []).length && eil.length < 15; i++) {
+      String(blocks[i].text || "").split(/\n+/).forEach(function (l) { l = l.trim(); if (l && eil.length < 15) eil.push(l); });
+    }
+    for (var j = 0; j < eil.length; j++) {
+      var l = eil[j], raides = l.replace(/[^\p{L}]/gu, "");
+      if (raides.length < 6 || l.length > 160) continue;
+      var antraste = raides === raides.toUpperCase() || /^dėl\s|^del\s/i.test(l);
+      if (antraste && ANTRASTE_PAAISK.test(beDiakritiku(l).replace(/\s+/g, " "))) return "Paaiškinimas";
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -911,6 +937,8 @@
       doc.language = stulp.length ? stulp[0].loc.stulpelis : kalba(doc.blocks.map(function (b) { return b.text; }).join(" ").slice(0, 6000));
       doc.chunks = fragmentai(doc);
       doc.words = doc.blocks.reduce(function (a, b) { return a + b.text.split(/\s+/).length; }, 0);
+      // Pavadinimas nieko nepasako - rūšis pagal antraštę (rusisIsTurinio: kilmė - turinys, ne vardas)
+      if (doc.rusis === "Kita" || doc.rusis === "Priedas") { var rt = rusisPagalTurini(doc.blocks); if (rt) { doc.rusis = rt; doc.rusisIsTurinio = true; doc.versija.paaiskinimas = true; } }
     } catch (err) {
       doc.parseStatus = "failed"; doc.warnings.push(pran(lang, "neperskaityta", { e: (err && err.message ? err.message : String(err)) }));
     }
@@ -962,8 +990,11 @@
         if (konteineris) {
           // Pasirašyto dokumento rūšis ir versija - ir iš konteinerio vardo (vidinis failas dažnai vadinasi bendriau)
           var kv = String(name || "").split(" \u203a ").pop();
-          if (d.rusis === "Kita") d.rusis = rusis(kv);
-          d.versija = versijosPozymiai(kv + " " + kelias);
+          // konteinerio vardas pirmesnis už antraštę (rūšis pagal turinį - tik kai abu vardai nieko nepasako)
+          if (d.rusis === "Kita" || d.rusisIsTurinio) { var rk = rusis(kv); if (rk !== "Kita" && !(d.rusisIsTurinio && rk === "Priedas")) { d.rusis = rk; delete d.rusisIsTurinio; } }
+          var vp = versijosPozymiai(kv + " " + kelias);
+          if (d.rusisIsTurinio) vp.paaiskinimas = true;
+          d.versija = vp;
           d.konteineris = konteineris;
         }
         docs.push(d);
@@ -1016,6 +1047,7 @@
     vieta: vieta,
     versijosPozymiai: versijosPozymiai,
     rusis: rusis,
+    rusisPagalTurini: rusisPagalTurini,
     pdfTekstas: pdfTekstas,
     pdfBlokai: pdfBlokai,
     dvikalbiaiStulpeliai: dvikalbiaiStulpeliai,

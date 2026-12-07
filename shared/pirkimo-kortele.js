@@ -144,6 +144,8 @@
     vertinimas: { lt: "Vertinimo metodika", en: "Evaluation methodology" },
     derybos: { lt: "Derybų apimtis", en: "Negotiation scope" },
     pasiulymuTerminas: { lt: "Pasiūlymų ar paraiškų terminas", en: "Tender deadline" },
+    pirminiuTerminas: { lt: "Pirminių pasiūlymų terminas", en: "Initial tender deadline" },     // 2026-12-07 - žr. TERMINU_ETAPAI
+    galutiniuTerminas: { lt: "Galutinių pasiūlymų terminas", en: "Final tender deadline" },
     iniciatorius: { lt: "Iniciatorius", en: "Initiator" },
     organizatorius: { lt: "Organizatorius", en: "Organiser" },
     organizatoriausKontaktai: { lt: "Organizatoriaus kontaktai", en: "Organiser's contact details" },
@@ -191,7 +193,7 @@
   }
   /* Tekstiniai laukai (visada eilutė, "" - nenurodyta). */
   var TEKSTAI = ["pavadinimas", "numeris", "cvpisNr", "vykdytojas", "rezimas", "objektas", "bvpz", "budas",
-                 "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "iniciatorius", "organizatorius", "busena",
+                 "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas", "iniciatorius", "organizatorius", "busena",
                  "organizatoriausKontaktai", "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo",
                  "kilmesReikalavimas", "pedsakoReikalavimas", "pasoReikalavimas", "nziaTaikymas", "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis"];
 
@@ -208,7 +210,8 @@
       grafikas: null,                      // pirkimo grafikas iš PP-graphs (2026-11-09; rašo tik irasykGrafika) - žr. grafikoForma
       vertinimas: null,                    // pasiūlymų vertinimo metodika iš ekonominio naudingumo skaičiuoklės (2026-11-13; rašo tik irasykVertinima) - žr. vertinimoForma
       derybos: null,                       // derybų apimtis pagal pirkimo sąlygas (2026-12-05; rašo tik irasykDerybas) - žr. derybuForma
-      pasiulymuTerminas: "",               // pasiūlymų ar paraiškų terminas „2026-10-02T15:00“ (Vilniaus laikas)
+      pasiulymuTerminas: "",               // PIRMAS pasiūlymų ar paraiškų terminas „2026-10-02T15:00“ (Vilniaus laikas)
+      pirminiuTerminas: "", galutiniuTerminas: "",   // 2026-12-07: kelių etapų būdų tolesni terminai (senos kortelės - "") - žr. TERMINU_ETAPAI
       iniciatorius: "", organizatorius: "", organizatoriausKontaktai: "",
       kriterijus: "", zaliasis: "", nacsaugumas: "", kvalifikacija: "", cpo: "",   // 2026-11-09 - žr. SPRENDIMAI
       esLesos: null,                       // 2026-11-12: "taip" / "ne" / null - žr. SPRENDIMAI
@@ -659,12 +662,22 @@
     var g = grafikoForma(grafikas);
     if (!g) return { ok: false, r: { ok: false, kodas: "kita", klaida: "grafike nėra etapų" } };
     k.grafikas = g;
+    var palikta = [];
     ["paskelbimas", "sutartiesData"].forEach(function (f) {
       var v = datos && tekstas(datos[f]);
-      if (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && arData(v)) k[f] = v;
+      if (!(v && /^\d{4}-\d{2}-\d{2}$/.test(v) && arData(v))) return;
+      if (k[f] && k[f] !== v && grafikasNekeicia(k, f)) { palikta.push({ laukas: f, kortele: k[f], grafike: v }); return; }
+      k[f] = v;
     });
-    return issaugok(k, su(o, { saltinis: "pp-graphs" }));
+    var r = issaugok(k, su(o, { saltinis: "pp-graphs" }));
+    if (r && typeof r === "object") r.palikta = palikta;
+    return r;
   }
+  /* Kurios kortelės datos jau įvykusios ir grafikas jų nekeičia (2026-12-07, ketvirtas pilotas: grafiko įrašymas į kortelę su būsena
+     „Sudaryta sutartis“ perrašė tikrą sutarties datą planuojama). Sutartis sudaryta - sutarties data; paskelbtas, vertinamas ar sutartis -
+     paskelbimo data. Tuščia data pildoma, kaip iki šiol. */
+  var GRAFIKAS_NEKEICIA = { sutartiesData: ["sutartis"], paskelbimas: ["paskelbtas", "vertinamas", "sutartis"] };
+  function grafikasNekeicia(k, f) { return !!(k && GRAFIKAS_NEKEICIA[f] && GRAFIKAS_NEKEICIA[f].indexOf(k.busena) >= 0); }
 
   /* Pasiūlymų vertinimo metodika (2026-11-13, naudotojo sprendimas: ekonominio naudingumo skaičiuoklės kriterijų rinkinys perduodamas į
      pirkimo kortelę ir Pirkimo sąlygų generatorių automatiškai - iki tol Word priedą generatoriuje reikėjo įkelti ranka). Sudaro skaičiuoklė,
@@ -817,6 +830,71 @@
     return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
   }
 
+  /* ---------------------------------------------------------------- kelių etapų terminai
+     Ketvirtas pilotas 2026-12-07 (naudotojo „Taisyti visas“): skelbiamose derybose kortelėje buvo vienas laukas „Pasiūlymų ar paraiškų
+     terminas“, todėl CVP IS galutinių pasiūlymų terminas (activeCycle 3) nepateko niekur, o įrankiai nežinojo, kurio etapo terminas
+     įrašytas. pasiulymuTerminas lieka (suderinamumas, juo remiasi GP_TAISYKLES.terminas, eForms, „Mano pirkimai“) ir reiškia PIRMĄ
+     terminą; pirminiuTerminas - pasiūlymų terminas po paraiškų (derybose ir inovacijų partnerystėje - pirminių pasiūlymų), galutiniuTerminas -
+     galutinių pasiūlymų terminas. Kurie laukai taikomi ir kaip vadinami - pagal būdo procedūrą (GP_METHODS). Supaprastintos skelbiamos
+     derybos - be paraiškų, pirmas terminas pirminių pasiūlymų (kaip GP_TAISYKLES `pirmasS`); neskelbiamos derybos ir mažos vertės skelbiama
+     apklausa su derybomis - pirminiai ir galutiniai. Kiti būdai - vienas terminas, kaip iki šiol. */
+  var TERMINU_LAUKAI = ["pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas"];
+  var TERMINU_PAV = {
+    bendras: { lt: "Pasiūlymų ar paraiškų terminas", en: "Deadline for tenders or requests to participate" },
+    paraiskos: { lt: "Paraiškų terminas", en: "Deadline for requests to participate" },
+    pasiulymai: { lt: "Pasiūlymų terminas", en: "Tender deadline" },
+    pirminiai: { lt: "Pirminių pasiūlymų terminas", en: "Initial tender deadline" },
+    galutiniai: { lt: "Galutinių pasiūlymų terminas", en: "Final tender deadline" }
+  };
+  var TERMINU_ETAPAI = {
+    ribotas: ["paraiskos", "pasiulymai"],
+    skelb_derybos: ["paraiskos", "pirminiai", "galutiniai"],
+    konkur_dialogas: ["paraiskos", "galutiniai"],
+    inovac_partner: ["paraiskos", "pirminiai", "galutiniai"],
+    neskelb_derybos: ["pirminiai", "galutiniai"]
+  };
+  /* Būdo terminų laukai iš eilės: [{ laukas, etapas, lt, en }]. Būdas nenurodytas ar vieno etapo - tik pasiulymuTerminas. */
+  function terminuEtapai(budas) {
+    var m = budas && global.GP_METHODS ? global.GP_METHODS.byId(budas) : null;
+    var e = m ? TERMINU_ETAPAI[m.procedura] : null;
+    if (m && m.procedura === "skelb_derybos" && m.rezimas === "supaprastintas") e = ["pirminiai", "galutiniai"];
+    if (m && m.procedura === "mv_apklausa" && m.derybos === true) e = ["pirminiai", "galutiniai"];
+    if (!e) e = ["bendras"];
+    return e.map(function (x, i) {
+      return { laukas: i === 0 ? "pasiulymuTerminas" : x === "galutiniai" ? "galutiniuTerminas" : "pirminiuTerminas", etapas: x, lt: TERMINU_PAV[x].lt, en: TERMINU_PAV[x].en };
+    });
+  }
+  /* Termino lauko pavadinimas pagal kortelės būdą (laukas, kurio būdas nenumato, - bendru pavadinimu). */
+  function terminoPav(laukas, budas, l) {
+    var e = terminuEtapai(budas).filter(function (x) { return x.laukas === laukas; })[0];
+    return e ? e[l || kalba()] : laukoPav(laukas, l);
+  }
+  /* VPT duomenų terminas, kai pirkimas jau tolesniame etape (GP_VPT.tolesnisEtapas: activeCycle >= 2 kelių etapų būde). GP_VPT.korteles
+     jo pirmam terminui nesiūlo (žr. vpt-duomenys.js); čia jis priskiriamas tolesnio etapo laukui pagal būdo etapus: activeCycle n - n-tasis
+     būdo terminas, daugiau etapų nei būdo terminų - paskutinis (galutinių). CVP IS duomenys etapo pavadinimo nesako, todėl pasiūlymas
+     visada abejotinas - iš anksto nepažymimas, žmogus sutikrina su CVP IS kvietimu. Grąžina GP_VPT.korteles lauko formą arba null. */
+  function terminasIsVpt(p, budas, l) {
+    l = l || kalba();
+    if (!p || !global.GP_VPT || !global.GP_VPT.tolesnisEtapas || !global.GP_VPT.tolesnisEtapas(p)) return null;
+    var tm = typeof p.tenderSubmissionDeadline === "string" && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}$/.exec(p.tenderSubmissionDeadline);
+    if (!tm || !(p.activeCycle >= 2)) return null;
+    var b = budas || (global.GP_VPT.budas && (global.GP_VPT.budas(p) || {}).id) || "";
+    var et = terminuEtapai(b);
+    if (et.length < 2) return null;
+    var e = et[Math.min(p.activeCycle, et.length) - 1];
+    if (e.laukas === "pasiulymuTerminas") return null;
+    var n = p.activeCycle, pv = l === "en" ? e.en.toLowerCase() : e.lt.toLowerCase();
+    return { laukas: e.laukas, reiksme: tm[1] + "T" + tm[2], citata: "tenderSubmissionDeadline: " + p.tenderSubmissionDeadline + "; activeCycle: " + n, abejotina: true,
+      pastaba: l === "en"
+        ? "According to CVP IS the procurement is at stage " + n + ", so this deadline is not the first-stage one - probably the " + pv + " (" + budoPav(b, "en") + "). CVP IS data do not name the stage: check the invitation in CVP IS."
+        : "CVP IS duomenimis pirkimas jau " + n + " etape, todėl šis terminas - ne pirmo etapo, tikėtina, " + pv + " (" + budoPav(b, "lt") + "). CVP IS duomenys etapo nenurodo - sutikrinkite su kvietimu CVP IS." };
+  }
+  /* Vėliausias įrašytas terminas (būsenai „Paskelbtas“: kelių etapų pirkime praėjęs pirmas terminas dar nereiškia vertinimo). */
+  function paskutinisTerminas(k) {
+    for (var i = TERMINU_LAUKAI.length - 1; i >= 0; i--) if (/^\d{4}-\d{2}-\d{2}/.test(String(k[TERMINU_LAUKAI[i]] || ""))) return TERMINU_LAUKAI[i];
+    return "";
+  }
+
   /* Kliūtys išsaugoti: [{ laukas, zinute }]. Tuščias sąrašas - galima saugoti. */
   function tikrink(k, l) {
     l = l || kalba();
@@ -833,8 +911,10 @@
     ["pradzia", "paskelbimas", "sutartiesData"].forEach(function (f) {
       if (tekstas(k[f]) && !arData(k[f])) p(f, "Data rašoma taip: 2026-10-15.", "Write the date like 2026-10-15.");
     });
-    if (tekstas(k.pasiulymuTerminas) && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(k.pasiulymuTerminas) && arData(k.pasiulymuTerminas.slice(0, 10))))
-      p("pasiulymuTerminas", "Terminas rašomas taip: 2026-10-02 15:00.", "Write the deadline like 2026-10-02 15:00.");
+    TERMINU_LAUKAI.forEach(function (f) {
+      if (tekstas(k[f]) && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(k[f]) && arData(k[f].slice(0, 10))))
+        p(f, "Terminas rašomas taip: 2026-10-02 15:00.", "Write the deadline like 2026-10-02 15:00.");
+    });
     if (Array.isArray(k.dalys)) k.dalys.forEach(function (d, i) {
       if (!tekstas(d.pavadinimas)) p("dalys", "Įrašykite " + (i + 1) + " dalies pavadinimą.", "Enter the title of lot " + (i + 1) + ".");
       if (d.verte != null && !(d.verte > 0)) p("dalys", (i + 1) + " dalies vertė turi būti didesnė už nulį.", "The value of lot " + (i + 1) + " must be positive.");
@@ -868,10 +948,21 @@
       if (/^\d{4}-\d{2}-\d{2}/.test(k.paskelbimas || "") && k.paskelbimas.slice(0, 10) > siandien) out.push(en
         ? "Status “Published”, but the publication date (" + k.paskelbimas.slice(0, 10) + ") is in the future - check the status or the date."
         : "Būsena „Paskelbtas“, bet paskelbimo data (" + k.paskelbimas.slice(0, 10) + ") - ateityje. Patikrinkite būseną ar datą.");
-      var t = String(k.pasiulymuTerminas || "");
-      if (/^\d{4}-\d{2}-\d{2}/.test(t) && (t.length > 10 ? t.slice(0, 16) <= dabar : t.slice(0, 10) < siandien)) out.push(en
-        ? "The tender deadline (" + t.replace("T", " ") + ") has passed - if the tenders are being evaluated, change the status."
-        : "Pasiūlymų terminas (" + t.replace("T", " ") + ") jau praėjo - jei pasiūlymai vertinami, pakeiskite būseną.");
+      // 2026-12-07: kelių etapų pirkime - vėliausias įrašytas terminas (praėjus paraiškų terminui pirkimas dar paskelbtas)
+      var tl = paskutinisTerminas(k), t = String(k[tl] || "");
+      if (/^\d{4}-\d{2}-\d{2}/.test(t) && (t.length > 10 ? t.slice(0, 16) <= dabar : t.slice(0, 10) < siandien)) out.push(tl === "pasiulymuTerminas"
+        ? (en ? "The tender deadline (" + t.replace("T", " ") + ") has passed - if the tenders are being evaluated, change the status."
+              : "Pasiūlymų terminas (" + t.replace("T", " ") + ") jau praėjo - jei pasiūlymai vertinami, pakeiskite būseną.")
+        : (en ? "The " + terminoPav(tl, k.budas, "en").toLowerCase() + " (" + t.replace("T", " ") + ") has passed - if the tenders are being evaluated, change the status."
+              : terminoPav(tl, k.budas, "lt") + " (" + t.replace("T", " ") + ") jau praėjo - jei pasiūlymai vertinami, pakeiskite būseną."));
+    }
+    /* Kelių etapų terminų eilė (2026-12-07): vėlesnio etapo terminas ne vėliau už ankstesnį - tikėtina, sukeisti laukai */
+    var tv = TERMINU_LAUKAI.filter(function (f) { return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(k[f] || "")); });
+    for (var ti = 1; ti < tv.length; ti++) if (k[tv[ti]] <= k[tv[ti - 1]]) {
+      out.push(en
+        ? "The " + terminoPav(tv[ti], k.budas, "en").toLowerCase() + " (" + k[tv[ti]].replace("T", " ") + ") is not later than the " + terminoPav(tv[ti - 1], k.budas, "en").toLowerCase() + " (" + k[tv[ti - 1]].replace("T", " ") + ") - check the deadlines."
+        : terminoPav(tv[ti], k.budas, "lt") + " (" + k[tv[ti]].replace("T", " ") + ") ne vėlesnis už " + mazaja(terminoPav(tv[ti - 1], k.budas, "lt")).replace(/terminas$/, "terminą") + " (" + k[tv[ti - 1]].replace("T", " ") + ") - patikrinkite terminus.");
+      break;
     }
     return out;
   }
@@ -1012,13 +1103,132 @@
         + (v.apimtis === "kita" && v.salygos ? ": " + v.salygos : "")
         + (v.punktai ? (l === "en" ? "; special contract conditions, clauses " : "; sutarties specialiųjų sąlygų punktai ") + v.punktai : "");
     }
-    if (laukas === "pasiulymuTerminas") return String(v).replace("T", " ");
+    if (TERMINU_LAUKAI.indexOf(laukas) >= 0) return String(v).replace("T", " ");
     if (laukas === "dalys") {
       if (!Array.isArray(v)) return "";
       if (!v.length) return l === "en" ? "not divided into lots" : "neskaidomas į dalis";
       return v.map(function (d, i) { return (i + 1) + ". " + d.pavadinimas + (d.verte > 0 ? " (" + formatas(d.verte) + " EUR)" : ""); }).join("; ");
     }
     return String(v);
+  }
+
+  /* ---------------------------------------------------------------- BVPŽ kodo tinkamumas
+     Ketvirtas pilotas 2026-12-07 (naudotojo „Taisyti visas“): apsaugos, priešgaisrinės, įeigos kontrolės ir vaizdo stebėjimo įrangos
+     aptarnavimo pirkimas paskelbtas su kodu 72250000-2 „Sistemų ir aptarnavimo paslaugos“ (IT paslaugų skyrius), nors žodyne yra
+     50610000-4 „Apsaugos įrangos remonto ir priežiūros paslaugos“, 50413200-5, 50343000-1. Patikra be DI, pagal žodžius: pavadinimo ir
+     kodo pavadinimų (LT ir EN) žodžiai skirstomi į bendrus (pirkimas, paslaugos, įranga ...), veiksmus (priežiūra ir remontas,
+     projektavimas, statyba ir įrengimas, nuoma, keitimas) ir objekto žodžius; lyginami kamienai be galūnių.
+     „Patikrinkite“ - tik kai tenkinama VISKAS: (1) pavadinime yra veiksmas ir bent du objekto žodžiai; (2) nei kodo, nei jo aukštesnių
+     lygių pavadinimuose nėra nė vieno pavadinimo objekto žodžio ir veiksmo; (3) kitame BVPŽ skyriuje (pirmi du skaitmenys) tos pačios
+     rūšies (prekės, paslaugos, darbai) kodai su tuo pačiu veiksmu apima bent BVPZ_RIBA skirtingų pavadinimo objekto žodžių, o kodo
+     skyriuje - bent dviem mažiau. Išmatuota 2026-12-07 su 2 072 viešais CVP IS pirkimais (7 organizacijos, pavadinimas ir pirmas BVPŽ
+     kodas): paprastas žodžių sutapimas „Patikrinkite“ rodytų 803 pirkimams (39 %), be (1) veiksmo sąlygos - apie 40, ši taisyklė - 3
+     (0,1 %: 2 apsaugos įrangos aptarnavimo pirkimai su IT kodu ir 1 kintamo linijos pralaidumo diegimas su jutiklių kodu). Todėl daugumos
+     netikslių kodų patikra nepagaus - ji rodo tik aiškiausius atvejus, o kodo pavadinimas rodomas visada. Siūlomi kodai - „Siūloma
+     (nepatvirtinta)“, lauką keičia tik žmogus. Žodyną (GP_CPV_DATA.codes) kviečiantysis įkelia pats (cpv-data.js - tik prireikus). */
+  var BVPZ_RIBA = 3;
+  var BVPZ_BENDRI = ["pirk", "pirkim", "įsigij", "įsigijim", "paslaug", "darb", "prek", "tiekim", "teikim", "atlik", "atlikim", "įrang", "sistem",
+    "įrengin", "medžiag", "priemon", "reikmen", "gamin", "produkt", "kit", "įvair", "nauj", "reikaling", "bendr", "metin", "sutart", "pagrindin",
+    "preliminar", "technin", "objekt", "rinkin", "komplekt", "dal", "vienet", "poreik", "skirt", "susij", "įmon", "bendrov", "litgrid", "grid",
+    "amber", "epso", "cell", "energy", "užsakov", "pirkėj", "tiekėj", "naudojam", "atsargin", "papildom", "viešoj", "viešąj", "proced", "konkurs",
+    "apklaus", "dinamin", "laikotarp", "met", "mėnes", "per", "pagal", "kur", "dėl", "nuo", "iki", "tarp", "kart", "vien", "vnt", "lot", "bei",
+    "rang", "skelbiam", "deryb", "pasiūl", "vykd", "taik", "sav", "region", "link", "group", "grup", "the", "and", "for", "with", "services",
+    "servic", "supply", "suppl", "works", "work", "purchase", "procurement", "equipment", "system", "other", "various", "new", "framework",
+    "agreement", "contract", "market", "consultation", "preliminary"];
+  var BVPZ_VEIKSMAI = {
+    p: ["priežiūr", "remont", "eksploatav", "palaik", "maintenanc", "repair"],         // priežiūra ir remontas (pavadinime ir „aptarnavimas“)
+    d: ["projektav", "design"],
+    s: ["statyb", "rekonstr", "rekonstrukc", "rekonstrav", "įreng", "montav", "tiesim", "construction", "installation", "reconstruction"],
+    n: ["nuom", "rental", "hire"],
+    k: ["keit", "replac"]
+  };
+  var BVPZ_GALUNE = /(iuose|uose|iams|iems|ioms|iais|imas|imai|imų|imui|imo|imą|ymas|ymai|ymų|ymo|ymą|ais|ams|oms|ems|ose|ėse|yse|ių|ius|iui|iu|ią|io|ia|ie|as|is|ys|us|os|ės|ai|ei|ui|ų|ą|ę|į|ė|a|e|i|o|u|y|s)$/;
+  var BVPZ_PRIESDELIAI = ["prieš", "auto", "hidro", "elektro", "termo", "mikro", "daug", "viena", "dvi", "tri"];
+  function bvpzKamienas(z) { var s = z.replace(BVPZ_GALUNE, ""); return s.length >= 3 ? s : z; }
+  function bvpzZodziai(t) {
+    var m = String(t || "").toLowerCase().replace(/rinkos konsultacij\p{L}*/gu, " ").match(/\p{L}+/gu) || [], out = [], buvo = {};
+    m.forEach(function (z) { if (z.length < 3) return; var k = bvpzKamienas(z); if (!buvo[k]) { buvo[k] = 1; out.push(k); } });
+    return out;
+  }
+  /* Kamienai sutampa: lygūs arba trumpesnis (bent 5 raidės) - ilgesnio pradžia ar pradžia po priešdėlio (priešgaisrinės - gaisrų) */
+  function bvpzSutampa(a, b) {
+    if (a === b) return true;
+    var t = a.length <= b.length ? a : b, i = a.length <= b.length ? b : a;
+    if (t.length < 5) return false;
+    if (i.indexOf(t) === 0) return true;
+    return BVPZ_PRIESDELIAI.some(function (p) { return i.indexOf(p) === 0 && i.indexOf(t, p.length) === p.length; });
+  }
+  function bvpzBendras(k) { return BVPZ_BENDRI.some(function (b) { return k === b || (b.length >= 5 && k.indexOf(b) === 0 && k.length - b.length <= 2); }); }
+  /* Veiksmo grupė; „aptarnavimas“ pavadinime - priežiūra, kodo pavadinime - IT aptarnavimas (support), todėl atskira grupė */
+  function bvpzVeiksmas(k, kodui) {
+    if (k.indexOf("aptarnav") === 0) return kodui ? "a" : "p";
+    if (k.indexOf("dieg") === 0) return "s";
+    for (var g in BVPZ_VEIKSMAI) if (BVPZ_VEIKSMAI[g].some(function (v) { return k === v || (k.length >= 5 && v.length >= 5 && k.indexOf(v) === 0); })) return g;
+    return "";
+  }
+  function bvpzSkirstyk(z, kodui) {
+    var o = [], v = {};
+    z.forEach(function (k) { if (bvpzBendras(k)) return; var g = bvpzVeiksmas(k, kodui); if (g) v[g] = 1; else o.push(k); });
+    return { o: o, v: Object.keys(v) };
+  }
+  var BVPZ_IDX = null;
+  function bvpzIndeksas(codes) {
+    if (BVPZ_IDX && BVPZ_IDX.codes === codes) return BVPZ_IDX;
+    var m = {}, sar = [];
+    (codes || []).forEach(function (c) {
+      if (!Array.isArray(c) || typeof c[0] !== "string") return;
+      var s = bvpzSkirstyk(bvpzZodziai(c[1] + " " + c[2]), true), x = { k8: c[0].slice(0, 8), kodas: c[0], lt: c[1] || "", en: c[2] || "", o: s.o, v: s.v };
+      m[x.k8] = x; sar.push(x);
+    });
+    BVPZ_IDX = { codes: codes, m: m, sar: sar };
+    return BVPZ_IDX;
+  }
+  /* Kortelės objektas -> kodų rūšis (darbai - 45, prekės - 03-44 ir 48, paslaugos - 50-98, kaip GP_VPT pagrindinio kodo parinkimas) */
+  function bvpzRusis(k8) { var d = +k8.slice(0, 2); return d === 45 ? "darbai" : (d < 45 || d === 48) ? "prekes" : "paslaugos"; }
+  var BVPZ_OBJEKTAS = { prekes: "prekes", paslaugos: "paslaugos", paslaugos_it: "paslaugos", darbai: "darbai" };
+  function bvpzPersidengia(a, b) { return a.filter(function (k) { return b.some(function (c) { return bvpzSutampa(k, c); }); }); }
+  /* bvpzTinkamumas(pavadinimas, kodas, { codes, objektas }) -> { busena, kodas, lt, en, siulymai: [{ kodas, lt, en }] }
+     busena: "nezinomas" - kodo žodyne nėra ar žodynas neįkeltas; "tinka" - patikra įspėjimo nerado (ne įrodymas, kad kodas tikslus);
+     "tikrinti" - kodo pavadinimas aiškiai nesusijęs su pirkimo pavadinimu (siulymai - iki 5 kodų iš labiausiai tinkančio skyriaus). */
+  function bvpzTinkamumas(pavadinimas, kodas, o) {
+    o = o || {};
+    var I = bvpzIndeksas(o.codes), k8 = String(kodas || "").replace(/\D/g, "").slice(0, 8), c = k8.length === 8 ? I.m[k8] : null;
+    if (!c) return { busena: "nezinomas", kodas: tekstas(kodas), lt: "", en: "", siulymai: [] };
+    var r = { busena: "tinka", kodas: c.kodas, lt: c.lt, en: c.en, siulymai: [] };
+    var t = bvpzSkirstyk(bvpzZodziai(pavadinimas), false);
+    if (t.o.length < 2 || !t.v.length) return r;
+    var co = c.o.slice(), cv = c.v.slice(), tr = k8.replace(/0+$/, "");
+    for (var n = tr.length - 1; n >= 2; n--) { var a = I.m[(tr.slice(0, n) + "00000000").slice(0, 8)]; if (a) { co = co.concat(a.o); cv = cv.concat(a.v); } }
+    if (bvpzPersidengia(t.o, co).length || t.v.some(function (g) { return cv.indexOf(g) >= 0; })) return r;
+    var rusis = BVPZ_OBJEKTAS[o.objektas] || bvpzRusis(k8), sk = {}, kand = {};
+    I.sar.forEach(function (x) {
+      if (bvpzRusis(x.k8) !== rusis || !t.v.some(function (g) { return x.v.indexOf(g) >= 0; })) return;
+      var ob = bvpzPersidengia(t.o, x.o);
+      if (!ob.length) return;
+      var d = x.k8.slice(0, 2);
+      sk[d] = sk[d] || {}; ob.forEach(function (z) { sk[d][z] = 1; });
+      (kand[d] = kand[d] || []).push({ x: x, ob: ob });
+    });
+    var dabar = sk[k8.slice(0, 2)] ? Object.keys(sk[k8.slice(0, 2)]).length : 0, geriaus = null, gs = 0;
+    Object.keys(sk).forEach(function (d) { var s = Object.keys(sk[d]).length; if (d !== k8.slice(0, 2) && s > gs) { gs = s; geriaus = d; } });
+    if (!geriaus || gs < BVPZ_RIBA || dabar > gs - 2) return r;
+    // siūlymai: godžiai - kodas, apimantis daugiausia dar neapimtų žodžių; lygiu atveju - ankstesnis pavadinimo žodis, tada siauresnis kodas
+    var liko = kand[geriaus], apimta = {}, gylis = function (x) { return x.k8.replace(/0+$/, "").length; };
+    while (r.siulymai.length < 5 && liko.length) {
+      var best = null, bs = -1;
+      liko.forEach(function (y) {
+        var nauji = y.ob.filter(function (z) { return !apimta[z]; });
+        if (!nauji.length) return;
+        var s = nauji.length * 1000 - t.o.indexOf(nauji[0]) * 10 + gylis(y.x);
+        if (s > bs) { bs = s; best = y; }
+      });
+      if (!best) break;
+      best.ob.forEach(function (z) { apimta[z] = 1; });
+      r.siulymai.push({ kodas: best.x.kodas, lt: best.x.lt, en: best.x.en });
+      liko = liko.filter(function (y) { return y !== best; });
+    }
+    r.busena = "tikrinti";
+    return r;
   }
 
   /* ================================================================ KORTELĖ MODULYJE
@@ -1722,7 +1932,7 @@
     vykdytojai: vykdytojai, vykdytojas: vykdytojas,
     tuscia: tuscia, normalizuok: normalizuok, sandara: sandara,
     skaityk: skaityk, aktyvios: aktyvios, gauk: gauk, issaugok: issaugok, archyvuok: archyvuok, pridekVeiksmus: pridekVeiksmus,
-    irasykGrafika: irasykGrafika, grafikoForma: grafikoForma,
+    irasykGrafika: irasykGrafika, grafikoForma: grafikoForma, grafikasNekeicia: grafikasNekeicia,
     irasykVertinima: irasykVertinima, salinkVertinima: salinkVertinima, vertinimoForma: vertinimoForma, irasoData: irasoData,
     irasykDerybas: irasykDerybas, derybuForma: derybuForma, APIMTYS: APIMTYS,
     pradekIsNaujo: pradekIsNaujo, pazymekPerziureta: pazymekPerziureta, importuok: importuok,
@@ -1732,6 +1942,8 @@
     istorijosTekstas: istorijosTekstas, kilmesTekstas: kilmesTekstas, istorijosForma: istorijosForma, kilmesForma: kilmesForma,
     naudokSaugykla: naudokSaugykla,
     tikrink: tikrink, pastabos: pastabos,
+    bvpzTinkamumas: bvpzTinkamumas,
+    TERMINU_LAUKAI: TERMINU_LAUKAI, terminuEtapai: terminuEtapai, terminoPav: terminoPav, terminasIsVpt: terminasIsVpt, paskutinisTerminas: paskutinisTerminas,
     santrauka: santrauka, formatas: formatas, budoPav: budoPav, laukoPav: laukoPav, mazaja: mazaja, reiksmesTekstas: reiksmesTekstas,
     objektoPav: function (id, l) { return pav(OBJEKTAI, id, l); },
     busenosPav: function (id, l) { return pav(BUSENOS, id, l); },

@@ -685,6 +685,9 @@
     // Perskaityta e-tar 2026-10-20 (PP-salygos 1 žingsnio teiginiai apie paraiškų etapą ir derybas; naudotojo sprendimas - patikrinti)
     sd_paraiskos: { tikrinta: "2026-10-20", apie: "skelbiamų derybų būdu paraišką gali pateikti kiekvienas suinteresuotas tiekėjas, o pirminius pasiūlymus teikia tik perkančiojo subjekto pakviesti kandidatai",
       PI: { a: "PI", s: 73, d: 2 } },
+    // Perskaityta e-tar 2026-12-07 (ketvirtas pilotas, PP-protocol kvietimas teikti pirminius pasiūlymus): 73 str. 3 d. 4 p. ir 5 priedo 1 p.
+    kvietimas_pasiulymams: { tikrinta: "2026-12-07", apie: "skelbiamose derybose atrinkti kandidatai vienu metu raštu kviečiami pateikti pasiūlymus; kvietime pateikiama įstatymo 5 priedo 1 punkte nurodyta informacija: pirkimo dokumentų interneto adresas, nuoroda į skelbimą, konfidencialios informacijos apsaugos reikalavimai (jei taikoma), pasiūlymo pateikimo termino pabaiga, adresas ir kalba (kalbos), papildomi dokumentai (jei reikia), vertinimo kriterijų lyginamieji svoriai (jei nenurodyti kituose pirkimo dokumentuose), kita reikalinga informacija",
+      PI: { a: "PI", s: 73, d: 3, p: 4 } },
     derybos_derasi: { tikrinta: "2026-10-20", apie: "derybų procedūrose perkantysis subjektas derasi su kiekvienu tiekėju dėl jų pateiktų pirminių ir vėlesnių pasiūlymų ir pirkimo sutarties sąlygų",
       PI: { a: "PI", s: 75, d: 2 } },
     derybos_galima_nesiderti: { tikrinta: "2026-10-20", apie: "perkantysis subjektas gali nesiderėti ir sudaryti pirkimo sutartį su pirminį pasiūlymą pateikusiu tiekėju, jeigu apie tokią galimybę nurodė skelbime apie pirkimą, kvietime patvirtinti susidomėjimą ar kituose pirkimo dokumentuose",

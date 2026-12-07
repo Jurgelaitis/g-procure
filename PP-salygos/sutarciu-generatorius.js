@@ -53,8 +53,13 @@
  *                        lieka su žodžiu „netaikoma“ („Rizikų valdymo planas - netaikoma;“, anglų stulpelyje „- not applicable“): kitų priedų
  *                        numeriai ir nuorodos į juos nesikeičia; { po: [tekstas, ...] } - papildomi priedai naujomis to paties sąrašo eilutėmis
  *                        po šios (paskutinės) eilutės, jos gale taškas keičiamas kabliataškiu; be sprendimo priedas lieka (tai šablono tekstas)
+ *       "tx:<id>"        šablono teksto atkarpa be žemėlapio vietos (ketvirtas pilotas 2026-12-07, paslaugų SS 12.2.3 ir 12.2.4): { vieta, frag,
+ *                        tekstas, fragEN, tekstasEN, kodel } - `frag` (žemėlapio pastraipose lygiai vieną kartą) pakeičiama `tekstas` ('' -
+ *                        pašalinama); pildoma ar nurodymo vieta atkarpos viduje šalinama kartu; ataskaitoje `ka: 'atkarpa'` su `kodel`
  *     Išskleidžiamo sąrašo valdiklyje { tekstas, tekstasEN, laisvas: true } - įrašoma formuluotė, kurios formos sąraše nėra (naudotojo
  *     sprendimas 2026-10-13: prekių ir paslaugų SS 11.1.2 p.); ataskaitoje `ka: 'laisvas tekstas'` - 3 žingsnis tai pasako.
+ *     Valdiklio sprendime { elementas, papildymas, papildymasEN } - naujos pastraipos po valdiklio pastraipos (eilutė - pastraipa; paslaugų SS
+ *     5.1 mišrios kainodaros sudėtis, 2026-12-07); { salinti: true } blokiniame valdiklyje (lygis 'blokas') šalina visą jo pastraipą.
  *     Nurodymo ar pildomos vietos sprendime `glaustai: true` - įrašoma be tarpo prieš vietą („Kiti priedai [...]“ -> „Kiti priedai: ...“).
  *     Žemėlapio `nesiulomi` (šablono variantas, kurio generatorius nesiūlo: projektavimo paslaugų SS 3.1 „arba“) šalinami visada ir
  *     įrašomi į ataskaitą. Žemėlapis su `zymejimas: "pildoma"` (geltonai pažymėtos pildomos vietos): žymėjimas nuimamas išspręstose
@@ -547,10 +552,31 @@ const GP_SUTARCIU_GEN = (() => {
 
     // 2. Valdiklių sprendimai (be DOM): kurie paliekami, kurie - „netaikoma“
     const vsp = {};
+    const papildymai = {};   // pastraipa -> [{ tekstas, x }] - naujos pastraipos po jos (esminės sąlygos, valdiklio papildymas)
+    // Valdiklio sprendimo `papildymas` / `papildymasEN` (ketvirtas pilotas 2026-12-07: mišrios kainodaros sudėtis po SS 5.1 „Mišri kainodara.“) -
+    // naujos pastraipos po valdiklio pastraipos (eilutė - pastraipa), kaip 6b žingsnyje
+    const papildyk = (x, s) => {
+      if (!s || typeof s !== 'object') return;
+      for (const v of [x.lt, x.en].filter(Boolean)){
+        const t = String((v === x.en && s.papildymasEN != null ? s.papildymasEN : s.papildymas) || '').trim();
+        if (t) (papildymai[v.i] = papildymai[v.i] || []).push({ tekstas: t, x });
+      }
+    };
     for (const x of V.filter(x => x.rusis === 'valdiklis')){
       const s = sp(x);
       if (yraSpr(s) && s.salinti === true){   // nereikalingas (pvz., vienetas, kai terminas - pagal techninę specifikaciją)
-        for (const v of [x.lt, x.en].filter(Boolean)) vsp[v.nr] = { tekstas: '', netaikoma: false };
+        for (const v of [x.lt, x.en].filter(Boolean)){
+          vsp[v.nr] = { tekstas: '', netaikoma: false };
+          // blokinis valdiklis (visa pastraipa) - pastraipa šalinama, kad neliktų tuščios eilutės (paslaugų SS 5.3.1.2, ketvirtas pilotas 2026-12-07:
+          // pasirinkus „dėl kainų lygio pokyčio:“ antraštė būdavo du kartus - valdiklio tekstas ir šablono antraštė po nurodymu)
+          if (v.lygis === 'blokas'){
+            trinti(v.i, 'pasirinkimas nereikalingas - punkto antraštė lieka šablone');
+            // ir tuščios pastraipos po jo iki antraštės (šablono trynimo nurodymą šalina 4 žingsnis) - kad neliktų kelių tuščių eilučių
+            const tc = tevas(P[v.i], 'tc'), tn = new Set((Z.trynimo_nurodymai || []).map(t => t.i));
+            for (let j = v.i + 1; j < P.length && tevas(P[j], 'tc') === tc && (tn.has(j) || !tarpai(Z.pastraipos[j])); j++)
+              if (!tn.has(j)) trinti(j, 'tuščia eilutė po pašalinto pasirinkimo');
+          }
+        }
         A.pakeista.push({ raktas: x.raktas, vieta: x.vieta, ka: 'pasirinkimas', tapo: '' });
         continue;
       }
@@ -582,6 +608,7 @@ const GP_SUTARCIU_GEN = (() => {
           if (new RegExp(VIETA_REZ.source).test(tekstas)) A.palikta.push({ raktas: x.raktas, rusis: 'pildoma', vieta: x.vieta, aprasas: tekstas, kodel: 'sudarant' });
         }
       }
+      papildyk(x, s);
     }
 
     // 3. Alternatyvos: lieka pasirinktas variantas (su jo tuščiomis pastraipomis), kiti variantai ir skyrikliai šalinami
@@ -643,7 +670,6 @@ const GP_SUTARCIU_GEN = (() => {
 
     // 4b. Neprivalomi punktai su „//“ nurodymu (rangos SS): taikoma - šalinamas nurodymas ir tuščios pastraipos iki punkto teksto;
     //     netaikoma - ir punktas bei viena tuščia pastraipa po jo (su `tekstas` - nurodymo vietoje tekstas, punktas lieka); kelių dalių - pasirinktos dalys
-    const papildymai = {};   // pastraipa -> [{ tekstas, x }] - naujos pastraipos po jos (esminės sąlygos)
     for (const x of V.filter(x => x.rusis === 'salyginis')){
       const s = sp(x), b = x.lt, visos = b.dalys.flat();
       if (!yraSpr(s) || typeof s.taikoma !== 'boolean'){ palik(x, s); [b.i, ...visos].forEach(i => neisspresta.add(i)); continue; }
@@ -818,9 +844,27 @@ const GP_SUTARCIU_GEN = (() => {
     // 5. Teksto vietos pastraipose (prieš valdiklius - kol pastraipos tekstas = žemėlapio): kiekvienoje pastraipoje nuo galo
     const keitimai = {};   // i -> [{ frag, nauja, x, lt }]
     const naujaPagal = (x, y, s) => s === 'salinti' ? '' : ((y === x.en && s.tekstasEN != null) ? s.tekstasEN : s.tekstas);
+    // 5-tx. Šablono teksto atkarpa be žemėlapio vietos („tx:<id>“, ketvirtas pilotas 2026-12-07): { vieta, frag, tekstas, fragEN, tekstasEN, kodel } -
+    //       atkarpa `frag` (žemėlapio pastraipų tekste - lygiai vieną kartą) pakeičiama `tekstas` ('' - pašalinama). Paslaugų SS 12.2.3 - „Punktas
+    //       netaikomas.“, kai vertinama tik kaina; 12.2.4 - be aplinkybės su neįrašytu vėlavimo terminu. Pildoma ar nurodymo vieta, kurią atkarpa
+    //       apima visą, laikoma išspręsta (pašalinta kartu). Ataskaitoje - ka: 'atkarpa' (4 žingsnis rodo, ką ir kodėl pakeitė).
+    const txKeit = [];
+    for (const [raktas, s] of Object.entries(S)){
+      if (!/^tx:/.test(raktas) || !s || typeof s !== 'object') continue;
+      for (const [frag, nauja, lt] of [[s.frag, s.tekstas, true], [s.fragEN, s.tekstasEN != null ? s.tekstasEN : s.tekstas, false]]){
+        if (!frag) continue;
+        const kur = Z.pastraipos.map((t, i) => t.indexOf(frag) >= 0 ? i : -1).filter(i => i >= 0);
+        if (kur.length !== 1 || Z.pastraipos[kur[0]].indexOf(frag) !== Z.pastraipos[kur[0]].lastIndexOf(frag)){
+          A.klaidos.push(`${s.vieta || raktas} p.: šablono atkarpa „${String(frag).slice(0, 60)}“ ${kur.length ? 'rasta ne vieną kartą' : 'nerasta'} - nepakeista`); continue;
+        }
+        txKeit.push({ i: kur[0], frag, nauja: String(nauja == null ? '' : nauja), lt, x: { raktas, vieta: s.vieta || '', rusis: 'atkarpa' }, kodel: s.kodel || '' });
+      }
+    }
+    const txApima = y => txKeit.some(k => k.i === y.i && k.frag.indexOf(y.tekstas) >= 0);
     for (const x of V.filter(x => ['nurodymas', 'pildoma', 'taikymo'].includes(x.rusis))){
       const s = sp(x);
       if ([x.lt, x.en].filter(Boolean).every(y => istrinti.has(y.i) || salygosTekstas[y.i] != null)) continue;   // vieta ištrintoje ar visa perrašytoje pastraipoje
+      if ([x.lt, x.en].filter(Boolean).every(y => txApima(y))) continue;                                         // vieta - pakeistoje šablono atkarpoje
       if (!yraSpr(s) || (s !== 'salinti' && (typeof s !== 'object' || s.tekstas == null))){ palik(x, s, x.rusis === 'pildoma' ? 'neatsakyta' : null); continue; }
       for (const y of [x.lt, x.en].filter(Boolean)) if (!istrinti.has(y.i) && salygosTekstas[y.i] == null)
         (keitimai[y.i] = keitimai[y.i] || []).push({ frag: y.tekstas, nauja: naujaPagal(x, y, s), x, lt: y === x.lt, glaustai: !!(s && s.glaustai),
@@ -835,6 +879,7 @@ const GP_SUTARCIU_GEN = (() => {
       if (istrinti.has(y.i) || salygosTekstas[y.i] != null) continue;
       (keitimai[y.i] = keitimai[y.i] || []).push({ frag: y.tekstas, nauja: s === 'salinti' ? '' : String(s.tekstas), x, lt: true });
     }
+    for (const k of txKeit) if (!istrinti.has(k.i) && salygosTekstas[k.i] == null) (keitimai[k.i] = keitimai[k.i] || []).push(k);
     for (const o of Z.organizacija.filter(o => o.laukas === 'pavadinimas')) if (R[o.i].indexOf(IMONE) >= 0)
       (keitimai[o.i] = keitimai[o.i] || []).push({ frag: IMONE, nauja: info.imone || 'LITGRID AB', x: { raktas: '', vieta: o.vieta, rusis: 'organizacija' }, lt: stulp(o) === 'LT' });
     for (const [is, ks] of Object.entries(keitimai)){
@@ -852,6 +897,9 @@ const GP_SUTARCIU_GEN = (() => {
           if (a > 0 && R[i][a - 1] === ' ' && (b >= R[i].length || /[\s.,;:)]/.test(R[i][b]))) a--;
           else if (R[i][b] === ' ' && (a === 0 || /\s/.test(R[i][a - 1]))) b++;
         } else if (k.glaustai && a > 0 && R[i][a - 1] === ' ') a--;   // „Kiti priedai [...]“ -> „Kiti priedai: ...“
+        // įrašytas tekstas baigiasi sakinio ženklu, o šablone po vietos - taškas (paslaugų SS 10.2 „(nurodyti ... ar pan.).“; ketvirtas pilotas
+        // 2026-12-07: „... aptarnavimo..“) - šablono taškas nepaliekamas
+        if (k.nauja && /[.!?;:]$/.test(k.nauja.trim()) && R[i][b] === '.' && R[i][b + 1] !== '.') b++;
         if (k.lieka){   // įrašoma reikšmė, o po jos lieka pildoma vieta šablono formatu (sudarant sutartį)
           const rl = keisk(P[i], a, b, k.lieka, { palikti: true });
           if (!rl || rl === true){ A.klaidos.push(`${k.x.vieta} p.: nepavyko pakeisti teksto`); return; }
@@ -866,7 +914,7 @@ const GP_SUTARCIU_GEN = (() => {
         }
         if (!keisk(P[i], a, b, k.nauja)){ A.klaidos.push(`${k.x.vieta} p.: nepavyko pakeisti teksto`); return; }
         R[i] = R[i].slice(0, a) + k.nauja + R[i].slice(b);
-        if (k.lt) A.pakeista.push({ raktas: k.x.raktas, vieta: k.x.vieta, ka: k.x.rusis, buvo: k.frag, tapo: k.nauja });
+        if (k.lt) A.pakeista.push(Object.assign({ raktas: k.x.raktas, vieta: k.x.vieta, ka: k.x.rusis, buvo: k.frag, tapo: k.nauja }, k.kodel ? { kodel: k.kodel } : {}));
         if (k.x.rusis !== 'organizacija') isspresta.add(i);
       });
       if (!tarpai(R[i]) && !ks.some(k => k.x.rusis === 'pildoma') && !visi(P[i], 'sdt').length) trinti(i, 'tuščia po nurodymo pašalinimo');

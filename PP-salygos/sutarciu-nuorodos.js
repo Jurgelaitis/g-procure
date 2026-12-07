@@ -33,6 +33,11 @@
   // ir teisės akto pavadinimas kabutėse (uždaromoji kabutė) prieš numerį: „... įsakymu Nr. D1-508 „Dėl ... tvarkos aprašo patvirtinimo“ 4.4.3 papunkčiu“ - to akto
   // papunktis (pilotas su tikru pirkimu 2026-11-10: rodyta „Nuoroda į 4.4.3 punktą, kurio sutartyje nėra“ ir G-Procure, ir LITGRID sutartyje)
   // „... tvarkos aprašo ... (toliau – Tvarkos aprašas) 4.4.4 papunkčiu“ - kito teisės akto punktas, ne sutarties (T3-V5, 2026-10-21)
+  // kito pirkimo dokumento punktas: „Techninės specifikacijos 26 punkte“, „techninės užduoties 5 punkte“, „Pirkimo sąlygų 3.7 punkte“, „SPS 3.7 p.“,
+  // „clause 26 of the Technical Specification“ - ne sutarties punktas (ketvirtas pilotas 2026-12-07: rodyta „Nuoroda į 26 punktą, kurio sutartyje
+  // nėra“, nors tai TS punktas). „Bendrųjų / Specialiųjų sąlygų“ - sutarties dokumentai, todėl „sąlygų“ be „Pirkimo“ nepraleidžiama.
+  var KITAS_DOK = /(specifikacij[a-ząčęėįšųūž]*|Specifications?|užduot[a-ząčęėįšųūž]*|pirkimo\s+sąlyg[a-ząčęėįšųūž]*|(?:^|[^A-Za-zĄČĘĖĮŠŲŪŽąčęėįšųūž])(?:SPS|BPS|TS|TU))\s*$/i;
+  var KITAS_DOK_PO = /^[\s.]*(?:punkt[a-ząčęėįšųūž]*|papunk[a-ząčęėįšųūž]*)?\s*(?:of\s+the\s+)?(?:Technical\s+Specification|Procurement\s+(?:Conditions|Documents)|Terms\s+of\s+Reference)/i;
   var PAVYZDYS = /(pavyzdžiui|pvz\.|e\.\s*g\.|for example)[\s,:]*$/i;
 
   function numeriai(T) {
@@ -110,6 +115,7 @@
           if (m0 && nuo <= m0.index + m0[0].length && !m[1] && !m[2]) continue;      // pastraipos paties numeris
           var pries = t.slice(Math.max(0, nuo - 40), nuo);
           if (TEISES_AKTAS.test(pries) || /^\s*(straipsn|Article|dal[iy])/i.test(t.slice(m.index + m[0].length, m.index + m[0].length + 14)) || PAVYZDYS.test(pries)) continue;
+          if (!m[1] && (KITAS_DOK.test(pries) || KITAS_DOK_PO.test(t.slice(m.index + m[0].length, m.index + m[0].length + 50)))) continue;
           var kur = ((m[1] || "") + " " + (m[4] || "")).toLowerCase();
           var bendr = /bendr|general/.test(kur), spec = /special/.test(kur);
           var aibe = bendr ? bs : spec ? ss : null;
@@ -133,6 +139,7 @@
         while ((m = PRIED.exec(t))) {
           var nrp = m[1] || m[2] || m[3], pr0 = t.slice(Math.max(0, m.index - 30), m.index);
           if (TEISES_AKTAS.test(pr0) || PAVYZDYS.test(pr0) || /^\s*to\s+the\s+(LPP|LP|Law)/i.test(t.slice(m.index + m[0].length, m.index + m[0].length + 16))) continue;
+          if (KITAS_DOK.test(pr0) || /^\s*(?:to|of)\s+the\s+(?:Technical\s+Specification|Procurement\s+(?:Conditions|Documents)|Terms\s+of\s+Reference)/i.test(t.slice(m.index + m[0].length, m.index + m[0].length + 40))) continue;
           if ((/^\s*\d+\.\d+\.?\s*(Priedas|Annex)/i.test(t) && m.index <= 12) || (/^\s*\d+\s+priedas\.\s/i.test(t) && m.index <= 4)) continue;   // pats priedų sąrašo įrašas
           out.nuorodu++;
           if (!pr) { out.nepatikrinta.push({ dok: dok, nr: nrp, priezastis: "specialiųjų sąlygų (priedų sąrašo) nėra" }); continue; }

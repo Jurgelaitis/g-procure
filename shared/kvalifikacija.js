@@ -30,8 +30,10 @@
   /* Tiekėjo patirtis: „Tiekėjas per paskutinius 5* (penkerius) metus ...“ - „per“ iškart po „tiekėjas“ (specialistų reikalavimai -
      „Tiekėjas turi pasiūlyti ... vadovą, kuris per ...“ - ir pašalinimo pagrindai - „... dėl kurio per pastaruosius 3 metus ...“ - ne).
      Dvikalbėje PDF lentelėje tarp skaičiaus ir „(penkerius) metus“ įsiterpia angliško stulpelio tekstas („per paskutinius 5 The Supplier
-     has manufactured PATEIKIAMA: SUBMITTED: (penkerius) metus“, tikras LITGRID SPS) - tada būtinas skaičius žodžiu skliaustuose. */
-  var PATIRTIS = "(^|[^a-z])tiekej\\w* per (paskutin|pastar)\\w* " + SK + "\\w*\\*?(( \\([a-z]+\\))? metus|[^.;]{0,160}? \\([a-z]+\\) metus)";
+     has manufactured PATEIKIAMA: SUBMITTED: (penkerius) metus“, tikras LITGRID SPS) - tada būtinas skaičius žodžiu skliaustuose.
+     Po „Tiekėjas“ gali būti kablelis („Tiekėjas, per pastaruosius 3 metus ...“ - ketvirtas pilotas 2026-12-07: paketo patikra rašė, kad
+     patirties reikalavimų nerasta). */
+  var PATIRTIS = "(^|[^a-z])tiekej\\w*,? per (paskutin|pastar)\\w* " + SK + "\\w*\\*?(( \\([a-z]+\\))? metus|[^.;]{0,160}? \\([a-z]+\\) metus)";
   var PAJAMOS = "(metin|vidutin)\\w*( [a-z]+){0,4} pajam\\w*";
   /* „ne mažesnė kaip X Eur“; PDF stulpeliuose tarp „ne“ ir „mažesnės“ įsiterpia gretimo stulpelio tekstas („yra ne (jeigu ši informacija
      turima), ūkio subjekto finansinių mažesnės nei 500 000 Eur“, tikras LITGRID SPS) - todėl „ne“ ieškoma iki 160 ženklų prieš „mažesn“.
@@ -110,7 +112,7 @@
       objDarbai: "darbams", objPrekes: "prekėms ir paslaugoms", vertes: "numatomos vertės", metines: "didžiausios metinės vertės",
       beObj: "nežinoma pirkimo objekto rūšis (pasirinkite kortelę arba įkelkite skelbimą)", misrus: "mišrus pirkimas - patirties reikalavimai kiekvienai objekto daliai atskirai",
       beVert: "nėra numatomos vertės (pasirinkite pirkimo kortelę; skelbime ji nurodoma retai)", beReik: "SPS tiekėjo patirties ar pajamų reikalavimų su metais ar sumomis nerasta (specialistų reikalavimai netikrinami)",
-      beSps: "nėra SPS", beSumos: "reikalavime suma nerasta", rasta: "rasta: {s}", patirtis: "patirtis per {n} m.", pajamosR: "pajamos", eur: "Eur"
+      bePajamu: "SPS tiekėjo pajamų reikalavimų su sumomis nerasta", beSps: "nėra SPS", beSumos: "reikalavime suma nerasta", rasta: "rasta: {s}", patirtis: "patirtis per {n} m.", pajamosR: "pajamos", eur: "Eur"
     },
     en: {
       laikotarpis: "The SPS requires the supplier's experience over the last {n} years, while the Methodology sets the last {norma} years {obj}. A longer period is possible where needed to ensure adequate competition (e.g. similar objects are procured rarely and very few suppliers fall within {norma} years) - keep that justification and assess whether the older experience remains relevant.",
@@ -122,7 +124,7 @@
       objDarbai: "for works", objPrekes: "for goods and services", vertes: "estimated value", metines: "highest annual value",
       beObj: "the type of the object is unknown (select a card or upload the notice)", misrus: "mixed procurement - experience requirements separately for each part",
       beVert: "no estimated value (select the procurement card; the notice rarely states it)", beReik: "no supplier experience or turnover requirements with years or amounts found in the SPS (requirements for experts are not checked)",
-      beSps: "no SPS", beSumos: "no amount found in the requirement", rasta: "found: {s}", patirtis: "experience over {n} years", pajamosR: "turnover", eur: "EUR"
+      bePajamu: "no supplier turnover requirements with amounts found in the SPS", beSps: "no SPS", beSumos: "no amount found in the requirement", rasta: "found: {s}", patirtis: "experience over {n} years", pajamosR: "turnover", eur: "EUR"
     }
   };
   function sub(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
@@ -175,7 +177,8 @@
     }
     // 3. Pajamos - ne daugiau kaip 2 kartus (ilgalaikei - didžiausios metinės) vertės; mažos vertės sutarčiai paprastai nenustatomos
     var pajS = paj.filter(function (r) { return r.suma > 0; });
-    if (!pajS.length) pt.push({ id: "kval_pajamos", busena: "nepatikrinta", pastaba: X.beReik });
+    // patirtis rasta, pajamų - ne: taip ir sakoma (iki 2026-12-07 - „patirties ar pajamų reikalavimų nerasta“, nors patirtis rasta)
+    if (!pajS.length) pt.push({ id: "kval_pajamos", busena: "nepatikrinta", pastaba: pat.length ? X.bePajamu : X.beReik });
     else {
       var radPaj = [];
       pajS.forEach(function (r) {
@@ -199,5 +202,150 @@
     return { radiniai: rad, patikros: pt };
   }
 
-  global.GP_KVALIFIKACIJA = { istrauk: istrauk, vertink: vertink, TXT: TXT };
+  /* ---------------------------------------------------------------------------------------------------------------------------------
+     Kvalifikacijos reikalavimų lentelės vidiniai prieštaravimai (ketvirtas pilotas 2026-12-07, naudotojo „Taisyti visas“, naujovė
+     „Kvalifikacijos lentelės patikra“). Tikrame LITGRID SPS (skelbiamos derybos): patirties reikalavimas („Tiekėjas, per pastaruosius 3 metus
+     ... yra suteikęs ... paslaugų už ne mažiau kaip ...“) lentelėje buvo dalyje „Finansinis ir ekonominis pajėgumas“; toje pačioje lentelėje
+     vienur „Su Pasiūlymu pateikiamas tik EBVPD“, kitur „Su Paraiška pateikiamas tik EBVPD“; specialistų eilutėse - konkrečios vaizdo stebėjimo
+     programinės įrangos pavadinimai be „arba lygiavertis“. Tiekėjas dėl dalies to klausė, perkantysis subjektas dalį taisė.
+       a) grupė prieš turinį - tik Word (DOCX) lentelėje, kurios antraštėje yra „Kvalifikacijos reikalavimas“ (eilutė - langeliai): grupės
+          eilutė („Teisė verstis veikla“, „Finansinis ir ekonominis pajėgumas“, „Techninis ir profesinis pajėgumas“) ir po jos einančių
+          reikalavimų turinys (tiekėjo patirtis, specialistai, pajamos ar kiti finansiniai rodikliai). Neaiškus turinys - be radinio;
+       b) „Su Pasiūlymu ...“ ir „Su Paraiška pateikiamas tik EBVPD“ tame pačiame dokumente, kai pirkime yra paraiškų etapas (būdas su
+          paraiškomis arba SPS tekste - paraiškų pateikimo terminas) - visame tekste, ir PDF;
+       c) prekės ar programinės įrangos pavadinimas reikalavimo langelyje (po „programinė įranga“, „sistema“, „platforma“, „įranga“,
+          „gamintojas“, „prekės ženklas“ - lotyniškos raidės, didžioji pradžioje, ne įprasti žodžiai ir santrumpos) be „arba lygiavertis“.
+     Visi radiniai - „Patikrinkite“ (faktas su citata), ne klaida: pavadinimas gali būti pagrįstas (pvz., esama įranga).
+     o: { docs, vaidmenys, paraiskos: true | false | null, kalba } -> { radiniai: [{ id, lygis, tekstas, vietos: [{ doc, b, citata }], teise }],
+     patikros: [{ id, busena, pastaba }] }. Nieko nesaugo ir nesiunčia. */
+  var GRUPES = [
+    { g: "teise", re: /^teise verstis/ },
+    { g: "finansinis", re: /^(finansinis( ir ekonominis)?|ekonominis( ir finansinis)?) pajegum/ },
+    { g: "techninis", re: /^(techninis( ir (\(arba\) )?profesinis)?|profesinis( ir techninis)?) pajegum/ }
+  ];
+  var PAJ_RE = /(^|[^a-z])(pajam|apyvart|likvidum|mokum|nuosav\w* kapital|finansin\w* (rodikl|santyk|bukl)|turto ir isipareigojim|civilines atsakomybes draud|pelning)/;
+  var PAT_RE = /(^|[^a-z])(paskutin|pastar)\w* [^.;]{0,40}met\w*[^.;]{0,300}(ivykd|suteik|patiek|atlik|igyvendin|pagamin|sumontav|irenge)\w*/;
+  var EBVPD_RE = /(^|[^a-z])su (?:pirminiu |galutiniu )?(pasiulym|paraisk)\w* (?:yra )?(?:pateikiam|teikiam)\w* (?:tik )?ebvpd/g;
+  var PARAISKOS_RE = /parai[sš]k\w* (pateikimo|gavimo|priemimo) (termin|data)|pateikti parai[sš]k/;
+  var PROC_PARAISKOS = { ribotas: 1, konkur_dialogas: 1, inovac_partner: 1, dps_sukurimas: 1 };
+  var PROD_RE = /(?:^|[^\p{L}])(?:programin\p{L}*\s+įrang\p{L}*|sistem\p{L}*|platform\p{L}*|įrang\p{L}*|gamintoj\p{L}*|prekės\s+ženkl\p{L}*|prekių\s+ženkl\p{L}*)\s+((?:[A-Z][A-Za-z0-9]*(?![\p{L}\p{N}])[  ]?){1,4})/gu;
+  var PROD_NE = /^(Lietuvos|Europos|Respublikos|Sutarties|Pirkimo|Komisijos|Pastaba|Pateikiama|Pateikiami|ES|LR|ISO|EN|LST|IEC|IT|IS|CVP|VPT|VERT|SPS|BPS|TS|Nr|PVM|EBVPD|ESPD|GIS|BIM|CAD|LT|EU|ID|IP|PDF|Word|Excel)$/;
+  var ALT_RE = /lygiaver|analogisk|or equivalent|equivalent/;
+  var LTXT = {
+    lt: {
+      grupe: "Kvalifikacijos reikalavimų lentelėje reikalavimas yra dalyje „{h}“, bet jo tekstas - apie {kas}. Patikrinkite, ar reikalavimas priskirtas tinkamai dalčiai - nuo to priklauso, kaip jį taiko tiekėjų grupei ir ūkio subjektams, kurių pajėgumais remiamasi.",
+      kasPatirtis: "tiekėjo patirtį", kasSpec: "specialistus", kasFin: "pajamas ar kitus finansinius rodiklius",
+      ebvpd: "Kvalifikacijos ir pašalinimo pagrindų lentelėse EBVPD pateikimas nurodytas skirtingai: „Su Pasiūlymu pateikiamas tik EBVPD“ ({n1} k.) ir „Su Paraiška pateikiamas tik EBVPD“ ({n2} k.), o pirkime yra paraiškų etapas{b}. Patikrinkite, kada tiekėjas turi pateikti EBVPD.",
+      pav: "Kvalifikacijos reikalavimuose nurodyti konkretūs prekių ar programinės įrangos pavadinimai be „arba lygiavertis“: {p}. Patikrinkite, ar reikalavimo negalima aprašyti kompetencija ar funkcijomis.",
+      pavNaudojama: " Tekste nurodyta, kad tai perkančiojo subjekto naudojama įranga.",
+      beLent: "kvalifikacijos reikalavimų lentelė atpažįstama tik Word (DOCX) faile", nerastaLent: "kvalifikacijos reikalavimų lentelės (antraštė „Kvalifikacijos reikalavimas“) nerasta",
+      beEbvpd: "frazių „Su Pasiūlymu / Su Paraiška pateikiamas tik EBVPD“ nerasta", beParaisku: "paraiškų etapo nėra arba jis nežinomas", vienoda: "visur vienodai"
+    },
+    en: {
+      grupe: "In the qualification requirements table, the requirement is in the part “{h}”, but its text is about {kas}. Check whether the requirement is assigned to the right part - this determines how it applies to a group of suppliers and to entities whose capacities are relied on.",
+      kasPatirtis: "the supplier's experience", kasSpec: "experts", kasFin: "turnover or other financial indicators",
+      ebvpd: "In the qualification and exclusion grounds tables, the ESPD submission is stated differently: “only the ESPD is submitted with the Tender” ({n1} times) and “only the ESPD is submitted with the Application” ({n2} times), while the procurement has an application stage{b}. Check when the supplier must submit the ESPD.",
+      pav: "The qualification requirements name specific products or software without “or equivalent”: {p}. Check whether the requirement can be described by competence or functions instead.",
+      pavNaudojama: " The text states that this is equipment used by the contracting entity.",
+      beLent: "the qualification requirements table is recognised only in a Word (DOCX) file", nerastaLent: "no qualification requirements table (heading “Qualification requirement”) found",
+      beEbvpd: "no “only the ESPD is submitted with the Tender / Application” phrases found", beParaisku: "no application stage or it is unknown", vienoda: "the same everywhere"
+    }
+  };
+  function langeliai(b) {
+    var c = b.cells ? b.cells.slice() : String(b.text || "").split(" | ");
+    return c.map(function (x) { return String(x == null ? "" : x); });
+  }
+  function lentele(o) {
+    o = o || {};
+    var l = o.kalba === "en" ? "en" : "lt", X = LTXT[l], t = T(), S = global.GP_SPECIALISTAS;
+    var rad = [], pt = [];
+    if (!t) return { radiniai: rad, patikros: pt };
+    var docs = (o.docs || []).filter(function (d) { return d && d.parseStatus === "parsed" && d.blocks && d.blocks.length; })
+      .filter(function (d) { return !o.vaidmenys || SALYGOS.indexOf(o.vaidmenys[d.id]) >= 0 || (o.vaidmenys[d.id] === "priedas" && /kvalifikac/i.test(t.be(d.name))); });
+    var kab = function (s) { return l === "en" ? "“" + s + "”" : "„" + s + "“"; };
+    var grupesRad = [], pav = [], pavVietos = [], naudojama = false, lentRasta = false, docx = false;
+    docs.forEach(function (d) {
+      var lent = {};
+      d.blocks.forEach(function (b) { if (b.loc && b.loc.table) (lent[b.loc.table] = lent[b.loc.table] || []).push(b); });
+      if (Object.keys(lent).length) docx = true;
+      Object.keys(lent).forEach(function (k) {
+        var E = lent[k], antr = -1, reikK = -1, dokK = -1;
+        for (var i = 0; i < Math.min(E.length, 3) && antr < 0; i++) {
+          var c = langeliai(E[i]).map(function (x) { return t.be(x).trim(); });
+          var ri = c.findIndex(function (x) { return /^kvalifikacijos reikalavim/.test(x); });
+          if (ri >= 0) { antr = i; reikK = ri; dokK = c.findIndex(function (x) { return /^pateikiam/.test(x); }); }
+        }
+        if (antr < 0) return;
+        lentRasta = true;
+        var ilgis = langeliai(E[antr]).length, g = null;
+        E.slice(antr + 1).forEach(function (b) {
+          var c = langeliai(b), ne = c.filter(function (x) { return x.trim(); });
+          var vien = ne.length <= 2 && ne.join(" ").length < 120 ? t.be(ne.join(" ")).replace(/^\s*\d+(\.\d+)*\.?\s*/, "").trim() : "";
+          var gr = vien && GRUPES.filter(function (x) { return x.re.test(vien); })[0];
+          if (gr) { g = { g: gr.g, h: ne.join(" ").replace(/^\s*\d+(\.\d+)*\.?\s*/, "").trim() }; return; }
+          // reikalavimo langelis - pagal antraštę, kai langelių tiek pat; kitaip - visi, išskyrus dokumentų
+          var reik = c.length === ilgis && reikK >= 0 ? c[reikK] : c.filter(function (x, j) { return j !== dokK; }).join(" ");
+          if (!reik.trim()) return;
+          var x = t.be(reik).replace(/\s+/g, " ");
+          // a) grupė prieš turinį
+          if (g) {
+            var fin = PAJ_RE.test(x), pat = t.re(PATIRTIS).test(x) || PAT_RE.test(x), sp = !!(S && S.sakinys(reik));
+            var kas = fin && !pat && !sp ? "fin" : (pat || sp) && !fin ? (pat ? "pat" : "spec") : null;
+            var blogai = kas && ((g.g === "finansinis" && kas !== "fin") || (g.g === "techninis" && kas === "fin") || (g.g === "teise" && kas !== "spec"));
+            if (blogai) grupesRad.push({ id: "kval_lent_grupe", lygis: "tikrinti", teise: ["dokumentu_aiskumas"],
+              tekstas: sub(X.grupe, { h: g.h, kas: kas === "fin" ? X.kasFin : kas === "pat" ? X.kasPatirtis : X.kasSpec }),
+              vietos: [{ doc: d, b: b, citata: iskarpa(reik) }] });
+          }
+          // c) pavadinimai be „arba lygiavertis“
+          if (!ALT_RE.test(x)) {
+            var m, rasti = [];
+            PROD_RE.lastIndex = 0;
+            while ((m = PROD_RE.exec(reik))) {
+              var z = m[1].trim().split(/[  ]+/), kiek = 0;
+              while (kiek < z.length && !PROD_NE.test(z[kiek])) kiek++;
+              var vardas = z.slice(0, kiek).join(" ");
+              if (vardas && rasti.indexOf(vardas) < 0 && pav.indexOf(vardas) < 0) rasti.push(vardas);
+            }
+            if (rasti.length) {
+              pav = pav.concat(rasti); pavVietos.push({ doc: d, b: b, citata: iskarpa(reik) });
+              if (/perkanc\w* (subjekt|organizacij)\w* naudojam/.test(x)) naudojama = true;
+            }
+          }
+        });
+      });
+    });
+    // a) ir c)
+    if (!lentRasta) {
+      pt.push({ id: "kval_lent_grupe", busena: "nepatikrinta", pastaba: docx ? X.nerastaLent : X.beLent });
+      pt.push({ id: "kval_lent_pavadinimai", busena: "nepatikrinta", pastaba: docx ? X.nerastaLent : X.beLent });
+    } else {
+      rad = rad.concat(grupesRad);
+      pt.push({ id: "kval_lent_grupe", busena: grupesRad.length ? "radinys" : "gerai", pastaba: "" });
+      if (pav.length) rad.push({ id: "kval_lent_pavadinimai", lygis: "tikrinti", teise: ["kvalifikacija"], vietos: pavVietos.slice(0, 6),
+        tekstas: sub(X.pav, { p: pav.map(kab).join(", ") }) + (naudojama ? X.pavNaudojama : "") });
+      pt.push({ id: "kval_lent_pavadinimai", busena: pav.length ? "radinys" : "gerai", pastaba: "" });
+    }
+    // b) EBVPD su pasiūlymu ir su paraiška
+    var fr = { pasiulym: [], paraisk: [] }, spsTekstas = "";
+    docs.forEach(function (d) {
+      var dt = t.dokTekstas(d), m;
+      spsTekstas += " " + dt.t;
+      EBVPD_RE.lastIndex = 0;
+      while ((m = EBVPD_RE.exec(dt.t))) { var c = t.citata(dt, m.index + m[1].length, m[0].length); fr[m[2]].push({ doc: d, b: c.b, citata: c.t }); }
+    });
+    var paraiskos = o.paraiskos === true || (o.paraiskos !== false && (PROC_PARAISKOS[o.procedura] || PARAISKOS_RE.test(spsTekstas)));
+    if (!fr.pasiulym.length && !fr.paraisk.length) pt.push({ id: "kval_lent_ebvpd", busena: "nepatikrinta", pastaba: X.beEbvpd });
+    else if (!fr.pasiulym.length || !fr.paraisk.length) pt.push({ id: "kval_lent_ebvpd", busena: "gerai", pastaba: X.vienoda });
+    else if (!paraiskos) pt.push({ id: "kval_lent_ebvpd", busena: "nepatikrinta", pastaba: X.beParaisku });
+    else {
+      rad.push({ id: "kval_lent_ebvpd", lygis: "tikrinti", teise: ["dokumentu_aiskumas", "ebvpd_dokumentuose"],
+        tekstas: sub(X.ebvpd, { n1: fr.pasiulym.length, n2: fr.paraisk.length, b: o.budoPav ? " (" + o.budoPav + ")" : "" }),
+        vietos: fr.pasiulym.slice(0, 2).concat(fr.paraisk.slice(0, 2)) });
+      pt.push({ id: "kval_lent_ebvpd", busena: "radinys", pastaba: "" });
+    }
+    return { radiniai: rad, patikros: pt };
+  }
+  function iskarpa(s) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 220 ? s.slice(0, 219) + "…" : s; }
+
+  global.GP_KVALIFIKACIJA = { istrauk: istrauk, vertink: vertink, lentele: lentele, TXT: TXT, LTXT: LTXT };
 })(typeof window !== "undefined" ? window : this);

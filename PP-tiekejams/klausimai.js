@@ -75,6 +75,12 @@
       if (r === "Kita" && /salyg|konkurs|kvietim|pirkimo dokument|apklaus/.test(v)) { g.salygos.push(d); return; }
       if (r !== "Skelbimas") g.kita.push(d);
     });
+    // Aktuali redakcija - pirmiau už pakeistąją: sakiniai ir citatos imami iš pirmo tinkamo dokumento (ketvirtas pilotas 2026-12-07:
+    // kontrolinis sąrašas citavo pradinio ZIP SPS, nors įkelta ir „... SPS aktuali redakcija ...“)
+    var akt = function (d) { return d.versija && d.versija.aktualiRedakcija ? 0 : 1; };
+    Object.keys(g).forEach(function (k) {
+      g[k] = g[k].map(function (d, i) { return [d, i]; }).sort(function (a, b) { return akt(a[0]) - akt(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+    });
     // Sprendimų sakiniai: pirmiausia specialiosios sąlygos, tada vieno failo sąlygos.
     // Bendrųjų sąlygų (BPS) čia nėra: jose beveik viskas sąlygiška ir šabloniška.
     g.sprendimai = g.sps.concat(g.salygos);
@@ -275,8 +281,11 @@
     }
     var dl = meta.deadline, cvpT = cvpTerminas(o, kalba);
     if (dl && dl.pratestas && dl.alt && dl.alt.length) {
-      // Data - kaip apžvalgoje: CVP IS terminas, kai jis yra (vėlesnis pratęsimas pakete gali nebūti)
-      var md = metaData(dl.value), tt = cvpT ? cvpT.t : md ? md.t : null;
+      // Data - kaip apžvalgoje: CVP IS terminas, kai jis yra (vėlesnis pratęsimas pakete gali nebūti). Kelių etapų pirkimas tolesniame
+      // etape (VPT activeCycle >= 2): CVP IS terminas - to etapo, ne pratęstasis, todėl data - iš pratęsimo rašto ar skelbimo pakeitimo
+      // (ketvirtas pilotas 2026-12-07: siūlyta „Kodėl terminas pratęstas iki <galutinių pasiūlymų termino>“, nors pratęstas paraiškų terminas)
+      var tolesnis = !!(cvpT && global.GP_VPT && global.GP_VPT.tolesnisEtapas(cvpT.p));
+      var md = metaData(dl.value), tt = cvpT && !tolesnis ? cvpT.t : md ? md.t : null;
       q("pratesimas", 11, tt ? L("Kodėl terminas pratęstas iki " + tt + " ir ar pakeistos kitos sąlygos?", "Why was the deadline extended to " + tt + " and did other conditions change?")
                              : L("Kodėl terminas pratęstas ir ar pakeistos kitos sąlygos?", "Why was the deadline extended and did other conditions change?"),
         metaKodel(dl, o.docs));
@@ -587,9 +596,12 @@
     var PRAEJES = L("Šis terminas jau praėjo - patikrinkite CVP IS, ar jis nepratęstas.", "This deadline has passed - check in CVP IS whether it was extended.");
     if (cvpT) {
       // CVP IS terminas - kaip apžvalgoje; dokumentų terminas, jei kitoks, - pastaba
-      var praejesC = cvpT.d < dabar, kiti = kitiTerminai(dl, cvpT), V = global.GP_VPT;
+      var praejesC = cvpT.d < dabar, kiti = kitiTerminai(dl, cvpT), V = global.GP_VPT, tolesnisC = !!(V && V.tolesnisEtapas(cvpT.p));
+      // Tolesniame etape dokumentų terminas - ankstesnio etapo, ne „vėlesnis pratęsimas, kurio pakete dar nėra“ (ketvirtas pilotas 2026-12-07)
       var pastC = praejesC ? PRAEJES
         : V && V.nutrauktas(cvpT.p) ? L("CVP IS duomenimis pirkimas nutrauktas.", "According to CVP IS the procurement has been cancelled.")
+        : tolesnisC && kiti.length ? L("Pirmas etapas jau baigtas - šis CVP IS terminas skirtas tolesnio etapo dalyviams; dokumentuose nurodytas ankstesnio etapo terminas (" + kiti.join(", ") + ").",
+                                      "The first stage is over - this CVP IS deadline is for the next-stage participants; the documents give the earlier-stage deadline (" + kiti.join(", ") + ").")
         : kiti.length ? L("Dokumentuose nurodytas kitas terminas (" + kiti.join(", ") + ") - galioja CVP IS terminas; dokumento apie vėlesnį pratęsimą pakete gali dar nebūti.",
                           "The documents give a different deadline (" + kiti.join(", ") + ") - the CVP IS deadline applies; a later extension may not be in the package yet.")
         : V && V.tolesnisEtapas(cvpT.p) ? L("Pirmas etapas jau baigtas - šis CVP IS terminas skirtas tolesnio etapo dalyviams.", "The first stage is over - this CVP IS deadline is for the next-stage participants.")

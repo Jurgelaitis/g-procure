@@ -321,10 +321,17 @@
     return { added: addedOnly, removed: removedOnly, changed: changed, senas: senas.name, naujas: naujas.name };
   }
   // Suporuoja redakcijas: tas pats "bazinis" pavadinimas (be datų / AKTUALI REDAKCIJA / versijos žymų)
+  // Ketvirtas pilotas 2026-12-07: „Specialiosios Pirkimo sąlygos.docx“ (pradiniame ZIP) ir „5_SPS aktuali redakcija 2025 09 11.docx“
+  // (CVP IS papildymas) nebuvo suporuoti - atsakyta „neaptikta“. Todėl CVP IS eilės numeris „5_“ atmetamas, o pilni pavadinimai
+  // suvienodinami su santrumpomis (SPS, BPS, TS); „aktuali versija“, „nauja redakcija“, „patikslinta“ - redakcijos žymos.
+  var SANTRUMPOS = [[/specialiosios\s+pirkimo\s+salygos/g, "sps"], [/bendrosios\s+pirkimo\s+salygos/g, "bps"], [/technine\s+specifikacija/g, "ts"]];
   function bazinisVardas(name) {
-    return global.GP_PAIESKA.fold(String(name || "").split(" › ").pop())
-      .replace(/\.(docx|pdf|xlsx|xml|txt)$/i, "").replace(/aktuali\s*redakcija/g, "").replace(/20\d{2}[ ._-]?\d{2}[ ._-]?\d{2}/g, "")
-      .replace(/\(\d+\)|v\d+|versija\s*\d+|redakcija/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    var v = global.GP_PAIESKA.fold(String(name || "").split(" › ").pop())
+      .replace(/\.(docx|pdf|xlsx|xml|txt|odt)$/i, "").replace(/^\d{1,3}_+/, "")
+      .replace(/aktuali\s*(redakcija|versija)|nauja\s*redakcija|patikslint\w*/g, "").replace(/20\d{2}[ ._-]?\d{2}[ ._-]?\d{2}/g, "")
+      .replace(/\(\d+\)|v\d+|versija\s*\d+|redakcija/g, "").replace(/_+/g, " ");
+    SANTRUMPOS.forEach(function (s) { v = v.replace(s[0], s[1]); });
+    return v.replace(/[^a-z0-9]+/g, " ").trim();
   }
   function redakcijuPoros(docs) {
     var groups = Object.create(null);

@@ -9,8 +9,12 @@
 #   - DI serverio teisės nuorodų ir organizacijų sąrašo kopijos (iš jų sudaromos DI instrukcijos) nesutampa su saugykla ilgiau nei
 #     KOPIJU_LAUKIMAS_VAL nuo failo pakeitimo (nuo 2026-11-25; anksčiau - įspėjimas: kopija serveryje diegiama ranka po pakeitimo).
 # Vienas pasenęs sankcijų sąrašas - tik įspėjimas (ES sąrašo šaltinis kartais neveikia dienas, pataisyti negalime).
+# Viešos sutartys (nuo 2026-12-07, ketvirtas pilotas: /busena rodė „veikia“, nors šaltinis neatsakė ir įrankiai gavo 202 / 503): be būsenos - ir viena
+# tikra užklausa, kurią serveris atiduoda iš talpyklos (iš anksto paruoštas pirkimo vykdytojo sąrašas, šaltinio neapkrauna). Klaida - kai sąrašo nėra
+# (503) ar jis neatsinaujino SUTARCIU_MAX_VAL; įspėjimas - kai paskutinė serverio klaida per paskutinę valandą, sąrašas dar ruošiamas, atsakymas lėtas
+# (vienas lėtas atsakymas - ne klaida) ar naujausias viešas įrašas senesnis nei SUTARCIU_NAUJAUSIA_D (šaltinis gali būti nustojęs atsinaujinti).
 # Tik Python standartinė biblioteka, tik GET užklausos, jokių duomenų nesiunčia. Vietoje: python3 .github/stebesena/tikrink.py
-import hashlib, json, os, subprocess, sys, time, urllib.request, urllib.error
+import hashlib, json, os, socket, subprocess, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
 
 SVETAINE = "https://g-procure.com/"
@@ -18,6 +22,15 @@ API = "https://api.g-procure.com"
 ANTRASTES = {"Origin": "https://g-procure.com", "User-Agent": "G-Procure stebesena (https://g-procure.com/saugumas.html)",
              "Accept": "application/json"}
 CVPIS_MAX_VAL = 24
+# AB Amber Grid (viešas juridinio asmens kodas; serverio L.NUOLATINIAI) - sąrašas paruoštas iš anksto ir atnaujinamas fone
+SUTARTYS_SARASAS = "/api/sutartys/sarasas/303090867"
+SUTARCIU_MAX_VAL = 24
+SUTARCIU_KLAIDA_VAL = 1
+SUTARCIU_NAUJAUSIA_D = 45
+# Serverio klaidų rūšys (serveris/viesos-sutartys-logika.js KLAIDU_RUSYS)
+SUTARCIU_KLAIDOS = {"rysys": "nepavyko prisijungti prie šaltinio", "saltinis-500": "šaltinis atsakė klaida (HTTP 5xx)", "saltinis-kita": "šaltinis atsakė netikėtai",
+                    "per-didelis": "atsakymas didesnis už leidžiamą", "netiketa-sandara": "šaltinio atsakymo sandara netikėta", "laikas": "šaltinis neatsakė laiku",
+                    "saltinis": "šaltinis neatsakė"}
 # Viešų failų kopijos DI serveryje (šablonų aplanke _teises-nuorodos.js, _organizacijos.js): GET /api/di/busena -> kopijos { kelias: sha256 }
 KOPIJOS = ["shared/teises-nuorodos.js", "shared/organizacijos.js"]
 KOPIJU_LAUKIMAS_VAL = 6
@@ -35,31 +48,99 @@ SAUGUMO_ANTRASTES = {
 }
 
 
-def gauk(url, json_atsakymas=True):
-    """Du bandymai su 20 s pauze: trumpas sutrikimas neturi siųsti laiško."""
+LAIKO_KLAIDOS = (TimeoutError, socket.timeout)  # Python 3.9 socket.timeout - ne TimeoutError (nuo 3.10 - tas pats)
+
+
+def gauk(url, json_atsakymas=True, laikas=30, riba=2_000_000):
+    """Du bandymai su 20 s pauze: trumpas sutrikimas neturi siųsti laiško. Neatsakius laiku - klaida „laikas“."""
     paskutine = None
     for bandymas in range(2):
         try:
             u = urllib.request.Request(url, headers=ANTRASTES)
-            with urllib.request.urlopen(u, timeout=30) as r:
-                kunas = r.read(2_000_000)
+            with urllib.request.urlopen(u, timeout=laikas) as r:
+                kunas = r.read(riba)
                 GAUTOS_ANTRASTES[url] = {k.lower(): v for k, v in r.headers.items()}
                 return (json.loads(kunas.decode("utf-8")) if json_atsakymas else kunas), None
         except urllib.error.HTTPError as e:
             paskutine = "HTTP %d" % e.code
-        except Exception as e:  # ryšys, laikas, ne JSON
+        except urllib.error.URLError as e:
+            paskutine = "laikas" if isinstance(getattr(e, "reason", None), LAIKO_KLAIDOS) else type(e).__name__
+        except LAIKO_KLAIDOS:
+            paskutine = "laikas"
+        except Exception as e:  # ryšys, ne JSON
             paskutine = type(e).__name__
         if bandymas == 0:
             time.sleep(20)
     return None, paskutine
 
 
-def amzius_val(iso):
+def amzius_val(iso, dabar=None):
     try:
         t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
-        return (datetime.now(timezone.utc) - t).total_seconds() / 3600
+        return ((dabar or datetime.now(timezone.utc)) - t).total_seconds() / 3600
     except Exception:
         return None
+
+
+def naujausia_data(sutartys, siandien):
+    """Naujausia sutarties ar jos pakeitimo sudarymo data (YYYY-MM-DD), ne vėlesnė už šiandieną, arba None."""
+    geriausia = None
+    for s in sutartys if isinstance(sutartys, list) else []:
+        if not isinstance(s, dict): continue
+        datos = [s.get("sudaryta")] + [p.get("sudaryta") for p in (s.get("pakeitimai") or []) if isinstance(p, dict)]
+        for d in datos:
+            if isinstance(d, str) and len(d) == 10 and d[4] == "-" and d[7] == "-" and d <= siandien and (geriausia is None or d > geriausia):
+                geriausia = d
+    return geriausia
+
+
+def tikrink_sutartis(b, kb, s, ks, dabar=None):
+    """Viešų sutarčių paslauga: būsena (b, kb) ir tikras sąrašas iš talpyklos (s, ks). Grąžina (klaidos, įspėjimai, eilutės)."""
+    dabar = dabar or datetime.now(timezone.utc)
+    kl, isp, eil = [], [], []
+    if kb or not isinstance(b, dict):
+        return ["Viešų sutarčių paslauga neatsako: " + (kb or "netinkamas atsakymas")], isp, eil
+    pk = b.get("paskutineKlaida") if isinstance(b.get("paskutineKlaida"), dict) else None
+    pa = amzius_val(pk.get("laikas"), dabar) if pk else None
+    if pa is not None and pa <= SUTARCIU_KLAIDA_VAL:
+        isp.append("Viešų sutarčių paslauga: paskutinė klaida prieš %d min. (%s) - šaltinio (Valstybės duomenų agentūros atvirųjų duomenų) užklausa nepavyko, "
+                   "naudotojai gali gauti „Serveris dar renka...“ ar „šaltinis neatsako“ (journalctl -u g-procure-sutartys)" % (max(0, round(pa * 60)), SUTARCIU_KLAIDOS.get(pk.get("rusis"), str(pk.get("rusis")))))
+    if ks == "laikas":
+        isp.append("Viešų sutarčių sąrašas (%s) neatsakė laiku du kartus - lėtas atsakymas; jei kartosis, tikrinkite serverį (journalctl -u g-procure-sutartys)" % SUTARTYS_SARASAS)
+        return kl, isp, eil
+    if ks or not isinstance(s, dict):
+        kl.append("Viešų sutarčių sąrašo nėra (%s: %s) - paieška ir palyginimas su viešais duomenimis PP-sutartys ir kituose įrankiuose neveikia "
+                  "(serverio talpykloje sąrašo nėra, o šaltinis neatsako; journalctl -u g-procure-sutartys)" % (SUTARTYS_SARASAS, ks or "netinkamas atsakymas"))
+        return kl, isp, eil
+    if s.get("ruosiama"):
+        isp.append("Viešų sutarčių sąrašas dar ruošiamas (202) - talpykloje jo nėra, serveris jį renka iš šaltinio")
+        return kl, isp, eil
+    m = s.get("meta") if isinstance(s.get("meta"), dict) else {}
+    sar = s.get("sarasas") if isinstance(s.get("sarasas"), dict) else {}
+    sut = sar.get("sutartys")
+    if not isinstance(sut, list) or not sut:
+        kl.append("Viešų sutarčių sąrašas tuščias ar netinkamas (%s) - patikrinkite serverį ir šaltinį" % SUTARTYS_SARASAS)
+        return kl, isp, eil
+    a = amzius_val(m.get("atnaujinta"), dabar)
+    if a is None:
+        kl.append("Viešų sutarčių sąrašas be atnaujinimo laiko (meta.atnaujinta) - patikrinkite serverio versiją")
+        return kl, isp, eil
+    if a > SUTARCIU_MAX_VAL:
+        mk = m.get("klaida") if isinstance(m.get("klaida"), dict) else {}
+        kl.append("Viešų sutarčių sąrašas neatsinaujino %.0f val. (paskutinė klaida: %s) - naudotojai mato senus duomenis; journalctl -u g-procure-sutartys"
+                  % (a, SUTARCIU_KLAIDOS.get(mk.get("rusis"), mk.get("rusis") or "nėra")))
+    elif m.get("klaida"):
+        mk = m["klaida"] if isinstance(m["klaida"], dict) else {}
+        isp.append("Viešų sutarčių sąrašo atnaujinti nepavyko (%s) - rodomas %.1f val. senumo sąrašas" % (SUTARCIU_KLAIDOS.get(mk.get("rusis"), mk.get("rusis") or "klaida"), a))
+    siandien = dabar.strftime("%Y-%m-%d")
+    nd = naujausia_data(sut, siandien)
+    dienos = (dabar.date() - datetime.strptime(nd, "%Y-%m-%d").date()).days if nd else None
+    if dienos is None or dienos > SUTARCIU_NAUJAUSIA_D:
+        isp.append("Viešuose sutarčių duomenyse naujausias įrašas - %s%s: šaltinis (Valstybės duomenų agentūra) gali būti nustojęs atsinaujinti; "
+                   "naudotojams rodoma „Duomenys iki ...“" % (nd or "nėra datos", "" if dienos is None else " (prieš %d d.)" % dienos))
+    if not kl:
+        eil.append("Viešų sutarčių paslauga - veikia; sąrašas atnaujintas prieš %.1f val. (%d sutarčių), naujausias įrašas %s" % (a, len(sut), nd or "-"))
+    return kl, isp, eil
 
 
 def tikrink():
@@ -102,8 +183,9 @@ def tikrink():
         if geri: eilutes.append("Sankcijų sąrašai - patikrinta %d iš %d" % (len(geri), len(sar)))
 
     d, k = gauk(API + "/api/sutartys/busena")
-    if k or not isinstance(d, dict): klaidos.append("Viešų sutarčių paslauga neatsako: " + (k or "netinkamas atsakymas"))
-    else: eilutes.append("Viešų sutarčių paslauga - veikia")
+    s, ks = (None, None) if k else gauk(API + SUTARTYS_SARASAS, laikas=45, riba=10_000_000)
+    kl, isp, eil = tikrink_sutartis(d, k, s, ks)
+    klaidos.extend(kl); ispejimai.extend(isp); eilutes.extend(eil)
 
     # Trumpos kvietimų nuorodos (nuo 2026-11-27): neveikiant - elektroninės apklausos laiškuose ilgos nuorodos, o jau išsiųstos trumpos neatsiveria
     d, k = gauk(API + "/api/k/busena")

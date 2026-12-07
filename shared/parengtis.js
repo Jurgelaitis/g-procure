@@ -32,7 +32,7 @@
       vaidmuo: { skelbimas: "Skelbimas", sps: "SPS", bps: "BPS", ts: "Techninė specifikacija", sutartis: "Sutarties projektas (specialiosios sąlygos)",
                  sutartis_bendrosios: "Sutarties bendrosios sąlygos", pasiulymas: "Pasiūlymo forma", paraiska: "Paraiškos forma", ebvpd: "EBVPD",
                  paaiskinimas: "Paaiškinimai ir atsakymai", priedas: "Kitas priedas", kita: "Kita" },
-      grupe: { paketas: "Paketas", skelbimas: "Skelbimas ir dokumentai", kortele: "Kortelė ir dokumentai", aiskumas: "Dokumentų aiškumas", taisykles: "Taisyklės", privalomi: "Privalomi dokumentų elementai", kvalifikacija: "Kvalifikacijos reikalavimai (Metodika)", sutarties_elementai: "Privalomi sutarties elementai", nuoseklumas: "TS, SPS ir sutartis", nzia_kiber: "NZIA ir kibernetinis saugumas" },
+      grupe: { paketas: "Paketas", skelbimas: "Skelbimas ir dokumentai", kortele: "Kortelė ir dokumentai", aiskumas: "Dokumentų aiškumas", taisykles: "Taisyklės", privalomi: "Privalomi dokumentų elementai", kvalifikacija: "Kvalifikacijos reikalavimai (Metodika)", kval_lentele: "Kvalifikacijos reikalavimų lentelė", sutarties_elementai: "Privalomi sutarties elementai", nuoseklumas: "TS, SPS ir sutartis", nzia_kiber: "NZIA ir kibernetinis saugumas" },
       patikra: {
         dokumentai: "Ar yra visi dokumentai pagal būdą", priedai: "SPS priedų sąrašas ir failai", neperskaityti: "Perskaityti failai",
         kalba: "Pasiūlymų kalba: skelbimas ir SPS", pavadinimas: "Pavadinimas: skelbimas ir SPS", dalys: "Dalys: skelbimas ir SPS",
@@ -46,6 +46,7 @@
         privalomi: "Privalomi dokumentų elementai", privalomi_kiti: "Kiti įstatyme išvardyti elementai",
         kval_reikalavimai: "Tiekėjo patirties ir pajamų reikalavimai SPS", kval_laikotarpis: "Patirties laikotarpis pagal Metodiką",
         kval_patirties_verte: "Patirties vertė pagal Metodiką", kval_pajamos: "Metinės pajamos pagal Metodiką",
+        kval_lent_grupe: "Reikalavimo dalis ir turinys", kval_lent_ebvpd: "EBVPD pateikimas: su pasiūlymu ar su paraiška", kval_lent_pavadinimai: "Prekių ir programinės įrangos pavadinimai reikalavimuose",
         sut_elementai: "Privalomi sutarties elementai", sut_turinys: "Elementų turinys", sut_tipines: "VPT tipinės sutarčių sąlygos"
       },
       trukstaDok: "Pakete nėra: {d}. Jei jis pateikiamas kitu pavadinimu, pakeiskite dokumento rūšį sąraše.",
@@ -57,6 +58,8 @@
       priedoPerdaug: "Failas „{f}“ pavadintas SPS {n} priedu, bet SPS priedų sąraše tokio numerio nėra.",
       neperskaitytas: "Neperskaityti failai ({n}): {s}. Jų turinys netikrintas.",
       versijos: "Pakete {n} skelbimo versijos - naudotas naujausias ({f}).",
+      spsVersijos: "Pakete {n} SPS failai - patikrai naudotas „{f}“ ({k}); kiti: {s}. Jei naudotas ne tas failas, pakeiskite kitų failų dokumento rūšį sąraše.",
+      spsKodel: { aktuali: "pažymėtas kaip aktuali redakcija", keista: "pažymėtas kaip pakeistas ar patikslintas", data: "naujausia data failo pavadinime", ilgis: "pradžioje - SPS antraštė, ilgiausias" },
       kalba: "SPS leidžia pasiūlymą teikti {x} kalba, o skelbime pasiūlymų kalba nurodyta tik {y}. Jei informacija nesutampa, teisinga laikoma skelbimo - suderinkite SPS ir skelbimą.",
       kalbaSkelb: "Skelbime pasiūlymus leidžiama teikti {x} kalba, o SPS šios kalbos pasiūlymui nenumato. Teisinga laikoma skelbimo informacija - suderinkite.",
       kalbaGerai: "Pasiūlymų kalba sutampa: {x}.",
@@ -146,7 +149,7 @@
       vaidmuo: { skelbimas: "Notice", sps: "SPS", bps: "BPS", ts: "Technical specification", sutartis: "Draft contract (special conditions)",
                  sutartis_bendrosios: "General contract conditions", pasiulymas: "Tender form", paraiska: "Application form", ebvpd: "ESPD",
                  paaiskinimas: "Clarifications and answers", priedas: "Other annex", kita: "Other" },
-      grupe: { paketas: "Package", skelbimas: "Notice and documents", kortele: "Card and documents", aiskumas: "Clarity of documents", taisykles: "Rules", privalomi: "Required document elements", kvalifikacija: "Qualification requirements (Methodology)", sutarties_elementai: "Required contract elements", nuoseklumas: "TS, SPC and contract", nzia_kiber: "NZIA and cybersecurity" },
+      grupe: { paketas: "Package", skelbimas: "Notice and documents", kortele: "Card and documents", aiskumas: "Clarity of documents", taisykles: "Rules", privalomi: "Required document elements", kvalifikacija: "Qualification requirements (Methodology)", kval_lentele: "Qualification requirements table", sutarties_elementai: "Required contract elements", nuoseklumas: "TS, SPC and contract", nzia_kiber: "NZIA and cybersecurity" },
       patikra: {
         dokumentai: "All documents for the procedure", priedai: "SPS list of annexes and files", neperskaityti: "Files read",
         kalba: "Tender language: notice and SPS", pavadinimas: "Title: notice and SPS", dalys: "Lots: notice and SPS",
@@ -160,6 +163,7 @@
         privalomi: "Required document elements", privalomi_kiti: "Other elements listed in the law",
         kval_reikalavimai: "Supplier experience and turnover requirements in the SPS", kval_laikotarpis: "Experience period under the Methodology",
         kval_patirties_verte: "Value of experience under the Methodology", kval_pajamos: "Annual turnover under the Methodology",
+        kval_lent_grupe: "Part of the table and content of the requirement", kval_lent_ebvpd: "ESPD submission: with the tender or with the application", kval_lent_pavadinimai: "Product and software names in the requirements",
         sut_elementai: "Required contract elements", sut_turinys: "Content of the elements", sut_tipines: "Standard contract terms of the Public Procurement Office"
       },
       trukstaDok: "Not found in the package: {d}. If it has another name, change the file's role in the list.",
@@ -171,6 +175,8 @@
       priedoPerdaug: "File “{f}” is named SPS annex {n}, but the SPS list of annexes has no such number.",
       neperskaitytas: "Files not read ({n}): {s}. Their content was not checked.",
       versijos: "The package has {n} notice versions - the latest was used ({f}).",
+      spsVersijos: "The package has {n} SPC files - the check used “{f}” ({k}); others: {s}. If the wrong file was used, change the document type of the other files in the list.",
+      spsKodel: { aktuali: "marked as the current version", keista: "marked as amended or clarified", data: "latest date in the file name", ilgis: "starts with the SPC heading, the longest" },
       kalba: "The SPS allows tenders in {x}, while the notice states only {y}. Where they differ, the notice prevails - align the SPS and the notice.",
       kalbaSkelb: "The notice allows tenders in {x}, but the SPS does not provide for this language for the tender. The notice prevails - align them.",
       kalbaGerai: "Tender language matches: {x}.",
@@ -363,7 +369,7 @@
     var t = (doc.blocks || []).map(function (b) { return b.text; }).join("\n");
     var d = /Skelbimo\s+i[šs]siuntimo\s+data\s*:\s*(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/i.exec(t);
     var v = /Skelbimo\s+identifikatorius\s*\/\s*versija\s*:\s*\S+(?:\s+\S+){0,5}?\s+(\d{2})\s*$/im.exec(t);
-    return { tekstas: t, issiusta: d ? d[3] + "-" + d[2] + "-" + d[1] + (d[4] ? "T" + d[4] + ":" + d[5] : "") : "", versija: v ? +v[1] : 0 };
+    return { tekstas: t, issiusta: d ? d[3] + "-" + d[2] + "-" + d[1] + (d[4] ? "T" + d[4] + ":" + d[5] : "") : "", versija: v ? +v[1] : 0, citata: d ? d[0] : "" };
   }
   function pagrindiniai(docs, vaidmenys) {
     var P = {}, grupes = {};
@@ -376,11 +382,28 @@
       } else if (r === "sps" || r === "bps" || r === "sutartis" || r === "ts") {
         // Kelių kandidatų atveju - tas, kurio pradžioje yra dokumento antraštė, o tada - ilgiausias
         var ant = { sps: /specialiosios\s+pirkimo\s+salygos/, bps: /bendrosios\s+pirkimo\s+salygos/, sutartis: /sutart/, ts: /techni\w+\s+(specifikacij|uzduot)/ }[r];
+        var antr = function (d) { return ant.test(be((d.blocks || []).slice(0, 4).map(function (x) { return x.text; }).join(" "))) ? 1 : 0; };
+        // Kelios pilnos to paties dokumento redakcijos (ketvirtas pilotas 2026-12-07: ZIP su „Specialiosios Pirkimo sąlygos.docx“ ir atskiras
+        // „5_SPS aktuali redakcija 2025 09 11.docx“ - iki tol tyliai imta senoji): pirmiau pažymėta aktuali redakcija, tada pakeista ar
+        // patikslinta, tada naujausia data failo varde (tik SPS). Tik tarp pilnų dokumentų (ne trumpesnių už pusę ilgiausio - pakeitimų sąrašas
+        // „SPS pakeitimai.docx“ nėra visas dokumentas); kitaip - kaip iki tol
+        var maks = Math.max.apply(null, g.map(function (d) { return d.blocks.length; }));
+        var red = function (d) {
+          var v = global.GP_DOK && global.GP_DOK.versijosPozymiai ? global.GP_DOK.versijosPozymiai(trumpas(d.name)) : {};
+          return { pilnas: d.blocks.length >= maks / 2, aktuali: v.aktualiRedakcija ? 1 : 0, keista: v.pakeitimas || v.paaiskinimas ? 1 : 0, data: v.data || "" };
+        };
         g.sort(function (a, b) {
-          var pa = ant.test(be((a.blocks || []).slice(0, 4).map(function (x) { return x.text; }).join(" "))) ? 1 : 0;
-          var pb = ant.test(be((b.blocks || []).slice(0, 4).map(function (x) { return x.text; }).join(" "))) ? 1 : 0;
-          return pb - pa || b.blocks.length - a.blocks.length;
+          var x = red(a), y = red(b);
+          if (r === "sps" && x.pilnas && y.pilnas) {
+            var v = y.aktuali - x.aktuali || y.keista - x.keista || y.data.localeCompare(x.data);
+            if (v) return v;
+          }
+          return antr(b) - antr(a) || b.blocks.length - a.blocks.length;
         });
+        if (r === "sps" && g.length > 1) {
+          var p0 = red(g[0]), p1 = red(g[1]);
+          P[r + "Kodel"] = !p0.pilnas || !p1.pilnas ? "ilgis" : p0.aktuali > p1.aktuali ? "aktuali" : p0.keista > p1.keista ? "keista" : p0.data > p1.data ? "data" : "ilgis";
+        }
       }
       P[r] = g[0];
       P[r + "Visi"] = g;
@@ -745,6 +768,10 @@
     patikra("neperskaityti", "paketas", neper.length ? "radinys" : "gerai");
     if (P.skelbimasVisi && P.skelbimasVisi.length > 1)
       radinys({ id: "versijos", grupe: "paketas", lygis: "info", tekstas: sub(X.versijos, { n: P.skelbimasVisi.length, f: trumpas(P.skelbimas.name) }), vietos: [], teise: [] });
+    // Kelios SPS (ketvirtas pilotas 2026-12-07): pasakoma, kuri naudota ir kodėl - kaip skelbimams
+    if (P.spsVisi && P.spsVisi.length > 1)
+      radinys({ id: "versijos_sps", grupe: "paketas", lygis: "info", tekstas: sub(X.spsVersijos, { n: P.spsVisi.length, f: trumpas(P.sps.name), k: X.spsKodel[P.spsKodel] || "",
+        s: P.spsVisi.slice(1).map(function (d) { return kab(trumpas(d.name), l); }).join(", ") }), vietos: [docVieta(P.sps, null, l)], teise: [] });
 
     /* ---- S. Skelbimas ir SPS (teisinga laikoma skelbimo informacija) */
     var VIRS = ["skelbimo_virsenybe"];
@@ -797,15 +824,18 @@
       }
       // pakeitimo skelbime pirminio paskelbimo datos nėra, bet pakete gali būti ir pirminis skelbimas (pilotas su tikru pirkimu 2026-11-10:
       // „..._0.pdf“ ir „..._1.pdf“ - iki tol sakyta „pirminio paskelbimo datos nėra“)
+      // Citata - to skelbimo, iš kurio data paimta, ir jo tekstas (ketvirtas pilotas 2026-12-07: pirminio skelbimo data rodyta su pakeitimo skelbimo
+      // failo vardu, kuriame tokios datos nėra)
       var pirminis = sk.pakeitimas && global.GP_SKELBIMAS ? (P.skelbimasVisi || []).filter(function (d) { return !global.GP_SKELBIMAS.pakeitimas(skelbimoInfo(d).tekstas); })
-        .map(function (d) { return skelbimoInfo(d); }).filter(function (x) { return x.issiusta; }).sort(function (a, b) { return a.issiusta.localeCompare(b.issiusta); })[0] : null;
+        .map(function (d) { var x = skelbimoInfo(d); x.doc = d; return x; }).filter(function (x) { return x.issiusta; }).sort(function (a, b) { return a.issiusta.localeCompare(b.issiusta); })[0] : null;
       var skData = sk.pakeitimas ? (pirminis ? pirminis.issiusta.slice(0, 10) : null) : (sk.issiusta || "").slice(0, 10);
+      var skDataSaltinis = sk.pakeitimas ? pirminis : (function () { var x = skelbimoInfo(sk.doc); x.doc = sk.doc; return x; })();
       var gSkelb = sps.grafikas.filter(function (g) { return /skelbim/i.test(g.etapas); })[0];
       if (!skData || !gSkelb) nera("skelbimo_data", sk.pakeitimas && !pirminis ? X.pakeitimoData : !skData ? X.beDuomenu : X.beGrafiko);
       else {
         var sk2 = skData !== gSkelb.nuo;
         if (sk2) radinys({ id: "skelbimo_data", grupe: "skelbimas", lygis: "tikrinti", tekstas: sub(X.skelbimoData, { s: skData, p: gSkelb.nuo }),
-          vietos: [docVieta(sk.doc, { loc: null, t: "Skelbimo išsiuntimo data: " + skData }, l), docVieta(P.sps, gSkelb.e, l)], teise: [] });
+          vietos: [docVieta(skDataSaltinis.doc, { loc: null, t: skDataSaltinis.citata || "Skelbimo išsiuntimo data: " + skData }, l), docVieta(P.sps, gSkelb.e, l)], teise: [] });
         patikra("skelbimo_data", "skelbimas", sk2 ? "radinys" : "gerai");
       }
       // Pirkimo būdas
@@ -1128,11 +1158,27 @@
     else if (!P.sps) kpat("kval_reikalavimai", "nepatikrinta", X.beSps);
     else {
       var lauk = function (f) { return k && k[f] != null && k[f] !== "" ? k[f] : sk && sk.laukai[f] ? sk.laukai[f].reiksme : null; };
-      var kv = KV.vertink({ reikalavimai: KV.istrauk({ docs: docs, vaidmenys: vaid }), verte: lauk("verte"), objektas: lauk("objektas"),
+      // tik naudojama SPS (kelios redakcijos - aktuali, ketvirtas pilotas 2026-12-07; iki tol - ir senosios reikalavimai)
+      var kv = KV.vertink({ reikalavimai: KV.istrauk({ docs: [P.sps], vaidmenys: vaid }), verte: lauk("verte"), objektas: lauk("objektas"),
         trukmeMen: lauk("trukmeMen"), rezimas: rezimas, mazosVertes: procedura === "mv_apklausa", kalba: l });
       kv.patikros.forEach(function (x) { kpat(x.id, x.busena, x.pastaba); });
       kv.radiniai.forEach(function (r) {
         radinys({ id: r.id, grupe: "kvalifikacija", lygis: r.lygis, tekstas: r.tekstas, teise: teiseMet(r.teise),
+          vietos: r.vietos.map(function (v) { return docVieta(v.doc, { loc: v.b && v.b.loc, t: v.citata }, l); }) });
+      });
+    }
+    /* ---- F2. Kvalifikacijos reikalavimų lentelės vidiniai prieštaravimai (shared/kvalifikacija.js lentele(); ketvirtas pilotas 2026-12-07,
+       naudotojo „Taisyti visas“): grupė prieš turinį, „Su Pasiūlymu / Su Paraiška pateikiamas tik EBVPD“, kai yra paraiškų etapas, prekių ir
+       programinės įrangos pavadinimai be „arba lygiavertis“. Naudojama SPS ir kvalifikacijos priedas (failo varde „kvalifikac“). */
+    var klp = function (id, busena, pastaba) { patikra(id, "kval_lentele", busena, pastaba); };
+    if (!KV || !KV.lentele || !global.GP_PRIVALOMI) ["kval_lent_grupe", "kval_lent_ebvpd", "kval_lent_pavadinimai"].forEach(function (id) { klp(id, "nepatikrinta", X.kvalNeikeltas); });
+    else if (!P.sps) ["kval_lent_grupe", "kval_lent_ebvpd", "kval_lent_pavadinimai"].forEach(function (id) { klp(id, "nepatikrinta", X.beSps); });
+    else {
+      var kld = [P.sps].concat((P.priedasVisi || []).filter(function (d) { return /kvalifikac/.test(be(trumpas(d.name))); }));
+      var kl = KV.lentele({ docs: kld, procedura: procedura, budoPav: mBudas ? budoPav(mBudas.id, l) : "", kalba: l });
+      kl.patikros.forEach(function (x) { klp(x.id, x.busena, x.pastaba); });
+      kl.radiniai.forEach(function (r) {
+        radinys({ id: r.id, grupe: "kval_lentele", lygis: r.lygis, tekstas: r.tekstas, teise: teiseMet(r.teise),
           vietos: r.vietos.map(function (v) { return docVieta(v.doc, { loc: v.b && v.b.loc, t: v.citata }, l); }) });
       });
     }
@@ -1218,7 +1264,7 @@
     if (taisykles) taisykles.radiniai.forEach(function (r) { if (lygiai[r.lygis] != null) lygiai[r.lygis]++; });
     return {
       dokumentai: docs.map(function (d) { return { id: d.id, name: d.name, trumpas: trumpas(d.name), vaidmuo: vaid[d.id], vaidmuoAuto: vaidmuo(d), parseStatus: d.parseStatus, sha256: d.sha256 || "" }; }),
-      pagrindiniai: Object.keys(P).filter(function (r) { return !/Visi$/.test(r); }).reduce(function (a, r) { a[r] = P[r].id; return a; }, {}),
+      pagrindiniai: Object.keys(P).filter(function (r) { return !/Visi$|Kodel$/.test(r); }).reduce(function (a, r) { a[r] = P[r].id; return a; }, {}),
       faktai: { skelbimas: sk ? { laukai: sk.laukai, kalbos: sk.kalbos, pakeitimas: sk.pakeitimas, issiusta: sk.issiusta } : null,
                 sps: sps ? { pavadinimas: sps.pavadinimas && sps.pavadinimas.t, budas: sps.budas && sps.budas.t, rusis: sps.rusis && sps.rusis.t,
                              dalys: sps.dalys ? sps.dalys.n : null, kalbos: sps.kalbos.map(function (x) { return { pasiulymui: x.pasiulymui, kalbos: x.kalbos }; }),

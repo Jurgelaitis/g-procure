@@ -232,13 +232,19 @@
   /* Specialisto eilutė (SPS 3.7 p., specialistų sąrašo forma): šio modulio žodžiai (ZM.asmenys) ir bendras atpažinimas
      shared/specialistas.js (GP_SPECIALISTAS - tas pats kaip PP-qual; nuo 2026-11-10, pilotas su tikru pirkimu: „Tiekėjas turi turėti
      nekilnojamojo turto analitiką, kuris ...“ iki tol nebuvo specialisto eilutė). Be bendro failo - tik šio modulio žodžiai. */
+  /* Ketvirtas pilotas 2026-12-07: teisės akto pavadinimas kabutėse („... įsakymą „Dėl asmenų, turinčių teisę ...““) - ne specialisto
+     reikalavimas; žodžiai kabutėse specialisto neatpažįsta (iki tol „Teisė verstis veikla“ eilutė buvo pažymėta specialisto dėl „asmenų“). */
+  const beKabuciu = t => String(t == null ? '' : t).replace(/„[^„“”"]*[“”"]/g, ' ');
   function specialistas(tekstas){
+    tekstas = beKabuciu(tekstas);
     const as = zodis(ZM.asmenys, normIdx(tekstas));
     if (as) return { taip: true, pagrindas: `tekste „${as}“` };
     const b = root.GP_SPECIALISTAS ? root.GP_SPECIALISTAS.rask(tekstas) : null;
     return b && b.taip && b.zodis ? { taip: true, pagrindas: `tekste „${b.zodis}“` } : { taip: false };
   }
   const neVisaTekstas = n => /netikrinama.{0,200}isipareigoja|kvalifikacija .{0,120}netikrinama/.test(n);
+  // pastabos eilutė visu pločiu („Pastaba.“, „Pastabos:“, „Note:“) - ne grupės antraštė (ketvirtas pilotas 2026-12-07)
+  const PASTABOS_EIL_RE = /^(pastab\p{L}*|note|notes)\s*[.:]/u;
 
   /* ---------- Lentelių atpažinimas ------------------------------------------------------------------------------ */
   /* Antraštės langelis trumpas (trečias pilotas 2026-11-20, P3-A1): TS duomenų eilutė „1.1 | Bendrieji CDE funkcionalumo reikalavimai | CDE turi užtikrinti
@@ -333,7 +339,7 @@
       const ltReik = s.reikLt || s.reik, ltDok = s.dokLt || s.dok;
       const enReik = dvikalbe === 'stulpeliai' ? s.reikEn : null, enDok = dvikalbe === 'stulpeliai' && s.dokEn !== ltDok ? s.dokEn : null;
       const kurisLang = (c, stulp) => stulp && c.find(x => x.nuo <= stulp.nuo && x.iki >= stulp.nuo);
-      const M = { failas: vardas || '', lentele: ti + 1, dvikalbe: !!dvikalbe, eilutes: [], neVisa: null, ispejimai: [], saltinioNumeriai: [] };
+      const M = { failas: vardas || '', lentele: ti + 1, dvikalbe: !!dvikalbe, eilutes: [], neVisa: null, ispejimai: [], saltinioNumeriai: [], pastabuEilutes: [] };
       let dabar = null, antraste = null, neVisa = false;
       for (let k = a.k + 1; k < eil.length; k++){
         const c = langeliai(eil[k]).filter(x => !x.tesinys);
@@ -345,7 +351,17 @@
         // nesujungta antraštės eilutė (2026-10-20, naujo darbuotojo patikra): tekstas tik reikalavimų stulpelyje, numerio ir dokumentų langeliai
         // tušti, o tekstas - atpažinta grupė arba trumpas be sakinio pabaigos (iniciatorių Word lentelėse antraštės dažnai nesujungtos)
         const x0 = sutekstu.length === 1 && c.length > 1 ? sutekstu[0] : null;
-        const nesujungta = !!x0 && !neVisa && kurisLang(c, ltReik) === x0 && (!s.nr || kurisLang(c, s.nr) !== x0) && (!ltDok || kurisLang(c, ltDok) !== x0)
+        // Pastabos eilutė visu pločiu (ketvirtas pilotas 2026-12-07): „Pastaba. Techninio ir profesinio pajėgumo dalies 2.3 - 2.6 punktų ...“
+        // atpažindavo grupę („techninio ir profesinio pajėgumo“) ir tapdavo antrašte - tekstas iš lentelės dingdavo. Eilutė, kuri prasideda
+        // „Pastaba“ / „Note“ arba yra ilgas sakinys (> 120 ženklų, baigiasi skyrybos ženklu), - ne antraštė: lieka lentelėje visu pločiu.
+        const pastabosEil = !neVisa && g0.grupe !== 'neVisa' && (plati || !!x0) && sutekstu.length === 1
+          && (PASTABOS_EIL_RE.test(norm(t0)) || (t0.length > 120 && /[.;!?)]\s*$/.test(t0)));
+        if (pastabosEil && plati){
+          const ps = langelioPastraipos(sutekstu[0].tc, numer, st), kalb = dvikalbe === 'langelyje' ? skaidykKalbas(ps) : { lt: ps, en: null };
+          M.pastabuEilutes.push({ po: M.eilutes.length, lt: kalb.lt, en: kalb.en });
+          continue;
+        }
+        const nesujungta = !!x0 && !neVisa && !pastabosEil && kurisLang(c, ltReik) === x0 && (!s.nr || kurisLang(c, s.nr) !== x0) && (!ltDok || kurisLang(c, ltDok) !== x0)
           && (g0.grupe !== 'kita' || (t0.length <= 80 && !/[.;:]\s*$/.test(t0)));
         if ((plati && sutekstu.length === 1 && (neVisa || g0.grupe !== 'kita' || t0.length <= 120)) || nesujungta){
           const t = t0, g = g0;
@@ -951,6 +967,24 @@
     const t = ktx && ktx.terminas;
     if (t === 'pasiulymas' && /paraisk/.test(n)) out.push('Reikalavimuose minima „Paraiška“, o šiame pirkimo būde teikiamas „Pasiūlymas“ - patikrinkite terminų formuluotes.');
     if (t === 'paraiska' && /pasiulym/.test(n) && !/paraisk/.test(n)) out.push('Reikalavimuose minimas „Pasiūlymas“, o šiame pirkimo būde pirmiausia teikiama „Paraiška“ - patikrinkite terminų formuluotes.');
+    // EBVPD pastaba ne to etapo (ketvirtas pilotas 2026-12-07: paraiškų etapo pirkime eilutėse „Su Pasiūlymu pateikiamas tik EBVPD.“) - kitose
+    // eilutėse ta pati pastaba gali būti teisinga, todėl įvardijamos eilutės; tekstas perkeliamas pažodžiui
+    const ebvpdNe = t === 'paraiska' ? /su (pirminiu )?pasiulymu pateikiamas tik ebvpd/ : t === 'pasiulymas' ? /su paraiska pateikiamas tik ebvpd/ : null;
+    const ebvpdEil = ebvpdNe ? M.eilutes.map((e, i) => ebvpdNe.test(norm(pTekstas(e.reik) + ' ' + pTekstas(e.dok))) ? i + 1 : 0).filter(Boolean) : [];
+    if (ebvpdEil.length) out.push(`${ebvpdEil.length === 1 ? ebvpdEil[0] + ' eilutėje' : punktai(ebvpdEil) + ' eilutėse'} parašyta „Su ${t === 'paraiska' ? 'Pasiūlymu' : 'Paraiška'} pateikiamas tik EBVPD“, o šiame pirkimo būde EBVPD teikiamas su ${t === 'paraiska' ? 'Paraiška' : 'Pasiūlymu'}. Tekstas perkeliamas pažodžiui - patikrinkite savo dokumente.`);
+    // Visu pločiu pastabos eilutės (ketvirtas pilotas 2026-12-07) - ne reikalavimas: lieka lentelėje visu pločiu toje pačioje vietoje
+    (M.pastabuEilutes || []).forEach(x => {
+      const pt = pTekstas(x.lt);
+      out.push(`Eilutė visu pločiu „${pt.length > 110 ? pt.slice(0, 110).trim() + '…' : pt}“ - ne reikalavimas: lentelėje ji lieka visu pločiu ${x.po ? 'po ' + x.po + ' eilutės' : 'prieš 1 eilutę'}.`);
+    });
+    // Savi punktų numeriai reikalavimų tekste (ketvirtas pilotas 2026-12-07: eilutėse 1-7 - „2.1.“, „2.3.“ ... iš šaltinio) - tekstas nekeičiamas
+    const VIDINIS_NR = /^(\d+(?:\.\d+)+)\.?(?=\s|\p{L}|$)/u;
+    const vidiniai = [];
+    M.eilutes.forEach((e, i) => (e.reik || []).forEach(p => { const m = VIDINIS_NR.exec(String(p.tekstas || '').trim()); if (m) vidiniai.push({ nr: i + 1, sav: m[1] }); }));
+    if (vidiniai.length){
+      const eil = [...new Set(vidiniai.map(x => x.nr))];
+      out.push(`Reikalavimų tekste yra savi punktų numeriai (${vidiniai.slice(0, 4).map(x => '„' + x.sav + '.“').join(', ')}${vidiniai.length > 4 ? ' ir kt.' : ''} - ${eil.length === 1 ? eil[0] + ' eilutėje' : punktai(eil) + ' eilutėse'}), o ${(ktx && ktx.pavKur) || 'SPS lentelėje'} eilutės numeruojamos 1-${M.eilutes.length}. Tekstas perkeliamas pažodžiui - patikrinkite, ar nuorodos į punktus aiškios tiekėjui.`);
+    }
     if (ktx && ktx.dvikalbis && !M.dvikalbe){
       const be = numeriai(M, {}, ktx.vertimas).filter(e => !pTekstas(e.reikEN)).length;
       if (be) out.push(`Pirkimo sąlygos dvikalbės, o įkeltoje lentelėje anglų kalbos nėra: ${be === M.eilutes.length ? 'angliški langeliai' : `${be} eilučių angliški langeliai`} liks raudoni su nurodymu. Pasiūlykite vertimą (DI) žemiau, įkelkite dvikalbį dokumentą (pvz., PP-qual LT / EN) arba įrašykite vertimą Word programoje.`);
@@ -1066,7 +1100,10 @@
   function pildykLangeli(doc, tc, ps, rPr0, opts){
     const esamos = vaikai(tc, 'p'), pav = vaikas(esamos[0], 'pPr');
     const pPr0 = pastraiposPPr(doc, pav);
-    const lieka = (opts && opts.palikti) ? esamos.filter(p => EBVPD_RE.test(tekstas(p))) : [];
+    // šablono EBVPD pastaba lieka tik tada, kai perkeltame langelio tekste savos nėra (ketvirtas pilotas 2026-12-07: eilutėje būdavo dvi
+    // pastabos, kartais prieštaraujančios - „Su Pasiūlymu ...“ iš dokumento ir šablono „Su Paraiška ...“)
+    const savaEbvpd = (ps || []).some(x => EBVPD_RE.test(x.tekstas || (x.atk || []).map(a => a.t).join('')));
+    const lieka = (opts && opts.palikti && !savaEbvpd) ? esamos.filter(p => EBVPD_RE.test(tekstas(p))) : [];
     esamos.forEach(p => { if (!lieka.includes(p)) tc.removeChild(p); });
     const pirmas = lieka[0] || null;
     // ps: pastraipos; [] - tuščias langelis; null - teksto nėra (dvikalbėje lentelėje - raudonas nurodymas įrašyti vertimą)
@@ -1134,6 +1171,16 @@
     return tr;
   }
 
+  /* Pastabos eilutė visu pločiu (ketvirtas pilotas 2026-12-07): kaip grupės antraštės eilutė, bet tekstas - dokumento pastraipos su jų
+     formatu (ne pusjuodis, lygiuotas kaip kitos pastraipos). */
+  function pastabosEilute(doc, tbl, proto, ps, rPr0){
+    const tr = grupesEilute(doc, tbl, proto, rPr0);
+    const tc = vaikas(tr, 'tc'), p0 = vaikai(tc, 'p')[0], pPr = vaikas(p0, 'pPr').cloneNode(true);
+    vaikai(pPr, 'jc').forEach(x => pPr.removeChild(x));
+    vaikai(tc, 'p').forEach(p => tc.removeChild(p));
+    ps.forEach(x => tc.appendChild(pastraipa(doc, x, pPr, rPr0)));
+    return tr;
+  }
   /* Klonai: žymės ir komentarai nešalinami kartu su originalu, o pastraipų w14 identifikatoriai turi būti unikalūs. */
   function valykKlona(tr){
     visi(tr, 'bookmarkStart').concat(visi(tr, 'bookmarkEnd'), visi(tr, 'commentRangeStart'), visi(tr, 'commentRangeEnd'), visi(tr, 'commentReference'))
@@ -1157,7 +1204,7 @@
     const E = numeriai(M, o.pakeitimai, o.vertimas);
     const pries = R.neVisaAntraste || null;
     const sukurta = !R.pirmaGrupe && R.pirmasPrototipas ? grupesEilute(doc, tbl, R.pirmasPrototipas, rPr0) : null;   // forma be grupių antraščių
-    const kiek = {}, naudotos = new Set();
+    const kiek = {}, naudotos = new Set(), eiluciuTr = [];
     let dabar = null;
     const nauji = [];
     E.forEach(e => {
@@ -1183,8 +1230,20 @@
       if (enReik){ const x = langelisPagal(tr, enReik); if (x) pildykLangeli(doc, x.tc, e.reikEN && pTekstas(e.reikEN) ? e.reikEN : null, rPr0, { zyma: VERTIMO_ZYMA }); }
       if (enDok){ const x = langelisPagal(tr, enDok); if (x) pildykLangeli(doc, x.tc, e.dokEN && pTekstas(e.dokEN) ? e.dokEN : (pTekstas(e.dok) ? null : []), rPr0, { palikti: true, zyma: VERTIMO_ZYMA }); }
       nauji.push(tr);
+      eiluciuTr[e.i] = tr;
       const pv = grupesPav(g, e.antraste, 'lt') || GRUPES.techninis.lt;
       kiek[pv] = (kiek[pv] || 0) + 1;
+    });
+    // Pastabos eilutės visu pločiu (ketvirtas pilotas 2026-12-07) - po tos pačios šaltinio eilutės kaip dokumente (iki tol dingdavo)
+    let pastabuEiluciu = 0;
+    const proto = R.prototipai.techninis || R.pirmasPrototipas;
+    (M.pastabuEilutes || []).forEach(x => {
+      if (!proto || !pTekstas(x.lt)) return;
+      const en = dvikalbis ? (x.en && pTekstas(x.en) ? x.en : [{ atk: [{ t: VERTIMO_ZYMA, spalva: 'FF0000' }] }]) : [];
+      const tr = pastabosEilute(doc, tbl, proto, x.lt.concat(en), rPr0);
+      const po = x.po > 0 ? eiluciuTr[x.po - 1] : null, k = po ? nauji.indexOf(po) : -1;
+      nauji.splice(po ? k + 1 : Math.max(0, nauji.indexOf(eiluciuTr[0])), 0, tr);   // prieš pirmą eilutę - po jos grupės antraštės
+      pastabuEiluciu++;
     });
     // šablono grupių ir tuščių eilučių vietoje - perkeltos eilutės; lentelės antraštė - su pirmąja grupe
     R.kitos.forEach(tr => { if (tr.parentNode) tr.parentNode.removeChild(tr); });
@@ -1209,7 +1268,7 @@
       }
     }
     const pasalintos = Object.keys(GRUPES).filter(g => R.grupes[g] && !naudotos.has(g)).map(g => GRUPES[g].lt);
-    return { eiluciu: E.length, grupes: Object.entries(kiek).map(([pav, n]) => ({ pav, kiek: n })), pasalintos, diVertimu: dvikalbis ? E.filter(e => e.diVertimas).length : 0,
+    return { eiluciu: E.length, pastabuEiluciu, grupes: Object.entries(kiek).map(([pav, n]) => ({ pav, kiek: n })), pasalintos, diVertimu: dvikalbis ? E.filter(e => e.diVertimas).length : 0,
       specialistai: E.filter(e => e.specialistas).map(e => e.nr), neVisa, dvikalbis, beVertimo: dvikalbis ? E.filter(e => !pTekstas(e.reikEN)).length : 0,
       antrastesIrasytos: !!sukurta, neVisaNeperkelta: !R.neVisaAntraste && !!(M.neVisa && pTekstas(M.neVisa.lt)) };
   }

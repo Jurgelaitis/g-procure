@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-DXrxZa2/qZ+aQnw33nT/U48MQHYRWhNEqQHG+LWAheM=' 'sha256-xjRH3VQgYuzadiiEmSPXdMpKFNebHOi5RzTHZY2zGn8=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-p2CYHkqv/uKnFajaLh1YiU083f1ypua8jDW7MYoGXkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-aBiO+VQp6xS2j85B0lhIyd4q7B/QkMd38Yz0+7JspkM=' 'sha256-ZyXj6djBr4rYcELnGYYndTMzsXDO1D4UucJZOs8c8dA=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-p2CYHkqv/uKnFajaLh1YiU083f1ypua8jDW7MYoGXkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3182,6 +3182,7 @@ details[open] summary {
 <script src="../shared/pirkimo-kortele.js"></script>
 <!-- Teisės aktų nuorodos (GP_TEISE) - pagal pasirinkto pirkimo vykdytojo įstatymą (PĮ ar VPĮ); straipsnių numerių modulyje nerašome. -->
 <script src="../shared/teises-nuorodos.js"></script>
+<script src="../shared/thresholds.js"></script>   <!-- vertės ribos (2026-12-07): pastaba „neskaidomas į dalis“ - ne mažos vertės pirkimui -->
 <script src="../shared/kibernetinis-saugumas.js"></script>   <!-- kibernetinio saugumo reikalavimai TS skyriui (2026-11-19) -->
 <!-- Rinkos konsultacijos suvestinė (2026-10-15): rinkos dalyvių atsakymų skaitymas (DOCX, PDF, ODT, TXT, ZIP) ir užkodavimas DI užklausai -->
 <script src="../shared/vendor/jszip-3.10.1/jszip.min.js"></script>
@@ -3812,6 +3813,7 @@ const App = (() => {
       mode,
       summary: aiMeta?.summary || generateRulesSummary(all, score),
       strengths: aiMeta?.strengths || [],
+      strengthsTikrinti: aiMeta?.strengthsTikrinti || [],   // ketvirtas pilotas 2026-12-07: stiprybės skaičiai su TS tekstu
       actionPlan: aiMeta?.actionPlan || generateActionPlan(all),
       // DI akto 50 str.: DI santrauka, stiprybės ir veiksmų planas ekrane pažymimi (data-di)
       diTekstai: { summary: !!aiMeta?.summary, strengths: !!(aiMeta?.strengths && aiMeta.strengths.length), actionPlan: !!(aiMeta?.actionPlan && aiMeta.actionPlan.length) },
@@ -3900,7 +3902,7 @@ const App = (() => {
     renderCategoryFilters(a.issues);
     renderIssuesList(a.issues);
     renderCategoryStats(a.issues);
-    renderStrengths(a.strengths);
+    renderStrengths(a.strengths, a.strengthsTikrinti);
     diZyma($('#strengthsList'), a.diTekstai && a.diTekstai.strengths);
     renderActionPlan(a.actionPlan, a);
     diZyma($('#actionPlan'), a.diTekstai && a.diTekstai.actionPlan);
@@ -4067,12 +4069,14 @@ const App = (() => {
     $('#categoryStats').innerHTML = html || '<p class="card-subtitle">Nėra pastabų.</p>';
   }
 
-  function renderStrengths(strengths) {
+  // Stiprybė, kurios skaičius ar dažnumas TS tekste nerastas, - su pastaba „patikrinkite“ (ketvirtas pilotas 2026-12-07)
+  const stiprybesPastaba = t => t ? ' <span class="badge badge-warning stiprybe-tikrinti">' + escapeHtml(t) + '</span>' : '';
+  function renderStrengths(strengths, tikrinti) {
     if (!strengths || !strengths.length) {
       $('#strengthsList').innerHTML = '<li>Atlikus DI analizę, čia bus išvardintos specifikacijos stiprybės.</li>';
       return;
     }
-    $('#strengthsList').innerHTML = strengths.map(s => `<li>${escapeHtml(s)}</li>`).join('');
+    $('#strengthsList').innerHTML = strengths.map((s, i) => `<li>${escapeHtml(s)}${stiprybesPastaba((tikrinti || [])[i])}</li>`).join('');
   }
 
   function renderActionPlan(plan, a) {
@@ -4194,7 +4198,7 @@ const App = (() => {
           </tbody>
         </table>
 
-        ${a.strengths.length ? `<h2 style="color: var(--color-emerald-strong);">3. Stiprybės</h2><ul${a.diTekstai && a.diTekstai.strengths ? ' data-di="sugeneruota"' : ''}>${a.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : ''}
+        ${a.strengths.length ? `<h2 style="color: var(--color-emerald-strong);">3. Stiprybės</h2><ul${a.diTekstai && a.diTekstai.strengths ? ' data-di="sugeneruota"' : ''}>${a.strengths.map((s, i) => `<li>${escapeHtml(s)}${stiprybesPastaba((a.strengthsTikrinti || [])[i])}</li>`).join('')}</ul>` : ''}
 
         <h2 style="color: var(--color-emerald-strong);">${a.strengths.length ? '4' : '3'}. Veiksmų planas</h2>
         <ol${a.diTekstai && a.diTekstai.actionPlan ? ' data-di="sugeneruota"' : ''}>${(a.actionPlan || []).map(p => `<li>${escapeHtml(p)}${veiksmoZalPastaba(a, p)}</li>`).join('')}</ol>
@@ -5799,7 +5803,7 @@ const App = (() => {
   function rkSiulykTaisykles(tylus) {
     if (!rk.tekstas.trim()) { if (!tylus) toast('Įkelkite TS tekstą 1 žingsnyje - taisyklės ieško klausimų tekste.', 'error'); return; }
     rk.klausimai = rk.klausimai.filter(k => !(k.saltinis === 'taisykle' && !k.itraukta));   // neįtraukti perskaičiuojami, įtraukti lieka
-    const n = rkPridekPasiulymus(RK().taisykliuKlausimai(rk.tekstas, specBusena()), 'taisykle');
+    const n = rkPridekPasiulymus(RK().taisykliuKlausimai(rk.tekstas, specBusena(), rkLaukas('rkTipas')), 'taisykle');
     rk.taisyklesTaikytos = rk.tekstas;
     if (!tylus) { rkPiesk(); toast(n ? 'Taisyklės pasiūlė ' + n + ' ' + RK().klausimu(n) + '.' : 'Taisyklės naujų klausimų nerado - tekste nėra joms atpažįstamų vietų.', n ? 'success' : 'info'); }
   }
@@ -5913,7 +5917,28 @@ const App = (() => {
      skelbimai (Lietuva arba visa ES) per G-Procure serverį (shared/viesos-sutartys.js). Tik juridiniai asmenys; asmens vardu
      pavadintos įmonės - tik suskaičiuojamos. Kam pranešti apie paskelbtą kvietimą, renkasi žmogus (pažymi ir nukopijuoja);
      nieko neišsaugoma ir į kvietimą neįrašoma. Duomenys gaunami tik paspaudus mygtuką. */
-  const rkAdr = { duomenys: null, pazymeti: new Set(), apimtis: 'lt', filtras: { zodis: '', min: '' } };
+  const rkAdr = { duomenys: null, pazymeti: new Set(), apimtis: 'lt', filtras: { zodis: '', min: '' }, bvpz: null };
+  /* BVPŽ kodo pavadinimas prie adresatų (ketvirtas pilotas 2026-12-07: apsaugos įrangos priežiūrai parinktas IT kodas 72250000, o adresatų
+     sąraše vyravo IT įmonės - pavadinimo, iš kurio tai matyti, nebuvo). Žodynas ../shared/cpv-data.js (~790 KB) įkeliamas tik ieškant adresatų;
+     neįkėlus - pasakoma, kad pavadinimas nerodomas. */
+  let rkCpvKeliama = null;
+  function rkCpvZodynas() {
+    if (window.GP_CPV_DATA) return Promise.resolve(true);
+    if (rkCpvKeliama) return rkCpvKeliama;
+    rkCpvKeliama = new Promise(res => {
+      const sc = document.createElement('script'); sc.src = '../shared/cpv-data.js';
+      sc.onload = () => res(!!window.GP_CPV_DATA);
+      sc.onerror = () => { rkCpvKeliama = null; res(false); };
+      document.head.appendChild(sc);
+    });
+    return rkCpvKeliama;
+  }
+  // 8 skaitmenų kodo (trumpesnis papildomas nuliais) pavadinimas iš žodyno; nėra - ''
+  function rkCpvPav(skaitmenys) {
+    const k = String(skaitmenys || '').replace(/\D/g, '').slice(0, 8).padEnd(8, '0');
+    const c = ((window.GP_CPV_DATA && GP_CPV_DATA.codes) || []).find(x => String(x[0]).slice(0, 8) === k);
+    return c ? { kodas: c[0], pav: c[1] } : null;
+  }
   function rkAdrInit() {
     const V = window.GP_VIESOS_SUTARTYS;
     const s = document.getElementById('rkAdrSiunciama');
@@ -5937,17 +5962,30 @@ const App = (() => {
     rkAdr.duomenys = null; rkAdr.pazymeti = new Set();
     if (!k) { B.rodyk('#rkAdrBusena', { tipas: 'klaida', tekstas: 'Įrašykite BVPŽ kodą (bent 3 pirmus skaitmenis, pvz., 31210000-1).' }); lauk.focus(); return; }
     const ap = document.getElementById('rkAdrApimtis').value === 'es' ? 'es' : 'lt';
+    const ivestas = String(lauk.value || '').replace(/\D/g, ''), zodynas = rkCpvZodynas();
     const r = await B.vykdyk('#rkAdrBusena', { tipas: 'eiga', tekstas: 'Ieškoma, kas laimėjo panašius pirkimus...', klaidosPriesdelis: 'Nepavyko gauti duomenų',
       kartoti: () => rkAdresatai(),
-      veiksmas: async () => {
-        const x = await V.rinka(k, { ted: ap, eiga: () => B.rodyk('#rkAdrBusena', { tipas: 'eiga', tekstas: V.klaida('ruosiamaEiga', 'lt') }) });
+      // Serveriui dar renkant (202) - tik eigos tekstas per h.atnaujink (ketvirtas pilotas 2026-12-07: B.rodyk perimdavo vietą ir klaida nebuvo rodoma)
+      veiksmas: async (signal, h) => {
+        const x = await V.rinka(k, { ted: ap, eiga: () => h.atnaujink(V.klaida('ruosiamaEiga', 'lt')) });
         if (!x.ok) throw new Error(V.klaida(x.rusis, 'lt'));
         return x;
       } });
     if (!r.ok) return;
+    const zod = await zodynas;
+    rkAdr.bvpz = { zodynas: zod, ivestas: zod ? rkCpvPav(ivestas) : null, grupe: zod ? rkCpvPav(r.reiksme.prefiksas || k) : null };
     rkAdr.duomenys = r.reiksme; rkAdr.apimtis = ap;
     B.slepk('#rkAdrBusena');
     rkAdrPiesk();
+  }
+  // „BVPŽ grupė 7225 - Sistemų ir aptarnavimo paslaugos (72250000-2)“ ir priminimas, kad adresatai parinkti tik pagal šį kodą
+  function rkAdrBvpzEilute(d) {
+    const b = rkAdr.bvpz || {}, pref = escapeHtml(d.prefiksas || '');
+    if (!b.zodynas) return 'BVPŽ grupė ' + pref + ' (pavadinimas nerodomas - BVPŽ žodyno įkelti nepavyko).';
+    const g = b.grupe, iv = b.ivestas;
+    let t = 'BVPŽ grupė ' + pref + (g ? ' - „' + escapeHtml(g.pav) + '“ (' + escapeHtml(g.kodas) + ')' : ' (pavadinimo BVPŽ žodyne nėra)') + '.';
+    if (iv && (!g || iv.kodas !== g.kodas)) t += ' Įrašytas kodas ' + escapeHtml(iv.kodas) + ' - „' + escapeHtml(iv.pav) + '“.';
+    return t + ' Adresatai parinkti tik pagal šį kodą - jei pavadinimas neatitinka pirkimo objekto, patikslinkite BVPŽ kodą.';
   }
   const TED_NR = /^\d{1,8}-\d{4}$/;
   const rkAdrSk = n => escapeHtml(new Intl.NumberFormat('lt-LT', { maximumFractionDigits: 0 }).format(n));
@@ -5974,7 +6012,7 @@ const App = (() => {
     if (!host || !d) return;
     const kl = d.klaidos || {}, h = [];
     const atn = d.meta && d.meta.atnaujinta ? V.atnaujinta(d.meta.atnaujinta, 'lt') : '';
-    h.push('<p class="rk-adr-meta">BVPŽ grupė ' + escapeHtml(d.prefiksas || '') + '. Duomenys gauti ' + escapeHtml(atn) + (d.meta && d.meta.pasenusi ? ' (šaltinis neatsako - rodomi ankstesni duomenys)' : '') + '.</p>');
+    h.push('<p class="rk-adr-meta">' + rkAdrBvpzEilute(d) + ' Duomenys gauti ' + escapeHtml(atn) + (d.meta && d.meta.pasenusi ? ' (šaltinis neatsako - rodomi ankstesni duomenys)' : '') + '.</p>');
     const yra = (d.lt && d.lt.tiekejai.length) || (d.ted && d.ted.laimetojai.length);
     if (yra) h.push('<div class="rk-adr-filtras" role="group" aria-labelledby="rkAdrFiltrasPav"><p class="rk-adr-h" id="rkAdrFiltrasPav">Rodyti tik</p>'
       + '<div class="form-group"><label class="form-label" for="rkAdrZodis">Pavadinime yra žodis</label><input autocomplete="off" type="text" id="rkAdrZodis" class="form-input" placeholder="pvz., elektro" data-darbas-ne value="' + escapeHtml(rkAdr.filtras.zodis) + '" /></div>'
@@ -7231,7 +7269,8 @@ const RuleEngine = (() => {
     { pattern: /tik [a-ząčęėįšųūž]+ tiek[ėe]j/i, label: 'tik vienas tiekėjas' },
     { pattern: /turi būti specialiai pritaikyt/i, label: 'specialiai pritaikytas - gali apriboti konkurenciją' },
     { pattern: /\bpagal mūsų reikalavim/i, label: 'subjektyvus reikalavimas' },
-    { pattern: /\bidenti(ška[sm]?|fikuoja)\b/i, label: 'tapatumas - gali apriboti pakaitalus' },
+    // Ketvirtas pilotas 2026-12-07: ribos - Unicode raidės (su \b „identišką“, „identiškų“, „identiški“ nebuvo atpažįstami); riba: grupė 1 - prieš žodį
+    { pattern: /(^|[^\p{L}\p{N}])(identišk\p{L}{0,5}|identifikuoja)(?![\p{L}\p{N}])/iu, riba: true, label: 'tapatumas - gali apriboti pakaitalus' },
   ];
 
   function regexAllPositions(text, pattern, flags = 'gi') {
@@ -7332,6 +7371,16 @@ const RuleEngine = (() => {
     return PAGRISTAS_SU.test(po);
   }
 
+  /* Ketvirtas pilotas 2026-12-07: „... visus kaštus, susijusius su tinkamu savarankišku paslaugų teikimu“ - sakinys apie tai, ką apima kaina,
+     ne techninis reikalavimas; jame subjektyvus žodis nežymimas. Kainos sudėties sakinys - jame yra ir „kain-“, ir „kašt-“, „išlaid-“ ar „sąnaud-“. */
+  const KAINOS_SUDETIS = /kain\p{L}*[^.;!?\n]{0,200}(?:kašt|išlaid|sąnaud)|(?:kašt|išlaid|sąnaud)\p{L}*[^.;!?\n]{0,200}kain/iu;
+  function kainosSudetiesSakinys(text, pos) {
+    let a = pos, b = pos;
+    while (a > 0 && !/[.;!?\n]/.test(text[a - 1])) a--;
+    while (b < text.length && !/[.;!?\n]/.test(text[b])) b++;
+    return KAINOS_SUDETIS.test(text.slice(a, b));
+  }
+
   function checkSubjectiveTerms(text) {
     const issues = [];
     SUBJECTIVE_TERMS.forEach(term => {
@@ -7344,6 +7393,7 @@ const RuleEngine = (() => {
         // „realiu laiku“, „realaus laiko“ (angl. real-time) ir „realizuoti“ - techniniai žodžiai, ne vertinimas
         if (/^real/i.test(zodis) && (/^realiz/i.test(zodis) || /^\s+laik/i.test(text.slice(pos + zodis.length, pos + zodis.length + 8)))) continue;
         if (/^pagrįst/i.test(zodis) && pagristasTeisinis(zodis, text.slice(pos + zodis.length, pos + zodis.length + 40))) continue;
+        if (kainosSudetiesSakinys(text, pos)) continue;
         const ctx = getContext(text, pos, pos + zodis.length);
         // Skip ONLY if the subjective term is immediately followed (within 60 chars) by a measurable clarifier
         // e.g., "kokybiškas (atitinkantis ISO 9001)", "patikimas - MTBF ≥ 50 000 val.", „patikimumas - ne mažiau kaip 99 %“ (M9)
@@ -7402,9 +7452,10 @@ const RuleEngine = (() => {
     SUSPICIOUS_PHRASES.forEach(phrase => {
       const matches = text.matchAll(new RegExp(phrase.pattern.source, phrase.pattern.flags + (phrase.pattern.flags.includes('g') ? '' : 'g')));
       for (const m of matches) {
-        const ctx = getContext(text, m.index, m.index + m[0].length);
+        const st = phrase.riba ? m.index + m[1].length : m.index, zod = phrase.riba ? m[2] : m[0];
+        const ctx = getContext(text, st, st + zod.length);
         issues.push({
-          id: 'susp-' + m.index,
+          id: 'susp-' + st,
           severity: 'minor',
           category: 'competition',
           source: 'rule',
@@ -7412,7 +7463,7 @@ const RuleEngine = (() => {
           description: 'Frazė gali rodyti netiesioginį konkurencijos ribojimą. Įvertinkite, ar formuluotė neriboja konkurencijos.',
           quote: ctx,
           recommendation: 'Pakoreguokite formuluotę, kad ji būtų neutralesnė ir leistų alternatyvius sprendimus.',
-          position: { start: m.index, end: m.index + m[0].length }
+          position: { start: st, end: st + zod.length }
         });
       }
     });
@@ -7422,9 +7473,12 @@ const RuleEngine = (() => {
   function checkQualifications(text, meta) {
     const issues = [];
     // Magistro / daktaro reikalavimai
-    const eduRe = /\b(magistr[oa][s]?|daktar[oa][s]?|PhD|MSc|MBA)\b/gi;
+    // Ketvirtas pilotas 2026-12-07: ribos - Unicode raidės (su \b „magistrą“, „magistrų“, „daktarų“ nebuvo atpažįstami); galūnės išvardytos,
+    // kad „magistralė“, „magistralinis“ (dujotiekis, linija) nebūtų laikomi išsilavinimu
+    const eduRe = /(^|[^\p{L}\p{N}])(magistr(?:as|o|ui|ą|u|e|ai|ų|ams|us|ais|uose|antūr\p{L}{0,3})|daktar(?:as|o|ui|ą|u|e|ai|ų|ams|us|ais|uose)|PhD|MSc|MBA)(?![\p{L}\p{N}])/giu;
     const matches = [...text.matchAll(eduRe)];
-    matches.slice(0, 2).forEach(m => {
+    matches.slice(0, 2).forEach(m0 => {
+      const m = { index: m0.index + m0[1].length, 0: m0[2] };
       const ctx = getContext(text, m.index, m.index + m[0].length);
       issues.push({
         id: 'edu-' + m.index,
@@ -7545,9 +7599,11 @@ const RuleEngine = (() => {
     return (cpv.length >= 2 && NEMATERIALIOS_BVPZ.test(cpv)) || NEMATERIALIOS_PAV.test(String(meta.title || ''));
   }
 
+  // Ketvirtas pilotas 2026-12-07: „24 mėnesių garantinis laikotarpis“ - kamienas „garantij“ jo neapėmė, todėl rodyta „nepaminėta garantija“
+  const GARANTIJA = /garantij|garantin|warrant/i;
   function checkContractTerms(text, meta) {
     const issues = [];
-    if (!/garantij/i.test(text) && !nematerialiosPaslaugos(meta)) {
+    if (!GARANTIJA.test(text) && !nematerialiosPaslaugos(meta)) {
       issues.push({
         id: 'no-warranty',
         severity: 'minor',
@@ -7581,17 +7637,36 @@ const RuleEngine = (() => {
     }));
   }
 
+  /* Neskaidomas pirkimas (ketvirtas pilotas 2026-12-07). Riba - ne modulyje (iki tol 100 000 Eur įrašyta čia): pastaba rodoma ne mažos vertės
+     pirkimui, mažos vertės riba - shared/thresholds.js pagal įstatymą ir objekto tipą (darbai - mv_works, kiti - mv_goods; mažos vertės - kai
+     vertė mažesnė už ribą, kaip GP_TAISYKLES). Rekomendacija - pagal įstatymą, perskaityta e-tar 2026-12-07: PĮ 40 str. - sprendimą dėl skaidymo
+     priima perkantysis subjektas, pagrindimo pirkimo dokumentuose nereikalauja (iki tol rašyta, kad jį pateikti reikia); VPĮ 28 str. -
+     neskaidant tarptautinio pirkimo ar statinio statybos darbų ir statinio projektavimo paslaugų pirkimo objekto, sprendimo pagrindimas
+     nurodomas pirkimo dokumentuose (išskyrus katalogo ir preliminariosios sutarties pagrindu atliekamus pirkimus iki tarptautinės ribos). */
+  function dalysRibos(meta) {
+    const R = window.GP_THRESHOLDS && GP_THRESHOLDS[Vykdytojas.rez()];
+    if (!R) return null;
+    const darbai = meta && meta.type === 'works';
+    return { maza: darbai ? R.mv_works : R.mv_goods, tarptautine: darbai ? R.intl_works : R.intl_goods };
+  }
   function checkScopeSplitting(text, meta) {
     const issues = [];
-    if (meta?.flags?.parts === false && (meta?.value || 0) > 100000) {
+    const rb = dalysRibos(meta), v = (meta && meta.value) || 0;
+    if (meta?.flags?.parts === false && rb && v >= rb.maza) {
+      const vpi = Vykdytojas.rez() === 'VPI';
+      const pagrindimas = vpi
+        ? (meta.type === 'works' || v >= rb.tarptautine
+          ? 'Nusprendus pirkimo objekto neskaidyti, sprendimo pagrindimas nurodomas pirkimo dokumentuose (tarptautinis pirkimas ar statybos darbai; ' + teise('dalys') + ').'
+          : 'Sprendimą dėl skaidymo į dalis priima perkančioji organizacija (' + teise('dalys') + '); sprendimo priežastis galima įrašyti pirkimo byloje.')
+        : 'Sprendimą dėl skaidymo į dalis priima perkantysis subjektas (' + teise('dalys') + '); pagrindimo pirkimo dokumentuose šis straipsnis nereikalauja, sprendimo priežastis galima įrašyti pirkimo byloje.';
       issues.push({
         id: 'no-parts',
         severity: 'minor',
         category: 'scope',
         source: 'rule',
         title: 'Pirkimas neskaidomas į dalis',
-        description: `Pirkimo vertė (${meta.value.toLocaleString('lt-LT')} EUR) yra reikšminga, o pirkimas neskaidomas į dalis. ${Vykdytojas.ist()} skatina skaidymą, kad būtų pritraukti smulkesni tiekėjai.`,
-        recommendation: 'Apsvarstykite skaidymą pagal regioną, paslaugų pobūdį, technologinę sritį arba apimtį. Jei skaidymas netikslingas - pirkimo dokumentuose pateikite ekonominį/techninį pagrindimą.',
+        description: `Pirkimo vertė (${v.toLocaleString('lt-LT')} EUR) - ne mažos vertės pirkimas, o pirkimas neskaidomas į dalis. ${Vykdytojas.ist()} skaidymą sieja su tiekėjų konkurencija ir smulkiojo ir vidutinio verslo galimybėmis.`,
+        recommendation: 'Apsvarstykite skaidymą pagal regioną, paslaugų pobūdį, technologinę sritį arba apimtį. ' + pagrindimas,
         legalRef: teise('dalys')
       });
     }
@@ -7991,6 +8066,24 @@ const AIAnalyzer = (() => {
     return rastos.every(yra) ? r : '';
   }
   const citNorm = x => String(x || '').toLowerCase().replace(/[„“”"«»'‘’]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
+  /* DI stiprybės (ketvirtas pilotas 2026-12-07): stiprybė sakė „4 patikras per metus“, o TS - „per sutarties laikotarpį ... 4 patikros“ (24 mėn.
+     sutartyje - 2 per metus). Stiprybės skaičiai ir dažnumas tikrinami su TS tekstu (be DI): skaičiaus tekste nėra arba šalia jo nėra to paties
+     laikotarpio - pastaba „patikrinkite“ su tuo, kas nerasta. Grąžina '' (sutampa arba tikrinti nėra ko) arba pastabos tekstą. */
+  const SKN = x => String(x || '').toLowerCase().replace(/(\d)[\s  ](?=\d{3}(?!\d))/g, '$1').replace(/(\d),(\d)/g, '$1.$2');
+  const DAZNIS = /(\d+(?:\.\d+)?)(?:\s+[\p{L}()-]+){0,4}?\s+((?:per|kas)\s+(?:metus|mėnesį|savaitę|dieną|parą|ketvirtį|pusmetį)|kasmet|per\s+sutarties\s+(?:galiojimo\s+)?laikotarpį)(?![\p{L}])/giu;
+  const skaiciausRe = n => '(?:^|[^\\d.])' + n.replace('.', '\\.') + '(?!\\d|\\.\\d)';
+  function stiprybesPatikra(s, tekstas) {
+    if (tekstas == null || !String(tekstas).trim()) return '';
+    const st = SKN(s), t = SKN(tekstas), nerasta = [];
+    (st.match(/\d+(?:\.\d+)?/g) || []).forEach(n => { if (!new RegExp(skaiciausRe(n)).test(t) && !nerasta.includes(n)) nerasta.push(n); });
+    if (nerasta.length) return 'Skaičius TS tekste nerastas (' + nerasta.join(', ') + ') - patikrinkite';
+    let m; DAZNIS.lastIndex = 0;
+    while ((m = DAZNIS.exec(st))) {
+      const n = skaiciausRe(m[1]), d = m[2].replace(/\s+/g, '\\s+');
+      if (!new RegExp(n + '[^.;\\n]{0,80}?' + d + '|' + d + '[^.;\\n]{0,80}?' + n, 'iu').test(t)) return 'TS tekste nerasta „' + m[0].trim() + '“ - patikrinkite';
+    }
+    return '';
+  }
   const SEV = { critical: 'critical', kritinė: 'critical', kritine: 'critical', high: 'major', major: 'major', rimta: 'major', aukšta: 'major', reikšminga: 'major',
     medium: 'minor', med: 'minor', vidutinė: 'minor', minor: 'minor', low: 'minor', maža: 'minor', mažesnė: 'minor', suggestion: 'suggestion', pasiūlymas: 'suggestion', info: 'suggestion' };
   function parseResponse(content, tekstas) {
@@ -8031,15 +8124,17 @@ const AIAnalyzer = (() => {
     const nutruko = (parsed._nutrukes || parsed._partial)
       ? 'DI atsakymas nutrūko (pasiekta atsakymo ilgio riba): parodyta ' + issues.length + ' perskaitytų pastabų, kitų gali trūkti - paleiskite analizę dar kartą. '
       : '';
+    const strengths = (Array.isArray(parsed.strengths) ? parsed.strengths : []).map(s => String(s == null ? '' : s).trim()).filter(Boolean);
     return {
       issues,
       summary: nutruko + (parsed.summary || ''),
-      strengths: parsed.strengths || [],
+      strengths,
+      strengthsTikrinti: strengths.map(s => stiprybesPatikra(s, tekstas)),
       actionPlan: parsed.actionPlan || []
     };
   }
 
-  return { analyze };
+  return { analyze, stiprybesPatikra };
 })();
 
 // ---------- TS GENERATOR (AI sintezės modulis) ----------
@@ -9281,12 +9376,19 @@ const RinkosKonsultacija = (() => {
       .map(([tema, tekstas, tipoPav]) => ({ tema, tekstas, saltinis: 'katalogas', citata: '', pagrindas: 'Katalogo klausimas' + (tipoPav ? ' (' + tipoPav.toLowerCase() + ')' : '') }));
   }
 
-  // Sakiniai be lookbehind (Safari iki 16.4): skiriama ties „. “ prieš didžiąją raidę, skaitmenį, kabutę ar skliaustą
+  // Sakiniai be lookbehind (Safari iki 16.4): skiriama ties „. “ prieš didžiąją raidę, skaitmenį, kabutę ar skliaustą.
+  // Ketvirtas pilotas 2026-12-07: ir ties tuščia eilute arba eilutės pabaiga, kai nauja eilutė prasideda didžiąja raide, kabute, skliaustu, sąrašo
+  // ženklu ar punkto numeriu („2.5. “, „3) “) - lentelės eilutė ir kita pastraipa buvo sulietos į vieną „sakinį“; eilutė, tęsianti sakinį mažąja
+  // raide ar skaičiumi (PDF laužymas, „per\n180 dienų“), - prijungiama.
   function sakiniai(t) {
-    const s = String(t || '').replace(/\s+/g, ' ').trim(), out = [], re = /[.!?;]\s+(?=[A-ZĄČĘĖĮŠŲŪŽ0-9„(])/g;
-    let pradzia = 0, m;
-    while ((m = re.exec(s))) { out.push(s.slice(pradzia, m.index + 1).trim()); pradzia = m.index + m[0].length; }
-    out.push(s.slice(pradzia).trim());
+    const out = [], re = /[.!?;]\s+(?=[A-ZĄČĘĖĮŠŲŪŽ0-9„(])/g;
+    String(t || '').split(/\s*\n\s*\n\s*|\s*\n\s*(?=[A-ZĄČĘĖĮŠŲŪŽ„("•●▪–-]|\d+(?:\.\d+)*[.)]\s)/).forEach(dalis => {
+      const s = dalis.replace(/\s+/g, ' ').trim();
+      let pradzia = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(s))) { out.push(s.slice(pradzia, m.index + 1).trim()); pradzia = m.index + m[0].length; }
+      out.push(s.slice(pradzia).trim());
+    });
     return out.filter(x => x.length > 15);
   }
   // M9 (2026-10-27): citata - sakinys apie pirkimo objektą, ne apie vertinimą ar sutarties sankcijas („Vertinimo kriterijai: kaina (70 %), garantijos trukmė (30 %)“)
@@ -9304,7 +9406,13 @@ const RinkosKonsultacija = (() => {
 
   // Klausimai iš TS teksto taisyklėmis (naršyklėje, be DI): standartai, TS patikros pastabos (prekių ženklai, subjektyvūs
   // terminai, neapibrėžti kiekiai), terminai, garantija, bandymai, mokymai, atsarginės dalys, aplinkosauga, kalba, kiekiai
-  function taisykliuKlausimai(tekstas, spec) {
+  // Termino klausimo pabaiga pagal objekto tipą (ketvirtas pilotas 2026-12-07: paslaugų pirkime klausta apie „gamybos, tiekimo ir montavimo trukmes“)
+  const TERMINO_PAGAL = { paslaugos: 'paslaugų apimtį ir reikalingus išteklius (specialistus, įrangą)', darbai: 'darbų apimtį, technologiją ir medžiagų tiekimo trukmes' };
+  // Bandymai: priėmimo klausimas - tik kai sakinyje yra priėmimo ar gamyklinių bandymų požymių; kitaip (pvz., periodinis aptarnavimo testavimas) -
+  // bendras klausimas apie bandymus (ketvirtas pilotas 2026-12-07: aptarnavimo patikra buvo pavadinta „priėmimo procedūromis“)
+  const BANDYMAI = /bandym|testav|(?:^|[^\p{L}])(?:FAT|SAT)(?![\p{L}])|priėmimo procedūr/iu;
+  const PRIEMIMAS = /(?:^|[^\p{L}])(?:FAT|SAT)(?![\p{L}])|priėm|gamykl|perdav|pridav|paleidim|derinim/iu;
+  function taisykliuKlausimai(tekstas, spec, tipas) {
     const t = String(tekstas || ''); if (t.trim().length < 50) return [];
     const sak = sakiniai(t), out = [];
     const pridek = (tema, tekst, pagrindas, cit) => { if (!out.some(k => norm(k.tekstas) === norm(tekst))) out.push({ tema, tekstas: be(tekst), pagrindas, citata: cit ? trumpinys(cit, 220) : '', saltinis: 'taisykle' }); };
@@ -9343,11 +9451,12 @@ const RinkosKonsultacija = (() => {
     if (window.GP_TS_BUDAS) GP_TS_BUDAS.konsultacijosKlausimai(spec).forEach(k => pridek(k.tema, k.klausimas, 'Specifikacijos būdas: ' + k.pagrindas + '.', k.cit));
     const reTerm = /\d+\s*(?:\([^)]{1,40}\)\s*)?(?:darbo\s+|kalendorini[ųu]\s+)?(?:dien[ųoa]s?|d\.\s*d\.|mėn\.|mėnesi[ųuoa][is]?|savai[čt][ių]s?|savaites|met[ųau][is]?)/i;
     sak.filter(x => reTerm.test(x) && /termin|pristat|atlik|įvykd|suteik|pateik|sumontuo|paleid/i.test(x)).slice(0, 2).forEach(x => pridek('terminai',
-      `TS numatytas terminas: „${trumpinys(x, 160)}“. Ar jis realus atsižvelgiant į gamybos, tiekimo ir montavimo trukmes? Kokį terminą ar etapų skaidymą siūlytumėte?`, 'TS tekste rastas terminas.', x));
+      `TS numatytas terminas: „${trumpinys(x, 160)}“. Ar jis realus atsižvelgiant į ${TERMINO_PAGAL[tipas] || 'gamybos, tiekimo ir montavimo trukmes'}? Kokį terminą ar etapų skaidymą siūlytumėte?`, 'TS tekste rastas terminas.', x));
     const gar = sakinysSu(sak, /garantij|garantin/i);
     if (gar) pridek('objektas', 'Ar TS numatytas garantinis laikotarpis ir defektų šalinimo sąlygos atitinka rinkos praktiką? Kokią garantiją ir reagavimo terminus įprastai siūlote tokiam objektui?', 'TS tekste - garantijos sąlygos.', gar);
-    const band = sakinysSu(sak, /bandym|testav|\bFAT\b|\bSAT\b|priėmimo procedūr/i);
-    if (band) pridek('objektas', 'Ar TS numatyti bandymai ir priėmimo procedūros (gamykliniai, objekte) yra įprasti ir įgyvendinami? Kiek laiko ir išlaidų jie sudaro?', 'TS tekste - bandymai ar priėmimas.', band);
+    const priem = sak.find(x => BANDYMAI.test(x) && PRIEMIMAS.test(x) && !NE_TS_SAKINYS.test(x)) || '', band = priem || sakinysSu(sak, BANDYMAI);
+    if (priem) pridek('objektas', 'Ar TS numatyti bandymai ir priėmimo procedūros (gamykliniai, objekte) yra įprasti ir įgyvendinami? Kiek laiko ir išlaidų jie sudaro?', 'TS tekste - bandymai ar priėmimas.', priem);
+    else if (band) pridek('objektas', 'Ar TS numatyti bandymai (patikros) aiškūs ir įgyvendinami: kas, kada ir pagal kokią tvarką juos atlieka? Kiek laiko ir išlaidų jie sudaro?', 'TS tekste - bandymai.', band);
     const mok = sakinysSu(sak, /mokym/i);
     if (mok) pridek('objektas', 'Ar mokymų apimtis (dalyviai, trukmė, vieta, kalba) apibrėžta pakankamai? Kaip įprastai organizuojate mokymus ir kokią kainos dalį jie sudaro?', 'TS tekste - mokymai.', mok);
     const ats = sakinysSu(sak, /atsargin[ėę]s?\s+dal|atsargini[ųu]\s+dali/i);
@@ -9636,6 +9745,12 @@ const RinkosKonsultacija = (() => {
     if (di) info(di + ' DI pasiūlyt' + (di % 10 === 1 && di % 100 !== 11 ? 'as klausimas' : 'i klausimai') + ' - peržiūrėkite prieš skelbiant');
     const pr = priedai(d);
     if ((d.priedai || []).some(x => x.itrauktas)) ok('Priedai: ' + pr.length); else warn('Nepažymėtas nė vienas pridedamas dokumentas');
+    // Klausimai apie kvalifikacijos reikalavimus ar sutarties projektą, o to dokumento priedas nepažymėtas (ketvirtas pilotas 2026-12-07:
+    // 3 kvalifikacijos klausimai įtraukti, priedas nepažymėtas, parengtis rodė „Priedai: 1“)
+    [['kvalifikacija', 'kval'], ['sutartis', 'sut']].forEach(([tema, kodas]) => {
+      const n = klausimai.filter(k => k.tema === tema).length, p = (d.priedai || []).find(x => x.kodas === kodas);
+      if (n && p && !p.itrauktas) warn('Įtraukt' + (n % 10 === 1 && n % 100 !== 11 ? 'as ' : n % 10 === 0 || (n % 100 > 10 && n % 100 < 20) ? 'a ' : 'i ') + n + ' ' + klausimai_(n) + ' tema „' + (TEMOS.find(x => x.id === tema) || {}).pav + '“, o priedas „' + be(p.pav) + '“ nepažymėtas');
+    });
     if (d.konfidencialu) { if (be(d.konfDokumentai)) ok('Konfidencialūs dokumentai išvardyti'); else warn('Konfidencialūs dokumentai neišvardyti'); }
     if (be(d.asmuo)) ok('Atsakingas asmuo'); else warn('Atsakingas asmuo nenurodytas');
     if (!String(tekstasTs || '').trim()) info('Be TS teksto - tik standartiniai ir katalogo klausimai');

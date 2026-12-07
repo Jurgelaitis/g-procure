@@ -108,23 +108,27 @@
     var pav = T.aktas(REZ).pavadinimas.replace(/įstatymas$/, "įstatymo");
     return pav + " " + m[1] + (m[4] && m[3] ? " straipsnio " + m[2] + " dalies " + m[3] + " punkto " + m[4] + " papunkčiu" : m[3] ? " straipsnio " + m[2] + " dalies " + m[3] + " punktu" : m[2] ? " straipsnio " + m[2] + " dalimi" : " straipsniu");
   }
-  /* Pagrindų sakiniai - pagal PĮ 97 str. tekstą (e-tar, aktuali redakcija, perskaityta 2026-11-28, 1 d. 4 p. - 2026-11-29; registro raktai tie patys). */
+  /* Pagrindų sakiniai - PĮ 97 str. 1 ir 2 d. operatyvusis tekstas (e-tar, aktuali redakcija; pirmą kartą perskaityta 2026-11-28, 1 d. 4 p. - 2026-11-29;
+     visi sakiniai pažodžiui sutikrinti su e-tar 2026-12-07, ketvirtas pilotas: 1 p. trūko „atlyginimų darbuotojams peržiūrą“ ir „objekto“, 2 p. -
+     ekonominių ar techninių priežasčių pavyzdžių, 4 p. a papunktyje - „laikantis ... 1 punkte nustatytų reikalavimų“, 2 d. - „atitinkamų“).
+     Sakinys perteikia punkto sąlygas; kryžminės nuorodos į to paties straipsnio dalis („kaip nustatyta šio straipsnio 4 dalyje“ ir pan.) ir sakiniai
+     „Tokiais pakeitimais negali būti siekiama išvengti ...“ nekartojami. {1P} - nuoroda į 1 d. 1 p. iš registro (vietininku, numeris modulyje nerašomas). */
   var PAGRINDAI = {
     perziuros_salygos: { trumpai: "iš anksto numatyta peržiūros sąlyga ar pasirinkimo galimybė",
-      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo piniginę vertę, iš anksto buvo aiškiai, tiksliai ir nedviprasmiškai suformuluotas pirkimo dokumentuose nustatant Sutarties peržiūros, įskaitant kainos indeksavimą, sąlygas ar pasirinkimo galimybes, įskaitant Sutarties termino, perkamų kiekių, apimties pakeitimą" },
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo piniginę vertę, iš anksto buvo aiškiai, tiksliai ir nedviprasmiškai suformuluotas pirkimo dokumentuose nustatant Sutarties peržiūros, įskaitant kainos indeksavimą, atlyginimų darbuotojams peržiūrą, sąlygas ar pasirinkimo galimybes, įskaitant Sutarties termino, perkamų kiekių, apimties, objekto pakeitimą" },
     keitimas_papildomi: { trumpai: "papildomi darbai, paslaugos ar prekės iš to paties tiekėjo",
-      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai prireikia iš to paties tiekėjo pirkti papildomų darbų, paslaugų ar prekių, kurie nebuvo įtraukti į pirminį pirkimą, tiekėjo pakeitimas negalimas dėl ekonominių ar techninių priežasčių ir sukeltų didelių nepatogumų ar nemažą išlaidų dubliavimą, o atskiro pakeitimo vertė neviršija 50 procentų pradinės Sutarties vertės" },
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai prireikia iš to paties tiekėjo pirkti papildomų darbų, paslaugų ar prekių, kurie nebuvo įtraukti į pirminį pirkimą, tiekėjo pakeitimas negalimas dėl ekonominių ar techninių priežasčių, tokių kaip pagal pirminį pirkimą įsigytos įrangos, paslaugų ar įrenginių, programinės įrangos pakeičiamumo ir sąveikumo reikalavimų užtikrinimas, ir dėl to, kad perkančiajam subjektui sukeltų didelių nepatogumų ar nemažą išlaidų dubliavimą, o atskiro pakeitimo vertė neviršija 50 procentų pradinės Sutarties vertės" },
     keitimas_nenumatytos: { trumpai: "aplinkybės, kurių nebuvo galima numatyti",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimo būtinybė atsirado dėl aplinkybių, kurių protingas ir apdairus perkantysis subjektas negalėjo numatyti, pakeitimu iš esmės nepakeičiamas Sutarties pobūdis, o atskiro pakeitimo vertė neviršija 50 procentų pradinės Sutarties vertės" },
     keitimas_mazos_vertes: { trumpai: "nedidelės vertės pakeitimas (vertės ribos)",
-      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai bendra atskirų pakeitimų pagal šią dalį vertė neviršija tarptautinio pirkimo vertės ribų ir 10 procentų pradinės Sutarties vertės prekių ar paslaugų pirkimo atveju arba 15 procentų - darbų pirkimo atveju, o pakeitimu iš esmės nepakeičiamas Sutarties pobūdis" },
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai bendra atskirų pakeitimų pagal šią dalį vertė neviršija atitinkamų tarptautinio pirkimo vertės ribų ir 10 procentų pradinės Sutarties vertės prekių ar paslaugų pirkimo atveju arba 15 procentų - darbų pirkimo atveju, o pakeitimu iš esmės nepakeičiamas Sutarties pobūdis" },
     keitimas_neesminis: { trumpai: "pakeitimas nėra esminis",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo vertę, nėra esminis" },
-    /* PĮ 97 str. 1 d. 4 p. (perskaityta e-tar 2026-11-29) */
+    /* PĮ 97 str. 1 d. 4 p. (perskaityta e-tar 2026-11-29, sutikrinta 2026-12-07) */
     keitimas_salies_perimimas: { trumpai: "pradinio tiekėjo reorganizavimas, atskyrimas, restruktūrizavimas ar bankrotas",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai dėl pradinio tiekėjo reorganizavimo, įskaitant jungimą ir skaidymą, atskyrimo, restruktūrizavimo ar bankroto procedūros pradinio tiekėjo teises ir pareigas visiškai arba iš dalies perima kitas tiekėjas, atitinkantis anksčiau pirkimo dokumentuose nustatytus kvalifikacinius reikalavimus, o toks tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų" },
     keitimas_salies_salyga: { trumpai: "tiekėjo pakeitimas pagal iš anksto numatytą Sutarties sąlygą",
-      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai Sutarties šalis, su kuria perkantysis subjektas sudarė Sutartį, pakeičiama nauja Sutarties šalimi įgyvendinant pirkimo dokumentuose iš anksto nedviprasmiškai suformuluotą Sutarties peržiūros sąlygą ar pasirinkimo galimybę" },
+      sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai Sutarties šalis, su kuria perkantysis subjektas sudarė Sutartį, pakeičiama nauja Sutarties šalimi įgyvendinant pirkimo dokumentuose iš anksto nedviprasmiškai, laikantis {1P} nustatytų reikalavimų, suformuluotą Sutarties peržiūros sąlygą ar pasirinkimo galimybę" },
     keitimas_salies_subtiekejai: { trumpai: "perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjams",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pats perkantysis subjektas prisiima tiekėjo įsipareigojimus subtiekėjų atžvilgiu, o pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė" },
     /* Vienašalis nutraukimas (2026-12-01): Civilinio kodekso 6.217 str. 1, 3 ir 5 d., PĮ 98 str. 1 d. / VPĮ 90 str. 1 d. (perskaityta e-tar 2026-12-01) */
@@ -137,21 +141,30 @@
     nutraukimas_istatymas: { trumpai: "įstatyme nurodytas pagrindas (pažeistos keitimo taisyklės, tiekėjas turėjo būti pašalintas, Teisingumo Teismo sprendimas, nacionalinis saugumas)",
       sakinys: "perkantysis subjektas gali vienašališkai nutraukti pirkimo sutartį įstatyme nurodytais atvejais" }
   };
-  /* VPĮ 89 str. tekstas (e-tar, aktuali redakcija, perskaityta 2026-11-29): sandara ta pati, skiriasi sąvokos ir 1 d. 1 p. turinys */
+  /* VPĮ 89 str. tekstas (e-tar, aktuali redakcija, perskaityta 2026-11-29, pažodžiui sutikrinta 2026-12-07): sandara ta pati; skiriasi sąvokos
+     (perkančioji organizacija), 1 d. 2 p. („kai būtina“, be programinės įrangos), 1 d. 3 p. („pakeitimo poreikis“) ir 1 d. 4 p. b ir c papunkčiai
+     („kvalifikacijos reikalavimus“, „dėl subtiekėjų“). 1 d. 1 p., 5 p. ir 2 d. turinys - toks pat kaip PĮ (bendras sakinys). */
   var PAGRINDAI_VPI = {
-    perziuros_salygos: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimas, neatsižvelgiant į jo piniginę vertę, iš anksto buvo aiškiai, tiksliai ir nedviprasmiškai suformuluotas pirkimo dokumentuose nustatant Sutarties peržiūros, įskaitant kainos indeksavimą, atlyginimų darbuotojams peržiūrą, sąlygas ar pasirinkimo galimybes, įskaitant Sutarties termino, perkamų kiekių, apimties, objekto pakeitimą" },
+    keitimas_papildomi: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai būtina iš to paties tiekėjo pirkti papildomų darbų, paslaugų ar prekių, kurie nebuvo įtraukti į pirminį pirkimą, tiekėjo pakeitimas negalimas dėl ekonominių ar techninių priežasčių, tokių kaip pagal pirminį pirkimą įsigytos įrangos, paslaugų ar įrenginių pakeičiamumo ir sąveikumo reikalavimų užtikrinimas, ir dėl to, kad perkančiajai organizacijai sukeltų didelių nepatogumų ar nemažą išlaidų dubliavimą, o atskiro pakeitimo vertė neviršija 50 procentų pradinės Sutarties vertės" },
     keitimas_nenumatytos: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pakeitimo poreikis atsirado dėl aplinkybių, kurių protinga ir apdairi perkančioji organizacija negalėjo numatyti, pakeitimas iš esmės nepakeičia Sutarties pobūdžio, o atskiro pakeitimo vertė neviršija 50 procentų pradinės Sutarties vertės" },
-    keitimas_salies_perimimas: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai dėl pradinio tiekėjo reorganizavimo, įskaitant jungimą ir skaidymą, atskyrimo, restruktūrizavimo ar bankroto procedūros pradinio tiekėjo teises ir pareigas visiškai arba iš dalies perima kitas tiekėjas, atitinkantis anksčiau pirkimo dokumentuose nustatytus kvalifikacijos reikalavimus, o toks tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų" },
-    keitimas_salies_salyga: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai Sutarties šalis, su kuria perkančioji organizacija sudarė Sutartį, pakeičiama nauja Sutarties šalimi įgyvendinant pirkimo dokumentuose iš anksto nedviprasmiškai suformuluotą Sutarties peržiūros sąlygą ar pasirinkimo galimybę" },
+    keitimas_salies_perimimas: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai dėl pradinio tiekėjo reorganizavimo, įskaitant jungimą ir skaidymą, atskyrimo, restruktūrizavimo ar bankroto procedūros, pradinio tiekėjo teises ir pareigas visiškai arba iš dalies perima kitas tiekėjas, atitinkantis anksčiau pirkimo dokumentuose nustatytus kvalifikacijos reikalavimus, o toks tiekėjo pakeitimas nelemia kitų esminių Sutarties pakeitimų" },
+    keitimas_salies_salyga: { sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai Sutarties šalis, su kuria perkančioji organizacija sudarė Sutartį, pakeičiama nauja Sutarties šalimi įgyvendinant pirkimo dokumentuose iš anksto nedviprasmiškai, laikantis {1P} nustatytų reikalavimų, suformuluotą Sutarties peržiūros sąlygą ar pasirinkimo galimybę" },
     keitimas_salies_subtiekejai: { trumpai: "perkančioji organizacija prisiima tiekėjo įsipareigojimus dėl subtiekėjų",
       sakinys: "Sutartis jos galiojimo laikotarpiu gali būti keičiama neatliekant naujos pirkimo procedūros, kai pati perkančioji organizacija prisiima tiekėjo įsipareigojimus dėl subtiekėjų, o pirkimo dokumentuose buvo nustatyta tiesioginio atsiskaitymo su subtiekėjais galimybė" },
     nutraukimas_istatymas: { sakinys: "perkančioji organizacija gali vienašališkai nutraukti pirkimo sutartį įstatyme nurodytais atvejais" }
   };
+  /* „PĮ 97 str. 1 d. 1 p.“ -> „to paties įstatymo 97 straipsnio 1 dalies 1 punkte“ (vietininkas; numeris - iš registro). Neatpažinus - bendra nuoroda. */
+  function vietininkuPunktas(raktas) {
+    var m = /^V?PĮ (\d+) str\. (\d+) d\. (\d+) p\.$/.exec(cit(raktas));
+    return m ? "to paties įstatymo " + m[1] + " straipsnio " + m[2] + " dalies " + m[3] + " punkte" : "įstatyme peržiūros sąlygoms";
+  }
   /* Pagrindo trumpas aprašas ir sakinys pagal taikomą įstatymą */
   function pagrindas(k) {
     var b = PAGRINDAI[k]; if (!b) return null;
     var v = vpi() && PAGRINDAI_VPI[k];
-    return v ? { trumpai: v.trumpai || b.trumpai, sakinys: v.sakinys || b.sakinys } : b;
+    var x = v ? { trumpai: v.trumpai || b.trumpai, sakinys: v.sakinys || b.sakinys } : { trumpai: b.trumpai, sakinys: b.sakinys };
+    if (x.sakinys.indexOf("{1P}") >= 0) x.sakinys = x.sakinys.replace("{1P}", function () { return vietininkuPunktas("perziuros_salygos"); });
+    return x;
   }
   /* Šaltiniai, kuriais remiasi patikros (rodomi įrankyje ir pagrindime). VPT gairės - rekomendacinio pobūdžio ir parengtos iki 2022-12-13 įstatymo
      pakeitimo: jose minima bendra 100 procentų riba papildomiems darbams ir nenumatytoms aplinkybėms įstatyme nebėra. */
@@ -251,9 +264,13 @@
     PPS: { formule: "koef", slenkstis: 5, grieztas: false, minMen: 6, pirmamTaikoma: true, kTikslumas: null, pradzia: "pasiulymu", dok: "bendrųjų sąlygų", punktas: "",
       eilutes: [["sski_du", "Užsakovui neperduotų (neužaktuotų) Paslaugų vertei", true, true]], taikymas: "Perskaičiuojama tik Užsakovui neperduotų (neužaktuotų) Paslaugų vertė.", garantija: true },
     PREKES: { formule: "proc", slenkstis: 5, grieztas: true, minMen: 6, pirmamTaikoma: true, kTikslumas: 1, pradzia: "isigaliojimo", dok: "specialiųjų sąlygų", punktas: "5.3.1.2",
-      eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Prekėms, kurios nėra priimtos ir apmokėtos." },
+      eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Prekėms, kurios nėra priimtos ir apmokėtos.",
+      /* SS 5.3.1.2.9 (LITGRID formų šablonai PP-salygos/templates/sutartys, perskaityta 2026-12-07, ketvirtas pilotas): susitarimas sudaromas per 30 d. nuo
+         tinkamo prašymo gavimo dienos; prekėms (paslaugoms), pristatytoms (suteiktoms) po prašymo, kol susitarimas nesudarytas, taikomos peržiūrėtos kainos */
+      prasymas: { punktas: "5.3.1.2.9", dienos: 30, kam: "Prekėms, pristatytoms po prašymo pateikimo, kol susitarimas dar nesudarytas" } },
     PASLAUGOS: { formule: "proc", slenkstis: 5, grieztas: true, minMen: 6, pirmamTaikoma: true, kTikslumas: 1, pradzia: "isigaliojimo", dok: "specialiųjų sąlygų", punktas: "5.3.1.2",
-      eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Paslaugoms, kurios nėra priimtos ir apmokėtos." },
+      eilutes: [["vki", "neišpirktai Sutarties daliai", true, true]], taikymas: "Perskaičiuota kaina (įkainiai) taikoma tik tai Sutarties daliai, kuri nėra išpirkta, t. y. Paslaugoms, kurios nėra priimtos ir apmokėtos.",
+      prasymas: { punktas: "5.3.1.2.9", dienos: 30, kam: "Paslaugoms, suteiktoms po prašymo pateikimo, kol susitarimas dar nesudarytas" } },
     /* VPT tipinių sąlygų SS 5.3.3: riba - „viršija 5 procentus“ (Pirkėjas gali įrašyti kitą), trumpiausią laikotarpį ir jo pradžią (pasiūlymų pateikimo
        termino ar Sutarties įsigaliojimo diena) įrašo Pirkėjas (5.3.3.1), k - vienu skaitmeniu, indeksai - keturiais (5.3.3.7). irasyti - kas įrašoma Sutartyje. */
     VPT_PREKES: { formule: "proc", slenkstis: 5, grieztas: true, minMen: null, pirmamTaikoma: true, kTikslumas: 1, pradzia: "", irasyti: true, dok: "specialiųjų sąlygų", punktas: "5.3.3",
@@ -1080,7 +1097,13 @@
 
   /* ---------- patikros ---------- */
   function punktoTekstas(dok, punktas, galune) { return punktas ? "Sutarties " + (dok ? dok + " " : "") + punktas + " " + (galune || "punkte") : ""; }
-  function P(lygis, tekstas, laukas) { return { lygis: lygis, tekstas: tekstas, laukas: laukas || "" }; }
+  /* „2027 m. kovo 1 d.“ + sakinio taškas = „d..“ (ketvirtas pilotas 2026-12-07, S4): du taškai paeiliui sutraukiami į vieną, daugtaškis lieka */
+  function beDviejuTasku(t) { return String(t == null ? "" : t).replace(/([^.])\.\.(?!\.)/g, "$1."); }
+  function valykTaskus(dok) {
+    (dok && dok.blokai || []).forEach(function (x) { if (x.t !== "citata" && typeof x.tekstas === "string") x.tekstas = beDviejuTasku(x.tekstas); });
+    return dok;
+  }
+  function P(lygis, tekstas, laukas) { return { lygis: lygis, tekstas: beDviejuTasku(tekstas), laukas: laukas || "" }; }
   function blokoPatikros(b, S, bi) {
     var out = [], s = S.sutartis, L = function (k) { return "b" + bi + "." + k; };
     if (b.tipas === "ind") {
@@ -1748,7 +1771,7 @@
 
   function susitarimas(S) {
     var nb = nutrisBlokas(S);
-    if (nb) return nutraukimoDok(S, nb);
+    if (nb) return valykTaskus(nutraukimoDok(S, nb));
     var s = S.sutartis, r = S.rengiamas, Pk = salisP(s), Tk = salisT(s), B = [], pre = [], punktai = [], priedai = [];
     var sutG = sutartiesZodis(s.pavadinimasKilm, "sutartį") || "sutartį" + (s.pavadinimasKilm ? " „" + s.pavadinimasKilm + "“" : "");
     function priedas(pav) { priedai.push(pav); return priedai.length; }
@@ -1904,7 +1927,7 @@
     if (beSeno) B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: naujas(s, "k") + " vardu:" });
     else if (trecia) B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: link(Tk, "k") + " vardu:", trecia: trecia.k + " vardu:" });
     else B.push({ t: "parasai", kaire: link(Pk, "k") + " vardu:", desine: link(Tk, "k") + " vardu:" });
-    return { pavadinimas: "Susitarimas Nr. " + (r.nr || "") + " dėl sutarties Nr. " + (s.nr || "") + " pakeitimo", blokai: B, priedai: priedai };
+    return valykTaskus({ pavadinimas: "Susitarimas Nr. " + (r.nr || "") + " dėl sutarties Nr. " + (s.nr || "") + " pakeitimo", blokai: B, priedai: priedai });
   }
 
   /* Tiekėjo pakeitimo preambulė ir punktai */
@@ -2281,6 +2304,26 @@
     });
     return sar;
   }
+  /* Iki kada vieši duomenys: naujausia paskelbtos sutarties ar jos pakeitimo sudarymo data, ne vėlesnė už šiandieną (ketvirtas pilotas 2026-12-07, S3:
+     sąrašas serveryje atnaujintas tą parą, o naujausias įrašas jame - 3 mėn. senumo). Tai ne serverio atnaujinimo laikas. */
+  function duomenuIki(sar, dabar) {
+    var max = "", d = dataISO(dabar) || "9999-12-31";
+    (Array.isArray(sar) ? sar : []).forEach(function (x) {
+      if (!x || typeof x !== "object") return;
+      [x.sudaryta].concat((Array.isArray(x.pakeitimai) ? x.pakeitimai : []).map(function (q) { return q && q.sudaryta; })).forEach(function (q) {
+        q = dataISO(q); if (q && q <= d && q > max) max = q;
+      });
+    });
+    return max || null;
+  }
+  /* Sakinys naudotojui: faktas, ne vertinimas. Po 30 dienų be naujų įrašų - pasakoma, kad vėlesnių sąraše nėra. */
+  var DUOMENU_SPRAGA_D = 30;
+  function duomenuIkiTekstas(iki, dabar) {
+    if (!iki) return "";
+    var n = dienuTarp(iki, dabar);
+    return "Duomenys iki " + iki + " (naujausia paskelbta šio pirkimo vykdytojo sutartis ar pakeitimas)." +
+      (n != null && n > DUOMENU_SPRAGA_D ? " Vėliau sudarytų sutarčių ir pakeitimų viešuose duomenyse nėra - jie dar gali būti nepaskelbti." : "");
+  }
   /* Sutarties būsena pagal vėliausią paskelbtą galiojimo datą (sutartis ar jos pakeitimai): galioja / baigiasi (per 90 d.) / baigesi / nezinoma */
   function viesosBusena(x, dabar) {
     var d = x && x.galiojaV;
@@ -2575,7 +2618,7 @@
   global.GP_PAKEITIMAI = {
     indKat: indKat, eurostatInd: eurostatInd, saltinioIs: saltinioIs,
     VERSIJA: VERSIJA, SCHEMA: SCHEMA, RAKTAS: RAKTAS, RIBOS: RIBOS, FORMOS: FORMOS, IND: IND, PV_FORMOS: PV_FORMOS, pvForma: pvForma, SUB: SUB, TIPAI: TIPAI, DOKAI: DOKAI, PRADZIOS: PRADZIOS, PAGRINDAI: PAGRINDAI,
-    eur: eur, fiks: fiks, proc: proc, r2: r2, apvalink: apvalink, dataISO: dataISO, dataZ: dataZ, link: link, cit: cit, apie: apie, ilgas: ilgas, pridekDienas: pridekDienas,
+    eur: eur, fiks: fiks, proc: proc, r2: r2, apvalink: apvalink, dataISO: dataISO, dataZ: dataZ, beDviejuTasku: beDviejuTasku, duomenuIki: duomenuIki, duomenuIkiTekstas: duomenuIkiTekstas, link: link, cit: cit, apie: apie, ilgas: ilgas, pridekDienas: pridekDienas,
     forma: forma, salisP: salisP, salisT: salisT, taisykle: taisykle, naujasBlokas: naujasBlokas, naujaSutartis: naujaSutartis,
     sutartiesForma: sutartiesForma, saugyklosForma: saugyklosForma, blokoForma: blokoForma, indKilm: indKilm,
     dabartine: dabartine, suPvm: suPvm, skaiciuokInd: skaiciuokInd, kTekstas: kTekstas, blokoPatikros: blokoPatikros, patikros: patikros, kliuciu: kliuciu, rezultatas: rezultatas,

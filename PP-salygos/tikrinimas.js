@@ -224,6 +224,27 @@
       var t = tekstas(p);
       NUOR.forEach(function (rx) { var m = rx.exec(t); if (m) beNuorodos[i] = [{ n: P_NORM(m[1] + "."), punktas: m[2], t: t }]; });
     });
+    // Sakinio dalis, kurią generatorius pakeičia pagal atsakymą be žemėlapio vietos (ketvirtas pilotas 2026-12-07, GP_SUTARTIES_FORMA.ATKARPOS):
+    // SS 12.2.3 - šablono tekstas arba „Punktas netaikomas.“ (paslaugų SS, vertinant tik kainą); 12.2.4 atkarpa - pildomos vietos pastraipoje
+    // (ji lyginama kaip vieta). Po valdiklio su „Mišri kainodara.“ (5.1) - mišrios kainodaros sudėties pastraipos (generatoriaus papildymas)
+    (Z.valdikliai || []).forEach(function (v) {
+      if (v && v.i != null && (v.elementai || []).some(function (e) { return /^(Mišri kainodara|Mixed pricing)\.$/.test(String(e.tekstas || "").trim()); })) vietaPo[v.i] = 1;
+    });
+    // Kaip pasirinkimas pastraipos viduje (žemiau): vieta, leidžiami du tekstai - šablono ir pakeistas (lyginama be punkto numerio). Ne formos
+    // variantas ir ne pasirenkama dalis - LT/EN sutartyje „Punktas netaikomas.“ tada suporuojamas su kito punkto pasirinkimu
+    var ATK = (global.GP_SUTARTIES_FORMA && global.GP_SUTARTIES_FORMA.ATKARPOS) || [];
+    P.forEach(function (p, i) {
+      if (leidziami[i] || vieta[i] || beNuorodos[i] || p.getElementsByTagNameNS(W, "sdt").length) return;
+      var t = tekstas(p);
+      ATK.forEach(function (a) {
+        var m = a.tekstas ? a.re.exec(t) : null, k = m ? t.indexOf(m[1], m.index) : -1;
+        if (k < 0 || leidziami[i]) return;
+        try {
+          leidziami[i] = new RegExp("^\\s*(?:" + re(t.trim()) + "|" + re((t.slice(0, k) + a.tekstas + t.slice(k + m[1].length)).trim()) + ")\\s*$");
+          vieta[i] = 1;
+        } catch (e) { /* netinkamas šablonas - lieka kaip formoje */ }
+      });
+    });
     // Projektavimo paslaugų SS (2026-10-11): pasirinkimas pastraipos viduje („[pasirinkti vieną]“) - leidžiamas tik vienas iš šablono variantų
     // (su tekstu prieš ir po), nepasirinkta pastraipa lieka kaip formoje; kitoks tekstas - pakeista nuostata
     (Z.vidiniai || []).forEach(function (v) {

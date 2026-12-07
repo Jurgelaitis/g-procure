@@ -62,6 +62,12 @@
     { id: "islaidu", tekstas: "Sutarties vykdymo išlaidų atlyginimo kainodara", re: /^Sutarties vykdymo išlaidų/ },
     { id: "misri", tekstas: "Mišri kainodara", re: /^Mišri/ }];
   var ikainiai = function (R) { return R.kainodara === "fiksuotas_ikainis" || R.kainodara === "kintamas_ikainis"; };
+  /* Pradinė sutarties vertė lygi maksimaliai pirkimui skirtai lėšų sumai (5.2 punkto variantas): įkainiai be įsipareigojimo išpirkti visą kiekį,
+     mišri kainodara ir vykdymo išlaidų atlyginimas (ketvirtas pilotas 2026-12-07: mišriai kainodarai suma nebuvo klausiama, SS 5.2 likdavo „[...]“) */
+  var maksSuma = function (R) { return (ikainiai(R) && R.kiekis === "ne") || R.kainodara === "misri" || R.kainodara === "islaidu"; };
+  /* Mišrios kainodaros sudėtis SS 5.1 punkte (ketvirtas pilotas 2026-12-07: paskelbtame LITGRID projekte po „Mišri kainodara.“ - trys sakiniai, kas
+     mokama fiksuota kaina, kas - pagal įkainius). Pavyzdys - pagal paskelbtą projektą, be pirkimo objekto. */
+  var MISRI_PVZ = "Sutarčiai taikoma mišri kainodara susideda iš dviejų dalių: fiksuotos kainos ir fiksuoto įkainio. Fiksuota kaina Tiekėjui mokama už ... pagal Tiekėjo pasiūlymą. Kitos paslaugos užsakomos pagal Pirkėjo poreikį, vadovaujantis Specialiųjų pirkimo sąlygų ... priede nurodytomis preliminariomis apimtimis, apmokant už jas pagal Tiekėjo pasiūlytus įkainius.";
   var prekes = function (c) { return c.seima === "PREKES"; }, paslaugos = function (c) { return c.seima === "PASLAUGOS"; };
   var LTEN = function (c) { return c.kalba === "LTEN"; };
   /* SPS žaliųjų reikalavimų dalies variantai (ctx.zaliejiSPS - PP-SALYGOS.html spsZalieji) - pastabai ir derinimo patikrai */
@@ -174,9 +180,23 @@
     if (tik("salygose")) return { p: "4.3", kodel: "SPS 3 lentelė: aplinkos apsaugos vadybos sistema (LST EN ISO 14001, EMAS) - Tvarkos aprašo 4.3 papunktis" };
     return { p: "", kodel: "SPS: žalieji reikalavimai nurodyti Techninėje specifikacijoje ir (ar) Sutarties projekte - papunktį (4.1, 4.2 ar 4.4.4) įrašykite pagal TS" };
   }
-  var SOC_LT = "Socialiniai kriterijai nurodyti Tiekėjo pasiūlyme.";
-  var SOC_EN = "The social criteria are set out in the Supplier's Tender.";
-  var SOC_KILME = "SPS: socialiniai reikalavimai sutarties vykdymui, tiekėjas jų atitiktį deklaruoja pasiūlyme; formuluotė - kaip paskelbtuose LITGRID projektuose";
+  /* Šablono atkarpa, kurią sprendimas „tx:“ keičia ar šalina (ketvirtas pilotas 2026-12-07): reguliariosios išraiškos 1 grupė, rasta lygiai vienoje
+     žemėlapio pastraipoje; kitaip null (kita šablono redakcija - nekeičiama) */
+  function atkarpa(Z, re){
+    var rasta = (Z.pastraipos || []).map(function (t) { var m = re.exec(t); return m ? m[1] : null; }).filter(Boolean);
+    return rasta.length === 1 ? rasta[0] : null;
+  }
+  var A1224_LT = /\S( arba vėluoja suteikti Paslaugas daugiau nei \{[.…]+\}.*?\(pastaroji aplinkybė taikoma, jei yra įrašytas konkretus terminas\))/;
+  var A1224_EN = /\S( or is late in providing the Services by more than \{[.…]+\}.*?\(the latter circumstance applies where a specific period is entered\))/;
+  var A1223_LT = /^12\.2\.3\.\s+(jeigu paaiškėja, kad Tiekėjas nevykdo įsipareigojimų, kurie pasiūlymų vertinimo metu pirkimo dokumentuose buvo nustatyti kaip pasiūlymų vertinimo kriterijai.*)$/;
+  var A1223_EN = /^12\.2\.3\.\s+(if it becomes apparent that the Supplier fails to perform the obligations which were set out in the procurement documents as tender evaluation criteria.*)$/;
+  /* Ketvirtas pilotas 2026-12-07: paskelbtame LITGRID projekte 13.2 p. nurodo SPS socialinių reikalavimų lentelę („... privalo atitikti bent vieną iš
+     socialinių reikalavimų, nurodytų SPS 5.6 punkto 4 lentelėje“), o iki tol siūlyta „Socialiniai kriterijai nurodyti Tiekėjo pasiūlyme.“ Punkto ir
+     lentelės numeriai sugeneruotoje SPS gali skirtis, todėl nuoroda - į SPS skyrių „Socialiniai reikalavimai“ (sakinys - kaip to skyriaus SPS). */
+  var SOC_LT = "Tiekėjas arba jo pasitelktas subtiekėjas, arba ūkio subjektas, kurio pajėgumais remiamasi, privalo atitikti bent vieną iš socialinių reikalavimų, nurodytų Specialiųjų pirkimo sąlygų skyriaus „Socialiniai reikalavimai“ lentelėje.";
+  var SOC_EN = "The Supplier or its subcontractor, or the economic operator whose capacities are relied upon, shall comply with at least one of the social requirements set out in the table of the Social Requirements section of the Special Procurement Conditions.";
+  var SOC_LT_SENAS = "Socialiniai kriterijai nurodyti Tiekėjo pasiūlyme.", SOC_EN_SENAS = "The social criteria are set out in the Supplier's Tender.";   // ankstesnių juodraščių atsakymas
+  var SOC_KILME = "SPS skyrius „Socialiniai reikalavimai“: tiekėjas turi atitikti bent vieną lentelės reikalavimą ir jo atitiktį deklaruoja pasiūlyme; formuluotė - kaip paskelbtame LITGRID projekte, nuoroda - į SPS skyrių";
   function papildomiSiulomi(c, R){
     var out = [];
     if (c && c.tiesioginis === true) out.push({ lt: "Trišalės sutarties dėl tiesioginio atsiskaitymo su subtiekėju projektas", en: "Draft tripartite agreement on direct payment to the subcontractor",
@@ -354,11 +374,13 @@
 
     { id: "kainodara", grupe: "Kaina ir atsiskaitymas", tipas: "variantai", privalomas: true, variantai: KAINODARA,
       klausimas: "Koks sutarties kainos apskaičiavimo būdas (5.1 punktas)?",
-      uzuomina: "Šablono kainodaros sąrašas. Nuo jo priklauso pradinės sutarties vertės apibrėžimas (5.2), apmokėjimas (5.5.2), užsakymų tvarka ir termino pradžia." },
+      uzuomina: "Šablono kainodaros sąrašas. Nuo jo priklauso pradinės sutarties vertės apibrėžimas (5.2), apmokėjimas (5.5.2), užsakymų tvarka ir termino pradžia. Mišriai kainodarai įrašykite jos sudėtį - ji įrašoma 5.1 punkte po „Mišri kainodara.“ (kiekviena eilutė - atskira pastraipa).",
+      laukai: [{ id: "misri_sudetis", tipas: "formuluote", uzrasas: "Mišrios kainodaros sudėtis: kas mokama fiksuota kaina, kas - pagal įkainius", kada: "misri", pvz: MISRI_PVZ },
+               Object.assign(en("misri_sudetisEN", "Sudėtis angliškai"), { kada: "misri" })] },
     { id: "kiekis", grupe: "Kaina ir atsiskaitymas", tipas: "taipne", privalomas: true, rodoma: function (c, R) { return ikainiai(R); },
       klausimas: "Ar Pirkėjas įsipareigoja nupirkti visą (maksimalų) kiekį (5.2 punktas)?",
       uzuomina: "„Taip“ - pradinė sutarties vertė lygi pasiūlymo kainai už maksimalų kiekį; „Ne“ - maksimaliai pirkimui skirtai lėšų sumai, Pirkėjas neįsipareigoja išpirkti viso kiekio." },
-    KL_KAINA("Kaina ir atsiskaitymas", "5.2 punktas", function (c, R) { return ikainiai(R) && R.kiekis === "ne"; }),
+    KL_KAINA("Kaina ir atsiskaitymas", "5.2 punktas", function (c, R) { return maksSuma(R); }),
     { id: "uzsakymai", grupe: "Kaina ir atsiskaitymas", tipas: "taipne", privalomas: true, rodoma: prekes,
       klausimas: "Ar prekės tiekiamos užsakymais (4.3 punktas - užsakymų teikimo tvarka)?",
       uzuomina: "„Taip“ - šablono tvarka (užsakymai el. užsakymų sistemoje ar el. paštu); „Ne“ - „Netaikoma“.",
@@ -412,7 +434,7 @@
       siuloma: function () { return { reiksme: "litgrid", kilme: LITGRID }; } },
     { id: "velavimas", grupe: "Užtikrinimas ir atsakomybė", tipas: "tekstas", privalomas: false, rodoma: paslaugos,
       klausimas: "Po kiek laiko vėlavimo sutartį galima nutraukti (12.2.4 punktas)?",
-      uzuomina: "Pvz., „30 (trisdešimt) dienų“. Šablonas: ši aplinkybė taikoma, tik jei terminas įrašytas; neįrašius vieta lieka.",
+      uzuomina: "Pvz., „30 (trisdešimt) dienų“. Šablonas: ši aplinkybė taikoma, tik jei terminas įrašytas; neįrašius 12.2.4 punkte žodžiai „arba vėluoja suteikti Paslaugas daugiau nei ...“ pašalinami (4 žingsnis tai parodo).",
       pastaba: terminoPastaba("velavimas") },
 
     { id: "esmines", grupe: "Esminės sąlygos, galiojimas, pratęsimas", tipas: "taipne", privalomas: true,
@@ -466,11 +488,12 @@
       klausimas: "Ar taikomas formos kriterijus dėl su prekėmis susijusių paslaugų (13.4 punktas - atliekų rūšiavimas montuojant)?" },
     { id: "socialiniai", grupe: "Aplinkos ir socialiniai kriterijai", tipas: "taipne", privalomas: true,
       klausimas: "Ar sutarties vykdymui nustatomi socialiniai kriterijai?",
-      uzuomina: "„Taip“ - įrašykite kriterijus (šablono rekomendacija - Socialiai atsakingų pirkimų gairių pavyzdžiai). Kai SPS yra socialinių reikalavimų dalis (tiekėjas jų atitiktį deklaruoja pasiūlyme), siūloma ta pati formuluotė kaip paskelbtuose LITGRID projektuose.",
+      uzuomina: "„Taip“ - įrašykite kriterijus (šablono rekomendacija - Socialiai atsakingų pirkimų gairių pavyzdžiai). Kai SPS yra socialinių reikalavimų dalis (tiekėjas turi atitikti bent vieną jos lentelės reikalavimą ir jo atitiktį deklaruoja pasiūlyme), siūloma nuoroda į tą SPS skyrių, kaip paskelbtame LITGRID projekte.",
       siuloma: function (c) { return c.socialiniaiSPS === true ? { reiksme: "taip", kilme: SOC_KILME } : null; },
       laukai: [{ id: "socialiniai_f", tipas: "formuluote", uzrasas: "Socialiniai kriterijai", kada: "taip",
                  siuloma: function (c) { return c.socialiniaiSPS === true ? { reiksme: SOC_LT, kilme: SOC_KILME } : null; } },
-               Object.assign(en("socialiniai_fEN", "Kriterijai angliškai"), { siuloma: function (c, R) { return c.socialiniaiSPS === true && String(R.socialiniai_f || "").trim() === SOC_LT ? { reiksme: SOC_EN, kilme: "ta pati formuluotė angliškai" } : null; } })] },
+               Object.assign(en("socialiniai_fEN", "Kriterijai angliškai"), { siuloma: function (c, R) { var f = String(R.socialiniai_f || "").trim();
+                 return c.socialiniaiSPS === true && (f === SOC_LT || f === SOC_LT_SENAS) ? { reiksme: f === SOC_LT ? SOC_EN : SOC_EN_SENAS, kilme: "ta pati formuluotė angliškai" } : null; } })] },
     // 14.3 (naujo darbuotojo patikra 2026-10-20; naudotojo sprendimas 2026-10-21): atskiras klausimas - iki tol atsakymas imtas iš 1 žingsnio
     // klausimo apie nacionalinį saugumą, nors šis punktas apie darbuotojų patekimą prie Pirkėjo įrenginių; 1 žingsnio atsakymas tik parodomas
     { id: "patekimas", grupe: "Kita", tipas: "taipne", privalomas: true,
@@ -1259,7 +1282,7 @@
                variantai: (q.variantai || []).filter(function (v) { return !v.tik || v.tik(ctx, R); }).map(function (v) { return { id: v.id, tekstas: v.tekstas }; }),
                vienetai: q.vienetai ? q.vienetai(ctx) : null,
                laukai: (q.laukai || []).filter(function (l) { return (!l.tikLTEN || LTEN(ctx)) && (!l.rodoma || visi || l.rodoma(ctx, R)); }).map(function (l) {
-                 return { id: l.id, tipas: l.tipas, uzrasas: l.uzrasas, kada: l.kada, neprivalomas: !!l.neprivalomas, reiksme: R[l.id] != null ? R[l.id] : "",
+                 return { id: l.id, tipas: l.tipas, uzrasas: l.uzrasas, kada: l.kada, neprivalomas: !!l.neprivalomas, reiksme: R[l.id] != null ? R[l.id] : "", pvz: l.pvz || "",
                           klaida: l.tipas === "skaicius" && R[l.id] != null && String(R[l.id]).trim() && !grynasSkaicius(R[l.id]) ? NE_SKAICIUS : "",
                           siuloma: E.kilmes[l.id] && E.kilmes[l.id] !== "zmogus" ? E.kilmes[l.id] : null }; }),
                priedai: q.tipas === "priedai" ? prieduSarasas(Z, ctx, R) : null,
@@ -1359,8 +1382,9 @@
     ["1.2", "2.2", "16"].forEach(function (v) { V.filter(function (x) { return x.rusis === "nurodymas" && x.vieta === v; }).forEach(function (x) { nust(x, { palikti: "sudarant" }); }); });
     var p52 = V.filter(function (x) { return x.rusis === "pildoma" && x.vieta === "5.2"; });
     p52.forEach(function (x) { nust(x, { palikti: "sudarant" }); });
-    // maksimali kaina projekte - tik kai pradinė sutarties vertė lygi maksimaliai pirkimui skirtai lėšų sumai (įkainiai, Pirkėjas neįsipareigoja išpirkti viso kiekio)
-    if (ikainiai(R) && R.kiekis === "ne") irasykKaina(R, p52, nust, truksta, perspejimai, "5.2 punktas", false);
+    // maksimali kaina projekte - tik kai pradinė sutarties vertė lygi maksimaliai pirkimui skirtai lėšų sumai (įkainiai, Pirkėjas neįsipareigoja išpirkti
+    // viso kiekio; mišri kainodara ir vykdymo išlaidų atlyginimas - ketvirtas pilotas 2026-12-07)
+    if (maksSuma(R)) irasykKaina(R, p52, nust, truksta, perspejimai, "5.2 punktas", false);
     // 2.1 Pirkėjo kontaktiniai asmenys - sudarant sutartį (2026-10-16; ir ankstesnio juodraščio atsakymas į buvusį klausimą neįrašomas)
     nust(rask("nurodymas", "2.1"), { palikti: "sudarant" });
 
@@ -1409,7 +1433,8 @@
     // 5. Kaina
     var kd = KAINODARA.filter(function (x) { return x.id === R.kainodara; })[0];
     var v51 = rask("valdiklis", "5.1");
-    if (kd) nust(v51, { elementas: el(v51, kd.re) });
+    var sud = R.kainodara === "misri" ? String(R.misri_sudetis || "").trim() : "";
+    if (kd) nust(v51, Object.assign({ elementas: el(v51, kd.re) }, sud ? { papildymas: sud, papildymasEN: String(R.misri_sudetisEN || "").trim() || sud } : {}));
     var v52 = rask("valdiklis", "5.2");
     var re52 = R.kainodara === "fiksuota_kaina" ? /^Fiksuota kaina/ : R.kainodara === "islaidu" ? /^Vykdymo išlaidų/ : R.kainodara === "misri" ? /^Mišri/
       : ikainiai(R) && R.kiekis ? new RegExp("^" + (R.kainodara === "fiksuotas_ikainis" ? "Fiksuotas įkainis" : "Kintamas įkainis") + "\\..*" + (R.kiekis === "taip" ? "Tiekėjo pasiūlymo kainai" : "maksimaliai")) : null;
@@ -1420,9 +1445,12 @@
     // pirkimu 2026-11-10: 5 mėn. sutartis su 11.2 p. pratęsimu buvo be peržiūros, LITGRID ją paliko). Iki 6 mėn. su pratęsimu - pratęsimo trukmės
     // generatorius nežino (11.2 p. tvarkoma Word programoje), todėl peržiūra paliekama ir pasakoma; pratęsimas neatsakytas - nesprendžiama.
     var v53 = rask("valdiklis", "5.3.1.2"), tr = skaicius(R.trukme);
+    // paslaugų SS: blokinis valdiklis su punkto antrašte, o ta pati antraštė - šablono tekste po nurodymu (ketvirtas pilotas 2026-12-07: antraštė
+    // būdavo du kartus) - taikant peržiūrą valdiklis pašalinamas, lieka šablono antraštė; prekių SS valdiklis - antraštės dalis, pasirenkamas
+    var v53blokas = v53 && (Z.valdikliai || []).some(function (v) { return "v:" + v.nr === v53.raktas && v.lygis === "blokas"; });
     if (tr) {
       var perziura = tr > 6 ? true : R.pratesimas === "taip" ? true : R.pratesimas === "ne" ? false : null;
-      if (perziura !== null) nust(v53, { elementas: perziura ? el(v53, /dėl kainų lygio pokyčio:$/) : el(v53, /netaik/i) });
+      if (perziura !== null) nust(v53, perziura && v53blokas ? { salinti: true } : { elementas: perziura ? el(v53, /dėl kainų lygio pokyčio:$/) : el(v53, /netaik/i) });
       if (tr <= 6 && R.pratesimas === "taip")
         pastaba(perspejimai, "5.3.1.2 punkto kainų peržiūra dėl kainų lygio pokyčio palikta: sutarties trukmė " + tr + " mėn., bet numatytas pratęsimas (11.2 punktas), o pagal Kainodaros taisyklių nustatymo metodikos 54 p. peržiūra privaloma, kai trukmė kartu su numatytu pratęsimu ilgesnė negu 6 mėnesiai. Jei su pratęsimu trukmė neviršys 6 mėnesių, pakeiskite Word programoje.", [{ q: "pratesimas" }]);
     }
@@ -1484,7 +1512,18 @@
     var p1224 = rask("pildoma", "12.2.4");
     var e1224 = String(R.velavimas || "").trim() ? (LTEN(ctx) ? terminasEN(R.velavimas) : R.velavimas.trim()) : null;
     if (p1224 && String(R.velavimas || "").trim() && !e1224) truksta.push("Po kiek laiko vėlavimo sutartį galima nutraukti (12.2.4 punktas)? - terminą įrašykite skaičiumi ir žodžiais, pvz., „30 (trisdešimt) dienų“ (anglų stulpeliui)");
-    if (p1224) nust(p1224, e1224 ? { tekstas: R.velavimas.trim(), tekstasEN: e1224 } : { palikti: "neatsakyta" });
+    // termino neįrašius - šablono aplinkybė „arba vėluoja ... daugiau nei {......} ... (pastaroji aplinkybė taikoma, jei yra įrašytas konkretus terminas)“
+    // pašalinama (ketvirtas pilotas 2026-12-07: sutartyje likdavo „{......}“); 4 žingsnis tai parodo
+    var a1224 = p1224 && !String(R.velavimas || "").trim() ? atkarpa(Z, A1224_LT) : null;
+    if (a1224) nust({ raktas: "tx:12.2.4" }, { vieta: "12.2.4", frag: a1224, fragEN: LTEN(ctx) ? atkarpa(Z, A1224_EN) : null, tekstas: "",
+      kodel: "vėlavimo terminas neįrašytas - šablone ši aplinkybė taikoma, tik kai terminas įrašytas" });
+    else if (p1224) nust(p1224, e1224 ? { tekstas: R.velavimas.trim(), tekstasEN: e1224 } : { palikti: "neatsakyta" });
+    // 12.2.3 - vertinimo kriterijų įsipareigojimų nevykdymas, „kai pasiūlymas vertintas pagal kainos ... ir kokybės santykį“: vertinant tik kainą ar
+    // sąnaudas - „Punktas netaikomas.“ (ketvirtas pilotas 2026-12-07; paskelbtame LITGRID projekte punktas pašalintas, numeriai - kaip šablone).
+    // Tik paslaugų SS: prekių LT/EN SS patikra be paso (GP_PALYGINIMAS) „Punktas netaikomas.“ suporuoja su kito punkto pasirinkimu - nukrypimas
+    var a1223 = paslaugos(ctx) && ctx.kriterijus === "kaina" ? atkarpa(Z, A1223_LT) : null;
+    if (a1223) nust({ raktas: "tx:12.2.3" }, { vieta: "12.2.3", frag: a1223, fragEN: LTEN(ctx) ? atkarpa(Z, A1223_EN) : null, tekstas: "Punktas netaikomas.",
+      tekstasEN: "The clause does not apply.", kodel: "pasiūlymai vertinami tik pagal kainą ar sąnaudas (SPS)" });
 
     // 10. Esminės sąlygos (naudotojo sprendimas 2026-10-08: klausiama kiekvieną kartą)
     var a101 = rask("alternatyva", "10.1"), a102 = rask("alternatyva", "10.2");
@@ -2397,7 +2436,7 @@
     }
     function laukoHtml(q, l){
       var id = "sf-" + l.id, v = esc(l.reiksme);
-      var ivestis = l.tipas === "formuluote" ? '<textarea class="lk-in" id="' + id + '" data-sf="' + l.id + '" rows="3">' + v + "</textarea>"
+      var ivestis = l.tipas === "formuluote" ? '<textarea class="lk-in" id="' + id + '" data-sf="' + l.id + '" rows="3"' + (l.pvz ? ' placeholder="pvz., ' + esc(l.pvz) + '"' : "") + ">" + v + "</textarea>"
         : '<input class="lk-in' + (l.tipas === "skaicius" ? " lk-in--trumpas" : "") + (l.siuloma && !(A[l.id] && A[l.id].reiksme) ? " lk-in--siuloma" : "") +
           '" id="' + id + '" data-sf="' + l.id + '" type="text"' + (l.tipas === "skaicius" ? ' inputmode="decimal"' : "") + (l.klaida ? ' aria-invalid="true" aria-describedby="' + id + '-klaida"' : "") + ' value="' + v + '">';
       return '<div class="lk-v"><label class="lk-v-l" for="' + id + '">' + esc(l.uzrasas) + "</label><div class=\"lk-v-iv\">" + ivestis + "</div>" +
@@ -2610,5 +2649,8 @@
   global.GP_SUTARTIES_FORMA = { versija: "S7-AG-2026-11-06", pazymek: pazymek, KLAUSIMAI: KLAUSIMAI, KLAUSIMAI_PSR: KLAUSIMAI_PSR, KLAUSIMAI_SR: KLAUSIMAI_SR, KLAUSIMAI_PPS: KLAUSIMAI_PPS, KLAUSIMAI_DM: KLAUSIMAI_DM, KLAUSIMAI_EKS: KLAUSIMAI_EKS, KLAUSIMAI_AG: KLAUSIMAI_AG, klausimai: klausimai, sprendimai: sprendimai, vidausPriminimai: vidausPriminimai,
                                  priedoSprendimai: priedoSprendimai, automatiniai: automatiniai, sudarantTekstas: sudarantTekstas, mount: mount,
                                  _forma: forma, _terminasEN: terminasEN, _priedoNr: priedoNr, _sumaLT: sumaLT, _zodziaisLT: zodziaisLT, _sumaZodziais: sumaZodziais,
-                                 _prieduEilutes: prieduEilutes, _kainaProjekte: kainaProjekte, _prieduSarasas: prieduSarasas, _etapuSprendimas: etapuSprendimas };
+                                 _prieduEilutes: prieduEilutes, _kainaProjekte: kainaProjekte, _prieduSarasas: prieduSarasas, _etapuSprendimas: etapuSprendimas,
+                                 // „tx:“ atkarpos (ketvirtas pilotas 2026-12-07) - tikrinimas.js jas priima kaip pasirenkamą formos dalį (tikrinant be generavimo paso)
+                                 ATKARPOS: [{ vieta: "12.2.3", re: A1223_LT, tekstas: "Punktas netaikomas." }, { vieta: "12.2.3", re: A1223_EN, tekstas: "The clause does not apply." },
+                                            { vieta: "12.2.4", re: A1224_LT, tekstas: "" }, { vieta: "12.2.4", re: A1224_EN, tekstas: "" }] };
 })(typeof window !== "undefined" ? window : this);

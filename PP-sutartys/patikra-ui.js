@@ -19,7 +19,7 @@
   var PRIIMAMI = ".docx,.pdf,.xlsx,.odt,.txt,.zip,.adoc,.asice,.bdoc,.edoc";
   var MAX_FAILU = 20;
   /* T.failai - įkelti failai (tik atmintyje), T.docs - perskaityti (GP_DOK), T.a - susitarimo faktai, T.r - radiniai */
-  var T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", irasyta: null, fetch: null, skaito: false, osp: null, ospKlaida: null, ospLaik: null };
+  var T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", viesaKlaida: "", viesaNerasta: false, irasyta: null, fetch: null, skaito: false, osp: null, ospKlaida: null, ospLaik: null };
   var LYGIAI = { klaida: "Klaida", tikrinti: "Patikrinkite", info: "Informacija" };
   var BUSENOS = { gerai: "Patikrinta, pastabų nėra", radinys: "Yra pastabų", nepatikrinta: "Nepatikrinta" };
 
@@ -49,8 +49,20 @@
   /* Taikomas įstatymas: šioje naršyklėje įrašytos Sutarties arba pagal susitarime nurodytą pirkimo vykdytojo kodą (UAB „EPSO-G“ - VPĮ); nežinant - nustato patikra */
   function rezimas() {
     if (T.irasyta && T.irasyta.sutartis) return G.rezimas(T.irasyta);
-    var O = global.GP_ORG, k = T.a && T.a.pirkejoKodas, o = O && k ? O.ORGANIZACIJOS.filter(function (x) { return x.jarKodas === k; })[0] : null;
+    var o = organizacija();
     return o ? (o.rezimasTiketinas === "VPI" ? "VPI" : "PI") : null;
+  }
+  /* Pirkimo vykdytojas (GP_ORG): įrašytos Sutarties vykdytojas arba pagal kodą (įrašytos Sutarties ar susitarimo) */
+  function organizacija() {
+    var O = global.GP_ORG, s = T.irasyta && T.irasyta.sutartis;
+    if (!O) return null;
+    var o = s && s.vykdytojas && O.pagalId ? O.pagalId(s.vykdytojas) : null, k = (s && s.pirkejoKodas) || (T.a && T.a.pirkejoKodas);
+    return o || (k ? O.ORGANIZACIJOS.filter(function (x) { return x.jarKodas === k; })[0] || null : null);
+  }
+  /* Iki kada vieši duomenys - jei šio pirkimo vykdytojo sutarčių sąrašas jau gautas paieškoje (pakeitimai-ui.js) */
+  function viesaIki() {
+    var UI = global.GP_PAKEITIMAI_UI, o = organizacija(), P0 = UI && UI.busena ? UI.busena().paieska : null;
+    return o && P0 && P0.sar && P0.sar[o.id] ? P0.sar[o.id].iki || null : null;
   }
   function kontekstas() {
     var I = T.forma && G.IND[T.forma];
@@ -58,7 +70,10 @@
     var S0 = T.irasyta, nr = T.a && T.a.susitarimoNr, kainaIki = null;
     if (S0 && S0.sutartis && !(S0.ankstesni || []).some(function (x) { return nr != null && String(x.nr) === String(nr); })) { var dab = G.dabartine(S0); kainaIki = dab != null ? dab : null; }
     return { forma: T.forma || null, tarifas: G.pvmTarifas ? G.pvmTarifas() : null, kTikslumas: I ? I.kTikslumas : null, riba: I ? I.slenkstis : null, formule: I ? I.formule : null,
-      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs, rezimas: rezimas(), osp: T.osp, ospKlaida: T.ospKlaida };
+      grieztas: I ? !!I.grieztas : null, garantija: I ? !!I.garantija : undefined, kainaIki: kainaIki, viesa: T.viesa, docs: T.docs, rezimas: rezimas(), osp: T.osp, ospKlaida: T.ospKlaida,
+      /* ketvirtas pilotas 2026-12-07: įrašytos Sutarties data, pirkimo vykdytojas, formos prašymo taisyklė, kodėl su viešais duomenimis nepalyginta */
+      irasytaData: S0 && S0.sutartis ? S0.sutartis.data || "" : "", pirkejas: (organizacija() || {}).pavadinimas || (S0 && S0.sutartis ? S0.sutartis.pirkejoPav || "" : ""),
+      prasymas: I && I.prasymas ? Object.assign({ dok: I.dok || "" }, I.prasymas) : null, viesaKlaida: T.viesaKlaida || "", viesaNerasta: !!T.viesaNerasta, viesaIki: viesaIki() };
   }
   function vertink() {
     T.a = P.analizuok(T.docs);
@@ -130,8 +145,15 @@
     r.radiniai.forEach(function (x) { sk[x.lygis] = (sk[x.lygis] || 0) + 1; });
     var h = '<section class="ps-tk-rez" aria-labelledby="psTkRezH"><h3 id="psTkRezH" tabindex="-1">Patikros rezultatas</h3>';
     if (a.pagrindinis < 0) return h + '<p class="ps-pastaba ps-pastaba--klaida">' + esc(r.patikros[0] ? r.patikros[0].tekstas : "Susitarimas nerastas.") + "</p></section>";
-    h += '<p class="ps-tk-sv" role="status">' + (sk.klaida ? '<span class="ps-tk-sk ps-tk-sk--klaida">' + sk.klaida + " " + forma(sk.klaida, "klaida", "klaidos", "klaidų") + "</span>" : '<span class="ps-tk-sk ps-tk-sk--ok">Klaidų nerasta</span>') +
-      (sk.tikrinti ? '<span class="ps-tk-sk ps-tk-sk--tikrinti">' + sk.tikrinti + " - patikrinkite</span>" : "") + (sk.info ? '<span class="ps-tk-sk">' + sk.info + " - informacija</span>" : "") + "</p>";
+    /* Dalinis rezultatas nerodomas kaip sėkmė (ketvirtas pilotas 2026-12-07, S2): kai dalis patikrų neįvyko - „Patikrintose dalyse klaidų nerasta“,
+       skaičius „N - nepatikrinta“ ir priežastys matomos iškart, ne tik suskleistame sąraše */
+    var np = r.patikros.filter(function (p) { return p.busena === "nepatikrinta"; });
+    h += '<p class="ps-tk-sv" role="status">' + (sk.klaida ? '<span class="ps-tk-sk ps-tk-sk--klaida">' + sk.klaida + " " + forma(sk.klaida, "klaida", "klaidos", "klaidų") + "</span>"
+        : np.length ? '<span class="ps-tk-sk">Patikrintose dalyse klaidų nerasta</span>' : '<span class="ps-tk-sk ps-tk-sk--ok">Klaidų nerasta</span>') +
+      (sk.tikrinti ? '<span class="ps-tk-sk ps-tk-sk--tikrinti">' + sk.tikrinti + " - patikrinkite</span>" : "") + (sk.info ? '<span class="ps-tk-sk">' + sk.info + " - informacija</span>" : "") +
+      (np.length ? '<span class="ps-tk-sk ps-tk-sk--np">' + np.length + " - nepatikrinta</span>" : "") + "</p>";
+    if (np.length) h += '<div class="ps-tk-np"><p class="ps-tk-np-h">Nepatikrinta:</p><ul>' + np.map(function (p) {
+      return "<li><b>" + esc(p.pav) + "</b>" + (p.tekstas ? " - " + esc(p.tekstas) : "") + "</li>"; }).join("") + "</ul></div>";
     var eil = ["klaida", "tikrinti", "info"];
     if (r.radiniai.length) h += '<ul class="ps-tk-rs">' + r.radiniai.slice().sort(function (x, y) { return eil.indexOf(x.lygis) - eil.indexOf(y.lygis); }).map(radinioHtml).join("") + "</ul>";
     h += '<details class="ps-tk-p"><summary>Kas patikrinta (' + r.patikros.length + ")</summary><ul>" + r.patikros.map(function (p) {
@@ -152,6 +174,8 @@
       '<div id="psTkBusena" class="ps-busena" hidden></div><div id="psTkFailuSar">' + failuHtml() + "</div>" +
       '<div id="psTkCtx">' + kontekstoHtml() + '</div><div id="psTkRez">' + rezultatuHtml() + "</div></section>";
   }
+  /* tik rezultatas - pranešimas su „Bandyti dar kartą“ ir fokusas kontekste lieka */
+  function perpieskRezultata() { var r = $("psTkRez"); if (r) r.innerHTML = rezultatuHtml(); }
   function perpiesk() {
     var f = $("psTkFailuSar"), c = $("psTkCtx"), r = $("psTkRez");
     if (f) f.innerHTML = failuHtml();
@@ -172,7 +196,7 @@
     var v = $("psTikr");
     if (v) { v.hidden = true; v.innerHTML = ""; }
     try { if (global.location.hash === "#patikra") global.history.replaceState(null, "", global.location.pathname + global.location.search); } catch (e) {}
-    T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", irasyta: null, fetch: T.fetch, skaito: false, osp: null, ospKlaida: null, ospLaik: null };
+    T = { failai: [], docs: [], a: null, r: null, forma: "", formaKilme: "", viesa: null, viesaNr: "", viesaKlaida: "", viesaNerasta: false, irasyta: null, fetch: T.fetch, skaito: false, osp: null, ospKlaida: null, ospLaik: null };
     if (global.GP_PAKEITIMAI_UI) global.GP_PAKEITIMAI_UI.piesk();
     var m = doc.querySelector('[data-veiksmas="psTkAtverk"]'); if (m) m.focus();
   }
@@ -199,7 +223,7 @@
       T.skaito = false;
       if (!rez || !rez.ok) { perpiesk(); return rez; }
       if (failai.length !== T.failai.length || failai.some(function (f, i) { return f !== T.failai[i]; })) return rez;   /* failai pakeisti skaitant - rezultatas nebenaudojamas */
-      T.docs = rez.reiksme.docs; T.viesa = null; T.irasyta = null; T.osp = null; T.ospKlaida = null; T.ospLaik = null;
+      T.docs = rez.reiksme.docs; T.viesa = null; T.viesaKlaida = ""; T.viesaNerasta = false; T.irasyta = null; T.osp = null; T.ospKlaida = null; T.ospLaik = null;
       if (T.formaKilme === "irasyta") { T.forma = ""; T.formaKilme = ""; }
       vertink(); perpiesk();
       var bt = $("psTkBusena"); if (bt) bt.hidden = true;
@@ -225,9 +249,15 @@
           return r;
         });
       } }).then(function (rez) {
-      if (!rez || !rez.ok || T.a !== a) return rez;
+      if (!rez || T.a !== a) return rez;
+      /* nepavyko - priežastis patenka į patikros rezultatą („nepatikrinta“), ne tik į pranešimą (ketvirtas pilotas 2026-12-07, S2) */
+      if (!rez.ok) { if (rez.klaida) { T.viesaKlaida = (rez.klaida && rez.klaida.message) || String(rez.klaida); T.viesaNerasta = false; T.r = P.tikrink(T.a, kontekstas()); perpieskRezultata(); } return rez; }
       var r = rez.reiksme;
-      if (!r.ok) { global.GP_BUSENA.rodyk($("psTkViesaBusena"), { tipas: "tuscia", tekstas: "Sutartis Nr. " + nr + " viešuose duomenyse nerasta - patikrinkite numerį. Ne visos sutartys viešuose duomenyse turi numerį." }); return rez; }
+      if (!r.ok) {
+        T.viesaNerasta = true; T.viesaKlaida = ""; T.r = P.tikrink(T.a, kontekstas()); perpieskRezultata();
+        global.GP_BUSENA.rodyk($("psTkViesaBusena"), { tipas: "tuscia", tekstas: "Sutartis Nr. " + nr + " viešuose duomenyse nerasta - patikrinkite numerį. Ne visos sutartys viešuose duomenyse turi numerį." }); return rez;
+      }
+      T.viesaKlaida = ""; T.viesaNerasta = false;
       T.viesa = G.viesaSutartis(Object.assign({}, r.sutartis || {}, { pakeitimai: r.pakeitimai || [] }));
       T.r = P.tikrink(T.a, kontekstas()); perpiesk();
       var vb = doc.querySelector('[data-veiksmas="psTkViesa"]'); if (vb) vb.focus();
@@ -280,7 +310,9 @@
       if (x.citata) t.push("   Citata: " + x.citata);
       if (x.kur && (x.kur.failas || x.kur.vieta)) t.push("   Vieta: " + [x.kur.failas, x.kur.vieta].filter(Boolean).join(", "));
     });
-    if (!r.radiniai.length) t.push("Pastabų nerasta.");
+    var np = r.patikros.filter(function (p) { return p.busena === "nepatikrinta"; });
+    if (!r.radiniai.length) t.push(np.length ? "Patikrintose dalyse pastabų nerasta; nepatikrinta: " + np.length + "." : "Pastabų nerasta.");
+    else if (np.length) t.push("", "Nepatikrinta: " + np.length + ".");
     t.push("", "Kas patikrinta:");
     r.patikros.forEach(function (p) { t.push("- " + p.pav + ": " + BUSENOS[p.busena] + (p.tekstas ? " (" + p.tekstas + ")" : "")); });
     return t.join("\n");
@@ -296,7 +328,7 @@
     psTkSalink: function (el) {
       var i = +el.getAttribute("data-i");
       T.failai.splice(i, 1);
-      if (!T.failai.length) { T.docs = []; T.a = null; T.r = null; T.forma = ""; T.formaKilme = ""; T.viesa = null; T.osp = null; T.ospKlaida = null; T.ospLaik = null; perpiesk(); var p = doc.querySelector('[data-veiksmas="psTkPasirink"]'); if (p) p.focus(); return; }
+      if (!T.failai.length) { T.docs = []; T.a = null; T.r = null; T.forma = ""; T.formaKilme = ""; T.viesa = null; T.viesaKlaida = ""; T.viesaNerasta = false; T.osp = null; T.ospKlaida = null; T.ospLaik = null; perpiesk(); var p = doc.querySelector('[data-veiksmas="psTkPasirink"]'); if (p) p.focus(); return; }
       skaityk();
     },
     psTkForma: function (el) { T.forma = G.FORMOS[el.value] ? el.value : ""; T.formaKilme = "zmogus"; T.r = P.tikrink(T.a, kontekstas()); perpiesk(); var s = $("psTkForma"); if (s) s.focus(); },
@@ -312,5 +344,5 @@
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", function () { setTimeout(isAdreso, 0); }); else setTimeout(isAdreso, 0);
 
   global.GP_SUSITARIMO_PATIKRA_UI = { korteleHtml: korteleHtml, atverk: atverk, uzdaryk: uzdaryk, pridek: pridek, skaityk: skaityk, viesa: viesa, osp: osp, radiniuTekstas: radiniuTekstas,
-    siulomaForma: siulomaForma, busena: function () { return T; }, naudokFetch: function (f) { T.fetch = f; }, veiksmai: VEIKSMAI };
+    siulomaForma: siulomaForma, kontekstas: kontekstas, busena: function () { return T; }, naudokFetch: function (f) { T.fetch = f; }, veiksmai: VEIKSMAI };
 })(typeof window !== "undefined" ? window : this);

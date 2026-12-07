@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gfHLkaa38bhc3nHdSkA0TvCDYDnEt2BnYaRBVUzSBeM=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-Wa47VMnXkM/33KwszLQ+0Y6YwqYb0SyoUdyFaKiuvfg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XemnURAzTuyhrl5y3DMpBlwnr6TLYji7zPGsvi+Lpuw=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-ISRNrET0zsD2m/4SAjFXutFFT+dj5pa2aSIcNIZbW9c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -649,7 +649,7 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
   <div id="new-step3" style="display:none">
     <div class="card">
       <div class="card-body">
-        <div class="section-title">Pirkimų komisija <span class="tooltip-helper" title="Litgrid AB Komisijos reglamentas §10: Min. 4 nariai. Privalo dalyvauti pirkimų specialistas (pirmininkas), teisininkas, iniciatorius, sekretorius.">ⓘ</span></div>
+        <div class="section-title">Pirkimų komisija <span class="tooltip-helper" data-reglamentas="sudetis" title="Komisijos darbo reglamentas: min. 4 nariai. Privalo dalyvauti pirkimų specialistas (pirmininkas), teisininkas, iniciatorius, sekretorius.">ⓘ</span></div>
         <div class="form-grid">
           <div class="fg">
             <label>Komisijos tipas</label>
@@ -713,6 +713,11 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
           <div class="fg">
             <label>CVP IS Nr.</label>
             <input type="text" id="new-cvp-nr" placeholder="pvz., 712345">
+          </div>
+          <div class="fg">
+            <label for="new-nacsaug">Susijęs su nacionaliniu saugumu</label>
+            <select id="new-nacsaug" aria-describedby="new-nacsaug-uz"><option value="">Nenurodyta</option><option value="taip">Taip</option><option value="ne">Ne</option></select>
+            <div class="hint" id="new-nacsaug-uz" style="font-size:13px;color:var(--color-graphite-50-strong);margin-top:4px">Jei „Taip“, laimėtojo nustatymo protokole siūlomas Koordinavimo komisijos informavimo žingsnis.</div>
           </div>
         </div>
         <div class="form-grid full">
@@ -859,6 +864,11 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
             <label><input type="radio" name="pn-lang" value="lt-en"> 🇱🇹🇬🇧 Dvikalbis (LT + EN)</label>
           </div>
           <div class="hint">Dvikalbis tinka užsienio tiekėjams (ES konsorciumams).</div>
+        </div>
+        <div class="epso-fg" style="margin-bottom:16px">
+          <label for="pn-siuntimo-data">Rašto išsiuntimo data</label>
+          <input type="date" id="pn-siuntimo-data" aria-describedby="pn-siuntimo-data-uz">
+          <div class="hint" id="pn-siuntimo-data-uz">Rašto data ir atidėjimo terminas skaičiuojami nuo šios dienos; tuščia - šiandien.</div>
         </div>
 
         <div class="card" style="margin-bottom:12px">
@@ -1063,6 +1073,7 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
         <div class="fg"><label for="ed-init-ats">Iniciatoriaus atstovas (vardas, pavardė, pareigos)</label><input type="text" id="ed-init-ats"></div>
         <div class="fg"><label for="ed-cvp">CVP IS Nr.</label><input type="text" id="ed-cvp"></div>
         <div class="fg"><label for="ed-channel">Komunikacija su tiekėjais</label><select id="ed-channel"><option value="cvp">CVP IS</option><option value="email">El. paštu</option></select></div>
+        <div class="fg"><label for="ed-nacsaug">Susijęs su nacionaliniu saugumu</label><select id="ed-nacsaug"><option value="">Nenurodyta</option><option value="taip">Taip</option><option value="ne">Ne</option></select></div>
       </div>
       <div class="chk-row"><input type="checkbox" id="ed-conf"><label for="ed-conf">Konfidencialūs priedai</label></div>
       <div class="chk-row"><input type="checkbox" id="ed-cpo"><label for="ed-cpo">Pirkimo objektas atitinka CPO katalogą, bet pirkimas vykdomas ne per CPO</label></div>
@@ -1481,6 +1492,12 @@ function getSequence(type, pk) {
   ];
   if (type.startsWith('atviras')) return ATVIRAS;
   if (type === 'derybos_supaprastintas') return DERYBOS.filter(p => !SSD_BE_PARAISKU.includes(p.id) || !!(pk && pk.protocols && pk.protocols[p.id]));
+  /* Tarptautinėse skelbiamose derybose kvalifikacija vertinama paraiškų etape, o pirminius pasiūlymus teikia tik pakviesti kandidatai
+     (registras sd_paraiskos, kvietimas_pasiulymams), todėl D4 privalomas, o D9 - ne kvalifikacijos vertinimas po laimėtojo nustatymo, tik
+     prireikus: neįprastai maža kaina ar laimėtojo dokumentų atnaujinimas (ketvirtas pilotas 2026-12-07; iki tol D4 neprivalomas, D9 privalomas). */
+  if (type === 'derybos_tarptautinis') return DERYBOS.map(p => p.id === 'D4' ? Object.assign({}, p, { optional: false })
+    : p.id === 'D9' ? Object.assign({}, p, { name: 'Neįprastai maža kaina, laimėtojo dokumentai', desc: 'Jei reikia: neįprastai mažos kainos vertinimas, laimėtojo dokumentų atnaujinimas (kvalifikacija įvertinta D4)', optional: true })
+    : p);
   if (type.startsWith('derybos')) return DERYBOS;
   if (type === 'dps_steigimas') return [
     {id:'A1', num:'1', name:'DPS sukūrimo protokolas', desc:'DPS sąlygų tvirtinimas'},
@@ -1977,7 +1994,7 @@ function editProcurement() {
   const k = pk.komisija || {}, v = (id, x) => { const el = document.getElementById(id); if (el) el.value = x == null ? '' : String(x); };
   v('ed-name', pk.name); v('ed-date', pk.korteles_data); v('ed-val-ex', pk.val_ex || ''); v('ed-val-inc', pk.val_inc || '');
   v('ed-obj', pk.obj_type || 'prekes'); v('ed-crit', pk.eval_criteria || 'kainą'); v('ed-terminas', pk.terminas); v('ed-cvp', pk.cvp_nr);
-  v('ed-channel', pk.channel === 'email' ? 'email' : 'cvp');
+  v('ed-channel', pk.channel === 'email' ? 'email' : 'cvp'); v('ed-nacsaug', pk.nacsaugumas === 'taip' || pk.nacsaugumas === 'ne' ? pk.nacsaugumas : '');
   v('ed-init-pad', (pk.iniciatorius || {}).padalinys); v('ed-init-ats', (pk.iniciatorius || {}).atstovas);
   document.getElementById('ed-conf').checked = !!pk.confidential_appendix; document.getElementById('ed-cpo').checked = !!pk.cpo_applicable;
   v('ed-kom-name', k.name); v('ed-kom-date', k.date); v('ed-kom-nr', k.nr); v('ed-kom-chair', k.chair); v('ed-kom-sec', k.secretary);
@@ -2007,7 +2024,7 @@ function saveEditProcurement(){
   const ex = parseFloat(g('ed-val-ex')), inc = parseFloat(g('ed-val-inc'));
   Object.assign(pk, { name: g('ed-name'), korteles_data: g('ed-date'), val_ex: isFinite(ex) && ex >= 0 ? ex : 0,
     val_inc: isFinite(inc) && inc >= 0 ? inc : (isFinite(ex) && ex > 0 && pvmTarifas() ? suPvm(ex) : 0),
-    obj_type: g('ed-obj'), eval_criteria: g('ed-crit'), terminas: g('ed-terminas'), cvp_nr: g('ed-cvp'), channel: g('ed-channel'),
+    obj_type: g('ed-obj'), eval_criteria: g('ed-crit'), terminas: g('ed-terminas'), cvp_nr: g('ed-cvp'), channel: g('ed-channel'), nacsaugumas: g('ed-nacsaug'),
     iniciatorius: { padalinys: g('ed-init-pad'), atstovas: g('ed-init-ats') },
     confidential_appendix: document.getElementById('ed-conf').checked, cpo_applicable: document.getElementById('ed-cpo').checked, komisija: k });
   saveProcurementData(pk.id, pk);
@@ -2133,6 +2150,98 @@ function deleteProcurement() {
 // ════════════════════════════════════════════════════════
 function pvmTarifas(){ const m = window.GP_THRESHOLDS && window.GP_THRESHOLDS.MOKESCIAI; return m && m.pvmStandartinis > 0 ? m.pvmStandartinis : null; }
 function suPvm(be){ const t = pvmTarifas(); return t ? be * (1 + t) : null; }
+
+/* Ketvirtas pilotas 2026-12-07 (naudotojo „Taisyti visas“). */
+// P3: dienų skaičius po „per“ - su linksniu („per 5 darbo dienas“, „per 10 darbo dienų“, „per 21 darbo dieną“); iki tol visada „darbo dienų“
+function linksnis(n, v1, v2, v3){ const d = n % 10, s = n % 100; return d === 1 && s !== 11 ? v1 : d >= 2 && d <= 9 && (s < 12 || s > 19) ? v2 : v3; }
+function dienuPer(n, tipas){
+  const k = parseInt(n, 10), kalend = /kalend/.test(String(tipas || ''));
+  if (!(k > 0)) return `___ ${kalend ? 'kalendorinių' : 'darbo'} dienų`;
+  return `${k} ${kalend ? linksnis(k, 'kalendorinę', 'kalendorines', 'kalendorinių') : 'darbo'} ${linksnis(k, 'dieną', 'dienas', 'dienų')}`;
+}
+/* P5: Koordinavimo komisija. Kai pirkimas susijęs su nacionaliniu saugumu ir pirkimo sąlygose numatyta informuoti Koordinavimo
+   komisiją apie ketinamą sudaryti sutartį (LITGRID SPS ir BPS - nustačius laimėtoją), sutartis sudaroma tik jai priėmus sprendimą arba
+   nepradėjus sandorio patikros (Nacionaliniam saugumui užtikrinti svarbių objektų apsaugos įstatymas, perskaityta e-tar 2026-12-07;
+   straipsnio numeris registre nesaugomas, todėl rašomas tik akto pavadinimas). Laimėtojo protokoluose (A5, D8, D9, N8, N9) - privalomas
+   pasirinkimas „Taip / Ne“; pirkimo duomenų (kortelės) reikšmė - tik „Siūloma (nepatvirtinta)“. */
+function koordinavimas(pk){
+  const el = document.getElementById('pf-nacsaug');
+  return el ? el.value === 'taip' : !!(pk && pk.nacsaugumas === 'taip');
+}
+const KOORD_INFORMUOTI = w => `Kaip numatyta Pirkimo sąlygose, Nacionaliniam saugumui užtikrinti svarbių objektų apsaugos įstatymo nustatyta tvarka informuoti Koordinavimo komisiją apie ketinamą sudaryti Pirkimo sutartį su ${w}; prireikus prašyti ${w} pateikti Pirkimo sąlygose nurodytą informaciją.`;
+const KOORD_SALYGA = 'ir Koordinavimo komisijai priėmus sprendimą dėl sandorio arba nepradėjus sandorio patikros';
+function nacsaugLaukas(pk){
+  const ns = pk && (pk.nacsaugumas === 'taip' || pk.nacsaugumas === 'ne') ? pk.nacsaugumas : '';
+  if (pk && pk.nacsaugumas === 'ne') return '';   // pirkimas su nacionaliniu saugumu nesusijęs - klausimo nėra
+  return `<div class="form-grid full"><div class="fg"><label for="pf-nacsaug">Ar Pirkimo sąlygose numatyta informuoti Koordinavimo komisiją apie ketinamą sudaryti sutartį (nacionalinis saugumas)? *</label>
+    <select id="pf-nacsaug" aria-describedby="pf-nacsaug-uz"><option value="">Pasirinkite</option><option value="taip"${ns === 'taip' ? ' selected' : ''}>Taip - informuoti prieš kviečiant sudaryti sutartį</option><option value="ne">Ne</option></select>
+    <div class="hint" id="pf-nacsaug-uz" style="font-size:13px;color:var(--color-graphite-50-strong);margin-top:4px">${ns === 'taip' ? 'Siūloma (nepatvirtinta): „Taip“ - pirkimo duomenyse pažymėta, kad pirkimas susijęs su nacionaliniu saugumu. Patikrinkite pirkimo sąlygas. ' : ''}Pasirinkus „Taip“, protokole bus sprendimas informuoti Koordinavimo komisiją, o kvietimas sudaryti sutartį - tik jai priėmus sprendimą arba nepradėjus sandorio patikros.</div></div></div>`;
+}
+/* P2: kvietimo teikti pirminį (D4) ar galutinį (D7, N6.1) pasiūlymą terminas - data ir valanda iš protokolo formos. Iki tol protokolo
+   kelyje raštas gaudavo „iki ___“, o PN_PRIVALOMI tikrino tik rankinio rašto laukus. */
+const KVIETIMO_TERMINAS = { D4: 'pf-pp', D7: 'pf-gp', N6_1: 'pf-gp' };
+function kvietimoTerminas(protoId){
+  const p = KVIETIMO_TERMINAS[protoId]; if (!p) return { data: '', laukas: '' };
+  const d = String(document.getElementById(p + '-terminas')?.value || '').trim(), h = String(document.getElementById(p + '-laikas')?.value || '').trim();
+  return { data: d && h ? d + ' ' + h : '', laukas: !d ? p + '-terminas' : !h ? p + '-laikas' : '' };
+}
+function kvietimoTerminoLaukai(p, pav){
+  return `<div class="form-grid" style="margin-top:12px"><div class="fg"><label for="${p}-terminas">${pav}: data *</label><input type="date" id="${p}-terminas"></div>
+    <div class="fg"><label for="${p}-laikas">Valanda *</label><input type="time" id="${p}-laikas"></div></div>`;
+}
+// Pirminių pasiūlymų kvietimo (PĮ 73 str. 3 d. 4 p. - registras „kvietimas_pasiulymams“) laukai D4 formoje: terminas, kalba, dokumentų adresas
+const PP_KALBOS = { lt: ['lietuvių kalba', 'in Lithuanian'], lt_en: ['lietuvių arba anglų kalba', 'in Lithuanian or English'], en: ['anglų kalba', 'in English'] };
+function kvietimoAdresas(pk){
+  const a = String(document.getElementById('pf-pp-adresas')?.value || '').trim();
+  return a || (pk && String(pk.cvp_nr || '').trim() ? 'CVP IS, pirkimo Nr. ' + String(pk.cvp_nr).trim() : '');
+}
+// Rašto Nr. 1 duomenys iš D4 formos (be formos - tušti; tada raštas rašo tik terminą)
+function pnKvietimoDuomenys(pk){
+  const k = PP_KALBOS[document.getElementById('pf-pp-kalba')?.value] || ['', ''];
+  return { kvietimo_adresas: kvietimoAdresas(pk), kvietimo_kalba: k[0], kvietimo_kalba_en: k[1],
+    kvietimo_papildomi: String(document.getElementById('pf-pp-papildomi')?.value || '').trim().replace(/[\s.;,]+$/, ''),
+    konfidencialumas: !!(pk && pk.confidential_appendix), koordinavimas: koordinavimas(pk) };
+}
+function pirminiuKvietimoLaukai(pk){
+  return `<div class="card" style="margin-top:12px;border:1px solid var(--epso-graphite-15)"><div class="card-body">
+    <div style="font-weight:600;font-size:14px;margin-bottom:4px">Kvietimas teikti pirminius pasiūlymus</div>
+    <div class="hint" style="font-size:13px;color:var(--color-graphite-50-strong)">Kvietimo turinys - ${hx(teise('kvietimas_pasiulymams'))}: dokumentų adresas, nuoroda į skelbimą, terminas, adresas, kalba ir kita. Užpildoma raštams kviečiamiems tiekėjams.</div>
+    ${kvietimoTerminoLaukai('pf-pp', 'Pirminių pasiūlymų pateikimo terminas')}
+    <div class="form-grid"><div class="fg"><label for="pf-pp-kalba">Pasiūlymo kalba *</label><select id="pf-pp-kalba"><option value="">Pasirinkite</option>${Object.keys(PP_KALBOS).map(k => `<option value="${k}">${PP_KALBOS[k][0]}</option>`).join('')}</select></div>
+    <div class="fg"><label for="pf-pp-adresas">Pirkimo dokumentų interneto adresas</label><input type="text" id="pf-pp-adresas" placeholder="pvz., https://..." aria-describedby="pf-pp-adresas-uz"><div class="hint" id="pf-pp-adresas-uz" style="font-size:13px;color:var(--color-graphite-50-strong);margin-top:4px">${pk && String(pk.cvp_nr || '').trim() ? 'Tuščia - rašte „CVP IS, pirkimo Nr. ' + hx(String(pk.cvp_nr).trim()) + '“.' : 'Pirkimo duomenyse CVP IS numerio nėra - įrašykite adresą.'}</div></div></div>
+    <div class="form-grid full"><div class="fg"><label for="pf-pp-papildomi">Papildomi dokumentai, kuriuos tiekėjai turi pateikti (jei reikia)</label><input type="text" id="pf-pp-papildomi" placeholder="pvz., atnaujintas EBVPD"></div></div>
+  </div></div>`;
+}
+// Privalomi protokolo kelyje kuriamų raštų duomenys (P2: iki tol PN_PRIVALOMI tikrino tik rankiniu būdu kuriamo rašto laukus)
+function pnProtokoloTrukstami(protoId, pk, planas){
+  const f = protokoloForma(pk, protoId), out = [], buvo = new Set();
+  const prid = (id, pav) => { if (!buvo.has(pav)) { buvo.add(pav); out.push({ id, pav }); } };
+  (planas.kurti || []).forEach(it => (PN_PRIVALOMI[it.tId] || []).forEach(k => {
+    if (k === 'terminas'){
+      const t = kvietimoTerminas(f);
+      if (!t.data) prid(t.laukas, it.tId === '7_1_kvietimas_gp' ? 'galutinių pasiūlymų pateikimo terminas (data ir valanda)' : 'pirminių pasiūlymų pateikimo terminas (data ir valanda)');
+    } else if (k === 'derybu_data' || k === 'derybu_laikas'){
+      (it.gavejai || []).filter(g => !String(g[k] || '').trim()).forEach(g => prid('', PN_LAUKU_PAV[k] + ' - ' + (g.pavadinimas || 'tiekėjas')));
+    }
+  }));
+  if ((planas.kurti || []).some(it => it.tId === '1_kvietimas_pasiulymui')){
+    if (!document.getElementById('pf-pp-kalba')?.value) prid('pf-pp-kalba', 'pasiūlymo kalba');
+    if (!kvietimoAdresas(pk)) prid('pf-pp-adresas', 'pirkimo dokumentų interneto adresas');
+  }
+  return out;
+}
+/* P6: raštų išsiuntimo data. Rašto data ir atidėjimo termino pabaiga skaičiuojamos nuo jos (iki tol - nuo rašto sukūrimo dienos,
+   todėl vėliau siunčiamas raštas turėjo klaidingą terminą). Numatyta - šiandien (GP_WORKDAYS.siandien()), keičiama formoje. */
+function pnSiuntimoData(){
+  const v = String((document.getElementById('pf-siuntimo-data') || document.getElementById('pn-siuntimo-data') || {}).value || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : GP_WORKDAYS.siandien();
+}
+function siuntimoDatosLaukas(id){
+  return `<div class="fg"><label for="${id}">Raštų tiekėjams išsiuntimo data</label><input type="date" id="${id}" value="${GP_WORKDAYS.siandien()}" aria-describedby="${id}-uz">
+    <div class="hint" id="${id}-uz" style="font-size:13px;color:var(--color-graphite-50-strong);margin-top:4px">Rašto data ir atidėjimo terminas skaičiuojami nuo šios dienos. Siunčiant kitą dieną, pakeiskite.</div></div>`;
+}
+// P9: pasiūlymo kaina su PVM - kaip įvesta; neįvestos neskaičiuojame (tiekėjo PVM gali skirtis) ir „(___ Eur su PVM)“ nerašome
+const suPvmTekstu = inc => parseFloat(inc) > 0 ? ` (${formatMoney(inc)} Eur su PVM)` : '';
 
 // ════════════════════════════════════════════════════════
 // NEW PROCUREMENT WIZARD
@@ -2309,7 +2418,7 @@ function saveProcurement() {
   const _total = (_chair?1:0) + (_sec?1:0) + _mems.length;
   if (_total < 4) {
     const _istatymas = _total < 3 ? `Pagal ${teise('komisija')} Komisija sudaroma iš ne mažiau kaip 3 asmenų - pirmininko ir bent 2 narių.\n\n` : '';
-    if (!confirm(`⚠️ ĮSPĖJIMAS: Komisija turi mažiau nei ${_total < 3 ? 3 : 4} narius (šiuo metu: ${_total}).\n\n${_istatymas}Komisijos darbo reglamento §10 reikalauja bent 4 narių:\n- pirmininkas (Pirkimų skyriaus darbuotojas su specialisto pažymėjimu)\n- teisininkas\n- pirkimo iniciatorius (arba jo vadovas)\n- posėdžio sekretorius\n\nAr tikrai norite tęsti?`)) return;
+    if (!confirm(`⚠️ ĮSPĖJIMAS: Komisija turi mažiau nei ${_total < 3 ? 3 : 4} narius (šiuo metu: ${_total}).\n\n${_istatymas}${reglamentas('sudetis')} reikalauja bent 4 narių:\n- pirmininkas (Pirkimų skyriaus darbuotojas su specialisto pažymėjimu)\n- teisininkas\n- pirkimo iniciatorius (arba jo vadovas)\n- posėdžio sekretorius\n\nAr tikrai norite tęsti?`)) return;
   }
   // P1 įspėjimas: nešališkumo deklaracijos
   if (!document.getElementById('new-kom-nesalisk')?.checked) {
@@ -2345,6 +2454,7 @@ function saveProcurement() {
     },
     channel: document.querySelector('input[name="new-channel"]:checked').value,
     cvp_nr: document.getElementById('new-cvp-nr').value,
+    nacsaugumas: document.getElementById('new-nacsaug')?.value || '',   // P5 (2026-12-07): '' - nenurodyta, 'taip', 'ne'
     kval,
     protocols: {},
     createdAt: GP_WORKDAYS.siandien()
@@ -2484,6 +2594,39 @@ function ankstesnioFormosEilutes(pk, id, klase){
   for (let i = 0; i < FORMOS_MAX_EIL; i++){ const k = '.' + klase + ':' + i; if (!(k in l)) break; out.push(i); }
   return { l, idx: out };
 }
+// Tiekėjai iš ankstesnės formos: vardas ir (jei nurodyta) kaina be PVM ir su PVM; filtras - pagal tos formos sprendimą
+function formosTiekejai(pk, id, vardas, filtras, kainos){
+  const { l, idx } = ankstesnioFormosEilutes(pk, id, vardas);
+  return idx.filter(i => !filtras || filtras(l, i)).map(i => ({ v: String(l['.' + vardas + ':' + i] || '').trim(),
+    ex: kainos ? l['.' + kainos[0] + ':' + i] : '', inc: kainos ? l['.' + kainos[1] + ':' + i] : '' })).filter(x => x.v);
+}
+const isEiles = (pk, id) => (((pk.protocols || {})[id] || {}).eile || []).filter(x => x && x.tiekejas).map(x => ({ v: x.tiekejas }));
+const pirmasSaltinis = (...a) => a.find(x => x && x.T.length) || null;
+/* Derybų seka: kas iš kur perkeliama (tik kai šio protokolo forma dar neįrašyta). Sprendimai (atitiktis, veiksmas, laimėtojas)
+   neperkeliami. D8 kainos - iš galutinių pasiūlymų (D7.2), su PVM - tik įvesta (neskaičiuojama). */
+const PERKELIMAS = {
+  D5a: { sarasas: '#pf-d5-tbody', eilute: 'tr', vardas: '.d5-name',
+    is: pk => pirmasSaltinis({ is: 'D4', T: formosTiekejai(pk, 'D4', 'd4-name', (l, i) => l['.d4-vk:' + i] === 'kviesti') }) },
+  D6: { sarasas: '#pf-d6-list', eilute: '.d6-row', vardas: '.d6-name',
+    is: pk => pirmasSaltinis({ is: 'D5.1', T: formosTiekejai(pk, 'D5a', 'd5-name') }) },
+  N6: { sarasas: '#pf-d6-list', eilute: '.d6-row', vardas: '.d6-name',
+    is: pk => pirmasSaltinis({ is: 'N5a', T: formosTiekejai(pk, 'N5a', 'd5-name') }) },
+  D6_1: { sarasas: '#pf-der-list', eilute: '.klausimas-row', vardas: '.der-name',
+    is: pk => pirmasSaltinis({ is: 'D6', T: formosTiekejai(pk, 'D6', 'd6-name', (l, i) => l['.d6-vk:' + i] === 'derybos') }) },
+  N6_1: { sarasas: '#pf-der-list', eilute: '.klausimas-row', vardas: '.der-name',
+    is: pk => pirmasSaltinis({ is: 'N6', T: formosTiekejai(pk, 'N6', 'd6-name', (l, i) => l['.d6-vk:' + i] === 'derybos') }) },
+  D7: { sarasas: '#pf-gp-inv-list', eilute: '.gp-inv-name', vardas: null,
+    is: pk => pirmasSaltinis({ is: 'D6.1', T: formosTiekejai(pk, 'D6_1', 'der-name', (l, i) => l['.der-rez:' + i] !== 'nesusitarta') },
+      { is: 'D6', T: formosTiekejai(pk, 'D6', 'd6-name', (l, i) => l['.d6-vk:' + i] === 'derybos') }) },
+  D7_2: { sarasas: '#pf-gp-tbody', eilute: 'tr', vardas: '.gp-name',
+    is: pk => pirmasSaltinis({ is: 'D7', T: formosTiekejai(pk, 'D7', 'gp-inv-name') }) },
+  D8: { sarasas: '#pf-d8-list', eilute: '.d8-row', vardas: '.d8-name', kaina: ['.d8-ex', '.d8-inc'], vieta: '.d8-vieta',
+    is: pk => pirmasSaltinis({ is: 'D7.2', T: formosTiekejai(pk, 'D7_2', 'gp-name', null, ['gp-ex', 'gp-inc']) }) },
+  D9: { sarasas: '#pf-kval-tbody', eilute: 'tr', vardas: '.kv-name',
+    is: pk => pirmasSaltinis({ is: 'D8', T: isEiles(pk, 'D8') }, { is: 'D8', T: formosTiekejai(pk, 'D8', 'd8-name', (l, i) => l['.d8-vk:' + i] !== 'atmesti') }) },
+  N9: { sarasas: '#pf-kval-tbody', eilute: 'tr', vardas: '.kv-name',
+    is: pk => pirmasSaltinis({ is: 'N8', T: isEiles(pk, 'N8') }, { is: 'N8', T: formosTiekejai(pk, 'N8', 'd8-name', (l, i) => l['.d8-vk:' + i] !== 'atmesti') }) }
+};
 function perkelkTiekejus(c, pk, protoId){
   const pild = (sel, add, n) => { const rows = () => [...c.querySelectorAll(sel)]; for (let k = 0; rows().length < n && k < FORMOS_MAX_EIL; k++) add(); return rows(); };
   const ivesk = (el, v) => { if (el && v !== undefined && v !== null && v !== '') { el.value = String(v); } };
@@ -2508,6 +2651,21 @@ function perkelkTiekejus(c, pk, protoId){
     if (!V.length) return;
     pild('#pf-kval-tbody tr', addKvalRow, V.length).forEach((r, i) => { if (V[i]) ivesk(r.querySelector('.kv-name'), V[i]); });
     is = 'A4'; sk = V.length;
+  } else if (PERKELIMAS[protoId]){
+    // Derybų seka (ketvirtas pilotas 2026-12-07, P9: tiekėjai D4-D9 buvo vedami iš naujo kiekviename protokole, D8 kainos - iš naujo)
+    const P = PERKELIMAS[protoId], r = P.is(pk), l = r && r.T.length && c.querySelector(P.sarasas);
+    if (!l) return;
+    const b = sarasoMygtukas(l), eil = () => [...l.querySelectorAll(P.eilute)];
+    for (let k = 0; b && eil().length < r.T.length && k < FORMOS_MAX_EIL; k++) b.click();
+    eil().forEach((row, i) => { const t = r.T[i]; if (!t) return;
+      ivesk(P.vardas ? row.querySelector(P.vardas) : row, t.v);
+      if (P.kaina) { ivesk(row.querySelector(P.kaina[0]), t.ex); ivesk(row.querySelector(P.kaina[1]), t.inc); } });
+    // Vieta eilėje - tik kainos ar sąnaudų kriterijui (kainos didėjimo tvarka); kitiems kriterijams ją nustato Komisija pagal balus
+    if (P.vieta && /^(kainą|sąnaudas)$/.test(String(pk.eval_criteria || '').trim())){
+      const pagal = r.T.map((t, i) => ({ i, ex: parseFloat(t.ex) })).filter(x => x.ex > 0).sort((a, b) => a.ex - b.ex);
+      pagal.forEach((x, k) => ivesk(eil()[x.i] && eil()[x.i].querySelector(P.vieta), k + 1));
+    }
+    is = r.is; sk = r.T.length;
   }
   if (!sk) return;
   const kort = c.querySelector('.card .card-body'); if (!kort) return;
@@ -2556,6 +2714,7 @@ function buildProtoForm(pk, proto) {
       <div class="fg"><label for="pf-nr">Protokolo numeris</label><input type="text" id="pf-nr" aria-describedby="pf-nr-uz"><div class="hint" id="pf-nr-uz" style="font-size:13px;color:var(--color-graphite-50-strong);margin-top:4px">Palikite tuščią, jei numeris suteikiamas registruojant - protokole liks „Nr. ___“.</div></div>
     </div>
     ${dalyviuLaukai(pk)}
+    ${getProtocolNotifications(proto.id, pk).length ? `<div class="form-grid">${siuntimoDatosLaukas('pf-siuntimo-data')}</div>` : ''}
     </div></div>`;
 
   if (id === 'A1' || id === 'D1' || id === 'N1') html += buildForm_Proto1(pk);
@@ -2679,7 +2838,7 @@ function buildForm_Proto1(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -2749,7 +2908,7 @@ function buildForm_Proto2(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -2811,7 +2970,7 @@ function buildForm_ProtoA3(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -2874,7 +3033,7 @@ function buildForm_ProtoA4(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3048,12 +3207,13 @@ function buildForm_ProtoA5(pk) {
       <div class="form-grid full">
         <div class="fg"><label>Sutarties sudarymo terminas (darbo dienomis)</label><input type="number" id="pf-contract-days" value="15"></div>
       </div>
+      ${nacsaugLaukas(pk)}
       <hr class="divider">
       <div class="chk-row"><input type="checkbox" id="pf-vienbalsiai" checked data-veiksmas-change="togglePfVote" data-t="e"><label for="pf-vienbalsiai">Sprendimai priimti vienbalsiai</label></div>
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3082,7 +3242,7 @@ function buildForm_ProtoD3(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3102,7 +3262,7 @@ function buildForm_ProtoD3_1(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3133,7 +3293,7 @@ function buildD4Row(n){
       <div class="fg"><label>Veiksmas</label>
         <select class="d4-vk" data-veiksmas-change="toggleD4Action" data-t="e"><option value="">Pasirinkite</option>
           <option value="kviesti">${dpsSukurimas(getProcurement(currentPkId)) ? 'Leisti dalyvauti dinaminėje pirkimo sistemoje' : 'Kviesti teikti pirminį pasiūlymą'}</option>
-          <option value="patikslinti">Prašyti patikslinti / papildyti paraišką${protokoloBps().tikslinimas ? ' (BPS ' + protokoloBps().tikslinimas + ' p.)' : ''}</option>
+          <option value="patikslinti">Prašyti patikslinti / papildyti paraišką${protokoloBps().paraiskos ? ' (BPS ' + protokoloBps().paraiskos + ' p.)' : ''}</option>
           <option value="atmesti">Atmesti paraišką</option>
         </select>
       </div>
@@ -3158,16 +3318,17 @@ function buildForm_ProtoD4(pk) {
   <div class="card-body">
     ${dps ? `<div class="info-box">Dinaminėje pirkimo sistemoje leidžiama dalyvauti visiems kandidatams, kurie atitinka kvalifikacinius reikalavimus (${hx(teise('dps_dalyvavimas'))}). Paraiškos patikrinamos per 10 darbo dienų nuo gavimo, pagrįstais atvejais - per 15 (${hx(teise('dps_paraisku_tikrinimas'))}); apie leidimą dalyvauti ar paraiškos atmetimą pranešama per 3 darbo dienas nuo sprendimo (${hx(teise('dps_pranesimas'))}).</div>` : ''}
     <div style="background:var(--epso-cyan-5);padding:10px 14px;border-radius:6px;border-left:3px solid var(--epso-cyan);margin-bottom:14px;font-size:13px">
-      <strong>📋 Šablonas pagal Litgrid AB pavyzdį:</strong> kiekvienai paraiškai pildoma atitiktis, motyvas (jei neatitinka), siūlomas veiksmas.
+      <strong>📋 Šablonas pagal LITGRID AB pavyzdį:</strong> kiekvienai paraiškai pildoma atitiktis, motyvas (jei neatitinka), siūlomas veiksmas.
     </div>
     <div id="pf-d4-list">${[1,2].map(n=>buildD4Row(n)).join('')}</div>
     <button class="btn-add" data-veiksmas="pridekEilute" data-sarasas="pf-d4-list" data-eilute="d4">+ Pridėti tiekėją</button>
+    ${dps ? '' : pirminiuKvietimoLaukai(pk)}
     ${lygiavertisUzuomina()}
     <hr class="divider"><div class="chk-row"><input type="checkbox" id="pf-vienbalsiai" checked data-veiksmas-change="togglePfVote" data-t="e"><label for="pf-vienbalsiai">Sprendimai priimti vienbalsiai</label></div>
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3186,7 +3347,7 @@ function buildForm_ProtoD5(pk) {
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3262,27 +3423,52 @@ function ndPirkimas(pk){
   return !!(p && String(p.type || '').startsWith('neskelbiamos'));
 }
 
+/* Komisijos darbo reglamentas (organizacijos vidaus dokumentas) - VIENA vieta modulyje. Ketvirtas pilotas 2026-12-07: iki tol
+   reglamento sudėties ir balsavimo punktai buvo įrašyti ~20 vietų, o derybų protokole - kitas reglamento punktas apie pasirašymą
+   (kas pasirašo derybų protokolą - dabar pagal BPS, PROTOKOLU_BPS.derybuProtokolas). Kitai organizacijai keičiama tik čia.
+   Ne shared/organizacijos.js: ten - vieši įmonių rekvizitai, o vidaus reglamento punktai - ne viešas registras. */
+const KOMISIJOS_REGLAMENTAS = {
+  vardininkas: 'LITGRID AB Komisijos darbo reglamentas', kilmininkas: 'LITGRID AB Komisijos darbo reglamento',
+  sudetis: '§10',      // bent 4 nariai: pirmininkas (pirkimų specialistas), teisininkas, iniciatorius, sekretorius
+  balsavimas: '§28'    // paprasta balsų dauguma, atviras vardinis balsavimas, tik „už“ arba „prieš“
+};
+const reglamentas = (k, vard) => `${KOMISIJOS_REGLAMENTAS[vard ? 'vardininkas' : 'kilmininkas']} ${KOMISIJOS_REGLAMENTAS[k]}`;
+document.querySelectorAll('[data-reglamentas]').forEach(el => { el.title = el.title.replace('Komisijos darbo reglamentas', reglamentas(el.getAttribute('data-reglamentas'), true)); });
 /* Bendrųjų pirkimo sąlygų (BPS) punktai, kuriuos cituoja protokolai - VIENAS šaltinis protokolams ir pranešimams tiekėjams.
    Naudotojo sprendimas 2026-09-27: pranešimuose nuorodos - griežtai pagal protokoluose pateiktą informaciją; ko protokolas
    necituoja, necituoja ir pranešimas (ateityje - automatinė patikra pagal pirkimo BPS ir SPS). Iki tol pranešimų šablonai
    turėjo savus numerius (eilė 9.24 / 14.24, konfidencialumas 7.7 / 10.9, galiojimas 10.2 / 15.2 ir kt.), kurie nesutapo su
    protokolais (A4 - 9.26), o skelbiamoms deryboms buvo imami atviro konkurso numeriai. Neskelbiamų derybų protokolai punktų
    necituoja - LITGRID neskelbiamų derybų sąlygų numeracija kita. Atmetimo punktą konkrečiam tiekėjui įrašo Komisija
-   protokolo formoje (D4, D6, D8 - „Pirkimo sąlygų p.“), jis į pranešimą perkeliamas toks pat. */
+   protokolo formoje (D4, D6, D8 - „Pirkimo sąlygų p.“), jis į pranešimą perkeliamas toks pat.
+   Ketvirtas pilotas 2026-12-07: skelbiamų derybų punktai buvo neteisingi (kvietimas į derybas „13.2.1“ - tokio punkto nėra,
+   tikslinimas „14.5“ - prieiga prie informacijos), atviro konkurso pratęsimas „19.3“ - iš derybų sąlygų, DPS - atviro konkurso
+   numeriai. Dabar kiekvienas būdas turi savo šabloną (PP-salygos/templates), punktai suskaičiuoti pagal Word numeraciją
+   (numbering.xml) ir įrašytą tekstą, o testas (PP-protocol/testai.html) kiekvieną punktą sutikrina su šablono tekstu.
+   DPS sąlygos nėra BPS dokumentas - punktų necituojame, rašome „Pirkimo sąlygų“. Raktai: eile - pasiūlymų eilė (A4),
+   pratesimas - termino pratęsimas (A2, D2), paraiskos - paraiškų tikslinimas (D4), tikslinimas - pasiūlymų tikslinimas
+   (A4, D6), derybos - kvietimas į derybas (D6), derybuProtokolas - kas pasirašo derybų protokolą (D6.1). */
 const PROTOKOLU_BPS = {
-  atviras: { eile: '9.26', pratesimas: '19.3' },                          // A4 - pasiūlymų eilė; A2 - termino pratęsimas
-  dps: { eile: '9.26', pratesimas: '19.3' },
-  derybos: { pratesimas: '19.3', tikslinimas: '14.5', derybos: '13.2.1' }, // D2; D4 ir D6 - tikslinimas, neatitikimų šalinimas; D6 - kvietimas į derybas
+  atviras: { sablonas: 'AK_LT_BPS', eile: '9.26', pratesimas: '15.3', tikslinimas: '9.18' },
+  derybos_tarptautinis: { sablonas: 'TSD_LT_BPS', pratesimas: '19.3', paraiskos: '9.12', tikslinimas: '12.4', derybos: '13.4.1', derybuProtokolas: '13.4.4' },
+  derybos_supaprastintas: { sablonas: 'SSD_LT_BPS', pratesimas: '16.2', tikslinimas: '9.12', derybos: '10.4.1', derybuProtokolas: '10.4.4' },
+  dps: { salygos: 'Pirkimo sąlygų' },
   neskelbiamos: {}
 };
-function protokoloBps(pk){
-  const t = String(((pk || getProcurement(currentPkId)) || {}).type || '');
-  return PROTOKOLU_BPS[t.startsWith('neskelbiamos') ? 'neskelbiamos' : t.startsWith('derybos') ? 'derybos' : t.startsWith('dps') ? 'dps' : 'atviras'];
+function protokoloBpsRaktas(tipas){
+  const t = String(tipas || '');
+  return t.startsWith('neskelbiamos') ? 'neskelbiamos' : t === 'derybos_supaprastintas' ? 'derybos_supaprastintas'
+    : t.startsWith('derybos') ? 'derybos_tarptautinis' : t.startsWith('dps') ? 'dps' : 'atviras';
 }
+function protokoloBps(pk){
+  return PROTOKOLU_BPS[protokoloBpsRaktas(((pk || getProcurement(currentPkId)) || {}).type)];
+}
+// Sąlygų pavadinimas kilmininku sprendimuose („Vadovaujantis ... nuostatomis“): DPS - „Pirkimo sąlygų“, kitur - BPS
+function bpsSalygos(pk){ return protokoloBps(pk).salygos || 'Bendrųjų Pirkimo sąlygų'; }
 // Pranešimo nuorodų duomenys: tik protokolų punktai ir tiekėjo atmetimo punktas iš protokolo eilutės (grupiniam - ne)
 function pnBpsDuomenys(pk, t){
   const b = protokoloBps(pk);
-  return { bps_eile: b.eile || '', bps_derybu: b.derybos || '', bps_tikslinimo: b.tikslinimas || '',
+  return { bps_eile: b.eile || '', bps_derybu: b.derybos || '', bps_tikslinimo: b.tikslinimas || '', bps_paraiskos: b.paraiskos || '',
     bps_atmetimo: (t && !t._group && t.atmetimoPunktas) || '', atmetimo_pagrindai: (t && !t._group && t.pagrindai) || [] };
 }
 /* PĮ 58 str. 1 d. punktai atmetimo raštui (perskaityta e-tar 2026-11-09; registras: pasiulymas_atitinka, nepasalintas, kvalifikacija_atitinka,
@@ -3331,7 +3517,7 @@ function buildForm_ProtoD6(pk){
   return `<div class="card"><div class="card-header" data-veiksmas="toggleCard" data-t="e" aria-expanded="true">Pirminių pasiūlymų vertinimas ir kvietimas į derybas <span class="arrow" aria-hidden="true">▼</span></div>
   <div class="card-body">
     <div style="background:var(--epso-cyan-5);padding:10px 14px;border-radius:6px;border-left:3px solid var(--epso-cyan);margin-bottom:14px;font-size:13px">
-      <strong>📋 Šablonas pagal Litgrid AB pavyzdį:</strong> kiekvienam tiekėjui pildoma atitiktis, veiksmas ir (jei kviečiama derėtis) derybų duomenys. Protokolo dalys SVARSTYTA ir SPRENDIMAS Word faile pildomos automatiškai.
+      <strong>📋 Šablonas pagal LITGRID AB pavyzdį:</strong> kiekvienam tiekėjui pildoma atitiktis, veiksmas ir (jei kviečiama derėtis) derybų duomenys. Protokolo dalys SVARSTYTA ir SPRENDIMAS Word faile pildomos automatiškai.
     </div>
     ${ndPirkimas(pk) ? `<div class="chk-row" style="margin-bottom:12px"><input type="checkbox" id="pf-d6-kval" ${d6KvalLaukai(pk).numatyta ? 'checked' : ''} data-veiksmas-change="toggleD6Kval" data-t="e"><label for="pf-d6-kval">Tiekėjų pašalinimo pagrindai ir kvalifikacija tikrinami su pirminiais pasiūlymais (${teise('neskelbiamos_etapai')})</label></div>` : ''}
     <div id="pf-d6-list">${[1,2].map(n=>buildD6Row(n, d6KvalLaukai(pk).numatyta)).join('')}</div>
@@ -3341,7 +3527,7 @@ function buildForm_ProtoD6(pk){
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3358,11 +3544,12 @@ function buildForm_ProtoD6_1(pk){
     <div class="fg"><label>Derybų vieta</label><input type="text" id="pf-der-vieta" placeholder="pvz., Nuotoliniu būdu / LITGRID biuras"></div></div>
     <div id="pf-der-list">${buildDerRow(1)}</div>
     <button class="btn-add" data-veiksmas="addDerRow">+ Pridėti tiekėją</button>
+    ${ndPirkimas(pk) ? kvietimoTerminoLaukai('pf-gp', 'Galutinių pasiūlymų pateikimo terminas') : ''}
     <hr class="divider"><div class="chk-row"><input type="checkbox" id="pf-vienbalsiai" checked data-veiksmas-change="togglePfVote" data-t="e"><label for="pf-vienbalsiai">Sprendimai priimti vienbalsiai</label></div>
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3383,13 +3570,14 @@ function buildForm_ProtoD7(pk){
   <div class="card-body">
     <div class="form-grid"><div class="fg"><label>Galutinių pasiūlymų terminas (dienomis)</label><input type="number" id="pf-gp-days" value="10"></div>
     <div class="fg"><label>Termino tipas</label><select id="pf-gp-term-type"><option value="darbo dienų" selected>darbo dienomis</option><option value="kalendorinių dienų">kalendorinėmis dienomis</option></select></div></div>
+    ${kvietimoTerminoLaukai('pf-gp', 'Galutinių pasiūlymų pateikimo terminas')}
     <div id="pf-gp-inv-list">${buildGpInvRow(1)}${buildGpInvRow(2)}</div>
     <button class="btn-add" data-veiksmas="addGpInvRow">+ Pridėti tiekėją</button>
     <hr class="divider"><div class="chk-row"><input type="checkbox" id="pf-vienbalsiai" checked data-veiksmas-change="togglePfVote" data-t="e"><label for="pf-vienbalsiai">Sprendimai priimti vienbalsiai</label></div>
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3409,7 +3597,7 @@ function buildForm_ProtoD7_2(pk){
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3462,17 +3650,18 @@ function buildForm_ProtoD8(pk){
   return `<div class="card"><div class="card-header" data-veiksmas="toggleCard" data-t="e" aria-expanded="true">Galutinių pasiūlymų vertinimas <span class="arrow" aria-hidden="true">▼</span></div>
   <div class="card-body">
     <div style="background:var(--epso-cyan-5);padding:10px 14px;border-radius:6px;border-left:3px solid var(--epso-cyan);margin-bottom:14px;font-size:13px">
-      <strong>📋 Šablonas pagal Litgrid AB pavyzdį:</strong> kiekvienam pasiūlymui pildoma atitiktis, kainos, vieta eilėje. Pasiūlymų eilė formuojama automatiškai pagal vietas.
+      <strong>📋 Šablonas pagal LITGRID AB pavyzdį:</strong> kiekvienam pasiūlymui pildoma atitiktis, kainos, vieta eilėje. Pasiūlymų eilė formuojama automatiškai pagal vietas.
     </div>
     <div id="pf-d8-list">${[1,2].map(n=>buildD8Row(n)).join('')}</div>
     <button class="btn-add" data-veiksmas="pridekEilute" data-sarasas="pf-d8-list" data-eilute="d8">+ Pridėti tiekėją</button>
     <div class="form-grid" style="margin-top:12px"><div class="fg"><label>Siūlomas laimėtojas</label><input type="text" id="pf-winner-d8" placeholder="UAB „...“"></div>
     <div class="fg"><label>Sutarties kaina be PVM (EUR)</label><input type="number" id="pf-winner-d8-ex" step="0.01"></div></div>
+    ${nacsaugLaukas(pk)}
     <hr class="divider"><div class="chk-row"><input type="checkbox" id="pf-vienbalsiai" checked data-veiksmas-change="togglePfVote" data-t="e"><label for="pf-vienbalsiai">Sprendimai priimti vienbalsiai</label></div>
       <div id="pf-vote-section" style="display:none;background:var(--epso-green-5);padding:12px;border-radius:8px;margin-top:8px;border-left:3px solid var(--epso-emerald)">
         <div style="font-weight:600;margin-bottom:8px;font-size:13px">📊 Balsavimo lentelė (VPT „Komisijos veiklos gairės“)</div>
         <table class="vote-table"><thead><tr><th>Komisijos narys</th><th>Už</th><th>Prieš</th></tr></thead><tbody id="pf-vote-tbody"></tbody></table>
-        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>Reglamento §28:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
+        <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:6px"><strong>${hx(reglamentas('balsavimas'))}:</strong> Komisija priima sprendimus paprasta balsų dauguma <strong>atviru vardiniu balsavimu</strong>. Balsuoti galima tik <strong>už arba prieš</strong> siūlomą sprendimą (susilaikyti nėra galimybės).</div>
         <div style="font-weight:600;margin:12px 0 6px;font-size:13px">📝 Atskirosios nuomonės (jei buvo pareikšta)</div>
         <textarea id="pf-atskira" rows="3" placeholder="Pvz., Komisijos narys X. Y. balsavo prieš dėl: (motyvas)..." style="width:100%;padding:8px;border:1px solid var(--epso-graphite-15);border-radius:6px;font-family:Nunito Sans"></textarea>
         <div style="font-size:12px;color:var(--color-graphite-50-strong);margin-top:4px">VPT pabrėžia: nariai, balsuojantys prieš daugumą, turėtų visuomet pareikšti atskirąją nuomonę.</div>
@@ -3595,6 +3784,9 @@ function sprendimuTrukumai(c){
     const vardas = [...r.querySelectorAll('input')].find(x => /-name$/.test(x.className) && String(x.value).trim());
     out.push({ el: s, tekstas: (vardas ? String(vardas.value).trim() : 'Tiekėjas be pavadinimo') + ' - ' + laukoPavadinimas(s) });
   });
+  // P5: Koordinavimo komisija - pasirinkimas privalomas (be numatytojo)
+  const ns = c.querySelector('#pf-nacsaug');
+  if (ns && !ns.value && ns.getClientRects().length) out.push({ el: ns, tekstas: 'Koordinavimo komisija - ar Pirkimo sąlygose numatyta ją informuoti' });
   // Balsavimas ne vienbalsiai - kiekvieno nario balsas
   const vb = c.querySelector('#pf-vienbalsiai');
   if (vb && !vb.checked) c.querySelectorAll('#pf-vote-tbody tr').forEach(tr => {
@@ -3888,7 +4080,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
   const beTasko = s => String(s || '').trim().replace(/[\s.;,]+$/, '');
   // Pasiūlymo eilutė (D5.1, D7.2, N5a): kaina ir, jei įvestos, techninės charakteristikos bei pastabos (iki 2026-09-27 formos
   // stulpeliai „Tech. char.“ ir „Pastabos“ į Word nepatekdavo).
-  const kainosEilute = (i, p) => `${i+1}. ${p.name || '___'} - ${formatMoney(p.ex)} Eur be PVM (${formatMoney(p.inc)} Eur su PVM)`
+  const kainosEilute = (i, p) => `${i+1}. ${p.name || '___'} - ${formatMoney(p.ex)} Eur be PVM${suPvmTekstu(p.inc)}`
     + (p.tech ? `; techninės charakteristikos: ${p.tech}` : '') + (p.note ? `; pastabos: ${p.note}` : '') + '.';
   rows.push(hdr1('DARBOTVARKĖ'));
   // Derybų protokolų darbotvarkė (atviro konkurso protokolai ją rašo patys). Iki 2026-09-27 po antrašte „DARBOTVARKĖ“ čia nebuvo nieko.
@@ -4003,7 +4195,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     const bpsPr = protokoloBps(pk).pratesimas;
     if(bps193){
       rows.push(new TableRow({children:[cl([
-        pr([n(`Posėdžio sekretorius informavo, kad nuo šio (-ių) atsakymo (-ų) iki pasiūlymų / paraiškų pateikimo termino pabaigos lieka mažiau nei ${bps193Days} (${bps193Days==='4'?'keturios':'šešios'}) dienos, todėl, vadovaujantis Bendrųjų Pirkimo sąlygų ${bpsPr ? bpsPr + ' punkto ' : ''}nuostatomis, būtina pratęsti pasiūlymų / paraiškų pateikimo terminą.`)])
+        pr([n(`Posėdžio sekretorius informavo, kad nuo šio (-ių) atsakymo (-ų) iki pasiūlymų / paraiškų pateikimo termino pabaigos lieka mažiau nei ${bps193Days} (${bps193Days==='4'?'keturios':'šešios'}) dienos, todėl, vadovaujantis ${bpsSalygos(pk)} ${bpsPr ? bpsPr + ' punkto ' : ''}nuostatomis, būtina pratęsti pasiūlymų / paraiškų pateikimo terminą.`)])
       ],{w:CW})]}));
     }
     rows.push(hdr1('2. SPRENDIMAS (-AI)'));
@@ -4012,7 +4204,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
       const newTerm = naujasTerminas() ? pnDatosTekstu(naujasTerminas(), 'lt') : '___';
       const reason = document.getElementById('pf-term-reason')?.value || '';
       let dec = `${a2dec.length+1}. Pratęsti pasiūlymų pateikimo terminą iki ${newTerm}`;
-      if(bps193) dec += bpsPr ? `, vadovaujantis Bendrųjų Pirkimo sąlygų ${bpsPr} p.` : ', vadovaujantis Bendrųjų Pirkimo sąlygų nuostatomis';
+      if(bps193) dec += `, vadovaujantis ${bpsSalygos(pk)} ${bpsPr ? bpsPr + ' p.' : 'nuostatomis'}`;
       if(reason) dec += ` (priežastis: ${reason})`;
       if(!dec.endsWith('.')) dec += '.';   // „... 10.00 val.“ - be antro taško
       a2dec.push(pr([b(dec)]));
@@ -4074,8 +4266,8 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     const a4dec = []; let a4nr = 0; const a4s = t => a4dec.push(pr([b(`${++a4nr}. ${t}`)]));
     a4s('Patvirtinti pasiūlymų vertinimo rezultatus.');
     const atmA4 = evalData.filter(e => e.action === 'atmesti'), tikslA4 = evalData.filter(e => e.action === 'tikslinti');
-    if (atmA4.length) a4s(`Vadovaujantis ${ilgaForma(teise('vertinimo_principai'))} ir Bendrųjų Pirkimo sąlygų nuostatomis, atmesti šių tiekėjų pasiūlymus: ${atmA4.map(e => `${e.name} (Pirkimo sąlygų ${e.pp || '___'} p.${e.neat ? ', neatitikimas: ' + e.neat : ''})`).join('; ')}.`);
-    if (tikslA4.length) a4s(`Vadovaujantis Bendrųjų Pirkimo sąlygų ${bpsA4.tikslinimas ? bpsA4.tikslinimas + ' punkto ' : ''}nuostatomis, prašyti šių tiekėjų ne vėliau kaip per 3 darbo dienas nuo rašto išsiuntimo dienos patikslinti pasiūlymą: ${tikslA4.map(e => e.name + (e.neat ? ' (' + e.neat + ')' : '')).join('; ')}.`);
+    if (atmA4.length) a4s(`Vadovaujantis ${ilgaForma(teise('vertinimo_principai'))} ir ${bpsSalygos(pk)} nuostatomis, atmesti šių tiekėjų pasiūlymus: ${atmA4.map(e => `${e.name} (Pirkimo sąlygų ${e.pp || '___'} p.${e.neat ? ', neatitikimas: ' + e.neat : ''})`).join('; ')}.`);
+    if (tikslA4.length) a4s(`Vadovaujantis ${bpsSalygos(pk)} ${bpsA4.tikslinimas ? bpsA4.tikslinimas + ' punkto ' : ''}nuostatomis, prašyti šių tiekėjų ne vėliau kaip per 3 darbo dienas nuo rašto išsiuntimo dienos patikslinti pasiūlymą: ${tikslA4.map(e => e.name + (e.neat ? ' (' + e.neat + ')' : '')).join('; ')}.`);
     a4s(`Nustatyti pasiūlymų eilę${bpsA4.eile ? ` (BPS ${bpsA4.eile} p.)` : ''}.`);
     if (document.getElementById('pf-kval-reikalinga')?.checked) a4s('Paprašyti galimo laimėtojo pateikti kvalifikacijos dokumentus.');
     rows.push(new TableRow({children:[cl(a4dec,{w:CW})]}));
@@ -4113,10 +4305,12 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     if (beAtidejimo(pk, id)){
       a5s(`Atidėjimo termino netaikyti - vienintelis suinteresuotas dalyvis yra tas, su kuriuo sudaroma pirkimo sutartis, suinteresuotų kandidatų nėra (${ilgaForma(teise('atidejimas_netaikomas_vienas'))}).`);
       a5s(`Vadovaujantis ${ilgaForma(teise('informavimas_rezultatai'))} nustatyta tvarka pranešti tiekėjui apie priimtą sprendimą.`);
-      a5s(`Pakviesti ${winner} sudaryti sutartį per ${document.getElementById('pf-contract-days')?.value||15} darbo dienų.`);
+      if (koordinavimas(pk)) a5s(KOORD_INFORMUOTI(winner));
+      a5s(`Pakviesti ${winner} sudaryti sutartį per ${dienuPer(document.getElementById('pf-contract-days')?.value||15, 'darbo')}${koordinavimas(pk) ? ', ' + KOORD_SALYGA.replace(/^ir /, '') : ''}.`);
     } else {
       a5s(`Vadovaujantis ${ilgaForma(teise('informavimas_rezultatai'))} nustatyta tvarka pranešti tiekėjams apie priimtus sprendimus ir tikslų atidėjimo terminą.`);
-      a5s(`Pasibaigus atidėjimo terminui, pakviesti ${winner} sudaryti sutartį per ${document.getElementById('pf-contract-days')?.value||15} darbo dienų.`);
+      if (koordinavimas(pk)) a5s(KOORD_INFORMUOTI(winner));
+      a5s(`Pasibaigus atidėjimo terminui${koordinavimas(pk) ? ' ' + KOORD_SALYGA : ''}, pakviesti ${winner} sudaryti sutartį per ${dienuPer(document.getElementById('pf-contract-days')?.value||15, 'darbo')}.`);
     }
     rows.push(new TableRow({children:[cl(a5dec,{w:CW})]}));
     rows.push(hdr1('3. PRIEDAS (-AI)'));
@@ -4172,7 +4366,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
       const neat = r.querySelector('.d4-neat-aprasymas')?.value || '';
       const atmpp = r.querySelector('.d4-atm-pp')?.value || '';
       const atitText = atit==='taip' ? 'atitinka Pirkimo sąlygas' : 'neatitinka Pirkimo sąlygų';
-      const vkText = vk==='kviesti' ? (dps ? 'leisti dalyvauti dinaminėje pirkimo sistemoje' : 'kviesti teikti pirminį pasiūlymą') : (vk==='patikslinti' ? `prašyti patikslinti ir (ar) papildyti paraišką${bpsD4.tikslinimas ? ` (BPS ${bpsD4.tikslinimas} p.)` : ''}` : `atmesti paraišką${atmpp?' (Pirkimo sąlygų '+atmpp+' p.)':''}`);
+      const vkText = vk==='kviesti' ? (dps ? 'leisti dalyvauti dinaminėje pirkimo sistemoje' : 'kviesti teikti pirminį pasiūlymą') : (vk==='patikslinti' ? `prašyti patikslinti ir (ar) papildyti paraišką${bpsD4.paraiskos ? ` (BPS ${bpsD4.paraiskos} p.)` : ''}` : `atmesti paraišką${atmpp?' (Pirkimo sąlygų '+atmpp+' p.)':''}`);
       let line = `${i+1}. ${name} - paraiška ${atitText}`;
       if (neat) line += `, neatitikimas: ${beTasko(neat)}`;
       line += `. Siūloma ${vkText}.`;
@@ -4190,18 +4384,18 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     const atmD4 = d4rows.filter(r => r.querySelector('.d4-vk')?.value==='atmesti').map(r => ({name:r.querySelector('.d4-name')?.value||'___', pp:r.querySelector('.d4-atm-pp')?.value||'___'}));
     if(inviteD4.length>0) d4decisions.push(dps
       ? `${d4decisions.length+1}. Vadovaujantis ${ilgaForma(teise('dps_dalyvavimas'))}, leisti šiems tiekėjams dalyvauti dinaminėje pirkimo sistemoje: ${inviteD4.join('; ')}.`
-      : `${d4decisions.length+1}. Kviesti šiuos tiekėjus pateikti pirminius pasiūlymus: ${inviteD4.join('; ')}.`);
+      : `${d4decisions.length+1}. Kviesti šiuos tiekėjus pateikti pirminius pasiūlymus${kvietimoTerminas('D4').data ? ' iki ' + pnDatosTekstu(kvietimoTerminas('D4').data, 'lt') : ''}: ${inviteD4.join('; ')}.`);
     if(patkslD4.length>0){
       const lines = patkslD4.map(p => `${p.name}${p.neat?' (neatitikimas: '+p.neat+')':''}`);
-      d4decisions.push(`${d4decisions.length+1}. Vadovaujantis Bendrųjų Pirkimo sąlygų ${bpsD4.tikslinimas ? bpsD4.tikslinimas + ' p.' : 'nuostatomis'}, prašyti per 3 darbo dienas patikslinti ir (ar) papildyti paraiškas: ${lines.join('; ')}.`);
+      d4decisions.push(`${d4decisions.length+1}. Vadovaujantis ${bpsSalygos(pk)} ${bpsD4.paraiskos ? bpsD4.paraiskos + ' p.' : 'nuostatomis'}, prašyti per 3 darbo dienas patikslinti ir (ar) papildyti paraiškas: ${lines.join('; ')}.`);
     }
     if(atmD4.length>0){
       const lines = atmD4.map(a => `${a.name} (Pirkimo sąlygų ${a.pp} p.)`);
-      d4decisions.push(`${d4decisions.length+1}. Vadovaujantis ${ilgaForma(teise('vertinimo_principai'))} ir Bendrųjų Pirkimo sąlygų nuostatomis, atmesti paraiškas: ${lines.join('; ')}.`);
+      d4decisions.push(`${d4decisions.length+1}. Vadovaujantis ${ilgaForma(teise('vertinimo_principai'))} ir ${bpsSalygos(pk)} nuostatomis, atmesti paraiškas: ${lines.join('; ')}.`);
     }
     d4decisions.push(dps
       ? `${d4decisions.length+1}. Vadovaujantis ${ilgaForma(teise('dps_pranesimas'))}, ne vėliau kaip per 3 darbo dienas nuo šio sprendimo priėmimo dienos CVP IS priemonėmis pranešti tiekėjams apie leidimą dalyvauti dinaminėje pirkimo sistemoje arba apie paraiškos atmetimą.`
-      : `${d4decisions.length+1}. Ne vėliau kaip per 1 darbo dieną CVP IS priemonėmis informuoti tiekėjus apie priimtus sprendimus.`);
+      : `${d4decisions.length+1}. Nedelsiant CVP IS priemonėmis informuoti tiekėjus apie priimtus sprendimus.`);   // BPS - „nedelsdama“ (ketvirtas pilotas 2026-12-07; iki tol - „per 1 darbo dieną“ be šaltinio)
     rows.push(new TableRow({children:[cl(d4decisions.map(t => pr([n(t)])),{w:CW})]}));
     rows.push(hdr1('3. PRIEDAS (-AI)'));
     rows.push(new TableRow({children:[cl(prieduEilutes([ekspertuIsvados() && 'Ekspertų išvados', 'Rašto (-ų) tiekėjams (-ui) projektas (-ai)']).map(t => pr([n(t)])),{w:CW})]}));
@@ -4318,7 +4512,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
       const rejectLines = rejectData.map(r => `${r.name} (Pirkimo sąlygų ${r.pp} p.${r.neat?', neatitikimas: '+r.neat:''})`);
       d6sprendimas(`Vadovaujantis ${ilgaForma(teise('vertinimo_principai'))} ir Bendrųjų Pirkimo sąlygų nuostatomis, atmesti šių tiekėjų pirminius pasiūlymus: ${rejectLines.join('; ')}.`);
     }
-    d6sprendimas('Ne vėliau kaip per 1 darbo dieną nuo sprendimo priėmimo dienos CVP IS priemonėmis informuoti tiekėjus apie protokole priimtus sprendimus.');
+    d6sprendimas('Nedelsiant CVP IS priemonėmis informuoti tiekėjus apie protokole priimtus sprendimus.');   // BPS kvietimas į derybas - „nedelsdama“
     rows.push(new TableRow({children:[cl(d6decisions.map(t => pr([n(t)])),{w:CW})]}));
     rows.push(hdr1('3. PRIEDAS (-AI)'));
     rows.push(new TableRow({children:[cl(prieduEilutes([ekspertuIsvados() && 'Ekspertų išvados', 'Rašto (-ų) tiekėjams (-ui) projektas (-ai)']).map(t => pr([n(t)])),{w:CW})]}));
@@ -4347,13 +4541,17 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     rows.push(new TableRow({children:[cl([
       pr([n('1. Užfiksuoti SVARSTYTA dalyje nurodytus derybų rezultatus.')]),
       pr([n('2. Kviesti šalis pasirašyti derybų protokolą.')]),
-      pr([n(vienas ? '3. Kviesti tiekėją pateikti galutinį pasiūlymą pagal aptartas sąlygas.' : '3. Kviesti tiekėjus pateikti galutinius pasiūlymus pagal aptartas sąlygas.')])
+      pr([n((vienas ? '3. Kviesti tiekėją pateikti galutinį pasiūlymą pagal aptartas sąlygas' : '3. Kviesti tiekėjus pateikti galutinius pasiūlymus pagal aptartas sąlygas')
+        + (id === 'N6_1' && kvietimoTerminas('N6_1').data ? ' iki ' + pnDatosTekstu(kvietimoTerminas('N6_1').data, 'lt') : '') + '.')])
     ],{w:CW})]}));
+    // Pasirašo - kaip BPS (TSD 13.4.4, SSD 10.4.4): „Komisijos posėdžiui pirmininkaujantis narys ir Tiekėjo, su kuriuo derėtasi,
+    // įgaliotasis atstovas“. Iki 2026-12-07 (ketvirtas pilotas) - „Komisijos pirmininkas“ su vidaus reglamento punkto nuoroda.
+    const bpsDer = protokoloBps(pk).derybuProtokolas;
     rows.push(hdr1('3. PARAŠAI'));
     rows.push(new TableRow({children:[cl([
-      pr([n('Komisijos pirmininkas (-ė) _____________________')]),
-      pr([n('Tiekėjo įgaliotas atstovas _____________________')]),
-      pr([n('(Reglamento \u00a729 - derybų protokolą pasirašo Komisijos pirmininkas ir tiekėjo įgaliotas atstovas.)')]),
+      pr([n('Komisijos posėdžiui pirmininkaujantis narys _____________________')]),
+      pr([n('Tiekėjo, su kuriuo derėtasi, įgaliotasis atstovas _____________________')]),
+      ...(bpsDer ? [pr([n(`(Bendrųjų Pirkimo sąlygų ${bpsDer} punktas - derybų protokolą pasirašo Komisijos posėdžiui pirmininkaujantis narys ir tiekėjo, su kuriuo derėtasi, įgaliotasis atstovas.)`)])] : []),
     ],{w:CW})]}));
   }
   else if (id==='D7') {
@@ -4372,8 +4570,9 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     ],{w:CW})]}));
     rows.push(hdr1('2. SPRENDIMAS (-AI)'));
     rows.push(new TableRow({children:[cl([
-      pr([n(`1. Kviesti SVARSTYTA dalyje nurodytus tiekėjus pateikti galutinius pasiūlymus per ${gpDays} ${gpType} nuo kvietimo išsiuntimo dienos.`)]),
-      pr([n('2. Ne vėliau kaip per 1 darbo dieną CVP IS priemonėmis išsiųsti kvietimą tiekėjams.')])
+      pr([n(kvietimoTerminas('D7').data ? `1. Kviesti SVARSTYTA dalyje nurodytus tiekėjus pateikti galutinius pasiūlymus iki ${pnDatosTekstu(kvietimoTerminas('D7').data, 'lt')}.`
+        : `1. Kviesti SVARSTYTA dalyje nurodytus tiekėjus pateikti galutinius pasiūlymus per ${dienuPer(gpDays, gpType)} nuo kvietimo išsiuntimo dienos.`)]),
+      pr([n('2. Nedelsiant CVP IS priemonėmis išsiųsti kvietimą tiekėjams.')])
     ],{w:CW})]}));
     rows.push(hdr1('3. PRIEDAS (-AI)'));
     rows.push(new TableRow({children:[cl([pr([n('\u2611 1 priedas. Kvietimo tiekėjams projektas.')])],{w:CW})]}));
@@ -4422,7 +4621,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
 
     const svItems = d8data.map((d,i) => {
       const atitText = d.atit==='taip' ? 'atitinka Pirkimo sąlygas' : 'neatitinka Pirkimo sąlygų';
-      let line = `${i+1}. ${d.name} - ${atitText}, kaina ${formatMoney(d.ex)} Eur be PVM (${formatMoney(d.inc)} Eur su PVM)`;
+      let line = `${i+1}. ${d.name} - ${atitText}, kaina ${formatMoney(d.ex)} Eur be PVM${suPvmTekstu(d.inc)}`;
       if (d.motyvas) line += `, neatitikimas: ${beTasko(d.motyvas)}`;
       return line + '.';
     });
@@ -4456,10 +4655,12 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     if (beAtidD8){
       d8sprendimas(`Atidėjimo termino netaikyti - vienintelis suinteresuotas dalyvis yra tas, su kuriuo sudaroma pirkimo sutartis, suinteresuotų kandidatų nėra (${ilgaForma(teise('atidejimas_netaikomas_vienas'))}).`);
       d8sprendimas(`Vadovaujantis ${ilgaForma(teise('informavimas_rezultatai'))} nustatyta tvarka pranešti tiekėjui apie priimtą sprendimą.`);
-      d8sprendimas('Pakviesti laimėjusį tiekėją sudaryti sutartį.');
+      if (koordinavimas(pk)) d8sprendimas(KOORD_INFORMUOTI(winner));
+      d8sprendimas(koordinavimas(pk) ? `Pakviesti laimėjusį tiekėją sudaryti sutartį, ${KOORD_SALYGA.replace(/^ir /, '')}.` : 'Pakviesti laimėjusį tiekėją sudaryti sutartį.');
     } else {
       d8sprendimas(`Vadovaujantis ${ilgaForma(teise('informavimas_rezultatai'))} nustatyta tvarka pranešti tiekėjams apie priimtus sprendimus ir tikslų atidėjimo terminą.`);
-      d8sprendimas('Pakviesti laimėjusį tiekėją sudaryti sutartį pasibaigus atidėjimo terminui.');
+      if (koordinavimas(pk)) d8sprendimas(KOORD_INFORMUOTI(winner));
+      d8sprendimas(`Pakviesti laimėjusį tiekėją sudaryti sutartį pasibaigus atidėjimo terminui${koordinavimas(pk) ? ' ' + KOORD_SALYGA : ''}.`);
     }
     rows.push(new TableRow({children:[cl(d8dec.map(t => pr([n(t)])),{w:CW})]}));
 
@@ -4512,8 +4713,8 @@ const PN_TEMPLATES = {
     fields: ['kaina_be','kaina_su','atidejimas','laimetojas','eile'],
     body(d){
       return {
-        lt: `${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\n${pnVienas(d) ? 'Komisija įvertino Jūsų pasiūlymą.\n' : `Komisija nustatė šią pasiūlymų eilę ekonominio naudingumo mažėjimo tvarka:\n${fmtEile(d.eile)}\n${bpsPagal(d.bps_eile)}`}${d.laimetojas} pasiūlymas pripažintas laimėjusiu.\nPrašome CVP IS elektroninėmis priemonėmis ne vėliau kaip per 3 darbo dienas nuo šio pranešimo išsiuntimo dienos pateikti užpildytą ir pasirašytą Specialiųjų Pirkimo sąlygų priedą „Konfidenciali informacija“ bei konfidencialumą įrodančius dokumentus (tik jei nurodote konfidencialią informaciją). Jeigu per Perkančiojo subjekto nustatytą terminą Tiekėjas nepateikia užpildyto priedo „Konfidenciali informacija", laikoma, kad konfidencialios informacijos nėra, išskyrus informaciją, kurios atskleidimas negalimas pagal Asmens duomenų teisinės apsaugos įstatymą.\n${d.be_atidejimo ? pnBeAtidLt() : `Pirkimo sutartis su laimėjusį pasiūlymą pateikusiu tiekėju bus sudaroma ne anksčiau kaip praėjus ${pnAtidLt(d.atidejimas)} Pirkimo Sutarties sudarymo atidėjimo terminui, skaičiuojamam nuo šio pranešimo išsiuntimo dienos.${d.atidejimo_pabaiga ? ' Atidėjimo terminas baigiasi ' + d.atidejimo_pabaiga + '.' : ''}`} Atskiru pranešimu pakviesime Pirkimo Sutartį sudaryti per 3 darbo dienas nuo kvietimo išsiuntimo CVP IS elektroninėmis priemonėmis dienos. Pirkimo Sutarties kaina - ${pnMoney(d.kaina_be)} Eur be PVM (${pnMoney(d.kaina_su)} Eur su PVM).`,
-        en: `${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\n${pnVienas(d) ? 'The Commission has evaluated your bid.\nThe' : `The Commission has established the following ranking of bids in descending order of economic advantage:\n${fmtEile(d.eile,true)}\n${d.bps_eile ? 'Pursuant to clause ' + d.bps_eile + ' of the General Procurement Terms, the' : 'The'}`} bid of ${d.laimetojas} has been declared the winning bid.\nPlease submit through CVP IS electronic means, no later than within 3 working days from the date of dispatch of this notice, the completed and signed annex “Confidential information” of the Special Procurement Terms along with documents proving confidentiality (only if you indicate confidential information).\n${d.be_atidejimo ? pnBeAtidEn() : `The Procurement Contract with the supplier who submitted the winning bid will be concluded no earlier than after the lapse of the standstill period of ${pnAtidEn(d.atidejimas)}, calculated from the date of dispatch of this notice.${d.atidejimo_pabaiga_en ? ' The standstill period ends on ' + d.atidejimo_pabaiga_en + '.' : ''}`} By a separate notice, we will invite you to conclude the Procurement Contract within 3 working days from the date of dispatch of the invitation through CVP IS. The Contract price is ${pnMoney(d.kaina_be)} EUR excl. VAT (${pnMoney(d.kaina_su)} EUR incl. VAT).`
+        lt: `${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\n${pnVienas(d) ? 'Komisija įvertino Jūsų pasiūlymą.\n' : `Komisija nustatė šią pasiūlymų eilę ekonominio naudingumo mažėjimo tvarka:\n${fmtEile(d.eile)}\n${bpsPagal(d.bps_eile)}`}${d.laimetojas} pasiūlymas pripažintas laimėjusiu.\nPrašome CVP IS elektroninėmis priemonėmis ne vėliau kaip per 3 darbo dienas nuo šio pranešimo išsiuntimo dienos pateikti užpildytą ir pasirašytą Specialiųjų Pirkimo sąlygų priedą „Konfidenciali informacija“ bei konfidencialumą įrodančius dokumentus (tik jei nurodote konfidencialią informaciją). Jeigu per Perkančiojo subjekto nustatytą terminą Tiekėjas nepateikia užpildyto priedo „Konfidenciali informacija“, laikoma, kad konfidencialios informacijos nėra, išskyrus informaciją, kurios atskleidimas negalimas pagal Asmens duomenų teisinės apsaugos įstatymą.\n${d.be_atidejimo ? pnBeAtidLt() : `Pirkimo sutartis su laimėjusį pasiūlymą pateikusiu tiekėju bus sudaroma ne anksčiau kaip praėjus ${pnAtidLt(d.atidejimas)} Pirkimo Sutarties sudarymo atidėjimo terminui, skaičiuojamam nuo šio pranešimo išsiuntimo dienos.${d.atidejimo_pabaiga ? ' Atidėjimo terminas baigiasi ' + d.atidejimo_pabaiga + '.' : ''}`}${d.koordinavimas ? ' Kaip numatyta Pirkimo sąlygose, Perkantysis subjektas informuos Koordinavimo komisiją apie ketinamą sudaryti Pirkimo Sutartį; ji bus sudaroma Koordinavimo komisijai priėmus sprendimą dėl sandorio arba nepradėjus sandorio patikros.' : ''} Atskiru pranešimu pakviesime Pirkimo Sutartį sudaryti per 3 darbo dienas nuo kvietimo išsiuntimo CVP IS elektroninėmis priemonėmis dienos. Pirkimo Sutarties kaina - ${pnMoney(d.kaina_be)} Eur be PVM (${pnMoney(d.kaina_su)} Eur su PVM).`,
+        en: `${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\n${pnVienas(d) ? 'The Commission has evaluated your bid.\nThe' : `The Commission has established the following ranking of bids in descending order of economic advantage:\n${fmtEile(d.eile,true)}\n${d.bps_eile ? 'Pursuant to clause ' + d.bps_eile + ' of the General Procurement Terms, the' : 'The'}`} bid of ${d.laimetojas} has been declared the winning bid.\nPlease submit through CVP IS electronic means, no later than within 3 working days from the date of dispatch of this notice, the completed and signed annex “Confidential information” of the Special Procurement Terms along with documents proving confidentiality (only if you indicate confidential information).\n${d.be_atidejimo ? pnBeAtidEn() : `The Procurement Contract with the supplier who submitted the winning bid will be concluded no earlier than after the lapse of the standstill period of ${pnAtidEn(d.atidejimas)}, calculated from the date of dispatch of this notice.${d.atidejimo_pabaiga_en ? ' The standstill period ends on ' + d.atidejimo_pabaiga_en + '.' : ''}`}${d.koordinavimas ? ' As provided in the Procurement Terms, the Contracting Entity will notify the Coordination Commission of the intended Procurement Contract; it will be concluded after the Coordination Commission takes a decision on the transaction or does not open a transaction screening.' : ''} By a separate notice, we will invite you to conclude the Procurement Contract within 3 working days from the date of dispatch of the invitation through CVP IS. The Contract price is ${pnMoney(d.kaina_be)} EUR excl. VAT (${pnMoney(d.kaina_su)} EUR incl. VAT).`
       };
     }
   },
@@ -4540,10 +4741,10 @@ const PN_TEMPLATES = {
       const ka = d.paraiska ? 'paraišką' : 'pasiūlymą', kas = d.paraiska ? 'paraiška' : 'pasiūlymas';
       const ke = d.paraiska ? 'application' : 'bid';
       const tiksl = d.rasto_data
-        ? `${bpsPagal(d.bps_tikslinimo)}Komisija prašė jūsų CVP IS elektroninėmis priemonėmis ne vėliau kaip per 3 darbo dienas nuo rašto išsiuntimo dienos patikslinti pateiktus netikslius ir neišsamius dokumentus ar duomenis. Raštas Jums išsiųstas ${d.rasto_data}. Terminas iki kada turėjote patikslinti dokumentus ar duomenis baigėsi ${d.termino_pabaiga || '___'} (imtinai).\nPirkimo sąlygose nurodyta, kad jei Tiekėjas per nurodytą terminą neištaiso aritmetinių klaidų ir (ar) nepaaiškina pasiūlymo, jo pasiūlymas laikomas neatitinkančiu Pirkimo dokumentuose nustatytų reikalavimų.\n`
+        ? `${bpsPagal(d.paraiska ? d.bps_paraiskos : d.bps_tikslinimo)}Komisija prašė jūsų CVP IS elektroninėmis priemonėmis ne vėliau kaip per 3 darbo dienas nuo rašto išsiuntimo dienos patikslinti pateiktus netikslius ir neišsamius dokumentus ar duomenis. Raštas Jums išsiųstas ${d.rasto_data}. Terminas iki kada turėjote patikslinti dokumentus ar duomenis baigėsi ${d.termino_pabaiga || '___'} (imtinai).\nPirkimo sąlygose nurodyta, kad jei Tiekėjas per nurodytą terminą neištaiso aritmetinių klaidų ir (ar) nepaaiškina pasiūlymo, jo pasiūlymas laikomas neatitinkančiu Pirkimo dokumentuose nustatytų reikalavimų.\n`
         : '';
       const tikslEn = d.rasto_data
-        ? `${d.bps_tikslinimo ? 'Pursuant to clause ' + d.bps_tikslinimo + ' of the General Procurement Terms, the' : 'The'} Commission requested you, no later than within 3 working days from the date of dispatch of the notice, to clarify the submitted inaccurate or incomplete documents or data. The notice was sent on ${d.rasto_data}. The deadline expired on ${d.termino_pabaiga || '___'} (inclusive).\nThe Procurement Terms provide that if the Supplier fails to correct arithmetic errors and/or explain the bid within the time limit set, its bid shall be deemed not to comply with the requirements.\n`
+        ? `${(d.paraiska ? d.bps_paraiskos : d.bps_tikslinimo) ? 'Pursuant to clause ' + (d.paraiska ? d.bps_paraiskos : d.bps_tikslinimo) + ' of the General Procurement Terms, the' : 'The'} Commission requested you, no later than within 3 working days from the date of dispatch of the notice, to clarify the submitted inaccurate or incomplete documents or data. The notice was sent on ${d.rasto_data}. The deadline expired on ${d.termino_pabaiga || '___'} (inclusive).\nThe Procurement Terms provide that if the Supplier fails to correct arithmetic errors and/or explain the bid within the time limit set, its bid shall be deemed not to comply with the requirements.\n`
         : '';
       return {
         lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas) ir įvertino jūsų pateiktą ${ka}.\n${tiksl}Informuojame, jog vadovaujantis Lietuvos Respublikos pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymo 58 straipsnio 1 dalies ${pi58Punktai(d.atmetimo_pagrindai).join(' ir ')} punkt${pi58Punktai(d.atmetimo_pagrindai).length > 1 ? 'ais' : 'u'}${d.bps_atmetimo ? ' ir Pirkimo sąlygų ' + d.bps_atmetimo + ' punktu' : ''}, jūsų ${kas} atmesta${d.paraiska ? '' : 's'}.${d.motyvas ? '\nAtmetimo motyvas: ' + d.motyvas : ''}\nDėkojame už dalyvavimą Pirkimo procedūrose.`,
@@ -4753,8 +4954,10 @@ const PN_TEMPLATES = {
     fields:['terminas'],
     body(d){
       return {
-        lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\nĮvertinusi Jūsų pateiktą paraišką, Komisija nustatė, kad ji atitinka Pirkimo dokumentuose nustatytus reikalavimus.\nKviečiame Jus pateikti pirminį pasiūlymą iki ${d.terminas||'___'} per CVP IS elektronines priemones.`,
-        en:`${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\nAfter evaluating your application, the Commission has established that it complies with the requirements set out in the Procurement documents.\nWe invite you to submit an initial bid by ${d.terminas||'___'} through CVP IS electronic means.`
+        // Ketvirtas pilotas 2026-12-07 (P2): kvietimo turinys pagal registro „kvietimas_pasiulymams“ normą - dokumentų adresas ir skelbimas,
+        // terminas, adresas (CVP IS), kalba, konfidencialios informacijos reikalavimai, papildomi dokumentai, vertinimo kriterijai
+        lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\nĮvertinusi Jūsų pateiktą paraišką, Komisija nustatė, kad ji atitinka Pirkimo dokumentuose nustatytus reikalavimus.\nKviečiame Jus pateikti pirminį pasiūlymą iki ${d.terminas||'___'} per CVP IS elektronines priemones${d.kvietimo_kalba ? '. Pasiūlymas turi būti parengtas ' + d.kvietimo_kalba : ''}.\n${d.kvietimo_adresas ? 'Skelbimas apie Pirkimą ir Pirkimo dokumentai paskelbti: ' + d.kvietimo_adresas + '.\n' : ''}${d.konfidencialumas ? 'Perkančiojo subjekto pateiktos konfidencialios informacijos apsaugos reikalavimai nurodyti Pirkimo dokumentuose.\n' : ''}${d.kvietimo_papildomi ? 'Kartu su pirminiu pasiūlymu pateikite: ' + d.kvietimo_papildomi + '.\n' : ''}Pasiūlymų vertinimo kriterijai ir jų lyginamieji svoriai nurodyti Pirkimo dokumentuose.`,
+        en:`${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\nAfter evaluating your application, the Commission has established that it complies with the requirements set out in the Procurement documents.\nWe invite you to submit an initial bid by ${d.terminas||'___'} through CVP IS electronic means${d.kvietimo_kalba_en ? '. The bid must be prepared ' + d.kvietimo_kalba_en : ''}.\n${d.kvietimo_adresas ? 'The contract notice and the Procurement documents are published at: ' + d.kvietimo_adresas.replace(/^CVP IS, pirkimo Nr\. /, 'CVP IS, procurement No ') + '.\n' : ''}${d.konfidencialumas ? 'The requirements for the protection of confidential information provided by the Contracting Entity are set out in the Procurement documents.\n' : ''}${d.kvietimo_papildomi ? 'Together with the initial bid, please submit: ' + d.kvietimo_papildomi + '.\n' : ''}The award criteria and their relative weights are set out in the Procurement documents.`
       };
     }
   },
@@ -4772,8 +4975,8 @@ const PN_TEMPLATES = {
       const budasEn = {gyvas:'in-person meeting (LITGRID office)',teams:'teleconference via MS Teams',skype:'online teleconference',cvpis:'by means of CVP IS'}[d.derybu_budas] || d.derybu_budas || '___';
       const objEn = {kaina:'the bid price',kaina_salygos:'the bid price and other bid terms'}[d.derybu_objektas] || d.derybu_objektas || 'the bid terms';
       return {
-        lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\nĮvertinusi Jūsų pateiktą pirminį pasiūlymą, Komisija${d.bps_derybu ? ', vadovaujantis Bendrųjų Pirkimo sąlygų ' + d.bps_derybu + ' punktu,' : ''} kviečia Jus į derybas:\n• Derybų data: ${d.derybu_data||'___'}\n• Derybų laikas: ${d.derybu_laikas||'___'}\n• Derybų būdas: ${budas}\n• Derybų objektas: derėtis dėl ${obj}\nApie derybų eigą ir rezultatus bus parengtas derybų protokolas, kurį pasirašys Komisijos pirmininkas ir Jūsų įgaliotas atstovas.`,
-        en:`${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\nAfter evaluating your initial bid, the Commission${d.bps_derybu ? ', pursuant to clause ' + d.bps_derybu + ' of the General Procurement Terms,' : ''} invites you to negotiations:\n• Date: ${d.derybu_data||'___'}\n• Time: ${d.derybu_laikas||'___'}\n• Method: ${budasEn}\n• Subject: negotiations on ${objEn}\nA negotiation protocol on the course and results of the negotiations will be prepared and signed by the Chair of the Commission and your authorised representative.`
+        lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\nĮvertinusi Jūsų pateiktą pirminį pasiūlymą, Komisija${d.bps_derybu ? ', vadovaujantis Bendrųjų Pirkimo sąlygų ' + d.bps_derybu + ' punktu,' : ''} kviečia Jus į derybas:\n• Derybų data: ${d.derybu_data||'___'}\n• Derybų laikas: ${d.derybu_laikas||'___'}\n• Derybų būdas: ${budas}\n• Derybų objektas: derėtis dėl ${obj}\nApie derybų eigą ir rezultatus bus parengtas derybų protokolas, kurį pasirašys Komisijos posėdžiui pirmininkaujantis narys ir Jūsų įgaliotasis atstovas.`,
+        en:`${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\nAfter evaluating your initial bid, the Commission${d.bps_derybu ? ', pursuant to clause ' + d.bps_derybu + ' of the General Procurement Terms,' : ''} invites you to negotiations:\n• Date: ${d.derybu_data||'___'}\n• Time: ${d.derybu_laikas||'___'}\n• Method: ${budasEn}\n• Subject: negotiations on ${objEn}\nA negotiation protocol on the course and results of the negotiations will be prepared and signed by the member chairing the Commission meeting and your authorised representative.`
       };
     }
   },
@@ -4959,7 +5162,7 @@ function renderProtocolDocuments(pkId, protoId){
 // jo sprendimą formoje; kas pagal sprendimus nereikalinga ar priklauso nuo vėlesnių aplinkybių - nekuriama ir pasakoma, kodėl.
 // Grąžina { kurti: [{ tId, gavejai, data }], nekurti: [{ tId, kodel }] }; tiekėjai - collectTiekejaiFromProtocol().
 const PN_VELIAU = {
-  '13_kvietimas_sutarti': 'kvietimas pasirašyti sutartį siunčiamas pasibaigus atidėjimo terminui',
+  '13_kvietimas_sutarti': 'kvietimas pasirašyti sutartį siunčiamas pasibaigus atidėjimo terminui (kai Pirkimo sąlygose numatyta informuoti Koordinavimo komisiją - ir jai priėmus sprendimą dėl sandorio arba nepradėjus sandorio patikros)',
   '15_nmk': 'prašymas pagrįsti neįprastai mažą kainą siunčiamas prieš priimant sprendimą - sukurkite jį, kai to reikia',
   '16_galiojimas': 'prašymas pratęsti pasiūlymų galiojimą siunčiamas tik tada, kai to reikia',
   '3_aritm_klaidos': 'aritmetinių klaidų taisymo raštas kuriamas tik tada, kai klaidų nustatyta',
@@ -5062,6 +5265,9 @@ function pranesimuPlanas(protoId0, pk){
 
 async function generateAllDocuments(protoId){
   if(!currentPkId || !protoId){ toast('Klaida: nėra aktyvaus pirkimo','error'); return; }
+  // P2 (ketvirtas pilotas 2026-12-07): raštų privalomi duomenys - prieš protokolą, kad nebūtų sukurtas kvietimas „iki ___“
+  const pk0 = getProcurement(currentPkId);
+  if (pk0 && pnTrukstamiPranesk(pnProtokoloTrukstami(protoId, pk0, pranesimuPlanas(protoId, pk0)))) return;
   setSaveState('saving');
   try {
     // 1. Generuojam protokolą. Q3 (2026-09-26): nepavykus - sustojam; anksčiau vis tiek buvo
@@ -5171,7 +5377,7 @@ async function autoGenerateNotification(templateId, protoId, pk, planas){
     ? [{...tiekejai[0], _group:true, _all:tiekejai}]
     : tiekejai;
 
-  const newNotifs = [];
+  const newNotifs = [], siunt = pnSiuntimoData();
   recipients.forEach(r => {
     const data = {
       imone:'LITGRID AB',
@@ -5197,12 +5403,13 @@ async function autoGenerateNotification(templateId, protoId, pk, planas){
       be_atidejimo: !!pd.be_atidejimo,   // T8: vienintelis suinteresuotas dalyvis - be atidėjimo termino
       klausimai_atsakymai: fdata.klausimai_atsakymai||'',
       naujas_terminas: fdata.naujas_terminas||'',
-      terminas:'',
+      terminas: tpl.fields.includes('terminas') ? kvietimoTerminas(protokoloForma(pk, protoId)).data : '',
+      ...pnKvietimoDuomenys(pk),
       derybu_data: r.derybu_data||fdata.derybu_data||'',
       derybu_laikas: r.derybu_laikas||fdata.derybu_laikas||'',
       derybu_budas: r.derybu_budas||fdata.derybu_budas||'',
       derybu_objektas: r.derybu_objektas||fdata.derybu_objektas||'',
-      ...pnPirkimoDuomenys(pk),   // atidėjimo termino pabaigos data nuo rašto datos (T4) ir prašomi dokumentai (rašte Nr. 8)
+      ...pnPirkimoDuomenys(pk, siunt),   // atidėjimo termino pabaiga nuo išsiuntimo datos (P6, 2026-12-07) ir prašomi dokumentai (rašte Nr. 8)
       ...pnBpsDuomenys(pk, r)   // BPS nuorodos - tik iš protokolų (PROTOKOLU_BPS ir tiekėjo eilutės)
     };
     const body = pnTekstas(tpl, data);
@@ -5214,7 +5421,7 @@ async function autoGenerateNotification(templateId, protoId, pk, planas){
       kontaktas: r.kontaktas||'', lang: 'lt',
       title: pnAntraste(tpl, data).lt, titleEn: pnAntraste(tpl, data).en,
       data, bodyLt: body.lt, bodyEn: body.en,
-      createdAt: new Date().toISOString(), status:'draft',
+      createdAt: new Date().toISOString(), siuntimoData: siunt, status:'draft',
       tiekejai: tiekejai.map(t=>({...t})),
       templateVersion: TEMPLATE_VERSION,
       autoGenerated: true
@@ -5494,6 +5701,10 @@ function renderInlinePnFields(templateId){
 
   // Auto-eile + paimam Protokolo 2 (klausimai-atsakymai + termino pratęsimas) duomenis
   setTimeout(()=>{
+    if(fields.includes('terminas')){   // P2: kvietimo terminas iš protokolo formos (D4, D7, N6.1)
+      const t = kvietimoTerminas(protokoloForma(getProcurement(currentPkId), currentPnSourceProtocolId)).data, el = document.getElementById('ipn-terminas');
+      if(el && t && !el.value) el.value = t;
+    }
     if(fields.includes('eile')){
       const sorted = [...inlinePnTiekejai].filter(t=>t.selected&&t.vieta).sort((a,b)=>Number(a.vieta)-Number(b.vieta));
       const txt = sorted.map((t,i)=>`${i+1}. ${t.pavadinimas} - ${pnMoney(t.kaina)} Eur be PVM`).join('\n');
@@ -5580,7 +5791,7 @@ function buildInlinePnNotifs(templateId, protoId){
   const eile = sortedT.map(t=>({tiekejas:t.pavadinimas, kaina:parseFloat(t.kaina)||0}));
   const recipients = (tpl.addressee==='group') ? [{...selected[0], _group:true, _all:selected}] : selected;
 
-  const notifs = [];
+  const notifs = [], siunt = pnSiuntimoData();
   recipients.forEach(r => {
     const data = {
       imone:'LITGRID AB',
@@ -5614,11 +5825,12 @@ function buildInlinePnNotifs(templateId, protoId){
       klausimai_atsakymai: fdata.klausimai_atsakymai||'',
       naujas_terminas: fdata.naujas_terminas||'',
       terminas: fdata.terminas||'',
+      ...pnKvietimoDuomenys(pk),
       derybu_data: fdata.derybu_data||'',
       derybu_laikas: fdata.derybu_laikas||'',
       derybu_budas: fdata.derybu_budas||'',
       derybu_objektas: fdata.derybu_objektas||'',
-      ...pnPirkimoDuomenys(pk),   // atidėjimo termino pabaigos data nuo rašto datos (T4) ir prašomi dokumentai (rašte Nr. 8)
+      ...pnPirkimoDuomenys(pk, siunt),   // atidėjimo termino pabaiga nuo išsiuntimo datos (P6, 2026-12-07) ir prašomi dokumentai (rašte Nr. 8)
       ...pnBpsDuomenys(pk, r)   // BPS nuorodos - tik iš protokolų (PROTOKOLU_BPS ir tiekėjo eilutės)
     };
     if (protokoloForma(pk, protoId) === 'D4') data.paraiska = true;   // D4 (ir DPS sukūrimo 4 protokolas) - paraiškų vertinimas
@@ -5632,7 +5844,7 @@ function buildInlinePnNotifs(templateId, protoId){
       kontaktas: r.kontaktas, lang: useLang,
       title: pnAntraste(tpl, data).lt, titleEn: pnAntraste(tpl, data).en,
       data, bodyLt: body.lt, bodyEn: body.en,
-      createdAt: new Date().toISOString(), status:'draft',
+      createdAt: new Date().toISOString(), siuntimoData: siunt, status:'draft',
       tiekejai: inlinePnTiekejai.map(t=>({...t})),
       templateVersion: TEMPLATE_VERSION
     });
@@ -5772,9 +5984,9 @@ const PN_KVAL_DOK = {
   tik_kval: ['kvalifikacijos', 'qualification'],
   tik_pasal: ['pašalinimo pagrindų nebuvimo', 'the absence of grounds for exclusion']
 };
-function pnPirkimoDuomenys(pk){
+function pnPirkimoDuomenys(pk, nuo){
   const k = PN_KVAL_DOK[pk && pk.kval] || ['kvalifikacijos ir (ar) pašalinimo pagrindų nebuvimo', 'qualification and/or the absence of grounds for exclusion'];
-  return { ...pnAtidejimoDuomenys(pk), kval_dok: k[0], kval_dok_en: k[1] };
+  return { ...pnAtidejimoDuomenys(pk, nuo), kval_dok: k[0], kval_dok_en: k[1] };
 }
 // Datos raštuose (M1, 2026-10-25): „2026 m. spalio 25 d.“ ir „14.00 val.“ lietuviškai, „25 October 2026, 14:00“ angliškai - iki tol
 // greta rašto datos ilguoju formatu buvo ISO datos („2026-10-01“, „2026-11-03 10:00“). Kitoks tekstas paliekamas, kaip įrašytas.
@@ -5810,7 +6022,9 @@ function pnTekstas(tpl, data){
   return { lt: String(tpl.body(kalbai('lt')).lt || '').replace(/(\d d\.| val\.)\.(?!\.)/g, '$1'), en: tpl.body(kalbai('en')).en };
 }
 function pnAtidejimoDuomenys(pk, nuo){
-  const d0 = nuo ? new Date(nuo) : new Date(); d0.setHours(0, 0, 0, 0);
+  // „YYYY-MM-DD“ - vietos data (new Date("YYYY-MM-DD") - UTC vidurnaktis, vakarų laiko juostose - diena anksčiau)
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(nuo || ''));
+  const d0 = m ? new Date(+m[1], +m[2] - 1, +m[3]) : nuo ? new Date(nuo) : new Date(); d0.setHours(0, 0, 0, 0);
   const { pab } = terminoPabaiga(d0, getAtidejimoTerminas(pk && pk.val_cat));
   return { atidejimo_pabaiga: fmtDate(GP_WORKDAYS.fmtDate(pab)), atidejimo_pabaiga_en: `${pab.getDate()} ${MEN_EN[pab.getMonth()]} ${pab.getFullYear()}`,
     atidejimo_nuo: GP_WORKDAYS.fmtDate(d0) };
@@ -5978,10 +6192,10 @@ function analyzeRisks(pk, tiekejai, templateId, data){
     const total = 1 + 1 + (pk.komisija.members?pk.komisija.members.length:0);
     if(total<3){
       risks.push({level:'high', icon:'🔴', title:'Komisija turi mažiau nei 3 narius',
-        detail: teise('komisija') + ' - Komisija sudaroma iš ne mažiau kaip 3 asmenų (pirmininko ir bent 2 narių). Litgrid AB Komisijos darbo reglamento §10 reikalauja bent 4 narių.'});
+        detail: teise('komisija') + ' - Komisija sudaroma iš ne mažiau kaip 3 asmenų (pirmininko ir bent 2 narių). ' + reglamentas('sudetis') + ' reikalauja bent 4 narių.'});
     } else if(total<4){
       risks.push({level:'high', icon:'🔴', title:'Komisija turi mažiau nei 4 narius',
-        detail:'Litgrid AB Komisijos darbo reglamento §10 reikalauja bent 4 narių: pirmininko (specialisto), teisininko, iniciatoriaus ir sekretoriaus. Kai Komisiją sudaro 3 asmenys, posėdis teisėtas tik dalyvaujant visiems (' + teise('komisija_kvorumas') + ').'});
+        detail: reglamentas('sudetis') + ' reikalauja bent 4 narių: pirmininko (specialisto), teisininko, iniciatoriaus ir sekretoriaus. Kai Komisiją sudaro 3 asmenys, posėdis teisėtas tik dalyvaujant visiems (' + teise('komisija_kvorumas') + ').'});
     }
   }
 
@@ -6208,7 +6422,7 @@ function generatePranesimai(){
     ? [{...selected[0], _group:true, _all:selected}]
     : selected;
 
-  const newNotifs=[];
+  const newNotifs=[], siunt = pnSiuntimoData();
   recipients.forEach(r=>{
     const data = {
       imone:'LITGRID AB',
@@ -6242,11 +6456,12 @@ function generatePranesimai(){
       klausimai_atsakymai: fdata.klausimai_atsakymai||'',
       naujas_terminas: fdata.naujas_terminas||'',
       terminas: fdata.terminas||'',
+      ...pnKvietimoDuomenys(pk),
       derybu_data: fdata.derybu_data||'',
       derybu_laikas: fdata.derybu_laikas||'',
       derybu_budas: fdata.derybu_budas||'',
       derybu_objektas: fdata.derybu_objektas||'',
-      ...pnPirkimoDuomenys(pk),   // atidėjimo termino pabaigos data nuo rašto datos (T4) ir prašomi dokumentai (rašte Nr. 8)
+      ...pnPirkimoDuomenys(pk, siunt),   // atidėjimo termino pabaiga nuo išsiuntimo datos (P6, 2026-12-07) ir prašomi dokumentai (rašte Nr. 8)
       ...pnBpsDuomenys(pk, r)   // BPS nuorodos - tik iš protokolų (PROTOKOLU_BPS ir tiekėjo eilutės)
     };
 
@@ -6261,7 +6476,7 @@ function generatePranesimai(){
       kontaktas: r.kontaktas, lang: useLang,
       title: pnAntraste(tpl, data).lt, titleEn: pnAntraste(tpl, data).en,
       data: data, bodyLt: body.lt, bodyEn: body.en,
-      createdAt: new Date().toISOString(), status:'draft',
+      createdAt: new Date().toISOString(), siuntimoData: siunt, status:'draft',
       tiekejai: pnTiekejai.map(t=>({...t})),
       templateVersion: TEMPLATE_VERSION
     });
@@ -6333,14 +6548,14 @@ function renderPnHtml(n){
   return `<div class="preview-doc">
     <div class="preview-doc__header">
       <div><div class="preview-doc__addr">${pnEscapeHtml(n.tiekejas||'Tiekėjams, dalyvaujantiems Pirkime')}</div><div class="preview-doc__sent">CVP IS priemonėmis</div></div>
-      <div class="preview-doc__date">${pnFmtDate(n.createdAt)}</div>
+      <div class="preview-doc__date">${hx(n.siuntimoData || pnFmtDate(n.createdAt))}</div>
     </div>
     <div class="preview-doc__title">${pnEscapeHtml(n.title)}</div>
     <div class="preview-doc__body">${formatPnBody(n.bodyLt, n.data)}<p class="no-indent preview-doc__signature">Komisijos pirmininkas (-ė)</p></div>
     ${isLtEn?`<hr class="preview-doc__lang-divider">
     <div class="preview-doc__header">
       <div><div class="preview-doc__addr">${pnEscapeHtml(n.tiekejas||'To the Suppliers participating in the Procurement')}</div><div class="preview-doc__sent">By electronic means of CVP IS</div></div>
-      <div class="preview-doc__date">${pnFmtDate(n.createdAt)}</div>
+      <div class="preview-doc__date">${hx(n.siuntimoData || pnFmtDate(n.createdAt))}</div>
     </div>
     <div class="preview-doc__title">${pnEscapeHtml(n.titleEn)}</div>
     <div class="preview-doc__body">${formatPnBody(n.bodyEn, n.data, true)}<p class="no-indent preview-doc__signature">Chairperson of the Commission</p></div>`:''}
@@ -6402,7 +6617,7 @@ function buildPnDocxSection(n, lang, D){
   const pk = getProcurement(n.pkId) || {};
   const addr = isLt?(n.tiekejas||'Tiekėjams, dalyvaujantiems Pirkime'):(n.tiekejas||'To the Suppliers participating in the Procurement');
   const sentVia = pk.channel === 'email' ? (isLt ? 'Elektroniniu paštu' : 'By e-mail') : (isLt ? 'CVP IS priemonėmis' : 'By electronic means of CVP IS');
-  const d0 = pnFmtDate(n.createdAt), date = isLt ? (d0 ? fmtDate(d0) : '') : d0;
+  const d0 = n.siuntimoData || pnFmtDate(n.createdAt), date = isLt ? (d0 ? fmtDate(d0) : '') : d0;   // P6: išsiuntimo data (seni raštai - sukūrimo)
   const sig = isLt?'Komisijos pirmininkas (-ė)':'Chairperson of the Commission';
   const pirm = String(((pk.komisija || {}).chair) || '').trim();
   const noneBorder = {style:D.BorderStyle.NONE,size:0,color:'FFFFFF'};
@@ -7254,7 +7469,7 @@ function openRiskPanel(){
       <tr><td>Vienintelis pasiūlymas</td><td><span class="epso-badge epso-badge--medium">🟡 Vidutinė</span></td><td>VPT statistika (52%)</td><td>Patikrinti viešumą, terminus, reikalavimus</td></tr>
       <tr><td>NMK riba pasiekta (≥30%)</td><td><span class="epso-badge epso-badge--high">🔴 Aukšta</span></td><td>${teise('nmk_riba')}</td><td>Privaloma siųsti šabloną Nr. 15</td></tr>
       <tr><td>Komisija &lt; 3 narių</td><td><span class="epso-badge epso-badge--high">🔴 Aukšta</span></td><td>${teise('komisija')}</td><td>Komisijos sudėties keitimas</td></tr>
-      <tr><td>Komisija &lt; 4 narių</td><td><span class="epso-badge epso-badge--high">🔴 Aukšta</span></td><td>Komisijos darbo reglamentas §10 (vidaus)</td><td>Komisijos sudėties keitimas</td></tr>
+      <tr><td>Komisija &lt; 4 narių</td><td><span class="epso-badge epso-badge--high">🔴 Aukšta</span></td><td>${hx(reglamentas('sudetis', true))} (vidaus)</td><td>Komisijos sudėties keitimas</td></tr>
       <tr><td>Neskelbiamos derybos</td><td><span class="epso-badge epso-badge--high">🔴 Aukšta</span></td><td>${teise('neskelbiamos_derybos')}</td><td>Detalus pagrindo dokumentavimas</td></tr>
       <tr><td>Atmetimo motyvas trumpas</td><td><span class="epso-badge epso-badge--medium">🟡 Vidutinė</span></td><td>VPT vertinimo gairės</td><td>Praplėsti formuluotę (DI asistentas)</td></tr>
       <tr><td>Esminis PD pakeitimas po skelbimo</td><td><span class="epso-badge epso-badge--high">🔴 Aukšta</span></td><td>VPT komentaras</td><td>Vengti - „padidina pažeidimo laipsnį“</td></tr>
@@ -7613,6 +7828,10 @@ ensureUserProfile();   // pirmo paleidimo metu paprasyti vardo/el. pasto (auditu
           return 'šiam būdui protokolų sekos nėra';
         } },
       { kortele: 'cvpisNr', gauk: function () { return reiksme('new-cvp-nr'); }, dek: function (v) { irasyk('new-cvp-nr', v); } },
+      // P5 (ketvirtas pilotas 2026-12-07): „Susijęs su nacionaliniu saugumu“ - laimėtojo protokoluose Koordinavimo komisijos žingsnis
+      { kortele: 'nacsaugumas', gauk: function () { return reiksme('new-nacsaug'); },
+        i: function (v) { return v === 'taip' || v === 'ne' ? v : null; }, is: function (s) { return s === 'taip' || s === 'ne' ? s : undefined; },
+        dek: function (v) { irasyk('new-nacsaug', v); } },
       // Sprendimai (2026-11-09) - prieš pavadinimą: numatytoji reikšmė (sviezia) vertinama, kol pavadinimas dar neįrašytas
       { kortele: 'kriterijus', gauk: function () { return reiksme('new-eval-criteria'); },
         i: function (v) { return KRIT[v] || null; }, is: kritIs,
