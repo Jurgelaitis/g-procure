@@ -69,7 +69,7 @@
         "Ir kitų perkančiųjų organizacijų ar subjektų planams: organizacija aprašoma su taikomu įstatymu (PĮ, VPĮ ar abu), rodomas vienos organizacijos arba visų planas",
         "Pakartotinai įkėlus planą parodoma, kurie pirkimai nauji, pakeisti ar sutampa - įrašoma tik patvirtinus",
         "CVP IS planuojamų pirkimų suvestinė: į iš CVP IS atsisiųstą šabloną įrašomi organizacijos metų pirkimai, o ką užpildyti patiems, išvardijama; užpildytą suvestinę galima importuoti atgal",
-        "Vertės pagrindimo lapas: numatoma vertė iš ankstesnio laimėjusio pasiūlymo, kiekių ir įkainių ar rinkos konsultacijos kainų, perskaičiuota pagal kainų indeksą, apimtį ir rezervą; ribų patikra ir Word priedas, patvirtinta vertė į kortelę - su šaltiniu, be DI",
+        "Vertės pagrindimo lapas: numatoma vertė iš ankstesnio laimėjusio pasiūlymo, kiekių ir įkainių ar rinkos konsultacijos kainų, perskaičiuota pagal kainų indeksą, apimtį ir rezervą; ribų patikra ir Word priedas, užfiksuota vertė į kortelę - su šaltiniu, be DI",
         "Iš plano eilutės sukuriama pirkimo kortelė",
         "BVPŽ kodų paieška lietuvių ir anglų kalba"
       ],
@@ -79,7 +79,7 @@
         "Also for plans of other contracting authorities or entities: an organisation is described with the applicable law (PĮ, VPĮ or both), the plan is shown for one organisation or for all",
         "When a plan is imported again, it shows which procurements are new, changed or unchanged - saved only after confirmation",
         "CVP IS planned procurement summary: the organisation's procurements for the year are written into the template downloaded from CVP IS, and what to fill in yourself is listed; a filled summary can be imported back",
-        "Value justification sheet: the estimated value from the previous winning bid, quantities and unit prices or market consultation prices, recalculated by a price index, scope and reserve; threshold check and a Word annex, the confirmed value written to the card - with its source, no AI",
+        "Value justification sheet: the estimated value from the previous winning bid, quantities and unit prices or market consultation prices, recalculated by a price index, scope and reserve; threshold check and a Word annex, the recorded value written to the card - with its source, no AI",
         "A procurement card can be created from a plan line",
         "CPV code search in Lithuanian and English"
       ],

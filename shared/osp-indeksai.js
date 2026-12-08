@@ -25,6 +25,12 @@
  *   (hicp - ir serijos: { "EU27_2020|I15": { "2025-03": 132.04 } }; reiksmes - ES, 2015 m. = 100)
  *   arba { ok: false, indeksas, rusis: "indeksas" | "laikotarpis" | "rysys" | "saltinis" | "pjuvis" | "atsaukta", klaida }.
  * Nepavykęs gavimas NIEKADA nėra „reikšmės nėra“ - modulis rodo klaidą ir leidžia reikšmę įrašyti ranka.
+ *
+ * PAPILDOMI (nuo 2026-12-08, PP-plan vertės pagrindimo lapas; naudotojo sprendimas po lapo bandymo): darbo užmokestis (VMDU), paslaugų ir
+ *   gamintojų kainų indeksai - tie patys rinkiniai ir pjūviai kaip PP-market-KPI/osp.js (sargas - PP-plan/testai.html). Į KATALOGAS
+ *   neįtraukta - sutarties kainos perskaičiavimo taisyklėse (PP-sutartys) jų nėra. Pjūvis - keli matmenų vardai (visi turi sutapti).
+ *   Ketvirtinių rodiklių reikšmė priskiriama paskutiniam ketvirčio mėnesiui („2026K2“ -> „2026-06“), užklausa praplečiama iki ketvirčių ribų;
+ *   serijosMenuo(id, "2026-05") -> „2026-06“ (ketvirtiniam), kitiems - tas pats mėnuo.
  * ========================================================================== */
 ;(function (global) {
   "use strict";
@@ -46,6 +52,33 @@
       pav: "Vartotojų kainų indeksas „Vartojimo prekės ir paslaugos“", trumpai: "indeksas „Vartojimo prekės ir paslaugos“" }
   };
 
+  /* Vertės pagrindimo lapui (2026-12-08). Rinkiniai ir pjūviai - kaip PP-market-KPI/osp.js (RODIKLIAI ir TESTUI), patikrinta prie šaltinio
+     2026-12-08: VMDU iki 2026K3, paslaugų kainos iki 2026K2, gamintojų kainos iki 2026M10. */
+  var PKI = "Paslaugų kainų indeksas (2021 m. - 100)", GKI = "Gamintojų parduotos pramonės produkcijos kainų indeksas (2021 m. - 100)";
+  var PAPILDOMI = {
+    vmdu: { flow: "S3R0050_M3060322", pjuvis: ["Bruto", "Lietuvos Respublika", "Šalies ūkis su individualiosiomis įmonėmis", "Vyrai ir moterys"], ketvirtinis: true,
+      rodiklis: "Darbo užmokestis (mėnesinis), Eur", pav: "Vidutinis mėnesinis bruto darbo užmokestis (šalies ūkis su individualiosiomis įmonėmis), Eur, ketvirtinis" },
+    pki_viso: { flow: "S7R290_M2020910_1", pjuvis: ["Iš viso pagal ekonomines veiklos rūšis"], ketvirtinis: true, rodiklis: PKI,
+      pav: "Paslaugų kainų indeksas „Iš viso pagal ekonomines veiklos rūšis“, ketvirtinis" },
+    pki_inz: { flow: "S7R290_M2020910_1", pjuvis: ["Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė"], ketvirtinis: true, rodiklis: PKI,
+      pav: "Paslaugų kainų indeksas „Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė“, ketvirtinis" },
+    pki_it: { flow: "S7R290_M2020910_1", pjuvis: ["Kompiuterių programavimo, konsultacinė ir susijusi veikla"], ketvirtinis: true, rodiklis: PKI,
+      pav: "Paslaugų kainų indeksas „Kompiuterių programavimo, konsultacinė ir susijusi veikla“, ketvirtinis" },
+    gki: { flow: "S7R130_M2020330", pjuvis: ["Pramonė", "Visa rinka"], rodiklis: GKI,
+      pav: "Gamintojų kainų indeksas „Pramonė“, visa rinka" },
+    gki_be_naftos: { flow: "S7R130_M2020330", pjuvis: ["Pramonės produkcija išskyrus rafinuotus naftos produktus", "Visa rinka"], rodiklis: GKI,
+      pav: "Gamintojų kainų indeksas „Pramonės produkcija išskyrus rafinuotus naftos produktus“, visa rinka" },
+    gki_elektros: { flow: "S7R130_M2020330", pjuvis: ["Elektros įrangos gamyba", "Visa rinka"], rodiklis: GKI,
+      pav: "Gamintojų kainų indeksas „Elektros įrangos gamyba“, visa rinka" },
+    gki_elektronikos: { flow: "S7R130_M2020330", pjuvis: ["Kompiuterinių, elektroninių ir optinių gaminių gamyba", "Visa rinka"], rodiklis: GKI,
+      pav: "Gamintojų kainų indeksas „Kompiuterinių, elektroninių ir optinių gaminių gamyba“, visa rinka" }
+  };
+  function aprasas(id) {
+    var h = Object.prototype.hasOwnProperty;
+    return h.call(KATALOGAS, id) ? KATALOGAS[id] : h.call(PAPILDOMI, id) ? PAPILDOMI[id] : null;
+  }
+  function ketvirtinis(id) { var a = aprasas(id); return !!(a && a.ketvirtinis); }
+
   var EUROSTAT_BAZE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/";
   var EUROSTAT = {
     hicp: { flow: "prc_hicp_minr", coicop18: "TOTAL", geo: ["EU27_2020", "EA", "EA20", "EA21", "LT"], unit: ["I15", "I25"], numatyta: "EU27_2020|I15",
@@ -61,9 +94,11 @@
     return (GEO_PAV[p[0]] ? GEO_PAV[p[0]][i] : p[0]) + ", " + (UNIT_PAV[p[1]] ? UNIT_PAV[p[1]][i] : p[1]);
   }
 
-  /* "2024-10-15", "2024-10", "2024M10" -> "2024-10"; kita - null. */
+  /* "2024-10-15", "2024-10", "2024M10" -> "2024-10"; ketvirtis "2024K2" -> paskutinis jo mėnuo "2024-06"; kita - null. */
   function menuo(s) {
-    var m = /^(\d{4})[-M](\d{1,2})(?:-\d{1,2})?$/.exec(String(s == null ? "" : s).trim());
+    var t = String(s == null ? "" : s).trim(), k = /^(\d{4})K([1-4])$/.exec(t);
+    if (k) return k[1] + "-" + ("0" + (+k[2] * 3)).slice(-2);
+    var m = /^(\d{4})[-M](\d{1,2})(?:-\d{1,2})?$/.exec(t);
     if (!m) return null;
     var y = +m[1], n = +m[2];
     if (y < 2000 || y > 2100 || n < 1 || n > 12) return null;
@@ -81,20 +116,23 @@
     return m ? m.slice(0, 4) + " m. " + MEN_K[+m.slice(5) - 1] + " mėn." : "";
   }
 
-  /* SDMX atsakymas -> { "2024-10": reikšmė } vienam pjūviui. Meta klaidą su priežastimi, jei pjūvio ar laikotarpio nėra. */
+  /* SDMX atsakymas -> { "2024-10": reikšmė } vienam pjūviui (vardas arba vardų masyvas - kiekvienas turi sutapti kuriame nors matmenyje).
+     Meta klaidą su priežastimi, jei pjūvio ar laikotarpio nėra. */
   function eilute(d, pjuvis) {
     if (!d || !d.structure || !d.dataSets || !d.dataSets[0] || !d.structure.dimensions) throw new Error("tuščias atsakymas");
-    var dims = d.structure.dimensions.observation || [], lp = -1, pd = -1, pi = -1;
-    dims.forEach(function (dim, i) {
-      if (/aikotarp/.test(dim.name || "") || dim.id === "LAIKOTARPIS") lp = i;
-      (dim.values || []).forEach(function (v, j) { if (v && v.name === pjuvis) { pd = i; pi = j; } });
-    });
+    var dims = d.structure.dimensions.observation || [], lp = -1, vardai = Array.isArray(pjuvis) ? pjuvis : [pjuvis], rasti = [];
+    dims.forEach(function (dim, i) { if (/aikotarp/.test(dim.name || "") || dim.id === "LAIKOTARPIS") lp = i; });
     if (lp < 0) throw new Error("atsakyme nėra laikotarpio");
-    if (pd < 0) { var e = new Error("pjūvis „" + pjuvis + "“ nerastas"); e.rusis = "pjuvis"; throw e; }
+    vardai.forEach(function (vardas) {
+      var r = null;
+      dims.forEach(function (dim, i) { if (i !== lp) (dim.values || []).forEach(function (v, j) { if (!r && v && v.name === vardas) r = [i, j]; }); });
+      if (!r) { var e = new Error("pjūvis „" + vardas + "“ nerastas"); e.rusis = "pjuvis"; throw e; }
+      rasti.push(r);
+    });
     var obs = d.dataSets[0].observations || {}, out = {};
     Object.keys(obs).forEach(function (k) {
       var idx = k.split(":").map(Number);
-      if (idx[pd] !== pi) return;
+      if (rasti.some(function (r) { return idx[r[0]] !== r[1]; })) return;
       var lv = dims[lp].values[idx[lp]], m = lv && menuo(lv.name || lv.id), v = obs[k] && obs[k][0];
       if (m && typeof v === "number" && isFinite(v) && v > 0) out[m] = v;
     });
@@ -124,10 +162,14 @@
   function gauk(id, nuo, iki, o) {
     o = o || {};
     var es = Object.prototype.hasOwnProperty.call(EUROSTAT, id) ? EUROSTAT[id] : null;
-    var ap = es || (Object.prototype.hasOwnProperty.call(KATALOGAS, id) ? KATALOGAS[id] : null);
+    var ap = es || aprasas(id);
     if (!ap) return Promise.resolve({ ok: false, indeksas: id, rusis: "indeksas", klaida: "nežinomas indeksas" });
     var a = menuo(nuo), b = menuo(iki);
     if (!a || !b || a > b) return Promise.resolve({ ok: false, indeksas: id, rusis: "laikotarpis", klaida: "netinkamas laikotarpis" });
+    if (ap.ketvirtinis) {   // visas ketvirtis: nuo jo pirmo iki paskutinio mėnesio
+      a = a.slice(0, 5) + ("0" + (Math.floor((+a.slice(5) - 1) / 3) * 3 + 1)).slice(-2);
+      b = serijosMenuo(id, b);
+    }
     if (o.signal && o.signal.aborted) return Promise.resolve({ ok: false, indeksas: id, rusis: "atsaukta" });
     var f = o.fetch || global.fetch;
     if (typeof f !== "function") return Promise.resolve({ ok: false, indeksas: id, rusis: "rysys", klaida: "naršyklė negali kreiptis į šaltinį" });
@@ -148,6 +190,12 @@
       return p.then(function (d) { return rezultatas(d, ap, id); }, function (e) { return klaida(e, id); });
     }
     return ATMINTIS[raktas].then(function (d) { return rezultatas(d, ap, id); }, function (e) { return klaida(e, id); });
+  }
+  /* Mėnuo, kurio reikšmė atitinka nurodytą mėnesį: ketvirtiniam rodikliui - paskutinis ketvirčio mėnuo, kitiems - tas pats. */
+  function serijosMenuo(id, m) {
+    var x = menuo(m);
+    if (!x || !ketvirtinis(id)) return x;
+    return x.slice(0, 5) + ("0" + Math.ceil(+x.slice(5) / 3) * 3).slice(-2);
   }
   function rezultatas(d, ap, id) {
     try {
@@ -189,8 +237,8 @@
   }
 
   global.GP_OSP_INDEKSAI = {
-    KATALOGAS: KATALOGAS, SALTINIS: SALTINIS, EUROSTAT: EUROSTAT,
-    menuo: menuo, menesiuTarp: menesiuTarp, menuoZodziais: menuoZodziais, serijosPav: serijosPav,
+    KATALOGAS: KATALOGAS, PAPILDOMI: PAPILDOMI, SALTINIS: SALTINIS, EUROSTAT: EUROSTAT,
+    aprasas: aprasas, ketvirtinis: ketvirtinis, serijosMenuo: serijosMenuo, menuo: menuo, menesiuTarp: menesiuTarp, menuoZodziais: menuoZodziais, serijosPav: serijosPav,
     eilute: eilute, serijos: serijos, gauk: gauk, klaidosTekstas: klaidosTekstas
   };
 })(typeof window !== "undefined" ? window : this);

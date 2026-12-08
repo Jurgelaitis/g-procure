@@ -820,7 +820,7 @@
   }
 
   /* Numatoma vertė iš vertės pagrindimo lapo (2026-12-08, PP-plan/vertes-pagrindimas.html; naudotojo sprendimas „Kurti lapą be DI“). Įrašo tik
-     žmogaus veiksmu: lape patvirtinta vertė ir skaičiavimo santrauka - lauko kilmės citata (šaltinis pp-plan, modulis „Vertės pagrindimo lapas“).
+     žmogaus veiksmu: lape užfiksuota vertė ir skaičiavimo santrauka - lauko kilmės citata (šaltinis pp-plan, modulis „Vertės pagrindimo lapas“).
      Kiti įrankiai esamą kortelės vertę keičia tik šiuo keliu (kitaip pildo tik tuščius laukus); pakeitimas matomas istorijoje ir poveikio
      pranešimuose. Ta pati vertė - kilmė atnaujinama (patvirtintas naujas skaičiavimas), istorijoje įrašo nėra.
      -> issaugok rezultatas su buvo (ankstesnė vertė) | { ok: false, r } */
