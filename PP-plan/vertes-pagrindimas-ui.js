@@ -6,6 +6,9 @@
  * Adresas #kortele=<id> - atverti kortelės lapą (nuoroda iš kortelių puslapio).
  * Skaičių laukai (data-t) tikrinami GP_VERTES.tikrink: neatpažinta reikšmė lieka lauke su klaida (NETINKAMI), į lapą neįrašoma ir neleidžia
  * užfiksuoti vertės (lapo bandymas 2026-12-08: „130.000“ tyliai tapdavo 130).
+ * Lapų be kortelės gali būti keli (sąraše „Lapai be kortelės“, „+ Naujas lapas be kortelės“); lapą galima priskirti kortelei, jei ji dar neturi
+ * užpildyto lapo; ištrinti galima tik lapą be kortelės. Įstatymas siūlomas pagal vykdytoją („Siūloma (nepatvirtinta)“ ir „Patvirtinti“).
+ * „?“ paaiškinimai - shared/paaiskinimas.js (PAAISK). Naudotojo „Darykime B11, B10 ir B6, tada B9“ (2026-12-08).
  * ========================================================================== */
 ;(function (global) {
   "use strict";
@@ -13,12 +16,31 @@
   if (!doc || !V) return;
 
   var L = null, ID = V.BE_KORTELES, KORTELES = [], LAPAI = {}, SAUG_KLAIDA = null, rasymas = null, valymas = 0, NETINKAMI = {};
+  var NAUJAS = "__naujas";   // sąrašo „+ Naujas lapas be kortelės“ reikšmė
   function $(id) { return doc.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function saugykla() { return K && K.saugykla ? K.saugykla() : undefined; }
   function reiksme(v) { return v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : v; }
   function eurRodyk(n) { return V.eur(n); }
   function kortele(id) { for (var i = 0; i < KORTELES.length; i++) if (KORTELES[i].id === id) return KORTELES[i]; return null; }
+
+  /* ---------------------------------------------------------------- „?“ paaiškinimai (lapo bandymas: iniciatorius nesuprato sąvokų) */
+  var PAAISK = {
+    baze: ["Bazė", "Bazė - suma, nuo kurios skaičiuojama vertė: ankstesnės sutarties laimėjusio pasiūlymo kaina, faktinės išlaidos, kiekiai x įkainiai, rinkos konsultacijos kainos ar sąmata. Kiekviena bazė įrašoma su šaltiniu (dokumentu), kad skaičiavimą būtų galima patikrinti."],
+    pagrindine: ["Pagrindinė bazė", "Pagrindinė bazė - ta, nuo kurios skaičiuojama numatoma vertė: prie jos pridedamas rezervas ir pasirinkimo galimybės. Kitos bazės rodomos kaip intervalas - jos parodo, ar pagrindinė nėra per maža ar per didelė."],
+    intervalas: ["Intervalas", "Intervalas - mažiausia ir didžiausia perskaičiuota bazių suma. Pažymėtos bazės į jį įtraukiamos; neįtraukta bazė (pvz., netinkamas analogas) lieka lape, bet intervalui įtakos neturi."],
+    lubos: ["Lubos", "Lubos - ankstesnės sutarties vertė, t. y. didžiausia suma, kurią pagal ją buvo galima išleisti. Ji dažnai didesnė už laimėjusio pasiūlymo kainą, nes į ją įskaičiuotas rezervas. Lapas lubų neperskaičiuoja: parodo jų santykį su kaina (rezervo sprendimui) ir ar pirkimo rūšis keičiasi lyginant su ankstesne sutartimi."],
+    rezervas: ["Rezervas", "Rezervas - procentais nuo pagrindinės perskaičiuotos bazės pridedama suma neaiškiam poreikiui (pvz., avariniams darbams, užsakymams pagal poreikį). Jis didina numatomą vertę ir gali lemti pirkimo rūšį, todėl nurodoma priežastis."],
+    pasirinkimai: ["Pasirinkimo galimybės", "Pasirinkimo galimybės - sutartyje iš anksto numatyti papildomi pirkiniai, kuriuos galima užsakyti, bet neprivaloma (pvz., papildomų objektų aptarnavimas). Jų vertė įskaičiuojama į numatomą pirkimo vertę. Pratęsimai čia neįrašomi - jie įskaičiuoti į sutarties trukmę."],
+    svoris: ["Svoris", "Svoris - kokią kainos dalį lemia rodiklis. Pvz., jei paslaugos kainą 60 % lemia darbo užmokestis, o 40 % - kitos išlaidos, darbo užmokesčio rodikliui įrašoma 60 %, vartotojų kainų - 40 %. Svorių suma - 100 %."],
+    prielaida: ["Prielaida", "Prielaida - jūsų pasirinkimas skaičiavime: rezervas, pasirinkimo galimybės ar bazė. Jei be jos vertė būtų kitos pirkimo rūšies, tai parodoma - tokį pasirinkimą verta pagrįsti ypač aiškiai."],
+    ikainiai: ["Dalyvių įkainiai", "Jei rinkos konsultacijos dalyviai pateikė ne kainą už visą apimtį, o įkainį (pvz., Eur/val.), pažymėkite šį laukelį ir įrašykite bendrą kiekį (pvz., valandų skaičių per sutarties laikotarpį) su jo šaltiniu. Kiekvieno dalyvio kaina = įkainis x kiekis, naudojama mediana."]
+  };
+  function paaisk(raktas, id, papildomai) {
+    var P = global.GP_PAAISKINIMAS, x = PAAISK[raktas];
+    if (!P || !x) return "";
+    return P.html({ id: id, etikete: x[0], turinys: "<p>" + esc(x[1]) + "</p>" + (papildomai || "") });
+  }
 
   /* ---------------------------------------------------------------- netinkamos reikšmės */
   function laukoPav(el) {
@@ -71,19 +93,51 @@
   function korteles() {
     var kr = K ? K.aktyvios({ saugykla: saugykla() }) : { busena: "neprieinama", korteles: [] };
     KORTELES = kr.korteles || [];
-    var sel = $("vpKortele"), buvo = sel.value;
-    while (sel.options.length > 1) sel.remove(1);
-    KORTELES.forEach(function (k) {
-      var o = doc.createElement("option");
-      o.value = k.id; o.textContent = (k.numeris ? k.numeris + " - " : "") + (k.pavadinimas || "Be pavadinimo");
-      sel.appendChild(o);
-    });
-    if (buvo) sel.value = kortele(buvo) || buvo === V.BE_KORTELES ? buvo : V.BE_KORTELES;
+    pieskSarasa();
     if (kr.busena === "sugadinta" || kr.busena === "neprieinama") {
       B.rodyk($("vpKorteleKlaida"), { tipas: "nezinoma", tekstas: global.GP_SAUGYKLA.pranesimas(kr.r, "Pirkimų kortelės") });
       return false;
     }
     return true;
+  }
+  function kortelesPav(k) { return (k.numeris ? k.numeris + " - " : "") + (k.pavadinimas || "Be pavadinimo"); }
+  /* Lapai be kortelės: išsaugoti ir dabar atvertas (dar neišsaugotas), naujausi viršuje */
+  function laisviLapai() {
+    var ids = Object.keys(LAPAI).filter(V.laisvas);
+    if (V.laisvas(ID) && ids.indexOf(ID) < 0) ids.push(ID);
+    return ids.sort(function (a, b) { return String((LAPAI[b] || {}).atnaujinta || "9") < String((LAPAI[a] || {}).atnaujinta || "9") ? -1 : 1; });
+  }
+  function lapoPav(id) {
+    var x = id === ID && L ? L : LAPAI[id], P = x ? x.pirkimas : {};
+    return (P.numeris ? P.numeris + " - " : "") + (P.pavadinimas || "Lapas be pavadinimo") + (LAPAI[id] && LAPAI[id].atnaujinta ? " (" + V.data(LAPAI[id].atnaujinta) + ")" : " (neišsaugotas)");
+  }
+  /* Sąrašas „Pirkimo kortelė arba lapas“: kortelės, lapai be kortelės ir „+ Naujas lapas be kortelės“ */
+  function pieskSarasa() {
+    var sel = $("vpKortele");
+    sel.innerHTML = "";
+    function grupe(pav, sar, tekstas) {
+      if (!sar.length) return;
+      var g = doc.createElement("optgroup"); g.label = pav;
+      sar.forEach(function (x) { var o = doc.createElement("option"); o.value = x; o.textContent = tekstas(x); g.appendChild(o); });
+      sel.appendChild(g);
+    }
+    grupe("Pirkimų kortelės", KORTELES.map(function (k) { return k.id; }), function (id) { return kortelesPav(kortele(id)); });
+    grupe("Lapai be kortelės", laisviLapai(), lapoPav);
+    var n = doc.createElement("option"); n.value = NAUJAS; n.textContent = "+ Naujas lapas be kortelės"; sel.appendChild(n);
+    sel.value = ID;
+    var p = $("vpPriskirtiKortele");
+    if (p) {
+      var buvo = p.value;
+      p.innerHTML = '<option value="">Pasirinkite kortelę</option>' + KORTELES.map(function (k) {
+        return '<option value="' + esc(k.id) + '">' + esc(kortelesPav(k)) + (LAPAI[k.id] && !V.arTuscias(LAPAI[k.id]) ? " (jau turi lapą)" : "") + "</option>";
+      }).join("");
+      if (kortele(buvo)) p.value = buvo;
+    }
+  }
+  /* Atveriant be adreso - paskutinis keistas lapas be kortelės, jei jo nėra - naujas */
+  function numatytasLaisvas() {
+    var ids = Object.keys(LAPAI).filter(V.laisvas).sort(function (a, b) { return String(LAPAI[b].atnaujinta || "") < String(LAPAI[a].atnaujinta || "") ? -1 : 1; });
+    return ids[0] || V.naujasLaisvas();
   }
   function vykdytojai() {
     var sel = $("vpVykdytojas"), G = global.GP_ORG;
@@ -94,44 +148,46 @@
     var k = doc.createElement("option"); k.value = V.KITA_ORG; k.textContent = "Kita organizacija"; sel.appendChild(k);
   }
   function pradek() {
-    vykdytojai();
-    korteles();
+    vykdytojai(); statiniaiPaaiskinimai();
     var r = V.skaityk({ saugykla: saugykla() });
     LAPAI = r.lapai;
     if (r.busena === "sugadinta" || r.busena === "neprieinama") {
       SAUG_KLAIDA = r.r;
       B.rodyk($("vpSaugykla"), { tipas: "nezinoma", tekstas: global.GP_SAUGYKLA.pranesimas(r.r, "Vertės pagrindimo lapai") + " Pakeitimai nebus išsaugoti, kol įrašas neperskaitomas." });
     }
+    korteles();
     var m = /^#kortele=(.+)$/.exec(global.location.hash || ""), id = "";
     if (m) { try { id = decodeURIComponent(m[1]); } catch (e) { id = ""; } }
     if (id && !kortele(id)) {
       B.rodyk($("vpKorteleKlaida"), { tipas: "klaida", tekstas: "Nuorodoje nurodytos kortelės šioje naršyklėje nėra (gal ji archyvuota ar ištrinta) - pasirinkite kortelę sąraše." });
       id = "";
     }
-    ikelk(id || V.BE_KORTELES);
+    ikelk(id || numatytasLaisvas());
+  }
+  /* „?“ prie pastovių antraščių ir laukų (2 skyriaus bazė, rezervas, pasirinkimo galimybės) */
+  function statiniaiPaaiskinimai() {
+    [].forEach.call(doc.querySelectorAll("[data-vp-pa]"), function (el) { el.innerHTML = paaisk(el.getAttribute("data-vp-pa"), "vpPa-" + el.getAttribute("data-vp-pa")); });
   }
 
   function ikelk(id) {
     ID = id;
     NETINKAMI = {};
-    $("vpKortele").value = id;
     var k = kortele(id);
     L = LAPAI[id] ? V.forma(LAPAI[id]) : V.tuscias({ kortele: k ? id : "", pirkimas: k ? V.isKorteles(k) : {} });
-    if (k) {   // kortelės faktai pildo tik tuščius lapo laukus; skirtumai rodomi (kortelesSkirtumai)
-      var P = V.isKorteles(k);
-      if (!L.pirkimas.vykdytojas && P.vykdytojas) { L.pirkimas.vykdytojas = P.vykdytojas; L.pirkimas.vykdytojoPav = P.vykdytojoPav; }
-      Object.keys(P).forEach(function (f) {
-        if (f === "vykdytojas" || f === "vykdytojoPav") return;
-        if ((L.pirkimas[f] == null || L.pirkimas[f] === "") && P[f] != null && P[f] !== "") L.pirkimas[f] = P[f];
-      });
-      L = V.forma(L);
-    }
+    if (k) V.papildyk(L.pirkimas, k);   // kortelės faktai pildo tik tuščius lapo laukus; skirtumai rodomi (kortelesSkirtumai)
+    V.siulykRezima(L.pirkimas);        // įstatymas pagal vykdytoją - tik siūlomas
+    L = V.forma(L);
+    pieskSarasa();
     pieskVisa();
   }
 
   function korteleInfo() {
-    var k = kortele(ID), el = $("vpKorteleInfo");
-    if (!k) { el.textContent = ID === V.BE_KORTELES ? "Be kortelės lapas saugomas šioje naršyklėje, bet vertės į kortelę įrašyti negalima." : ""; }
+    var k = kortele(ID), el = $("vpKorteleInfo"), lv = V.laisvas(ID);
+    $("vpPriskirtiBlokas").hidden = !(lv && KORTELES.length);
+    if (!k) {
+      el.textContent = lv ? "Lapas be kortelės saugomas tik šioje naršyklėje; vertės į kortelę įrašyti negalima. " + (KORTELES.length ? "Kad būtų galima, priskirkite lapą kortelei." :
+        "Kad būtų galima, sukurkite pirkimo kortelę („Pirkimų kortelės“) ir priskirkite jai šį lapą.") : "";
+    }
     else {
       var t = "Kortelėje dabar: " + (k.verte > 0 ? eurRodyk(k.verte) + " be PVM" : "vertė neįrašyta");
       if (k.verte > 0 && k.kilme && k.kilme.verte) t += " (" + K.kilmesTekstas(k.kilme.verte, "lt") + ")";
@@ -160,13 +216,24 @@
     });
     $("vpIndeksasTaikyti").checked = L.indeksas.budas === "taikyti";
     $("vpIndeksasNetaikyti").checked = L.indeksas.budas === "netaikyti";
-    korteleInfo(); vykdytojoLaukas();
+    korteleInfo(); vykdytojoLaukas(); rezimoZyme();
+    $("vpIsvalyti").textContent = isvalymoTekstas();
     pieskBazes(); pieskDedamasias(); pieskPasirinkimus(); pieskRezultata();
   }
   function vykdytojoLaukas() { $("vpVykdytojoPavLaukas").hidden = L.pirkimas.vykdytojas !== V.KITA_ORG; }
+  function isvalymoTekstas() { return V.laisvas(ID) ? "Ištrinti lapą" : "Pradėti iš naujo"; }
+  /* Įstatymas: siūlomas pagal vykdytoją - žyma ir „Patvirtinti“; žmogaus pasirinktas skiriasi nuo įprasto organizacijai - faktas */
+  function rezimoZyme() {
+    var P = L.pirkimas, org = V.vykdytojoPav(P), tip = V.siulomasRezimas(P.vykdytojas), pav = { PI: "PĮ", VPI: "VPĮ" };
+    $("vpRezimas").value = P.rezimas;
+    $("vpRezimasSiuloma").hidden = !P.rezimasSiuloma;
+    $("vpRezimasPastaba").textContent = P.rezimasSiuloma ? org + " paprastai taiko " + pav[tip] + ", bet konkretaus pirkimo įstatymą lemia skelbimas ir pirkimo dokumentai." :
+      P.rezimas && tip && tip !== P.rezimas ? org + " paprastai taiko " + pav[tip] + ", lape pasirinktas " + pav[P.rezimas] + " - patikrinkite pagal skelbimą ir pirkimo dokumentus." : "";
+  }
 
-  function laukas(id, et, html, platus, uzuomina) {
-    return '<div class="vp-laukas' + (platus ? " vp-laukas--platus" : "") + '"><label for="' + id + '">' + esc(et) + "</label>" + html +
+  function laukas(id, et, html, platus, uzuomina, pa) {
+    var lb = '<label for="' + id + '">' + esc(et) + "</label>";
+    return '<div class="vp-laukas' + (platus ? " vp-laukas--platus" : "") + '">' + (pa ? '<span class="vp-et-eile">' + lb + pa + "</span>" : lb) + html +
       (uzuomina ? '<span class="vp-uzuomina">' + esc(uzuomina) + "</span>" : "") + "</div>";
   }
   /* t - lauko rūšis GP_VERTES.tikrink (suma, kiekis, men1, men0, proc, proc0, apimtis, svoris, menuo); be jos - tekstas */
@@ -184,17 +251,19 @@
       var T = V.TIPAI[b.tipas], p = "vpB-" + b.id + "-", a = 'data-vpb="' + esc(b.id) + '"', pagr = daug ? L.pagrindine === b.id : true;
       h += '<div class="vp-baze' + (pagr ? " vp-baze--pagr" : "") + '" id="vpB-' + esc(b.id) + '">';
       h += '<div class="vp-baze-galva"><h3>Bazė ' + (i + 1) + ". " + esc(T.pav) + "</h3>";
-      if (daug) h += '<label class="vp-zyme" for="' + p + 'pagr"><input type="radio" id="' + p + 'pagr" name="vpPagr" value="' + esc(b.id) + '"' + (L.pagrindine === b.id ? " checked" : "") +
-        ' data-veiksmas-change="vpPagrindine"> Pagrindinė</label>' + zyme(p + "itraukti", a + ' data-f="itraukti"', b.itraukti, "Įtraukti į intervalą");
+      if (daug) h += '<span class="vp-et-eile"><label class="vp-zyme" for="' + p + 'pagr"><input type="radio" id="' + p + 'pagr" name="vpPagr" value="' + esc(b.id) + '"' + (L.pagrindine === b.id ? " checked" : "") +
+        ' data-veiksmas-change="vpPagrindine"> Pagrindinė</label>' + paaisk("pagrindine", p + "pagr-pa") + "</span>" +
+        '<span class="vp-et-eile">' + zyme(p + "itraukti", a + ' data-f="itraukti"', b.itraukti, "Įtraukti į intervalą") + paaisk("intervalas", p + "itraukti-pa") + "</span>";
       h += '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiBaze" data-baze="' + esc(b.id) + '" aria-label="Pašalinti bazę ' + (i + 1) + '">Pašalinti</button></div>';
       h += '<div class="vp-tinklas">';
       h += laukas(p + "saltinis", "Šaltinis", ivestis(p + "saltinis", a + ' data-f="saltinis"', b.saltinis, T.pvz), true);
       h += laukas(p + "menuo", "Kainų mėnuo", ivestis(p + "menuo", a + ' data-f="menuo"', b.menuo, "pvz., 2023-05", "menuo"), false,
         b.tipas === "pasiulymas" ? "Pasiūlymo pateikimo mėnuo." : b.tipas === "islaidos" ? "Laikotarpio vidurys ar paskutinių sąskaitų mėnuo." : "Kada nustatytos kainos.");
       if (!T.eilutes && !T.kainos) h += laukas(p + "suma", T.lubos ? "Laimėjusio pasiūlymo kaina, Eur" : "Suma, Eur", ivestis(p + "suma", a + ' data-f="suma"', b.suma, "pvz., 120 000", "suma"));
-      if (T.laikotarpis) h += laukas(p + "laikotarpisMen", "Kokiam laikotarpiui skaičiuota suma, mėn.", ivestis(p + "laikotarpisMen", a + ' data-f="laikotarpisMen"', b.laikotarpisMen, "pvz., 24", "men1"), false,
+      if (T.laikotarpis) h += laukas(p + "laikotarpisMen", T.kainos && b.ikainiai ? "Kokiam laikotarpiui skaičiuotas kiekis, mėn." : "Kokiam laikotarpiui skaičiuota suma, mėn.", ivestis(p + "laikotarpisMen", a + ' data-f="laikotarpisMen"', b.laikotarpisMen, "pvz., 24", "men1"), false,
         "Suma perskaičiuojama visai naujos sutarties trukmei su pratęsimais.");
-      if (T.lubos) h += laukas(p + "lubos", "Ankstesnės sutarties vertė (lubos), Eur", ivestis(p + "lubos", a + ' data-f="lubos"', b.lubos, "pvz., 150 000", "suma"), false, "Nebūtina - tik rezervo sprendimui.");
+      if (T.lubos) h += laukas(p + "lubos", "Ankstesnės sutarties vertė (lubos), Eur", ivestis(p + "lubos", a + ' data-f="lubos" aria-describedby="' + p + 'lubos-pa"', b.lubos, "pvz., 150 000", "suma"), false,
+        "Nebūtina - rezervo sprendimui ir palyginimui su ankstesne sutartimi.", paaisk("lubos", p + "lubos-pa"));
       h += "</div>";
       if (T.eilutes) {
         h += '<div class="vp-remas" id="' + p + 'eilutes" tabindex="-1"><table class="vp-lent"><caption class="vp-uzuomina" style="text-align:left">Kiekiai ir įkainiai</caption><thead><tr><th scope="col">Pozicija</th><th scope="col">Kiekis</th><th scope="col">Įkainis, Eur</th><th scope="col">Įkainio šaltinis</th><th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
@@ -209,16 +278,27 @@
         h += '</tbody></table></div><div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiEilute" data-baze="' + esc(b.id) + '">+ Eilutė</button></div>';
       }
       if (T.kainos) {
-        h += '<div class="vp-remas" id="' + p + 'kainos" tabindex="-1"><table class="vp-lent" style="min-width:320px"><caption class="vp-uzuomina" style="text-align:left">Dalyvių preliminarios kainos už visą pirkimo apimtį (naudojama mediana)</caption><thead><tr><th scope="col">Dalyvis</th><th scope="col">Kaina už visą apimtį, Eur</th><th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
+        // dalyviai pateikė įkainius (pvz., Eur/val.) - kaina = įkainis x bendras kiekis (lapo bandymas: 85 Eur/val. buvo įrašyta kaip kaina)
+        var ik = b.ikainiai;
+        h += '<div class="vp-mygtukai"><span class="vp-et-eile">' + zyme(p + "ikainiai", a + ' data-f="ikainiai"', ik, "Dalyviai pateikė įkainius (pvz., Eur/val.)") + paaisk("ikainiai", p + "ikainiai-pa") + "</span></div>";
+        if (ik) h += '<div class="vp-tinklas" style="margin-top:8px">' +
+          laukas(p + "kiekis", "Bendras kiekis", ivestis(p + "kiekis", a + ' data-f="kiekis"', b.kiekis, "pvz., 4 800", "kiekis")) +
+          laukas(p + "vienetas", "Mato vienetas", ivestis(p + "vienetas", a + ' data-f="vienetas"', b.vienetas, "pvz., val.")) +
+          laukas(p + "kiekioPagrindimas", "Iš kur kiekis", ivestis(p + "kiekioPagrindimas", a + ' data-f="kiekioPagrindimas"', b.kiekioPagrindimas, "pvz., techninė specifikacija: 100 val. per mėnesį, 48 mėn."), true) + "</div>";
+        h += '<div class="vp-remas" id="' + p + 'kainos" tabindex="-1"><table class="vp-lent" style="min-width:320px"><caption class="vp-uzuomina" style="text-align:left">' +
+          (ik ? "Dalyvių įkainiai (kaina - įkainis x bendras kiekis, naudojama mediana)" : "Dalyvių preliminarios kainos už visą pirkimo apimtį (naudojama mediana)") + '</caption><thead><tr><th scope="col">Dalyvis</th>' +
+          (ik ? '<th scope="col">Įkainis, Eur' + (b.vienetas ? "/" + esc(b.vienetas) : "") + '</th><th scope="col">Kaina už visą kiekį</th>' : '<th scope="col">Kaina už visą apimtį, Eur</th>') +
+          '<th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
         b.kainos.forEach(function (e, j) {
           var ea = 'data-vpk="' + esc(b.id) + '" data-i="' + j + '"';
           h += "<tr><td>" + ivestis(p + "k" + j + "-dalyvis", ea + ' data-f="dalyvis" aria-label="Dalyvis ' + (j + 1) + '"', e.dalyvis, "pvz., Dalyvis A") + "</td><td>" +
-            ivestis(p + "k" + j + "-kaina", ea + ' data-f="kaina" aria-label="Kaina už visą apimtį ' + (j + 1) + '"', e.kaina, "pvz., 98 000", "suma") + "</td><td>" +
-            '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiKaina" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti kainą ' + (j + 1) + '">Pašalinti</button></td></tr>';
+            (ik ? ivestis(p + "k" + j + "-ikainis", ea + ' data-f="ikainis" aria-label="Įkainis ' + (j + 1) + '"', e.ikainis, "pvz., 85", "suma") + '</td><td><span class="vp-viso" id="' + p + "k" + j + '-viso">-</span>'
+              : ivestis(p + "k" + j + "-kaina", ea + ' data-f="kaina" aria-label="Kaina už visą apimtį ' + (j + 1) + '"', e.kaina, "pvz., 98 000", "suma")) + "</td><td>" +
+            '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiKaina" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti dalyvį ' + (j + 1) + '">Pašalinti</button></td></tr>';
         });
-        h += '</tbody></table></div><div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiKaina" data-baze="' + esc(b.id) + '">+ Kaina</button></div>';
+        h += '</tbody></table></div><div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiKaina" data-baze="' + esc(b.id) + '">+ Dalyvis</button></div>';
       }
-      h += '<div class="vp-mygtukai">' + zyme(p + "suPvm", a + ' data-f="suPvm"', b.suPvm, T.eilutes ? "Įkainiai su PVM" : T.kainos ? "Kainos su PVM" : T.lubos ? "Kaina su PVM" : "Suma su PVM") +
+      h += '<div class="vp-mygtukai">' + zyme(p + "suPvm", a + ' data-f="suPvm"', b.suPvm, T.eilutes || (T.kainos && b.ikainiai) ? "Įkainiai su PVM" : T.kainos ? "Kainos su PVM" : T.lubos ? "Kaina su PVM" : "Suma su PVM") +
         (T.lubos ? zyme(p + "lubosSuPvm", a + ' data-f="lubosSuPvm"', b.lubosSuPvm, "Lubos su PVM") : "") +
         (T.analogas ? zyme(p + "analogas", a + ' data-f="analogas"', b.analogas, "Kito objekto sutartis") : "") +
         zyme(p + "apimtis", a + ' data-f="apimtis"', b.apimtis, "Perskaičiuoti apimtį") + "</div>";
@@ -246,7 +326,7 @@
       h += '<div class="vp-ded-eile">' + laukas(p + "rodiklis", "Rodiklis " + (i + 1), '<select id="' + p + 'rodiklis" ' + a + ' data-f="rodiklis">' + V.RODIKLIAI.concat(["ranka"]).map(function (x) {
         return '<option value="' + x + '"' + (x === d.rodiklis ? " selected" : "") + ' title="' + esc(V.rodiklioPav(x)) + '">' + esc(V.rodiklioEtikete(x)) + "</option>";
       }).join("") + "</select>");
-      h += laukas(p + "svoris", "Svoris, %", ivestis(p + "svoris", a + ' data-f="svoris"', d.svoris, "pvz., 100", "svoris"));
+      h += laukas(p + "svoris", "Svoris, %", ivestis(p + "svoris", a + ' data-f="svoris" aria-describedby="' + p + 'svoris-pa"', d.svoris, "pvz., 100", "svoris"), false, "", paaisk("svoris", p + "svoris-pa"));
       h += '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiDedamaja" data-ded="' + esc(d.id) + '" aria-label="Pašalinti rodiklį ' + (i + 1) + '">Pašalinti</button></div>';
       if (r) {
         h += '<div class="vp-tinklas" style="margin-top:8px">';
@@ -303,6 +383,14 @@
       var e = V.bazesEiga(L, s, x);
       el.textContent = x.ok ? "Be PVM: " + eurRodyk(x.suma) + ". Perskaičiuota: " + eurRodyk(x.perskaiciuota) + (e.length ? " (" + e.join("; ") + ")" : "") + "." : "Suma dar neįrašyta.";
     });
+    // konsultacija įkainiais - kiekvieno dalyvio kaina už visą kiekį (neperpiešiant laukų)
+    L.bazes.forEach(function (b) {
+      if (b.tipas !== "konsultacija" || !b.ikainiai) return;
+      b.kainos.forEach(function (e, j) {
+        var el = $("vpB-" + b.id + "-k" + j + "-viso");
+        if (el) el.textContent = e.ikainis > 0 && b.kiekis > 0 ? eurRodyk(e.ikainis * b.kiekis) : "-";
+      });
+    });
     var lb = s.bazes.filter(function (x) { return x.lubos; })[0];
     $("vpLubuInfo").textContent = lb ? "Bazė " + lb.nr + ": " + V.lubuTekstas(lb.lubos) + "." : "";
     if (tr.length) h += '<div class="vp-trukumai" role="status"><strong>Kad būtų galima užfiksuoti vertę, trūksta:</strong><ul>' + tr.map(function (t) {
@@ -317,9 +405,14 @@
     h += '<p class="vp-et" style="margin-top:8px">Apskaičiuota vertė be PVM' + (tr.length ? " (skaičiavimas nebaigtas)" : "") + '</p><p class="vp-rez-skaicius" id="vpApskaiciuota">' + (s.apskaiciuota ? eurRodyk(s.apskaiciuota) : "-") + "</p>";
     var pst = V.pastabos(L, s);
     if (pst.length) h += '<div class="vp-ribos vp-ribos--demesio" id="vpPastabos">' + pst.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + "</div>";
-    var rb = V.ribos(L, s), rt = V.ribuTekstai(L, rb);
-    h += '<div class="vp-ribos' + (rb.arti && rb.arti.length || rb.lemia && rb.lemia.length ? " vp-ribos--demesio" : "") + '" id="vpRibos"><strong>Pirkimo rūšis pagal ' + (s.verte === L.galutine.verte && L.galutine.patvirtinta ? "užfiksuotą" : "apskaičiuotą") + " vertę</strong>" +
-      rt.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + "</div>";
+    var rb = V.ribos(L, s), rt = V.ribuTekstai(L, rb), pr = V.rusiesPrasme(rb, L.pirkimas.rezimas), buvoPr = false;
+    h += '<div class="vp-ribos' + (rb.arti && rb.arti.length || rb.lemia && rb.lemia.length || rb.ankstesne && rb.ankstesne.keiciasi ? " vp-ribos--demesio" : "") + '" id="vpRibos"><span class="vp-et-eile"><strong>Pirkimo rūšis pagal ' +
+      (s.verte === L.galutine.verte && L.galutine.patvirtinta ? "užfiksuotą" : "apskaičiuotą") + " vertę</strong>" + (rb.kodas ? rusiesPaaiskinimas(rb, pr) : "") + "</span>" +
+      rt.map(function (t) {
+        var pa = !buvoPr && /^Rūšį lemia prielaida/.test(t) ? paaisk("prielaida", "vpPa-prielaida") : "";
+        if (pa) buvoPr = true;
+        return "<p>" + esc(t) + pa + "</p>";
+      }).join("") + "</div>";
     var kaip = s.bazes.map(function (x) {
       var e = V.bazesEiga(L, s, x);
       return "<li>Bazė " + x.nr + (daug && x.id === s.pagrindine ? " (pagrindinė)" : "") + (x.itraukta ? "" : " (neįtraukta į intervalą)") + ": " +
@@ -353,6 +446,14 @@
     $("vpIKorteleKodel").textContent = k && G.patvirtinta && skv.length ? "Vertės į kortelę įrašyti negalima: lape ir kortelėje skiriasi " + skv.map(function (x) { return x.pav; }).join(", ") + " (žr. 1 skyrių)." : "";
     return s;
   }
+  /* „?“ prie pirkimo rūšies: ką ji reiškia praktiškai (GP_VERTES.rusiesPrasme) ir palyginimas su ankstesne sutartimi */
+  function rusiesPaaiskinimas(rb, pr) {
+    var P = global.GP_PAAISKINIMAS;
+    if (!P) return "";
+    var t = "<p><b>" + esc(rb.pav.charAt(0).toUpperCase() + rb.pav.slice(1)) + ".</b> " + pr.map(esc).join(" ") + "</p>" +
+      (rb.ankstesne ? "" : "<p>Įrašius ankstesnės sutarties vertę (lubas) prie bazės „Ankstesnės sutarties laimėjusio pasiūlymo kaina“, parodoma, ar pirkimo rūšis keičiasi lyginant su ankstesne sutartimi.</p>");
+    return P.html({ id: "vpPa-rusis", etikete: "Ką reiškia pirkimo rūšis", turinys: t });
+  }
   function langas(et, v) { return '<div class="vp-rez-langas"><span class="vp-et">' + esc(et) + "</span><b>" + esc(v) + "</b></div>"; }
 
   /* ---------------------------------------------------------------- pakeitimai */
@@ -376,7 +477,12 @@
     if (SAUG_KLAIDA) return false;
     var r = V.irasyk(ID, L, { saugykla: saugykla() });
     if (!r.ok) { B.rodyk($("vpSaugykla"), { tipas: "klaida", tekstas: global.GP_SAUGYKLA.pranesimas(r.r, "Vertės pagrindimo lapas") }); return false; }
+    var naujas = !LAPAI[ID];
     LAPAI[ID] = r.lapas;
+    if (V.laisvas(ID)) {   // lapo be kortelės pavadinimas sąraše - pagal pirkimo objektą
+      if (naujas) pieskSarasa();
+      else [].forEach.call($("vpKortele").options, function (o) { if (o.value === ID) o.textContent = lapoPav(ID); });
+    }
     if ($("vpSaugykla").classList.contains("gpb--klaida")) B.slepk($("vpSaugykla"));
     return true;
   }
@@ -389,9 +495,13 @@
       var p = el.getAttribute("data-vp"), k = kelias(p);
       k.o[k.f] = v;
       if (p === "pirkimas.objektas" && L.indeksas.siuloma) { L.indeksas.dedamosios = V.siulomi(v); }
+      if (p === "pirkimas.rezimas") L.pirkimas.rezimasSiuloma = false;   // žmogaus pasirinktas - patvirtintas
+      if (p === "pirkimas.vykdytojas") V.siulykRezima(L.pirkimas);       // siūlomas keičiamas, žmogaus pasirinktas - ne
       L = V.forma(L);
       if (p === "pirkimas.objektas" || p === "indeksas.iki") pieskDedamasias();
       if (p === "pirkimas.vykdytojas") vykdytojoLaukas();
+      if (p === "pirkimas.vykdytojas" || p === "pirkimas.rezimas") rezimoZyme();
+      if (p === "pirkimas.pavadinimas" || p === "pirkimas.numeris") [].forEach.call($("vpKortele").options, function (o) { if (o.value === ID && V.laisvas(ID)) o.textContent = lapoPav(ID); });
       pakeista(p === "galutine.verte");
       return;
     }
@@ -442,13 +552,43 @@
 
   /* ---------------------------------------------------------------- veiksmai */
   var VEIKSMAI = {
-    vpKortele: function (el) { if (rasymas) issaugok(); ikelk(el.value); B.slepk($("vpVeiksmuBusena")); B.slepk($("vpKorteleKlaida")); },
+    vpKortele: function (el) {
+      var v = el.value;   // prieš išsaugant: naujo lapo išsaugojimas perpiešia sąrašą ir grąžintų dabartinį lapą
+      if (rasymas) issaugok();
+      ikelk(v === NAUJAS ? V.naujasLaisvas() : v);
+      B.slepk($("vpVeiksmuBusena")); B.slepk($("vpKorteleKlaida")); B.slepk($("vpPriskirtiBusena"));
+    },
+    vpPatvirtintiRezima: function () { L.pirkimas.rezimasSiuloma = false; L = V.forma(L); rezimoZyme(); pakeista(); fokusuok("vpRezimas"); },
+    /* Lapas be kortelės -> kortelei. Kortelės lapas su skaičiavimu neperrašomas; pirmiausia įrašomas naujas, tik tada trinamas senas. */
+    vpPriskirti: function () {
+      var kid = $("vpPriskirtiKortele").value, k = kortele(kid), bs = $("vpPriskirtiBusena");
+      if (!V.laisvas(ID)) return null;
+      if (!k) { B.rodyk(bs, { tipas: "klaida", tekstas: "Pasirinkite kortelę, kuriai priskirti lapą." }); $("vpPriskirtiKortele").focus(); return null; }
+      if (LAPAI[kid] && !V.arTuscias(LAPAI[kid])) {
+        B.rodyk(bs, { tipas: "klaida", tekstas: "Kortelė „" + kortelesPav(k) + "“ jau turi vertės pagrindimo lapą (išsaugotas " + V.data(LAPAI[kid].atnaujinta) + "). Šis lapas nepriskirtas, kad nė vienas nebūtų perrašytas: atverkite kortelės lapą sąraše arba pasirinkite kitą kortelę." });
+        return null;
+      }
+      if (rasymas) issaugok();
+      var senas = ID, buvo = L;
+      L = V.priskirk(L, k); ID = kid;
+      if (!issaugok()) { L = buvo; ID = senas; B.rodyk(bs, { tipas: "klaida", tekstas: "Lapo priskirti nepavyko - jis liko be kortelės." }); return null; }
+      var r = V.salink(senas, { saugykla: saugykla() });
+      delete LAPAI[senas];
+      NETINKAMI = {};
+      pieskSarasa(); pieskVisa(); B.slepk(bs);
+      var sk = skirtumai();
+      B.rodyk($("vpVeiksmuBusena"), { tipas: r.ok ? "gerai" : "klaida", tekstas: "Lapas priskirtas kortelei „" + kortelesPav(k) + "“; kortelės duomenys papildė tuščius laukus" +
+        (sk.length ? ", skirtumai parodyti 1 skyriuje" : "") + "." + (r.ok ? "" : " Lapo be kortelės kopijos ištrinti nepavyko - ji liko sąraše.") });
+      fokusuok("vpKortele");
+      return r;
+    },
     vpImtiIsKorteles: function () {
       var k = kortele(ID); if (!k) return;
       var P = V.isKorteles(k);
       skirtumai().forEach(function (x) {
         L.pirkimas[x.laukas] = P[x.laukas];
         if (x.laukas === "vykdytojas") L.pirkimas.vykdytojoPav = P.vykdytojoPav;
+        if (x.laukas === "rezimas") L.pirkimas.rezimasSiuloma = false;
       });
       L = V.forma(L); pieskVisa(); pakeista(); fokusuok("vpPav");
     },
@@ -522,8 +662,20 @@
     vpWord: function () { return word(); },
     vpIKortele: function () { return iKortele(); },
     vpIsvalyti: function (el) {
-      if (Date.now() - valymas > 5000) { valymas = Date.now(); el.textContent = "Tikrai išvalyti šį lapą? Spauskite dar kartą"; setTimeout(function () { el.textContent = "Pradėti iš naujo"; }, 5000); return; }
-      valymas = 0; el.textContent = "Pradėti iš naujo";
+      var lv = V.laisvas(ID);
+      if (Date.now() - valymas > 5000) { valymas = Date.now(); el.textContent = lv ? "Tikrai ištrinti šį lapą? Spauskite dar kartą" : "Tikrai išvalyti šį lapą? Spauskite dar kartą"; setTimeout(function () { el.textContent = isvalymoTekstas(); }, 5000); return; }
+      valymas = 0;
+      if (lv) {   // lapas be kortelės ištrinamas (kitaip jų sąrašas tik ilgėtų)
+        if (rasymas) { clearTimeout(rasymas); rasymas = null; }
+        var r = SAUG_KLAIDA ? { ok: false } : V.salink(ID, { saugykla: saugykla() });
+        if (!r.ok) { B.rodyk($("vpVeiksmuBusena"), { tipas: "klaida", tekstas: "Lapo ištrinti nepavyko - " + (r.r ? global.GP_SAUGYKLA.pranesimas(r.r, "Vertės pagrindimo lapai") : "įrašas neperskaitomas.") }); return; }
+        delete LAPAI[ID];
+        ikelk(V.naujasLaisvas());
+        B.rodyk($("vpVeiksmuBusena"), { tipas: "gerai", tekstas: "Lapas ištrintas. Atvertas naujas lapas be kortelės." });
+        fokusuok("vpKortele");
+        return;
+      }
+      el.textContent = isvalymoTekstas();
       var k = kortele(ID);
       NETINKAMI = {};
       L = V.tuscias({ kortele: k ? ID : "", pirkimas: k ? V.isKorteles(k) : {} });
@@ -613,7 +765,7 @@
   if (global.GP_IVYKIAI) global.GP_IVYKIAI.veiksmai(VEIKSMAI);
   var main = $("vpTurinys");
   main.addEventListener("input", function (ev) { if (ev.target.matches("input:not([type=radio]):not([type=checkbox]),textarea")) ivedimas(ev); });
-  main.addEventListener("change", function (ev) { if (ev.target.matches("select:not(#vpKortele),input[type=checkbox]")) ivedimas(ev); });
+  main.addEventListener("change", function (ev) { if (ev.target.matches("select:not(#vpKortele):not(#vpPriskirtiKortele),input[type=checkbox]")) ivedimas(ev); });
   global.addEventListener("pagehide", function () { if (rasymas) issaugok(); });
   doc.addEventListener("visibilitychange", function () {
     if (doc.visibilityState !== "visible" || !L) return;
@@ -635,8 +787,8 @@
       purpose: "Numatomos pirkimo vertės skaičiavimas su šaltiniais - kad vertę būtų galima paaiškinti ir patikrinti.",
       stepsTitle: "Kaip naudotis",
       steps: [
-        "<b>Pasirinkite pirkimo kortelę</b> arba įrašykite pirkimo duomenis: vykdytoją, įstatymą, objekto rūšį ir visą sutarties trukmę su pratęsimais.",
-        "<b>Įrašykite bazę</b> su šaltiniu: ankstesnio laimėjusio pasiūlymo kainą, faktines išlaidas, kiekius ir įkainius, rinkos konsultacijos kainas ar sąmatą. Jei apimtis keičiasi ar bazė - kito objekto sutartis, pažymėkite tai prie bazės.",
+        "<b>Pasirinkite pirkimo kortelę</b> arba lapą be kortelės ir įrašykite pirkimo duomenis: vykdytoją, įstatymą, objekto rūšį ir visą sutarties trukmę su pratęsimais. Lapų be kortelės gali būti keli - vėliau lapą galima priskirti kortelei.",
+        "<b>Įrašykite bazę</b> su šaltiniu: ankstesnio laimėjusio pasiūlymo kainą, faktines išlaidas, kiekius ir įkainius, rinkos konsultacijos kainas ar įkainius ir kiekį, sąmatą. Jei apimtis keičiasi ar bazė - kito objekto sutartis, pažymėkite tai prie bazės. Sąvokos paaiškintos prie „?“.",
         "<b>Kainų pokytis</b> - pasirinkite rodiklį (vartotojų, paslaugų, gamintojų kainos, darbo užmokestis, statybos sąnaudos) ir gaukite reikšmes; kitą rodiklį įrašykite ranka su šaltiniu.",
         "<b>Rezervas</b> - įrašykite procentus ir priežastį, pridėkite pasirinkimo galimybes.",
         "<b>Užfiksuokite vertę</b>, atsisiųskite Word priedą ir įrašykite vertę į kortelę."
@@ -648,5 +800,6 @@
 
   pradek();
   global.GP_VERTES_UI = { lapas: function () { return L; }, id: function () { return ID; }, ikelk: ikelk, issaugok: issaugok, pieskVisa: pieskVisa,
-    gaukIndeksus: gaukIndeksus, word: word, iKortele: iKortele, korteles: korteles, netinkami: function () { return NETINKAMI; }, trukumai: function () { return visiTrukumai(V.skaiciuok(L)); } };
+    gaukIndeksus: gaukIndeksus, word: word, iKortele: iKortele, korteles: korteles, netinkami: function () { return NETINKAMI; }, trukumai: function () { return visiTrukumai(V.skaiciuok(L)); },
+    lapai: function () { return LAPAI; }, priskirk: function () { return VEIKSMAI.vpPriskirti(); } };
 })(typeof window !== "undefined" ? window : this);

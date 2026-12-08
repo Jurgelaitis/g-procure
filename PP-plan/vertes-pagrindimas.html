@@ -44,7 +44,11 @@
   .vp-tinklas--2{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
   .vp-laukas{display:flex;flex-direction:column;gap:4px;min-width:0}
   .vp-laukas--platus{grid-column:1/-1}
-  .vp-laukas>label,.vp-et{font-size:13px;font-weight:700}
+  .vp-laukas>label,.vp-et-eile>label:not(.vp-zyme),.vp-et{font-size:13px;font-weight:700}
+  .vp-et-eile{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0 2px;min-width:0}
+  .vp-viso{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .vp-priskirti{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}
+  .vp-priskirti .vp-laukas{flex:1 1 16em}
   .vp-laukas input:not([type=checkbox]):not([type=radio]),.vp-laukas select,.vp-laukas textarea{font-size:14px;padding:9px 12px;border:1.5px solid var(--color-graphite-15);border-radius:var(--radius-md);background:var(--color-white);color:var(--color-graphite);width:100%;min-width:0}
   .vp-laukas input:focus,.vp-laukas select:focus,.vp-laukas textarea:focus{outline:none;border-color:var(--color-emerald-strong);box-shadow:0 0 0 3px rgba(0,160,114,.25)}
   .vp-uzuomina{font-size:13px;color:var(--color-graphite-50-strong)}
@@ -140,13 +144,19 @@
 
   <section class="vp-blokas" aria-labelledby="vpH1">
     <h2 id="vpH1">1. Pirkimas</h2>
-    <p class="vp-apie">Pasirinkite pirkimo kortelę - jos duomenys bus perkelti, o užfiksuotą vertę galėsite įrašyti atgal į kortelę.</p>
+    <p class="vp-apie">Pasirinkite pirkimo kortelę - jos duomenys bus perkelti, o užfiksuotą vertę galėsite įrašyti atgal į kortelę. Jei kortelės dar nėra, skaičiuokite lape be kortelės ir vėliau priskirkite jį kortelei.</p>
     <div class="vp-tinklas vp-tinklas--2">
       <div class="vp-laukas vp-laukas--platus">
-        <label for="vpKortele">Pirkimo kortelė</label>
-        <select id="vpKortele" data-veiksmas-change="vpKortele"><option value="be-korteles">Be kortelės (duomenis įrašysiu čia)</option></select>
+        <label for="vpKortele">Pirkimo kortelė arba lapas</label>
+        <select id="vpKortele" data-veiksmas-change="vpKortele"></select>
         <span class="vp-uzuomina" id="vpKorteleInfo"></span>
         <div id="vpKorteleKlaida"></div>
+        <div class="vp-priskirti" id="vpPriskirtiBlokas" hidden>
+          <div class="vp-laukas"><label for="vpPriskirtiKortele">Priskirti šį lapą kortelei</label>
+            <select id="vpPriskirtiKortele"><option value="">Pasirinkite kortelę</option></select></div>
+          <button type="button" class="btn btn--mazas" id="vpPriskirti" data-veiksmas="vpPriskirti">Priskirti</button>
+        </div>
+        <div class="vp-busena" id="vpPriskirtiBusena"></div>
       </div>
     </div>
     <div class="vp-skirtumai" id="vpKortelesSkirtumai" role="status" hidden></div>
@@ -160,7 +170,10 @@
       <div class="vp-laukas"><label for="vpNumeris">Pirkimo numeris</label>
         <input id="vpNumeris" type="text" data-vp="pirkimas.numeris" placeholder="pvz., 26PP-001 (nebūtina)" autocomplete="off"></div>
       <div class="vp-laukas"><label for="vpRezimas">Taikomas įstatymas</label>
-        <select id="vpRezimas" data-vp="pirkimas.rezimas"><option value="">Pasirinkite</option><option value="PI">PĮ (perkantysis subjektas)</option><option value="VPI">VPĮ (perkančioji organizacija)</option></select></div>
+        <select id="vpRezimas" data-vp="pirkimas.rezimas" aria-describedby="vpRezimasPastaba"><option value="">Pasirinkite</option><option value="PI">PĮ (perkantysis subjektas)</option><option value="VPI">VPĮ (perkančioji organizacija)</option></select>
+        <div class="vp-mygtukai" id="vpRezimasSiuloma" hidden style="margin-top:4px"><span class="vp-siuloma">Siūloma pagal vykdytoją (nepatvirtinta)</span>
+          <button type="button" class="btn btn--mazas" data-veiksmas="vpPatvirtintiRezima">Patvirtinti įstatymą</button></div>
+        <span class="vp-uzuomina" id="vpRezimasPastaba"></span></div>
       <div class="vp-laukas"><label for="vpObjektas">Objekto rūšis</label>
         <select id="vpObjektas" data-vp="pirkimas.objektas"><option value="">Pasirinkite</option><option value="prekes">Prekės</option><option value="paslaugos">Paslaugos</option><option value="paslaugos_it">Paslaugos (IT / IS)</option><option value="darbai">Darbai</option><option value="misrus">Mišrus pirkimas</option></select></div>
       <div class="vp-laukas"><label for="vpBvpz">BVPŽ kodas</label>
@@ -175,7 +188,7 @@
 
   <section class="vp-blokas" aria-labelledby="vpH2" id="vpBazes" tabindex="-1">
     <h2 id="vpH2">2. Bazė</h2>
-    <p class="vp-apie">Nuo ko skaičiuojama: įrašykite vieną ar kelias bazes su šaltiniu. Kelių bazių perskaičiuotos sumos rodomos kaip intervalas, vertė skaičiuojama nuo pagrindinės.</p>
+    <p class="vp-apie">Nuo ko skaičiuojama: įrašykite vieną ar kelias bazes su šaltiniu. Kelių bazių perskaičiuotos sumos rodomos kaip intervalas, vertė skaičiuojama nuo pagrindinės.<span data-vp-pa="baze"></span></p>
     <div id="vpBaziuSarasas" role="group" aria-label="Bazės: kuri iš jų pagrindinė ir kurios įtraukiamos į intervalą"></div>
     <div class="vp-mygtukai" role="group" aria-label="Pridėti bazę">
       <button type="button" class="btn btn--mazas" id="vpPridetiBaze" data-veiksmas="vpPridetiBaze" data-tipas="pasiulymas">+ Ankstesnio pasiūlymo kaina</button>
@@ -217,13 +230,13 @@
     <h2 id="vpH4">4. Rezervas ir pasirinkimo galimybės</h2>
     <p class="vp-apie">Apimties pokytis įrašomas prie kiekvienos bazės (2 skyrius). Rezervas skaičiuojamas nuo pagrindinės perskaičiuotos bazės.</p>
     <div class="vp-tinklas vp-tinklas--2">
-      <div class="vp-laukas"><label for="vpRezervas">Rezervas, %</label>
-        <input id="vpRezervas" type="text" inputmode="decimal" data-t="proc0" data-vp="rezervas.proc" placeholder="pvz., 15 (0 - rezervo nėra)" autocomplete="off">
+      <div class="vp-laukas"><span class="vp-et-eile"><label for="vpRezervas">Rezervas, %</label><span data-vp-pa="rezervas"></span></span>
+        <input id="vpRezervas" type="text" inputmode="decimal" data-t="proc0" data-vp="rezervas.proc" placeholder="pvz., 15 (0 - rezervo nėra)" autocomplete="off" aria-describedby="vpPa-rezervas">
         <span class="vp-uzuomina" id="vpLubuInfo"></span></div>
       <div class="vp-laukas"><label for="vpRezervasPriezastis">Rezervo priežastis</label>
         <input id="vpRezervasPriezastis" type="text" data-vp="rezervas.priezastis" placeholder="pvz., avariniai darbai, užsakymai pagal poreikį" autocomplete="off"></div>
     </div>
-    <h3 style="margin-top:16px">Pasirinkimo galimybės</h3>
+    <h3 style="margin-top:16px"><span class="vp-et-eile">Pasirinkimo galimybės<span data-vp-pa="pasirinkimai"></span></span></h3>
     <p class="vp-uzuomina">Papildomi pirkiniai, kuriuos galima įsigyti pagal sutartį: jų vertė įskaičiuojama į numatomą pirkimo vertę. Pratęsimai įskaičiuojami per sutarties trukmę (1 skyrius).</p>
     <div id="vpPasirinkimai"></div>
     <div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiPasirinkima">+ Pasirinkimo galimybė</button></div>
@@ -252,7 +265,7 @@
     <div class="vp-mygtukai">
       <button type="button" class="btn" id="vpWord" data-veiksmas="vpWord" disabled>Atsisiųsti Word priedą</button>
       <button type="button" class="btn" id="vpIKortele" data-veiksmas="vpIKortele" disabled>Įrašyti vertę į kortelę</button>
-      <button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpIsvalyti">Pradėti iš naujo</button>
+      <button type="button" class="btn btn--tekstas btn--mazas" id="vpIsvalyti" data-veiksmas="vpIsvalyti">Pradėti iš naujo</button>
     </div>
     <p class="vp-uzuomina" id="vpIKorteleKodel"></p>
     <div class="vp-busena" id="vpVeiksmuBusena"></div>
@@ -267,6 +280,7 @@
 <script src="../shared/thresholds.js"></script>
 <script src="../shared/procurement-methods.js"></script>
 <script src="../shared/workdays.js"></script>
+<script src="../shared/trukmes.js"></script>
 <script src="../shared/organizacijos.js"></script>
 <script src="../shared/teises-nuorodos.js"></script>
 <script src="../shared/taisykles.js"></script>
@@ -275,6 +289,7 @@
 <script src="../shared/eksportas.js"></script>
 <script src="vertes-pagrindimas.js"></script>
 <script src="../shared/gprocure-info-panel.js"></script>
+<script src="../shared/paaiskinimas.js"></script>
 <script src="vertes-pagrindimas-ui.js"></script>
 </body>
 </html>
