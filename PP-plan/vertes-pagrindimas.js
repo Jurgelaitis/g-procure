@@ -23,6 +23,9 @@
  * ribose - ar pirkimo rūšis keičiasi lyginant su ankstesne sutartimi (lubos) ir ką rūšis reiškia (rusiesPrasme). Schema ta pati (2) -
  * nauji laukai neprivalomi, senuose lapuose jų nėra.
  *
+ * Naudotojo „Darykime C3 ir C2“ (2026-12-08): Word priede rinkos konsultacijos dalyviai - kodais (dalyviuKodai, GP_UZKODAVIMAS.kodas),
+ * pavadinimai lieka lape; ribose - įkainis, nuo kurio apskaičiuota vertė pasiekia ribą (luzioIkainiai, kai pagrindinė bazė turi vieną įkainį).
+ *
  * Grynos funkcijos: forma(L), tikrink(rusis, tekstas), bazesSuma(b), indeksoPokytis(L, menuo), skaiciuok(L), ribos(L, s), nuokrypis(L, s),
  * trukumai(L, s), santrauka(L, s), dokumentas(L, s, o) -> { pavadinimas, blokai } (Word ir testams). Saugykla: skaityk(o), irasyk(id, L, o).
  * Word: docx(dok) -> Promise<Blob>.
@@ -604,7 +607,50 @@
       }
     }
     if (s.dalys.length) out.dalys = { sarasas: s.dalys.map(function (x) { return { nr: x.nr, pavadinimas: x.pavadinimas, verte: x.verte }; }), isimtys: daliuIsimtys(L, s, k.kodas, rb) };
+    out.luzis = luzioIkainiai(L, s, out.ribos);
     return out;
+  }
+  /* C2 (lapo bandymas, inovacijų pirkimas: „432 000 atitinka 96 Eur/val.“): įkainis, nuo kurio APSKAIČIUOTA vertė pasiekia ribą, kai kiti dydžiai
+     nekeičiami. Tik pagrindinė bazė (be dalių - lapo, dalimis - kiekvienos dalies) su vienu įkainiu: rinkos konsultacija įkainiais (dalyvių įkainių
+     mediana) arba kiekiai x įkainiai su viena pozicija. Vertė tiesiškai priklauso nuo įkainio: V(ik) = A + P x (1 + rezervas) x (ik / ik0 - 1)
+     (A - apskaičiuota vertė, P - perskaičiuota bazė). Riba pasiekiama, kai V >= riba (GP_TAISYKLES.kategorija); įkainis - centais aukštyn.
+     Rodomos tik gretimos ribos (žemiau ir aukščiau apskaičiuotos vertės); riba, kurios nepasiekia jokiu teigiamu įkainiu, praleidžiama.
+     -> [{ baze, dalis, tipas, ikainis, vienetas, suPvm, pozicija, dalyviai: [įkainiai], ribos: [{ kodas, pav, riba, ikainis, virs, dalyviu }] }] */
+  function luzioIkainiai(L, s, rb) {
+    var o = [];
+    if (!rb || !(s.apskaiciuota > 0)) return o;
+    var r = 1 + s.rezervoProc / 100, A = s.apskaiciuota, Ac = Math.round(A * 100);
+    var kand = s.dalys.length ? s.dalys.map(function (d) { return { id: d.pagrindine, dalis: d.nr }; }) : [{ id: s.pagrindine, dalis: null }];
+    kand.forEach(function (k) {
+      var x = s.bazes.filter(function (y) { return k.id && y.id === k.id; })[0], b = x ? L.bazes[x.nr - 1] : null, ik0, e;
+      if (!x || !x.ok || !(x.perskaiciuota > 0)) return;
+      e = { baze: x.nr, dalis: k.dalis, tipas: b.tipas, vienetas: "", suPvm: !!b.suPvm, pozicija: "", dalyviai: null, ribos: [] };
+      if (b.tipas === "konsultacija" && b.ikainiai) {
+        ik0 = x.detales.ikMediana; e.vienetas = b.vienetas;
+        e.dalyviai = b.kainos.map(function (z) { return z.ikainis; }).filter(function (z) { return z > 0; });
+      } else if (b.tipas === "ikainiai" && x.detales.eilutes === 1) {
+        var g = b.eilutes.filter(function (z) { return !z.nezinomas && z.kiekis > 0 && z.ikainis > 0; })[0];
+        ik0 = g.ikainis; e.pozicija = g.pav;
+      } else return;
+      if (!(ik0 > 0)) return;
+      e.ikainis = ik0;
+      var P = x.perskaiciuota * r;
+      function V(c) { return Math.round((A + P * (c / 100 / ik0 - 1)) * 100); }   // vertė centais, kai įkainis c centų
+      [["maza", "mažos vertės pirkimo riba"], ["tarptautine", "tarptautinio pirkimo riba"]].forEach(function (q) {
+        var R = rb[q[0]], Rc = Math.round(R * 100);
+        if (!(R > 0)) return;
+        if (q[0] === "maza" ? Ac >= Math.round(rb.tarptautine * 100) : Ac < Math.round(rb.maza * 100)) return;   // ne gretima riba
+        var c = Math.ceil(ik0 * (1 + (R - A) / P) * 100 - 1e-6), i;
+        for (i = 0; i < 5 && c > 1 && V(c - 1) >= Rc; i++) c--;
+        for (i = 0; i < 5 && V(c) < Rc; i++) c++;
+        if (c < 1 || V(c) < Rc || (c > 1 && V(c - 1) >= Rc)) return;
+        var ik = c / 100, virs = Rc > Ac;
+        e.ribos.push({ kodas: q[0], pav: q[1], riba: R, ikainis: ik, virs: virs,
+          dalyviu: e.dalyviai ? e.dalyviai.filter(function (z) { return virs ? z >= ik : z < ik; }).length : null });
+      });
+      if (e.ribos.length) o.push(e);
+    });
+    return o;
   }
   /* Dalies išimties riba (prekės ir paslaugos / darbai) - GP_TAISYKLES.dalys; null - nežinoma */
   function dalisRiba(P) {
@@ -907,7 +953,12 @@
   function dokumentas(L, s, o) {
     L = forma(L); s = s || skaiciuok(L); o = o || {};
     var P = L.pirkimas, bl = [], O = osp(), rb = ribos(L, s), T = global.GP_TEISE, I = L.indeksas;
-    var diena = o.data || siandien(), org = vykdytojoPav(P);
+    var diena = o.data || siandien(), org = vykdytojoPav(P), KD = dalyviuKodai(L);
+    // C3: rinkos konsultacijos dalyviai - kodais, eilutės be kodo (tuščios) praleidžiamos
+    function dalyviuEilutes(b, f) {
+      var k = KD[b.id] || [];
+      return b.kainos.map(function (e, j) { return k[j] ? [k[j]].concat(f(e)) : null; }).filter(Boolean);
+    }
     if (org) bl.push({ t: "centras", pusjuodis: true, tekstas: org });
     bl.push({ t: "antraste", tekstas: "NUMATOMOS PIRKIMO VERTĖS SKAIČIAVIMAS" });
     if (P.pavadinimas) bl.push({ t: "centras", tekstas: P.pavadinimas });
@@ -945,14 +996,15 @@
               .concat(em ? [e.menuo || b.menuo || "-"] : []).concat([gera ? eur(e.kiekis * e.ikainis) : "-", e.saltinis || "-"]);
           }) });
       }
-      if (b.tipas === "konsultacija" && b.kainos.length && b.ikainiai) {
+      var kd = b.tipas === "konsultacija" && (KD[b.id] || []).some(Boolean);
+      if (kd && b.ikainiai) {
         bl.push({ t: "p", tekstas: "Bazės " + (i + 1) + " rinkos konsultacijos įkainiai" + (b.suPvm ? " (su PVM)" : " (be PVM)") + "; bendras kiekis " + (b.kiekis ? kiekisTekstu(b.kiekis) + (b.vienetas ? " " + b.vienetas : "") : "-") +
-          (b.kiekioPagrindimas ? " (" + b.kiekioPagrindimas.replace(/\.$/, "") + ")" : "") + "; kaina - įkainis x kiekis, naudojama mediana " + (x.ok ? eur(x.pradine) : "-") + ":" });
-        bl.push({ t: "lentele", plociai: [46, 27, 27], antrastes: ["Dalyvis", "Įkainis", "Kaina už visą kiekį"], eilutes: b.kainos.map(function (e) {
-          return [e.dalyvis || "-", e.ikainis > 0 ? ikainisTekstu(e.ikainis, b.vienetas) : "-", e.ikainis > 0 && b.kiekis > 0 ? eur(e.ikainis * b.kiekis) : "-"]; }) });
-      } else if (b.tipas === "konsultacija" && b.kainos.length) {
-        bl.push({ t: "p", tekstas: "Bazės " + (i + 1) + " rinkos konsultacijos kainos už visą apimtį" + (b.suPvm ? " (su PVM)" : " (be PVM)") + "; naudojama mediana " + (x.ok ? eur(x.pradine) : "-") + ":" });
-        bl.push({ t: "lentele", plociai: [60, 40], antrastes: ["Dalyvis", "Kaina"], eilutes: b.kainos.map(function (e) { return [e.dalyvis || "-", e.kaina > 0 ? eur(e.kaina) : "-"]; }) });
+          (b.kiekioPagrindimas ? " (" + b.kiekioPagrindimas.replace(/\.$/, "") + ")" : "") + "; kaina - įkainis x kiekis, naudojama mediana " + (x.ok ? eur(x.pradine) : "-") + " (dalyviai nurodyti kodais):" });
+        bl.push({ t: "lentele", plociai: [46, 27, 27], antrastes: ["Dalyvis", "Įkainis", "Kaina už visą kiekį"], eilutes: dalyviuEilutes(b, function (e) {
+          return [e.ikainis > 0 ? ikainisTekstu(e.ikainis, b.vienetas) : "-", e.ikainis > 0 && b.kiekis > 0 ? eur(e.ikainis * b.kiekis) : "-"]; }) });
+      } else if (kd) {
+        bl.push({ t: "p", tekstas: "Bazės " + (i + 1) + " rinkos konsultacijos kainos už visą apimtį" + (b.suPvm ? " (su PVM)" : " (be PVM)") + "; naudojama mediana " + (x.ok ? eur(x.pradine) : "-") + " (dalyviai nurodyti kodais):" });
+        bl.push({ t: "lentele", plociai: [60, 40], antrastes: ["Dalyvis", "Kaina"], eilutes: dalyviuEilutes(b, function (e) { return [e.kaina > 0 ? eur(e.kaina) : "-"]; }) });
       }
       if (x.ok && x.pvm) bl.push({ t: "p", tekstas: "Bazė " + (i + 1) + ": suma su PVM " + eur(x.pradine) + " perskaičiuota be PVM pagal standartinį " + Math.round(pvm() * 100) + " % tarifą - " + eur(x.suma) + "." });
       if (x.lubos) bl.push({ t: "p", tekstas: "Bazė " + (i + 1) + ": " + lubuTekstas(x.lubos) + (b.lubosSuPvm ? " (įrašyta su PVM " + eur(b.lubos) + ")" : "") + "." });
@@ -1030,6 +1082,25 @@
     return { pavadinimas: "Numatomos pirkimo vertės skaičiavimas" + (P.pavadinimas ? " - " + P.pavadinimas : ""), blokai: bl };
   }
 
+  /* C3 (lapo bandymas): Word priede rinkos konsultacijos dalyviai - kodais (GP_UZKODAVIMAS.kodas: „Dalyvis A“, „Dalyvis B“...), pavadinimai lieka
+     tik lape šioje naršyklėje. Tas pats pavadinimas visose bazėse - tas pats kodas (raidžių dydis, kabutės ir tarpai nesvarbūs); eilutė be
+     pavadinimo ir be kainos (įkainių režime - be įkainio) kodo negauna ir į Word nepatenka. -> { <bazės id>: [kodas arba "" kiekvienai eilutei] } */
+  function dalyviuKodai(L) {
+    L = forma(L);
+    var U = global.GP_UZKODAVIMAS, M = {}, n = 0, o = {};
+    L.bazes.forEach(function (b) {
+      if (b.tipas !== "konsultacija") return;
+      o[b.id] = b.kainos.map(function (e, j) {
+        var v = String(e.dalyvis || "").toLowerCase().replace(/[„“”"'«»]/g, "").replace(/\s+/g, " ").trim();
+        if (!v && !(b.ikainiai ? e.ikainis > 0 : e.kaina > 0)) return "";
+        var r = v ? "v:" + v : "e:" + b.id + ":" + j;
+        if (!(r in M)) { M[r] = U && U.kodas ? U.kodas(n) : "Dalyvis " + (n + 1); n++; }
+        return M[r];
+      });
+    });
+    return o;
+  }
+
   /* Ribų patikros sakiniai (lapui ir Word priedui). */
   function ribuTekstai(L, rb) {
     var o = [];
@@ -1058,6 +1129,15 @@
         : "Vertė lygi " + a.pav + "ai (" + eur(a.riba) + ").");
     });
     rb.lemia.forEach(function (x) { o.push("Rūšį lemia prielaida: " + x.tekstas + "."); });
+    (rb.luzis || []).forEach(function (x) {
+      // „Eur/val.“ - vienetas su tašku: sakinio taškas nekartojamas
+      var it = function (v) { return ikainisTekstu(v, x.vienetas); }, d = x.dalyviai, sak = function (t) { return /\.$/.test(t) ? t : t + "."; };
+      o.push(sak("Įkainis" + (x.suPvm ? " su PVM" : "") + ", nuo kurio pasiekiama riba (" + (x.dalis ? x.dalis + " dalies bazė " : "bazė ") + x.baze + ", kiti dydžiai nekeičiami): " +
+        x.ribos.map(function (q) { return q.pav.replace(/ riba$/, "") + " (" + eur(q.riba) + ") - " + it(q.ikainis); }).join(", ")) + " " + sak("Dabar - " +
+        (x.tipas === "konsultacija" ? (d.length > 1 ? "dalyvių įkainių mediana " : "vienintelio dalyvio įkainis ") : x.pozicija ? "pozicijos „" + x.pozicija + "“ įkainis " : "įkainis ") + it(x.ikainis) +
+        (d && d.length > 1 ? "; dalyvių įkainiai nuo " + it(Math.min.apply(null, d)) + " iki " + it(Math.max.apply(null, d)) + ", " + x.ribos.map(function (q) {
+          return (q.virs ? "ne mažesnis kaip " : "mažesnis nei ") + it(q.ikainis) + " - " + q.dalyviu + " iš " + d.length; }).join(", ") : "")));
+    });
     if (rb.ankstesne) o.push("Lyginant su ankstesne sutartimi (bazė " + rb.ankstesne.nr + ", vertė " + eur(rb.ankstesne.verte) + " be PVM - pagal dabartines ribas " + rb.ankstesne.pav + "): pirkimo rūšis " +
       (rb.ankstesne.keiciasi ? "keičiasi." : "nesikeičia."));
     var P = L.pirkimas, bv = String(P.bvpz || "").replace(/\D/g, "").slice(0, 3);
@@ -1247,7 +1327,7 @@
     kortelesDalys: kortelesDalys, papildykDalis: papildykDalis, dalisRiba: dalisRiba, daliuIsimtys: daliuIsimtys, nuokrypioTekstas: nuokrypioTekstas, MAX_DALIU: MAX_DALIU,
     siulomasRezimas: siulomasRezimas, siulykRezima: siulykRezima, rusiesPrasme: rusiesPrasme, dienuTekstu: dienuTekstu, ikainisTekstu: ikainisTekstu,
     IKL_STULPELIAI: IKL_STULPELIAI, IKL_PAV: IKL_PAV, MAX_EILUCIU: MAX_EILUCIU, iklijuok: iklijuok, aprepties: aprepties, pozicijos: pozicijos,
-    baziuMenesiai: baziuMenesiai, bazesSuma: bazesSuma, indeksoPokytis: indeksoPokytis, skaiciuok: skaiciuok, ribos: ribos, nuokrypis: nuokrypis, trukumai: trukumai,
+    baziuMenesiai: baziuMenesiai, bazesSuma: bazesSuma, indeksoPokytis: indeksoPokytis, skaiciuok: skaiciuok, ribos: ribos, luzioIkainiai: luzioIkainiai, dalyviuKodai: dalyviuKodai, nuokrypis: nuokrypis, trukumai: trukumai,
     rodikliuLaikotarpiai: rodikliuLaikotarpiai, pastabos: pastabos, vykdytojoPav: vykdytojoPav, serijosMenuo: serijosMenuo,
     bazesEiga: bazesEiga, lubuTekstas: lubuTekstas, santrauka: santrauka, dokumentas: dokumentas, dokumentoTekstas: dokumentoTekstas, ribuTekstai: ribuTekstai,
     rodiklioPav: rodiklioPav, rodiklioEtikete: rodiklioEtikete, menuoTekstu: menuoTekstu, eur: eur, proc: proc, data: data, kiekisTekstu: kiekisTekstu,

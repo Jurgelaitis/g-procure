@@ -3,7 +3,8 @@
 
    Tekstas į DI (per G-Procure serverį į Claude API) patenka be tiekėjų ar rinkos dalyvių pavadinimų, jų įmonių kodų,
    el. pašto adresų, telefonų ir sumų. Logika - iš PP-negotiation diSlepk (2026-10-05, R4). Naudoja PP-ts rinkos konsultacijos
-   suvestinė, PP-negotiation (diSlepk, nuo 2026-10-16) ir PP-protocol (aiSlepk, nuo 2026-10-16) - moduliai renka tik savo kontekstą
+   suvestinė, PP-negotiation (diSlepk, nuo 2026-10-16), PP-protocol (aiSlepk, nuo 2026-10-16) ir PP-plan vertės lapas (Word priede
+   rinkos konsultacijos dalyviai - kodais, kodas(), nuo 2026-12-08) - moduliai renka tik savo kontekstą
    (kodus, keičiamus tekstus, žinomas sumas); savo užkodavimo kopijų moduliuose nerašyk (sargas shared/testai.html).
 
    API:

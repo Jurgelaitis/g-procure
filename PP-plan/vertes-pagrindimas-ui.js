@@ -316,13 +316,16 @@
           laukas(p + "kiekis", "Bendras kiekis", ivestis(p + "kiekis", a + ' data-f="kiekis"', b.kiekis, "pvz., 4 800", "kiekis")) +
           laukas(p + "vienetas", "Mato vienetas", ivestis(p + "vienetas", a + ' data-f="vienetas"', b.vienetas, "pvz., val.")) +
           laukas(p + "kiekioPagrindimas", "Iš kur kiekis", ivestis(p + "kiekioPagrindimas", a + ' data-f="kiekioPagrindimas"', b.kiekioPagrindimas, "pvz., techninė specifikacija: 100 val. per mėnesį, 48 mėn."), true) + "</div>";
+        // C3: Word priede dalyviai - kodais (GP_VERTES.dalyviuKodai), pavadinimai lieka tik lape; kodus įrašo pieskRezultata (keičiasi rašant)
         h += '<div class="vp-remas" id="' + p + 'kainos" tabindex="-1"><table class="vp-lent" style="min-width:320px"><caption class="vp-uzuomina" style="text-align:left">' +
-          (ik ? "Dalyvių įkainiai (kaina - įkainis x bendras kiekis, naudojama mediana)" : "Dalyvių preliminarios kainos už visą pirkimo apimtį (naudojama mediana)") + '</caption><thead><tr><th scope="col">Dalyvis</th>' +
+          (ik ? "Dalyvių įkainiai (kaina - įkainis x bendras kiekis, naudojama mediana)." : "Dalyvių preliminarios kainos už visą pirkimo apimtį (naudojama mediana).") +
+          " Word priede dalyviai nurodomi kodais." + '</caption><thead><tr><th scope="col">Kodas</th><th scope="col">Dalyvis</th>' +
           (ik ? '<th scope="col">Įkainis, Eur' + (b.vienetas ? "/" + esc(b.vienetas) : "") + '</th><th scope="col">Kaina už visą kiekį</th>' : '<th scope="col">Kaina už visą apimtį, Eur</th>') +
           '<th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
         b.kainos.forEach(function (e, j) {
           var ea = 'data-vpk="' + esc(b.id) + '" data-i="' + j + '"';
-          h += "<tr><td>" + ivestis(p + "k" + j + "-dalyvis", ea + ' data-f="dalyvis" aria-label="Dalyvis ' + (j + 1) + '"', e.dalyvis, "pvz., Dalyvis A") + "</td><td>" +
+          h += '<tr><td><span class="vp-viso" id="' + p + "k" + j + '-kodas">-</span></td><td>' +
+            ivestis(p + "k" + j + "-dalyvis", ea + ' data-f="dalyvis" aria-label="Dalyvis ' + (j + 1) + '"', e.dalyvis, "pvz., UAB „Alfa“") + "</td><td>" +
             (ik ? ivestis(p + "k" + j + "-ikainis", ea + ' data-f="ikainis" aria-label="Įkainis ' + (j + 1) + '"', e.ikainis, "pvz., 85", "suma") + '</td><td><span class="vp-viso" id="' + p + "k" + j + '-viso">-</span>'
               : ivestis(p + "k" + j + "-kaina", ea + ' data-f="kaina" aria-label="Kaina už visą apimtį ' + (j + 1) + '"', e.kaina, "pvz., 98 000", "suma")) + "</td><td>" +
             '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiKaina" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti dalyvį ' + (j + 1) + '">Pašalinti</button></td></tr>';
@@ -429,6 +432,11 @@
       if (!el) return;
       var e = V.bazesEiga(L, s, x);
       el.textContent = x.ok ? "Be PVM: " + eurRodyk(x.suma) + ". Perskaičiuota: " + eurRodyk(x.perskaiciuota) + (e.length ? " (" + e.join("; ") + ")" : "") + "." : "Suma dar neįrašyta.";
+    });
+    // C3: dalyvių kodai Word priedui (tas pats pavadinimas - tas pats kodas; neperpiešiant laukų)
+    var KD = V.dalyviuKodai(L);
+    L.bazes.forEach(function (b) {
+      (KD[b.id] || []).forEach(function (k, j) { var el = $("vpB-" + b.id + "-k" + j + "-kodas"); if (el) el.textContent = k || "-"; });
     });
     // konsultacija įkainiais - kiekvieno dalyvio kaina už visą kiekį (neperpiešiant laukų)
     L.bazes.forEach(function (b) {
