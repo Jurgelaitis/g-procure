@@ -75,6 +75,8 @@
   var NUOKRYPIS = 0.1;       // užfiksuota vertė skiriasi nuo apskaičiuotos daugiau - priežastis privaloma (naudotojo pasirinkimas 2026-12-08)
   var LAIKOTARPIU_SKIRTUMAS = 3;   // rodiklių paskutiniai mėnesiai skiriasi daugiau (mėn.) - parodoma (ketvirtiniai vėluoja iki ketvirčio)
   var MAZA_KAINA = 1000;     // konsultacijos kaina mažesnė - gali būti įkainis, ne kaina už visą apimtį (parodoma, neblokuoja)
+  var MAX_DALIU = 20;
+  var MAX_EILUCIU = 200;   // kiekių ir įkainių eilučių vienoje bazėje        // pirkimo dalių lape (B8)
 
   /* ---------------------------------------------------------------- pagalbinės */
   function tekstas(v, n) { var s = v == null ? "" : String(v).replace(/\s+/g, " ").trim(); return n ? s.slice(0, n) : s; }
@@ -196,9 +198,17 @@
     o = o || {};
     return forma({ kortele: o.kortele || "", pirkimas: o.pirkimas || {} });
   }
-  /* Skirtingi bazių kainų mėnesiai ("" - bazė be mėnesio), surūšiuoti; ranka įrašyto rodiklio pokytis įrašomas kiekvienam. */
+  /* Skirtingi bazių ir kiekių bei įkainių eilučių kainų mėnesiai ("" - bazė be mėnesio), surūšiuoti; ranka įrašyto rodiklio pokytis įrašomas
+     kiekvienam. Eilutė be savo mėnesio - bazės mėnuo. */
   function baziuMenesiai(bazes) {
-    return (bazes || []).map(function (b) { return menuo(b && b.menuo); }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+    var o = [];
+    (bazes || []).forEach(function (b) {
+      var bm = menuo(b && b.menuo), eil = b && b.tipas === "ikainiai" && Array.isArray(b.eilutes) ? b.eilutes : [];
+      var sav = eil.map(function (e) { return menuo(e && e.menuo); }).filter(function (m) { return m; });
+      if (!sav.length || eil.some(function (e) { return e && !menuo(e.menuo); })) o.push(bm);
+      o = o.concat(sav);
+    });
+    return o.filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
   }
   /* 1 schemos lapas (2026-12-08 v1) -> 2 schema: trukmė su pratęsimais, lubų PVM - kaip bazės, bendras apimties pokytis - kiekvienai
      pažymėtai bazei, tuščias laikotarpis - visa nauja sutartis (taip v1 ir skaičiavo), ranka įrašytas pokytis - kiekvienam bazės mėnesiui. */
@@ -234,17 +244,26 @@
     var I = L.indeksas && typeof L.indeksas === "object" ? L.indeksas : {};
     var R = L.rezervas && typeof L.rezervas === "object" ? L.rezervas : {};
     var G = L.galutine && typeof L.galutine === "object" ? L.galutine : {};
+    // pirkimo dalys (B8, lapo bandymas): kiekvienai daliai - savo bazės, pagrindinė bazė, pasirinkimo galimybės ir vertė; rūšį lemia visų dalių vertė
+    var dalys = (Array.isArray(L.dalys) ? L.dalys : []).filter(function (d) { return d && typeof d === "object"; }).slice(0, MAX_DALIU).map(function (d) {
+      return { id: tekstas(d.id, 40) || naujasId("dl"), pavadinimas: tekstas(d.pavadinimas, 200), pagrindine: tekstas(d.pagrindine, 40) };
+    }).filter(function (d, i, a) { return a.map(function (x) { return x.id; }).indexOf(d.id) === i; });
+    var dids = dalys.map(function (d) { return d.id; });
+    function dalisOk(v) { return dids.indexOf(v) >= 0 ? v : ""; }
     var bazes = (Array.isArray(L.bazes) ? L.bazes : []).filter(function (b) { return b && TIPAI[b.tipas]; }).slice(0, 12).map(function (b) {
       var t = TIPAI[b.tipas], ap = typeof b.apimtis === "boolean" ? b.apimtis : t.apimtis;
       var o = {
-        id: tekstas(b.id, 40) || naujasId("b"), tipas: b.tipas, saltinis: tekstas(b.saltinis, 300), menuo: menuo(b.menuo),
+        id: tekstas(b.id, 40) || naujasId("b"), tipas: b.tipas, dalis: dalisOk(b.dalis), saltinis: tekstas(b.saltinis, 300), menuo: menuo(b.menuo),
         suma: teigiamas(b.suma), suPvm: b.suPvm === true, laikotarpisMen: t.laikotarpis ? teigiamas(b.laikotarpisMen) : null,
         lubos: t.lubos ? teigiamas(b.lubos) : null, lubosSuPvm: t.lubos ? b.lubosSuPvm === true : false,
         apimtis: ap, apimtisProc: ap ? intervale(b.apimtisProc, -100) : null, apimtisPriezastis: ap ? tekstas(b.apimtisPriezastis, 300) : "",
         analogas: t.analogas ? b.analogas === true : false, itraukti: b.itraukti !== false,
-        eilutes: t.eilutes ? (Array.isArray(b.eilutes) ? b.eilutes : []).slice(0, 200).map(function (e) {
+        eilutes: t.eilutes ? (Array.isArray(b.eilutes) ? b.eilutes : []).slice(0, MAX_EILUCIU).map(function (e) {
           e = e || {};
-          return { pav: tekstas(e.pav, 200), kiekis: skaicius(e.kiekis), ikainis: skaicius(e.ikainis), saltinis: tekstas(e.saltinis, 200) };
+          // B7: kainų mėnuo eilutėje (kitoks nei bazės - pokytis skaičiuojamas nuo jo); „įkainis nežinomas“ - pozicija lieka aprėpčiai, į sumą neįtraukiama
+          var o = { pav: tekstas(e.pav, 200), kiekis: skaicius(e.kiekis), ikainis: skaicius(e.ikainis), saltinis: tekstas(e.saltinis, 200), menuo: menuo(e.menuo) };
+          if (e.nezinomas === true) { o.nezinomas = true; o.ikainis = null; }
+          return o;
         }) : [],
         kainos: t.kainos ? (Array.isArray(b.kainos) ? b.kainos : []).slice(0, 30).map(function (e) {
           e = e || {};
@@ -256,6 +275,12 @@
       return o;
     });
     var ids = bazes.map(function (b) { return b.id; });
+    dalys.forEach(function (d) { if (!bazes.some(function (b) { return b.id === d.pagrindine && b.dalis === d.id; })) d.pagrindine = ""; });
+    // dalių numatomos vertės (žmogaus); visa vertė - jų suma, kai įrašytos visos
+    var Gd = G.dalys && typeof G.dalys === "object" && !Array.isArray(G.dalys) ? G.dalys : {}, gd = {};
+    dids.forEach(function (id) { var v = teigiamas(Gd[id]); if (v) gd[id] = centai(v); });
+    var gv = teigiamas(G.verte);
+    if (dalys.length) gv = dids.every(function (id) { return gd[id] > 0; }) ? centai(dids.reduce(function (a, id) { return a + gd[id]; }, 0)) : null;
     var ded = (Array.isArray(I.dedamosios) ? I.dedamosios : []).slice(0, 6).filter(function (d) {
       return d && (d.rodiklis === "ranka" || RODIKLIAI.indexOf(d.rodiklis) >= 0);
     }).map(function (d) {
@@ -280,6 +305,7 @@
         rezimas: rz, rezimasSiuloma: !!rz && P.rezimasSiuloma === true,
         objektas: OBJEKTAI[P.objektas] ? P.objektas : "", bvpz: tekstas(P.bvpz, 40),
         trukmeMen: teigiamas(P.trukmeMen), pratesimaiMen: (function (v) { var n = skaicius(v); return n != null && n >= 0 ? n : null; })(P.pratesimaiMen) },
+      dalys: dalys,
       bazes: bazes,
       pagrindine: ids.indexOf(L.pagrindine) >= 0 ? L.pagrindine : "",
       indeksas: { budas: I.budas === "taikyti" || I.budas === "netaikyti" ? I.budas : "", priezastis: tekstas(I.priezastis, 300),
@@ -287,9 +313,9 @@
       rezervas: { proc: (function (v) { var n = skaicius(v); return n != null && n >= 0 ? n : null; })(R.proc), priezastis: tekstas(R.priezastis, 300) },
       pasirinkimai: (Array.isArray(L.pasirinkimai) ? L.pasirinkimai : []).slice(0, 20).map(function (x) {
         x = x || {};
-        return { id: tekstas(x.id, 40) || naujasId("p"), apibudinimas: tekstas(x.apibudinimas, 300), suma: teigiamas(x.suma) };
+        return { id: tekstas(x.id, 40) || naujasId("p"), apibudinimas: tekstas(x.apibudinimas, 300), suma: teigiamas(x.suma), dalis: dalisOk(x.dalis) };
       }),
-      galutine: { verte: teigiamas(G.verte), patvirtinta: tekstas(G.patvirtinta, 30), apskaiciuota: teigiamas(G.apskaiciuota),
+      galutine: { verte: gv, dalys: gd, patvirtinta: tekstas(G.patvirtinta, 30), apskaiciuota: teigiamas(G.apskaiciuota),
         priezastis: tekstas(G.priezastis, 500), rezimas: G.rezimas === "PI" || G.rezimas === "VPI" ? G.rezimas : "", objektas: OBJEKTAI[G.objektas] ? G.objektas : "" },
       atnaujinta: tekstas(L.atnaujinta, 30)
     };
@@ -316,11 +342,23 @@
     if (Pl.rezimasSiuloma && P.rezimas) { Pl.rezimas = P.rezimas; Pl.rezimasSiuloma = false; }
     return Pl;
   }
+  /* Kortelės dalių pavadinimai: null - nenurodyta, [] - neskaidomas */
+  function kortelesDalys(k) {
+    return k && Array.isArray(k.dalys) ? k.dalys.filter(function (d) { return d && typeof d === "object"; }).map(function (d) { return tekstas(d.pavadinimas, 200); }) : null;
+  }
+  /* Kortelės dalys pildo lapą be dalių (bazės ir pasirinkimai lieka nepriskirti - tai trūkumai). Keičia L; -> ar pridėta */
+  function papildykDalis(L, k) {
+    var kd = kortelesDalys(k);
+    if (L.dalys && L.dalys.length || !kd || kd.length < 2) return false;
+    L.dalys = kd.slice(0, MAX_DALIU).map(function (p) { return { id: naujasId("dl"), pavadinimas: p, pagrindine: "" }; });
+    return true;
+  }
   /* Lapas be kortelės -> kortelės lapas (lapo bandymas: užpildyto lapo nebuvo galima susieti su vėliau sukurta kortele) */
   function priskirk(L, k) {
     var n = forma(L);
     n.kortele = tekstas(k && k.id, 60);
     papildyk(n.pirkimas, k);
+    papildykDalis(n, k);
     return forma(n);
   }
   /* Ar lape nėra žmogaus skaičiavimo (kortelės faktai neskaičiuojami) - tokį lapą priskiriant galima perrašyti */
@@ -347,6 +385,10 @@
       if (a == null || a === "" || b == null || b === "" || a === b) return;
       out.push({ laukas: f, pav: x[1], lape: rodyk(f, P[f], P), kortele: rodyk(f, K[f], K), verte: !!x[2] });
     });
+    // dalys: kortelėje kitos arba „neskaidomas“ - vertės (ir dalių verčių) į kortelę neįrašome, kol žmogus nesuderina
+    var kd = kortelesDalys(k), ld = forma(L).dalys.map(function (d) { return d.pavadinimas; });
+    function dt(a) { return a.length ? a.length + " (" + a.map(function (p, i) { return (i + 1) + ". " + (p || "be pavadinimo"); }).join("; ") + ")" : "neskaidomas"; }
+    if (kd && (ld.length || kd.length > 1) && kd.join("\n") !== ld.join("\n")) out.push({ laukas: "dalys", pav: "pirkimo dalys", lape: dt(ld), kortele: dt(kd), verte: true });
     return out;
   }
 
@@ -366,8 +408,14 @@
   function bazesSuma(b) {
     var p = pvm(), pradine = null, det = {};
     if (b.tipas === "ikainiai") {
-      var geros = b.eilutes.filter(function (e) { return e.kiekis > 0 && e.ikainis > 0; });
-      det.eilutes = geros.length; det.blogos = b.eilutes.filter(function (e) { return (e.pav || e.kiekis != null || e.ikainis != null) && !(e.kiekis > 0 && e.ikainis > 0); }).length;
+      var geros = b.eilutes.filter(function (e) { return e.kiekis > 0 && e.ikainis > 0; });   // „nežinomas“ - įkainis išvalytas (forma)
+      det.eilutes = geros.length; det.blogos = b.eilutes.filter(function (e) { return !e.nezinomas && (e.pav || e.kiekis != null || e.ikainis != null) && !(e.kiekis > 0 && e.ikainis > 0); }).length;
+      // B7: pozicijos, kurių įkainis nežinomas, - aprėpčiai („bazė apima 5 iš 13 pozicijų“), į sumą neįtraukiamos
+      det.nezinomos = b.eilutes.filter(function (e) { return e.nezinomas && (e.pav || e.kiekis != null); }).length;
+      det.pozicijos = geros.length + det.nezinomos;
+      // sumos pagal eilutės kainų mėnesį ("" - bazės mėnuo); pokytis skaičiuojamas kiekvienai grupei (bazesIndeksas)
+      det.menesiai = {};
+      geros.forEach(function (e) { var m = e.menuo && e.menuo !== b.menuo ? e.menuo : ""; det.menesiai[m] = (det.menesiai[m] || 0) + e.kiekis * e.ikainis; });
       pradine = geros.length ? geros.reduce(function (s, e) { return s + e.kiekis * e.ikainis; }, 0) : null;
     } else if (b.tipas === "konsultacija" && b.ikainiai) {
       var ik = b.kainos.map(function (e) { return e.ikainis; }).filter(function (x) { return x > 0; });
@@ -419,6 +467,22 @@
   function naujasLaikotarpis(L) { return L.pirkimas.trukmeMen > 0 ? L.pirkimas.trukmeMen : null; }
 
   /* Visas skaičiavimas. Sumos - eurais be PVM; galutinė apskaičiuota vertė - centais. */
+  /* Bazės kainų pokytis. Kiekiai x įkainiai, kai eilutėse nurodyti kiti kainų mėnesiai (B7): kiekvienai mėnesio grupei - savo pokytis, bazės
+     pokytis - svertinis pagal grupių sumas (grupes: [{ menuo, svoris, pokytis, ok, dalys }]); eilutė be savo mėnesio - bazės mėnuo. */
+  function bazesIndeksas(L, b, s) {
+    var M = s.detales && s.detales.menesiai;
+    if (L.indeksas.budas !== "taikyti" || !M || !Object.keys(M).some(function (m) { return m; })) return indeksoPokytis(L, b.menuo);
+    var viso = Object.keys(M).reduce(function (a, m) { return a + M[m]; }, 0), out = { pokytis: 0, dalys: [], ok: true, trukumai: [], grupes: [] };
+    Object.keys(M).map(function (m) { return m || b.menuo || ""; }).sort().forEach(function (m) {
+      var ip = indeksoPokytis(L, m), w = viso > 0 ? M[m === b.menuo && M[""] != null ? "" : m] / viso : 0;
+      out.grupes.push({ menuo: m, svoris: w, pokytis: ip.pokytis, ok: ip.ok, dalys: ip.dalys });
+      out.pokytis += w * ip.pokytis;
+      if (!ip.ok) out.ok = false;
+      ip.trukumai.forEach(function (t) { if (out.trukumai.indexOf(t) < 0) out.trukumai.push(t); });
+    });
+    return out;
+  }
+
   function skaiciuok(L) {
     L = forma(L);
     var nl = naujasLaikotarpis(L);
@@ -426,26 +490,47 @@
       var s = bazesSuma(b), x = { id: b.id, nr: i + 1, tipas: b.tipas, itraukta: b.itraukti, ok: s.ok, suma: s.suma, pradine: s.pradine, pvm: s.pvm, detales: s.detales, klaida: s.klaida || "" };
       x.faktorius = 1;
       if (b.laikotarpisMen && nl) x.faktorius = nl / b.laikotarpisMen;
-      x.indeksas = indeksoPokytis(L, b.menuo);
+      x.indeksas = bazesIndeksas(L, b, s);
       x.apimtis = b.apimtis && b.apimtisProc != null ? b.apimtisProc : 0;
       x.perskaiciuota = s.ok ? s.suma * x.faktorius * (1 + x.indeksas.pokytis) * (1 + x.apimtis / 100) : null;
       if (b.lubos && s.ok) { var p = pvm(), lb = b.lubosSuPvm ? (p > 0 ? b.lubos / (1 + p) : null) : b.lubos; if (lb) x.lubos = { suma: lb, santykis: lb / s.suma - 1 }; }
       return x;
     });
-    var tinkamos = bazes.filter(function (x) { return x.itraukta && x.perskaiciuota != null; });
+    var rezProc = L.rezervas.proc != null ? L.rezervas.proc : 0;
+    var pas = L.pasirinkimai.reduce(function (s, p) { return s + (p.suma > 0 ? p.suma : 0); }, 0);
+    var G = L.galutine, uzf = !!(G.verte && G.patvirtinta);
+    if (L.dalys.length) {
+      // dalimis: kiekvienai daliai - jos pagrindinė bazė + rezervas + jos pasirinkimai; visa vertė - dalių suma (+ pasirinkimai be dalies - tai trūkumas)
+      var dalys = L.dalys.map(function (d, i) {
+        var mano = bazes.filter(function (x) { return L.bazes[x.nr - 1].dalis === d.id; });
+        var pg = d.pagrindine ? mano.filter(function (x) { return x.id === d.pagrindine; })[0] : mano.length === 1 ? mano[0] : null;
+        var t = pg && pg.perskaiciuota != null ? pg.perskaiciuota : null, r = t != null ? t * rezProc / 100 : null;
+        var ps = L.pasirinkimai.reduce(function (s, p) { return s + (p.dalis === d.id && p.suma > 0 ? p.suma : 0); }, 0);
+        var a = t != null ? centai(t + r + ps) : null;
+        return { id: d.id, nr: i + 1, pavadinimas: d.pavadinimas, bazes: mano.map(function (x) { return x.nr; }), pagrindine: pg ? pg.id : "",
+          intervalas: intervalas(mano), taskas: t, rezervas: r, pasirinkimai: ps, apskaiciuota: a, verte: uzf && G.dalys[d.id] > 0 ? G.dalys[d.id] : a };
+      });
+      var visos = dalys.every(function (x) { return x.taskas != null; });
+      var be = L.pasirinkimai.reduce(function (s, p) { return s + (!p.dalis && p.suma > 0 ? p.suma : 0); }, 0);
+      var ap = visos ? centai(dalys.reduce(function (s, x) { return s + x.apskaiciuota; }, 0) + be) : null;
+      return { laikotarpis: nl, bazes: bazes, pagrindine: "", intervalas: null, dalys: dalys, pasirinkimaiBeDaliu: be,
+        taskas: visos ? dalys.reduce(function (s, x) { return s + x.taskas; }, 0) : null, rezervoProc: rezProc,
+        rezervas: visos ? dalys.reduce(function (s, x) { return s + x.rezervas; }, 0) : null, pasirinkimai: pas, apskaiciuota: ap, verte: uzf ? G.verte : ap };
+    }
     var pagr = L.pagrindine ? bazes.filter(function (x) { return x.id === L.pagrindine; })[0] : bazes.length === 1 ? bazes[0] : null;
     var taskas = pagr && pagr.perskaiciuota != null ? pagr.perskaiciuota : null;
-    var rezProc = L.rezervas.proc != null ? L.rezervas.proc : 0;
     var rez = taskas != null ? taskas * rezProc / 100 : null;
-    var pas = L.pasirinkimai.reduce(function (s, p) { return s + (p.suma > 0 ? p.suma : 0); }, 0);
     var apsk = taskas != null ? centai(taskas + rez + pas) : null;
     return {
-      laikotarpis: nl, bazes: bazes, pagrindine: pagr ? pagr.id : "",
-      intervalas: tinkamos.length ? { min: Math.min.apply(null, tinkamos.map(function (x) { return x.perskaiciuota; })),
-        max: Math.max.apply(null, tinkamos.map(function (x) { return x.perskaiciuota; })), n: tinkamos.length } : null,
+      laikotarpis: nl, bazes: bazes, pagrindine: pagr ? pagr.id : "", intervalas: intervalas(bazes), dalys: [], pasirinkimaiBeDaliu: 0,
       taskas: taskas, rezervoProc: rezProc, rezervas: rez, pasirinkimai: pas, apskaiciuota: apsk,
-      verte: L.galutine.verte && L.galutine.patvirtinta ? L.galutine.verte : apsk
+      verte: uzf ? G.verte : apsk
     };
+  }
+  /* Įtrauktų perskaičiuotų bazių intervalas: { min, max, n } arba null */
+  function intervalas(bazes) {
+    var t = bazes.filter(function (x) { return x.itraukta && x.perskaiciuota != null; }).map(function (x) { return x.perskaiciuota; });
+    return t.length ? { min: Math.min.apply(null, t), max: Math.max.apply(null, t), n: t.length } : null;
   }
 
   /* Rodiklių paskutiniai naudoti mėnesiai: [{ rodiklis, iki }] ir ar jie skiriasi daugiau nei LAIKOTARPIU_SKIRTUMAS mėn. */
@@ -499,7 +584,8 @@
       var ka = kat(a).kodas, kb = kat(b).kodas;
       if (ka && kb && ka !== kb) out.lemia.push({ prielaida: pr, tekstas: tA + " - " + eur(a) + " (" + katPav(ka) + "), " + tB + " - " + eur(b) + " (" + katPav(kb) + ")" });
     }
-    var ank = s.bazes.filter(function (x) { var b = L.bazes[x.nr - 1]; return x.lubos && x.lubos.suma > 0 && !(b && b.analogas); })[0];
+    // dalimis ankstesnė sutartis gali būti tik vienos dalies - visų dalių rūšis su ja nelyginama
+    var ank = L.dalys.length ? null : s.bazes.filter(function (x) { var b = L.bazes[x.nr - 1]; return x.lubos && x.lubos.suma > 0 && !(b && b.analogas); })[0];
     if (ank) {
       var ka = kat(ank.lubos.suma).kodas;
       if (ka) out.ankstesne = { nr: ank.nr, verte: centai(ank.lubos.suma), kodas: ka, pav: katPav(ka), keiciasi: ka !== k.kodas };
@@ -508,11 +594,39 @@
       var be = centai(s.taskas + s.pasirinkimai), su = centai(s.taskas + s.rezervas + s.pasirinkimai);
       if (s.rezervas > 0) variantas("rezervas", be, su, "be rezervo", "su rezervu");
       if (s.pasirinkimai > 0) variantas("pasirinkimai", centai(s.taskas + s.rezervas), su, "be pasirinkimo galimybių", "su jomis");
-      if (s.intervalas && s.intervalas.n > 1) {
-        var r = 1 + s.rezervoProc / 100;
-        variantas("baze", centai(s.intervalas.min * r + s.pasirinkimai), centai(s.intervalas.max * r + s.pasirinkimai),
-          "pagal mažiausią perskaičiuotą bazę", "pagal didžiausią");
+      var r = 1 + s.rezervoProc / 100;
+      if (s.intervalas && s.intervalas.n > 1) variantas("baze", centai(s.intervalas.min * r + s.pasirinkimai), centai(s.intervalas.max * r + s.pasirinkimai),
+        "pagal mažiausią perskaičiuotą bazę", "pagal didžiausią");
+      if (s.dalys.some(function (x) { return x.intervalas && x.intervalas.n > 1; })) {
+        var mn = s.pasirinkimai, mx = s.pasirinkimai;
+        s.dalys.forEach(function (x) { var iv = x.intervalas || { min: x.taskas, max: x.taskas }; mn += iv.min * r; mx += iv.max * r; });
+        variantas("baze", centai(mn), centai(mx), "pagal mažiausias perskaičiuotas dalių bazes", "pagal didžiausias");
       }
+    }
+    if (s.dalys.length) out.dalys = { sarasas: s.dalys.map(function (x) { return { nr: x.nr, pavadinimas: x.pavadinimas, verte: x.verte }; }), isimtys: daliuIsimtys(L, s, k.kodas, rb) };
+    return out;
+  }
+  /* Dalies išimties riba (prekės ir paslaugos / darbai) - GP_TAISYKLES.dalys; null - nežinoma */
+  function dalisRiba(P) {
+    var T = global.GP_TAISYKLES, D = T && T.dalys && P.rezimas ? T.dalys(P.rezimas) : null;
+    return D && P.objektas ? (P.objektas === "darbai" ? D.darbai : D.prekes_paslaugos) : null;
+  }
+  /* Dalių išimtys (PĮ 13 str. 8-10 d., VPĮ 5 str. 8-10 d.; GP_TEISE dalys_mazos_vertes, dalys_supaprastintai, dalys_isimtys_kartu). Tik faktai -
+     kurias dalis pirkti kita tvarka, sprendžia žmogus. Sumos lyginamos centais (kaip plano grupėse).
+     -> null (visas pirkimas mažos vertės) | { riba, proc, maza, mazos: { nr, suma, mazesne }, supaprastintos?: { nr, suma, leistina, telpa } } */
+  function daliuIsimtys(L, s, kodas, rb) {
+    var T = global.GP_TAISYKLES, D = T && T.dalys ? T.dalys(L.pirkimas.rezimas) : null, riba = dalisRiba(L.pirkimas);
+    if (!D || !riba || kodas === "mazos_vertes") return null;
+    function c(v) { return Math.round((v || 0) * 100); }
+    function sum(a) { return a.reduce(function (z, x) { return z + c(x.verte); }, 0); }
+    function nr(x) { return x.nr; }
+    var visoC = sum(s.dalys), maz = s.dalys.filter(function (x) { return x.verte > 0 && c(x.verte) < c(rb.maza); }), mazC = sum(maz);
+    var out = { riba: riba, proc: D.dalisProc, maza: rb.maza, mazos: { nr: maz.map(nr), suma: mazC / 100, mazesne: mazC < c(rb.maza) } };
+    if (kodas === "tarptautinis") {
+      // mažos vertės dalys (9 d.) mažesnės ir už dalies išimties ribą, todėl 10 d. suma - visų dalių, mažesnių už ją
+      var sup = s.dalys.filter(function (x) { return x.verte > 0 && c(x.verte) < c(riba); }), supC = sum(sup);
+      out.supaprastintos = { nr: sup.map(nr), suma: supC / 100, leistina: Math.floor(visoC * D.dalisProc / 100) / 100, dalis: visoC > 0 ? supC / visoC : 0,
+        telpa: supC * 100 <= visoC * D.dalisProc };
     }
     return out;
   }
@@ -528,7 +642,25 @@
       var a = T.kategorija(kategorijosArgs(P, G.verte)).kodas, b = T.kategorija(kategorijosArgs(P, s.apskaiciuota)).kodas;
       kr = !!(a && b && a !== b);
     }
-    return { skirtumas: d, kitaRusis: kr, reikia: Math.abs(d) > NUOKRYPIS + 1e-9 || kr };
+    // dalimis - ir kiekviena dalis: skiriasi daugiau nei NUOKRYPIS arba atsiduria kitoje dalies išimties ribos pusėje
+    var rd = dalisRiba(P), dl = [];
+    (s.dalys || []).forEach(function (x) {
+      var g = G.dalys[x.id];
+      if (!(g > 0 && x.apskaiciuota > 0)) return;
+      var dd = g / x.apskaiciuota - 1, kt = !!(rd && (g < rd) !== (x.apskaiciuota < rd));
+      dl.push({ id: x.id, nr: x.nr, skirtumas: dd, kitaRiba: kt, riba: rd, reikia: Math.abs(dd) > NUOKRYPIS + 1e-9 || kt });
+    });
+    var bendras = Math.abs(d) > NUOKRYPIS + 1e-9 || kr;
+    return { skirtumas: d, kitaRusis: kr, dalys: dl, bendras: bendras, reikia: bendras || dl.some(function (x) { return x.reikia; }) };
+  }
+  /* Kodėl reikia priežasties (trūkumui ir lapui): „numatoma vertė nuo apskaičiuotos skiriasi ...; 2 dalies vertė ...“ */
+  function nuokrypioTekstas(nk) {
+    var t = [];
+    if (nk.bendras) t.push("numatoma vertė nuo apskaičiuotos skiriasi " + proc(nk.skirtumas, true) + (nk.kitaRusis ? " ir lemia kitą pirkimo rūšį" : ""));
+    nk.dalys.filter(function (x) { return x.reikia; }).forEach(function (x) {
+      t.push(x.nr + " dalies vertė nuo apskaičiuotos skiriasi " + proc(x.skirtumas, true) + (x.kitaRiba ? " ir lemia, ar dalis mažesnė už " + eur(x.riba) : ""));
+    });
+    return t.join("; ");
   }
 
   /* ---------------------------------------------------------------- ko trūksta */
@@ -559,11 +691,14 @@
       }
       if (b.tipas === "konsultacija" && b.ikainiai && b.kiekis && !b.kiekioPagrindimas)
         t("kiekis-pagrindimas-" + b.id, nr + "nurodykite, iš kur bendras kiekis (pvz., techninė specifikacija, ankstesnės sutarties apimtis).", lid + "kiekioPagrindimas");
-      if (x.detales && x.detales.blogos) t("eil-" + b.id, nr + x.detales.blogos + " eil. be kiekio ar įkainio - užpildykite arba pašalinkite.", lid + "eilutes");
+      if (x.detales && x.detales.blogos) t("eil-" + b.id, nr + x.detales.blogos + " eil. be kiekio ar įkainio - užpildykite, pažymėkite „įkainis nežinomas“ arba pašalinkite.", lid + "eilutes");
       if (T.laikotarpis && !b.laikotarpisMen) t("laikotarpis-" + b.id, nr + "nurodykite, kokiam laikotarpiui (mėnesiais) skaičiuota suma - ji perskaičiuojama visai naujos sutarties trukmei.", lid + "laikotarpisMen");
       else if (b.laikotarpisMen && !s.laikotarpis) t("laik-" + b.id, nr + "skaičiuota " + b.laikotarpisMen + " mėn. - įrašykite naujos sutarties trukmę, kad būtų galima perskaičiuoti.", "vpTrukme");
-      if (I.budas === "taikyti" && !b.menuo && I.dedamosios.some(function (d) { return d.rodiklis !== "ranka"; }))
-        t("menuo-" + b.id, nr + "nurodykite kainų mėnesį (pvz., pasiūlymo pateikimo mėnesį) - nuo jo skaičiuojamas kainų pokytis.", lid + "menuo");
+      // eilutės su savo kainų mėnesiu bazės mėnesio nereikia (B7)
+      var emen = x.detales && x.detales.menesiai, eSav = emen && Object.keys(emen).some(function (m) { return m; });
+      if (I.budas === "taikyti" && !b.menuo && !(eSav && emen[""] == null) && I.dedamosios.some(function (d) { return d.rodiklis !== "ranka"; }))
+        t("menuo-" + b.id, nr + (eSav ? "nurodykite bazės kainų mėnesį - jis taikomas eilutėms be kainų mėnesio (arba įrašykite mėnesį kiekvienai eilutei)." :
+          "nurodykite kainų mėnesį (pvz., pasiūlymo pateikimo mėnesį) - nuo jo skaičiuojamas kainų pokytis."), lid + "menuo");
       if (b.analogas && !b.apimtis) t("analogas-" + b.id, nr + "kito objekto sutartis - pažymėkite „Perskaičiuoti apimtį“ ir įrašykite, kuo šio pirkimo apimtis skiriasi (0 %, jei tokia pati).", lid + "apimtis");
       if (b.apimtis) {
         if (b.apimtisProc == null) t("apimtis-" + b.id, nr + "įrašykite apimties pokytį procentais (0, jei apimtis nesikeičia).", lid + "apimtisProc");
@@ -571,9 +706,22 @@
           t("apimtis-priezastis-" + b.id, nr + (b.analogas ? "nurodykite, kuo objektai skiriasi ar kodėl jie palyginami." : "nurodykite, kas keičiasi apimtyje ir kodėl."), lid + "apimtisPriezastis");
       }
     });
-    if (L.bazes.length > 1 && !L.pagrindine) t("pagrindine", "Pasirinkite pagrindinę bazę - nuo jos skaičiuojama vertė, kitos rodomos kaip intervalas.", "vpBazes");
-    if (L.bazes.length > 1 && L.pagrindine && !s.bazes.filter(function (x) { return x.id === L.pagrindine; })[0].itraukta)
-      t("pagrindine-itraukta", "Pagrindinė bazė turi būti įtraukta į intervalą.", "vpBazes");
+    if (L.dalys.length) {
+      if (L.dalys.length === 1) t("dalys-viena", "Pirkimas su viena dalimi neskaidomas - pridėkite antrą dalį arba pašalinkite dalį.", "vpPridetiDali");
+      L.dalys.forEach(function (d, j) {
+        var nr = "Dalis " + (j + 1) + ": ", mano = L.bazes.filter(function (b) { return b.dalis === d.id; }), pg = mano.filter(function (b) { return b.id === d.pagrindine; })[0];
+        if (!d.pavadinimas) t("dalis-pav-" + d.id, nr + "įrašykite pavadinimą.", "vpL-" + d.id + "-pavadinimas");
+        if (!mano.length) t("dalis-bazes-" + d.id, nr + "priskirkite jai bent vieną bazę (2 skyrius, laukas „Dalis“).", L.bazes.length ? "vpB-" + L.bazes[0].id + "-dalis" : "vpPridetiBaze");
+        else if (mano.length > 1 && !pg) t("dalis-pagr-" + d.id, nr + "pasirinkite pagrindinę bazę - nuo jos skaičiuojama dalies vertė.", "vpB-" + mano[0].id + "-pagr");
+        else if (pg && mano.length > 1 && !pg.itraukti) t("dalis-pagr-itraukta-" + d.id, nr + "pagrindinė bazė turi būti įtraukta į intervalą.", "vpB-" + pg.id + "-itraukti");
+      });
+      L.bazes.forEach(function (b, i) { if (!b.dalis) t("baze-dalis-" + b.id, "Bazė " + (i + 1) + ": pasirinkite, kuriai daliai ji priklauso.", "vpB-" + b.id + "-dalis"); });
+      L.pasirinkimai.forEach(function (p, j) { if (!p.dalis) t("pas-dalis-" + p.id, "Pasirinkimo galimybė " + (j + 1) + ": pasirinkite, kuriai daliai ji priklauso.", "vpP-" + p.id + "-dalis"); });
+    } else {
+      if (L.bazes.length > 1 && !L.pagrindine) t("pagrindine", "Pasirinkite pagrindinę bazę - nuo jos skaičiuojama vertė, kitos rodomos kaip intervalas.", "vpBazes");
+      if (L.bazes.length > 1 && L.pagrindine && !s.bazes.filter(function (x) { return x.id === L.pagrindine; })[0].itraukta)
+        t("pagrindine-itraukta", "Pagrindinė bazė turi būti įtraukta į intervalą.", "vpBazes");
+    }
     if (!I.budas) t("indeksas", "Kainų pokytis: pasirinkite, ar taikyti kainų indeksus.", "vpIndeksasTaikyti");
     else if (I.budas === "netaikyti") { if (!I.priezastis) t("indeksas-priezastis", "Kainų pokytis netaikomas: nurodykite priežastį.", "vpIndeksasPriezastis"); }
     else {
@@ -604,17 +752,91 @@
       if (!p.apibudinimas || !(p.suma > 0)) t("pas-" + p.id, "Pasirinkimo galimybė " + (j + 1) + ": įrašykite apibūdinimą ir sumą.", "vpP-" + p.id + "-apibudinimas");
     });
     var nk = nuokrypis(L, s);
-    if (nk && nk.reikia && !L.galutine.priezastis) t("nuokrypis", "Numatoma vertė nuo apskaičiuotos skiriasi " + proc(nk.skirtumas, true) + (nk.kitaRusis ? " ir lemia kitą pirkimo rūšį" : "") +
-      " - nurodykite priežastį.", "vpNuokrypisPriezastis");
+    if (nk && nk.reikia && !L.galutine.priezastis) { var nt = nuokrypioTekstas(nk); t("nuokrypis", nt.charAt(0).toUpperCase() + nt.slice(1) + " - nurodykite priežastį.", "vpNuokrypisPriezastis"); }
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- įklijavimas iš Excel (B7) */
+  /* Stulpelių tvarka - kaip lapo lentelėje „Kiekiai ir įkainiai“ */
+  var IKL_STULPELIAI = ["pav", "kiekis", "ikainis", "saltinis", "menuo"];
+  var IKL_PAV = { pav: "Pozicija", kiekis: "Kiekis", ikainis: "Įkainis", saltinis: "Įkainio šaltinis", menuo: "Kainų mėnuo" };
+  var NEZINOMAS = /^(-|\u2013|\u2014|\?|n\/?a|ne\u017einoma[s]?|n\u0117ra)$/i;   // „-“, „?“, „n/a“, „nežinomas“, „nėra“
+  /* Excel ir kitų lentelių tekstas: eilutės - naujos eilutės, stulpeliai - tabuliacija, langelis su nauja eilute - kabutėse.
+     -> [[langelis]] be tuščių eilučių; tarpai suglaudinti. */
+  function lentelesLangeliai(t) {
+    t = String(t == null ? "" : t);
+    var rows = [], row = [], cell = "", i = 0, q = false;
+    while (i < t.length) {
+      var c = t.charAt(i);
+      if (q) {
+        if (c === '"' && t.charAt(i + 1) === '"') { cell += '"'; i += 2; }
+        else if (c === '"') { q = false; i++; }
+        else { cell += c; i++; }
+        continue;
+      }
+      if (c === '"' && cell === "") { q = true; i++; }
+      else if (c === "\t") { row.push(cell); cell = ""; i++; }
+      else if (c === "\r" || c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; i += c === "\r" && t.charAt(i + 1) === "\n" ? 2 : 1; }
+      else { cell += c; i++; }
+    }
+    if (q) rows = t.split(/\r\n|\r|\n/).map(function (l) { return l.split("\t"); });   // neuždarytos kabutės - be jų
+    else if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows.map(function (r) { return r.map(function (x) { return x.replace(/\s+/g, " ").trim(); }); }).filter(function (r) { return r.some(function (x) { return x; }); });
+  }
+  function iklMenuo(v) {
+    var m = /^(\d{4})\s*[-./]\s*(\d{1,2})(?:\s*[-./]\s*\d{1,2})?\.?$/.exec(v);
+    return m ? menuo(m[1] + "-" + (m[2].length === 1 ? "0" : "") + m[2]) : "";
+  }
+  /* Įklijuotas tekstas -> eilutės. nuo - stulpelis, į kurį įklijuota (IKL_STULPELIAI indeksas). Antraštės eilutė (kiekio ir įkainio langeliai -
+     ne skaičiai) praleidžiama; stulpelis po įkainio, kurio skaičiai lygūs kiekis x įkainis, - sumos stulpelis, praleidžiamas; įkainis „-“, „?“,
+     „nežinomas“ - įkainis nežinomas; tuščias įkainis lieka tuščias (sprendžia žmogus). Neatpažinta reikšmė - klaidos[laukas] = { tekstas, klaida }.
+     -> { eilutes: [{ laukai: [laukas], pav, kiekis, ikainis, saltinis, menuo, nezinomas, klaidos }], antraste: [langelis] | null, suma, perteklius } */
+  function iklijuok(tekstas, nuo) {
+    nuo = Math.max(0, Math.min(IKL_STULPELIAI.length - 1, nuo | 0));
+    var rows = lentelesLangeliai(tekstas), out = { eilutes: [], antraste: null, suma: false, perteklius: 0 };
+    var M = global.GP_MONEY, ki = 1 - nuo, ii = 2 - nuo;
+    function sk(v) { return M && v ? M.sumaLauke(v) : null; }
+    if (rows.length) {
+      var a = [ki, ii].filter(function (j) { return j >= 0 && j < rows[0].length; });
+      if (a.length && a.every(function (j) { return rows[0][j] && !sk(rows[0][j]) && !NEZINOMAS.test(rows[0][j]); })) out.antraste = rows.shift();
+    }
+    if (nuo <= 1) {   // sumos stulpelis po įkainio
+      var sj = 3 - nuo, tinka = 0, netinka = 0;
+      rows.forEach(function (r) {
+        if (sj >= r.length || !r[sj] || NEZINOMAS.test(r[sj])) return;
+        var sm = sk(r[sj]), k = sk(r[ki]), ik = sk(r[ii]);
+        if (/^0+(?:[.,]0+)?(?:\s*(?:€|eur))?$/i.test(r[sj]) && !(k > 0 && ik > 0)) return;   // Excel formulė be įkainio - 0
+        if (sm != null && k > 0 && ik > 0 && Math.abs(sm - k * ik) <= Math.max(0.011, k * 0.0051)) tinka++; else netinka++;
+      });
+      if (tinka && !netinka) { out.suma = true; rows = rows.map(function (r) { return r.slice(0, sj).concat(r.slice(sj + 1)); }); }
+    }
+    out.eilutes = rows.map(function (r) {
+      var e = { laukai: [], pav: "", kiekis: null, ikainis: null, saltinis: "", menuo: "", nezinomas: false, klaidos: {} };
+      r.forEach(function (v, j) {
+        var f = IKL_STULPELIAI[nuo + j];
+        if (!f) { if (v) out.perteklius = Math.max(out.perteklius, nuo + j - IKL_STULPELIAI.length + 1); return; }
+        e.laukai.push(f);
+        if (f === "pav" || f === "saltinis") e[f] = v.slice(0, 200);
+        else if (f === "ikainis" && NEZINOMAS.test(v)) e.nezinomas = true;
+        else if (f === "menuo") { if (v) { e.menuo = iklMenuo(v); if (!e.menuo) e.klaidos.menuo = { tekstas: v, klaida: KLAIDOS.menuo + " Įklijuota: „" + v + "“." }; } }
+        else if (v) { var x = tikrink(f === "kiekis" ? "kiekis" : "suma", v); if (x.klaida) e.klaidos[f] = { tekstas: v, klaida: x.klaida }; else e[f] = x.v; }
+      });
+      return e;
+    });
     return out;
   }
 
   /* ---------------------------------------------------------------- tekstai */
   function bazesPav(b) { return TIPAI[b.tipas] ? TIPAI[b.tipas].pav : b.tipas; }
+  /* 1 pozicija, 2 pozicijos, 10 pozicijų; kilmininkas - „iš 21 pozicijos“, „iš 13 pozicijų“ */
+  function pozicijos(n, kilm) { var d = n % 100, v = n % 10; return n + " " + (v === 1 && d !== 11 ? (kilm ? "pozicijos" : "pozicija") : !kilm && v >= 2 && v <= 9 && (d < 10 || d >= 20) ? "pozicijos" : "pozicijų"); }
+  /* Kiekių ir įkainių bazės aprėptis, kai dalies pozicijų įkainis nežinomas (B7) */
+  function aprepties(det) { return "bazė apima " + det.eilutes + " iš " + pozicijos(det.pozicijos, true) + " - įkainis nežinomas: " + pozicijos(det.nezinomos); }
   /* Kaip perskaičiuota viena bazė - žodžiais (lapui ir Word priedui). Tuščias masyvas - perskaičiavimų nėra. */
   function bazesEiga(L, s, x) {
     var b = L.bazes.filter(function (y) { return y.id === x.id; })[0], d = [];
     if (!x.ok) return ["suma neįrašyta"];
+    if (b.tipas === "ikainiai" && x.detales.nezinomos) d.push(aprepties(x.detales));
     if (b.tipas === "ikainiai") d.push(x.detales.eilutes + " eil. kiekių ir įkainių sandaugų suma " + eur(x.pradine));
     if (b.tipas === "konsultacija" && x.detales.ikainiai) d.push(x.detales.n + " dalyv. įkainių mediana " + ikainisTekstu(x.detales.ikMediana, b.vienetas) + " x " + kiekisTekstu(b.kiekis) + (b.vienetas ? " " + b.vienetas : "") +
       " = " + eur(x.pradine) + (x.detales.n > 1 ? " (įkainiai nuo " + ikainisTekstu(x.detales.ikMin, b.vienetas) + " iki " + ikainisTekstu(x.detales.ikMax, b.vienetas) + (x.pvm ? ", su PVM" : "") + ")" : ""));
@@ -626,7 +848,9 @@
       else d.push("laikotarpis " + b.laikotarpisMen + " mėn. perskaičiuotas " + s.laikotarpis + " mėn. (x " + idx(x.faktorius) + ")");
     }
     if (L.indeksas.budas === "taikyti") {
-      if (x.indeksas.ok) d.push("kainų pokytis " + proc(x.indeksas.pokytis, true) + (b.menuo ? " nuo " + b.menuo : ""));
+      if (x.indeksas.ok && x.indeksas.grupes) d.push("kainų pokytis " + proc(x.indeksas.pokytis, true) + " (svertinis pagal eilučių kainų mėnesius: " +
+        x.indeksas.grupes.map(function (g) { return (g.menuo || "be mėnesio") + " " + proc(g.pokytis, true) + ", " + proc(g.svoris) + " sumos"; }).join("; ") + ")");
+      else if (x.indeksas.ok) d.push("kainų pokytis " + proc(x.indeksas.pokytis, true) + (b.menuo ? " nuo " + b.menuo : ""));
       else d.push("kainų pokytis neapskaičiuotas");
     }
     if (b.apimtis) d.push((b.analogas ? "kito objekto sutartis, apimties skirtumas " : "apimties pokytis ") + (b.apimtisProc != null ? procSk(b.apimtisProc) : "neįrašytas"));
@@ -648,6 +872,10 @@
       if (x.tipas === "konsultacija" && x.detales && x.detales.mazos) o.push("Bazė " + x.nr + ": " + x.detales.mazos + " dalyv. kaina mažesnė nei " + eur(MAZA_KAINA) +
         ". Lentelėje įrašomos kainos už visą pirkimo apimtį; jei dalyviai pateikė įkainius (pvz., Eur/val.), pažymėkite „Dalyviai pateikė įkainius“ ir įrašykite bendrą kiekį.");
     });
+    s.bazes.forEach(function (x) {
+      if (x.tipas === "ikainiai" && x.ok && x.detales.nezinomos) o.push("Bazė " + x.nr + " apima " + x.detales.eilutes + " iš " + pozicijos(x.detales.pozicijos, true) +
+        " - įkainis nežinomas: " + pozicijos(x.detales.nezinomos) + ". Nežinomo įkainio pozicijų kaina į bazės sumą neįtraukta" + (x.itraukta && s.bazes.length > 1 ? ", o bazė įtraukta į intervalą" : "") + ".");
+    });
     var pagr = L.bazes.filter(function (b) { return b.id === s.pagrindine; })[0];
     if (L.pirkimas.objektas === "darbai" && pagr && pagr.analogas && !L.bazes.some(function (b) { return b.tipas === "samata"; }))
       o.push("Pagrindinė bazė - kito objekto sutartis. Darbų vertę pagal projektą ar žiniaraštį galima skaičiuoti bazėje „Sąmata“ arba „Kiekiai x įkainiai“.");
@@ -660,7 +888,9 @@
   function santrauka(L, s) {
     L = forma(L); s = s || skaiciuok(L);
     var pagr = s.bazes.filter(function (x) { return x.id === s.pagrindine; })[0], b = pagr ? L.bazes[pagr.nr - 1] : null, d = [];
-    if (b && pagr.ok) d.push("bazė - " + TIPAI[b.tipas].pav.charAt(0).toLowerCase() + TIPAI[b.tipas].pav.slice(1) + (b.analogas ? " (kito objekto)" : "") + " " + eur(pagr.suma) + (b.menuo ? " (" + b.menuo + ")" : ""));
+    if (s.dalys.length) d.push(s.dalys.length + " dal.: " + s.dalys.map(function (x) { return (x.pavadinimas || x.nr + " dalis") + " " + (x.verte ? eur(x.verte) : "-"); }).join(", "));
+    if (b && pagr.ok) d.push("bazė - " + TIPAI[b.tipas].pav.charAt(0).toLowerCase() + TIPAI[b.tipas].pav.slice(1) + (b.analogas ? " (kito objekto)" : "") + " " + eur(pagr.suma) + (b.menuo ? " (" + b.menuo + ")" : "") +
+      (pagr.detales.nezinomos ? " (" + pagr.detales.eilutes + " iš " + pozicijos(pagr.detales.pozicijos, true) + ")" : ""));
     if (L.indeksas.budas === "taikyti" && pagr && pagr.indeksas.ok) d.push("kainų pokytis " + proc(pagr.indeksas.pokytis, true));
     if (L.indeksas.budas === "netaikyti") d.push("kainų pokytis netaikytas");
     if (b && b.apimtis && b.apimtisProc) d.push("apimtis " + procSk(b.apimtisProc));
@@ -690,12 +920,13 @@
       ["Taikomas įstatymas", REZIMAI[P.rezimas] || "-"],
       ["Objekto rūšis", OBJEKTAI[P.objektas] || "-"],
       ["BVPŽ kodas", P.bvpz || "-"],
-      ["Sutarties trukmė su pratęsimais", P.trukmeMen ? P.trukmeMen + " mėn." + (P.pratesimaiMen ? " (iš jų pratęsimai - " + P.pratesimaiMen + " mėn.)" : P.pratesimaiMen === 0 ? " (pratęsimų nėra)" : "") : "-"]] });
+      ["Sutarties trukmė su pratęsimais", P.trukmeMen ? P.trukmeMen + " mėn." + (P.pratesimaiMen ? " (iš jų pratęsimai - " + P.pratesimaiMen + " mėn.)" : P.pratesimaiMen === 0 ? " (pratęsimų nėra)" : "") : "-"]]
+      .concat(L.dalys.length ? [["Pirkimo dalys", L.dalys.map(function (d, j) { return (j + 1) + ". " + (d.pavadinimas || "be pavadinimo"); }).join("; ")]] : []) });
     bl.push({ t: "p", pusjuodis: true, tekstas: "2. Bazės (sumos be PVM)" });
     bl.push({ t: "lentele", plociai: [10, 27, 12, 17, 18, 16], antrastes: ["Nr.", "Bazė ir šaltinis", "Kainų mėnuo", "Suma be PVM", "Perskaičiavimas", "Perskaičiuota"],
       eilutes: s.bazes.map(function (x) {
-        var b = L.bazes[x.nr - 1];
-        return [String(x.nr) + (s.bazes.length > 1 && x.id === s.pagrindine ? " (pagr.)" : "") + (x.itraukta ? "" : " (neįtr.)"),
+        var b = L.bazes[x.nr - 1], dl = s.dalys.filter(function (y) { return y.id === b.dalis; })[0];
+        return [String(x.nr) + (dl ? " (" + dl.nr + " d." + (dl.bazes.length > 1 && x.id === dl.pagrindine ? ", pagr." : "") + ")" : s.bazes.length > 1 && x.id === s.pagrindine ? " (pagr.)" : "") + (x.itraukta ? "" : " (neįtr.)"),
           bazesPav(b) + (b.analogas ? " (kito objekto sutartis)" : "") + ". " + (b.saltinis || "šaltinis nenurodytas") + (b.apimtis && b.apimtisPriezastis ? " Apimtis: " + b.apimtisPriezastis + "." : ""),
           b.menuo || "-", x.ok ? eur(x.suma) : "-", bazesEiga(L, s, x).filter(function (e) { return !/^(su PVM|\d+ eil\.|\d+ dalyv\.)/.test(e); }).join("; ") || "nėra",
           x.perskaiciuota != null ? eur(x.perskaiciuota) : "-"];
@@ -703,11 +934,15 @@
     L.bazes.forEach(function (b, i) {
       var x = s.bazes[i];
       if (b.tipas === "ikainiai" && b.eilutes.length) {
-        bl.push({ t: "p", tekstas: "Bazės " + (i + 1) + " kiekiai ir įkainiai" + (b.suPvm ? " (įkainiai su PVM)" : " (be PVM)") + ":" });
-        bl.push({ t: "lentele", plociai: [34, 12, 16, 16, 22], antrastes: ["Pozicija", "Kiekis", "Įkainis", "Suma", "Įkainio šaltinis"],
+        var em = b.eilutes.some(function (e) { return e.menuo; });
+        bl.push({ t: "p", tekstas: "Bazės " + (i + 1) + " kiekiai ir įkainiai" + (b.suPvm ? " (įkainiai su PVM)" : " (be PVM)") +
+          (x.detales.nezinomos ? "; " + aprepties(x.detales) + ". Nežinomo įkainio pozicijos į sumą neįtrauktos" : "") + ":" });
+        bl.push({ t: "lentele", plociai: em ? [28, 10, 14, 12, 14, 22] : [34, 12, 16, 16, 22],
+          antrastes: ["Pozicija", "Kiekis", "Įkainis"].concat(em ? ["Kainų mėnuo"] : []).concat(["Suma", "Įkainio šaltinis"]),
           eilutes: b.eilutes.map(function (e) {
-            return [e.pav || "-", e.kiekis != null ? kiekisTekstu(e.kiekis) : "-", e.ikainis != null ? eur(e.ikainis) : "-",
-              e.kiekis > 0 && e.ikainis > 0 ? eur(e.kiekis * e.ikainis) : "-", e.saltinis || "-"];
+            var gera = !e.nezinomas && e.kiekis > 0 && e.ikainis > 0;
+            return [e.pav || "-", e.kiekis != null ? kiekisTekstu(e.kiekis) : "-", e.nezinomas ? "nežinomas" : e.ikainis != null ? eur(e.ikainis) : "-"]
+              .concat(em ? [e.menuo || b.menuo || "-"] : []).concat([gera ? eur(e.kiekis * e.ikainis) : "-", e.saltinis || "-"]);
           }) });
       }
       if (b.tipas === "konsultacija" && b.kainos.length && b.ikainiai) {
@@ -730,15 +965,20 @@
           var sal;
           if (d.rodiklis === "ranka") sal = (d.saltinis || "-") + (d.iki ? "; iki " + d.iki : "");
           else {
-            var ms = L.bazes.map(function (b) { return serijosMenuo(d.rodiklis, b.menuo); }).filter(function (m, j, a) { return m && a.indexOf(m) === j; }).sort();
+            var ms = baziuMenesiai(L.bazes).map(function (m) { return serijosMenuo(d.rodiklis, m); }).filter(function (m, j, a) { return m && a.indexOf(m) === j; }).sort();
             sal = ms.map(function (m) { return m + ": " + (d.reiksmes[m] ? idx(d.reiksmes[m]) : m >= d.paskutinis ? "naujesnis už paskutinį gautą" : "-"); }).join("; ") +
               (d.paskutinis ? "; " + d.paskutinis + " (paskutinis" + (I.iki ? " iki " + I.iki : " paskelbtas") + "): " + (d.reiksmes[d.paskutinis] ? idx(d.reiksmes[d.paskutinis]) : "-") : "") +
               ". " + (O ? O.SALTINIS.lt : "Oficialiosios statistikos portalas") + (d.gauta ? ", gauta " + data(d.gauta) : "");
           }
           var pk = s.bazes.map(function (x) {
-            var y = x.indeksas.dalys.filter(function (z) { return z.rodiklis === d.rodiklis; })[0];
-            var per = y && y.nuo != null ? " (" + (y.nuo || "be mėnesio") + " - " + (y.iki || "?") + ")" : "";
-            return "bazė " + x.nr + per + ": " + (y && y.pokytis != null ? proc(y.pokytis, true) : "-");
+            function vienas(dl, pav) {
+              var y = dl.filter(function (z) { return z.rodiklis === d.rodiklis; })[0];
+              var per = y && y.nuo != null ? " (" + (y.nuo || "be mėnesio") + " - " + (y.iki || "?") + ")" : "";
+              return pav + per + ": " + (y && y.pokytis != null ? proc(y.pokytis, true) : "-");
+            }
+            // eilutės su kitais kainų mėnesiais (B7) - kiekvienai grupei
+            if (x.indeksas.grupes) return x.indeksas.grupes.map(function (g) { return vienas(g.dalys, "bazė " + x.nr + ", eilutės " + (g.menuo || "be mėnesio")); }).join("; ");
+            return vienas(x.indeksas.dalys, "bazė " + x.nr);
           }).join("; ");
           return [rodiklioPav(d.rodiklis), String(d.svoris != null ? d.svoris : "-").replace(".", ",") + " %", sal, pk];
         }) });
@@ -750,19 +990,33 @@
     bl.push({ t: "p", pusjuodis: true, tekstas: "4. Rezervas ir pasirinkimo galimybės" });
     bl.push({ t: "p", tekstas: "Rezervas: " + (L.rezervas.proc != null ? String(L.rezervas.proc).replace(".", ",") + " %" : "-") + (s.rezervas ? " (" + eur(s.rezervas) + ")" : "") +
       (L.rezervas.priezastis ? " - " + L.rezervas.priezastis : "") + "." });
-    if (L.pasirinkimai.length) bl.push({ t: "lentele", plociai: [70, 30], antrastes: ["Pasirinkimo galimybė", "Suma be PVM"],
+    if (L.pasirinkimai.length && L.dalys.length) bl.push({ t: "lentele", plociai: [60, 12, 28], antrastes: ["Pasirinkimo galimybė", "Dalis", "Suma be PVM"],
+      eilutes: L.pasirinkimai.map(function (p) { var dl = s.dalys.filter(function (y) { return y.id === p.dalis; })[0]; return [p.apibudinimas || "-", dl ? String(dl.nr) : "-", p.suma ? eur(p.suma) : "-"]; }) });
+    else if (L.pasirinkimai.length) bl.push({ t: "lentele", plociai: [70, 30], antrastes: ["Pasirinkimo galimybė", "Suma be PVM"],
       eilutes: L.pasirinkimai.map(function (p) { return [p.apibudinimas || "-", p.suma ? eur(p.suma) : "-"]; }) });
     else bl.push({ t: "p", tekstas: "Pasirinkimo galimybių nėra." });
     bl.push({ t: "p", pusjuodis: true, tekstas: "5. Rezultatas" });
-    var pagr = s.bazes.filter(function (x) { return x.id === s.pagrindine; })[0], rez = [];
-    if (s.intervalas && s.intervalas.n > 1) rez.push(["Perskaičiuotų bazių intervalas", eur(s.intervalas.min) + " - " + eur(s.intervalas.max) + " (" + s.intervalas.n + " baz.)"]);
-    rez.push([s.bazes.length > 1 ? "Pagrindinė bazė (perskaičiuota)" : "Perskaičiuota bazė", pagr ? (s.bazes.length > 1 ? "bazė " + pagr.nr + ": " : "") + eur(s.taskas) : "-"]);
+    var pagr = s.bazes.filter(function (x) { return x.id === s.pagrindine; })[0], rez = [], uzf = !!(L.galutine.patvirtinta && L.galutine.verte);
+    if (s.dalys.length) {
+      bl.push({ t: "lentele", plociai: [24, 17, 13, 14, 16, 16], antrastes: ["Dalis", "Pagrindinė bazė (perskaičiuota)", "Rezervas", "Pasirinkimo galimybės", "Apskaičiuota vertė", "Numatoma vertė"],
+        eilutes: s.dalys.map(function (x) {
+          var pb = s.bazes.filter(function (y) { return y.id === x.pagrindine; })[0];
+          return [x.nr + ". " + (x.pavadinimas || "be pavadinimo"), x.taskas != null ? (pb && x.bazes.length > 1 ? "bazė " + pb.nr + ": " : "") + eur(x.taskas) : "-",
+            x.rezervas != null ? eur(x.rezervas) : "-", eur(x.pasirinkimai), x.apskaiciuota ? eur(x.apskaiciuota) : "-", uzf && L.galutine.dalys[x.id] ? eur(L.galutine.dalys[x.id]) : "neužfiksuota"];
+        }) });
+      rez.push(["Visų dalių pagrindinės bazės (perskaičiuotos)", s.taskas != null ? eur(s.taskas) : "-"]);
+    } else {
+      if (s.intervalas && s.intervalas.n > 1) rez.push(["Perskaičiuotų bazių intervalas", eur(s.intervalas.min) + " - " + eur(s.intervalas.max) + " (" + s.intervalas.n + " baz.)"]);
+      rez.push([s.bazes.length > 1 ? "Pagrindinė bazė (perskaičiuota)" : "Perskaičiuota bazė", pagr ? (s.bazes.length > 1 ? "bazė " + pagr.nr + ": " : "") + eur(s.taskas) : "-"]);
+    }
     rez.push(["Rezervas", s.rezervas != null ? eur(s.rezervas) : "-"], ["Pasirinkimo galimybės", eur(s.pasirinkimai)],
-      ["Apskaičiuota vertė", s.apskaiciuota ? eur(s.apskaiciuota) : "-"],
-      ["Numatoma pirkimo vertė be PVM", L.galutine.patvirtinta && L.galutine.verte ? eur(L.galutine.verte) + " (užfiksuota " + data(L.galutine.patvirtinta) + ")" : "neužfiksuota"]);
+      [s.dalys.length ? "Apskaičiuota visų dalių vertė" : "Apskaičiuota vertė", s.apskaiciuota ? eur(s.apskaiciuota) : "-"],
+      [s.dalys.length ? "Numatoma pirkimo vertė be PVM (visų dalių)" : "Numatoma pirkimo vertė be PVM", uzf ? eur(L.galutine.verte) + " (užfiksuota " + data(L.galutine.patvirtinta) + ")" : "neužfiksuota"]);
     bl.push({ t: "lentele", plociai: [55, 45], paskutinePusjuode: true, eilutes: rez });
-    if (L.galutine.patvirtinta && L.galutine.verte && s.apskaiciuota && Math.abs(L.galutine.verte - s.apskaiciuota) >= 0.01)
+    var dsk = uzf ? s.dalys.filter(function (x) { return x.apskaiciuota && L.galutine.dalys[x.id] && Math.abs(L.galutine.dalys[x.id] - x.apskaiciuota) >= 0.01; }) : [];
+    if (uzf && s.apskaiciuota && (Math.abs(L.galutine.verte - s.apskaiciuota) >= 0.01 || dsk.length))
       bl.push({ t: "p", tekstas: "Numatoma vertė nuo apskaičiuotos skiriasi " + eur(L.galutine.verte - s.apskaiciuota).replace(/^(?!-)/, "+") + " (" + proc(L.galutine.verte / s.apskaiciuota - 1, true) + ")" +
+        (dsk.length ? "; dalys: " + dsk.map(function (x) { return x.nr + " - " + proc(L.galutine.dalys[x.id] / x.apskaiciuota - 1, true); }).join(", ") : "") +
         (L.galutine.priezastis ? ". Priežastis: " + L.galutine.priezastis.replace(/\.$/, "") : "") + "." });
     pastabos(L, s).filter(function (x) { return x !== laikotarpiuTekstas(L); }).forEach(function (x) { bl.push({ t: "p", tekstas: x }); });
     bl.push({ t: "p", pusjuodis: true, tekstas: "6. Pirkimo rūšis pagal vertę" });
@@ -782,7 +1036,22 @@
     if (rb.misrus) return ["Mišriam pirkimui rūšis pagal vertę šiame lape nenustatoma - ją lemia pagrindinė pirkimo dalis (žr. pirkimų plano „Ribos ir grupės“)."];
     if (!rb.kodas) return ["Pirkimo rūšis nenustatyta - trūksta duomenų (" + (rb.truksta || []).map(function (x) {
       return { verte: "vertės", rezimas: "taikomo įstatymo", objektas: "objekto rūšies", taisykles: "taisyklių failo" }[x] || x; }).join(", ") + ")."];
-    o.push("Pagal vertę " + eur(rb.verte) + " - " + rb.pav + " (mažos vertės pirkimo riba " + eur(rb.ribos.maza) + ", tarptautinio - " + eur(rb.ribos.tarptautine) + ").");
+    var TE = global.GP_TEISE, rz = L.pirkimas.rezimas, D = rb.dalys, I = D && D.isimtys;
+    function cit(r) { try { return TE ? " (" + TE.cit(r, rz) + ")" : ""; } catch (e) { return ""; } }
+    // „2 dalies“ / „2 ir 3 dalių“ (kilm.), „2 dalis“ / „2 ir 3 dalys“ (vard.)
+    function nrs(a, vard) { return (a.length === 1 ? a[0] : a.slice(0, -1).join(", ") + " ir " + a[a.length - 1]) + (a.length === 1 ? (vard ? " dalis" : " dalies") : (vard ? " dalys" : " dalių")); }
+    o.push("Pagal " + (D ? "visų " + D.sarasas.length + " dalių " : "") + "vertę " + eur(rb.verte) + " - " + rb.pav + " (mažos vertės pirkimo riba " + eur(rb.ribos.maza) + ", tarptautinio - " + eur(rb.ribos.tarptautine) + ").");
+    if (D) {
+      o.push("Perkant dalimis, į vertę įskaičiuojamos visos dalys, o taikomos nuostatos parenkamos pagal visų dalių vertę" + cit("verte_dalims") + ". Dalių vertės: " +
+        D.sarasas.map(function (x) { return x.nr + ". " + (x.pavadinimas || "be pavadinimo") + " - " + (x.verte > 0 ? eur(x.verte) : "neapskaičiuota"); }).join("; ") + ".");
+      if (I && I.mazos.nr.length) o.push("Mažos vertės pirkimo tvarka galima atskiroms dalims, kurių bendra vertė mažesnė už mažos vertės pirkimo ribą" + cit("dalys_mazos_vertes") + ": " +
+        nrs(I.mazos.nr) + " vertė " + (I.mazos.nr.length > 1 ? "kartu " : "") + eur(I.mazos.suma) + " - " + (I.mazos.mazesne ? "mažesnė už " : "ne mažesnė už ") + eur(I.maza) + ".");
+      if (I && I.supaprastintos) o.push("Supaprastinto pirkimo tvarka galima atskiroms dalims, kurių kiekviena mažesnė nei " + eur(I.riba) + cit("dalys_supaprastintai") +
+        ", jei šių ir mažos vertės tvarka perkamų dalių bendra vertė ne didesnė kaip " + I.proc + " % visų dalių vertės" + cit("dalys_isimtys_kartu") + " - " + eur(I.supaprastintos.leistina) + ". " +
+        (I.supaprastintos.nr.length ? (I.supaprastintos.nr.length > 1 ? "Mažesnės" : "Mažesnė") + " nei " + eur(I.riba) + ": " + nrs(I.supaprastintos.nr, true) +
+          (I.supaprastintos.nr.length > 1 ? ", kartu " : ", ") + eur(I.supaprastintos.suma) + " (" + proc(I.supaprastintos.dalis) + " visų dalių vertės) - " + (I.supaprastintos.telpa ? "neviršija " : "viršija ") + I.proc + " %."
+          : "Nė viena dalis nėra mažesnė nei " + eur(I.riba) + "."));
+    }
     if (rb.cva) o.push("Rūšis priklauso nuo to, ar pirkimo vykdytojas yra centrinės valdžios institucijų sąraše.");
     rb.arti.forEach(function (a) {
       o.push(a.skirtumas ? "Vertė " + proc(Math.abs(a.skirtumas)) + " " + (a.skirtumas < 0 ? "mažesnė" : "didesnė") + " už " + a.pav + "ą (" + eur(a.riba) + ")."
@@ -975,7 +1244,9 @@
     SIULOMI: SIULOMI, OBJEKTAI: OBJEKTAI, REZIMAI: REZIMAI, KAT_PAV: KAT_PAV, ARTI_RIBOS: ARTI_RIBOS, NUOKRYPIS: NUOKRYPIS, MAZA_KAINA: MAZA_KAINA, PLOTIS: PLOTIS,
     tuscias: tuscias, forma: forma, migruok1: migruok1, tikrink: tikrink, isKorteles: isKorteles, kortelesSkirtumai: kortelesSkirtumai, siulomi: siulomi, naujasId: naujasId,
     laisvas: laisvas, naujasLaisvas: naujasLaisvas, papildyk: papildyk, priskirk: priskirk, arTuscias: arTuscias, salink: salink,
+    kortelesDalys: kortelesDalys, papildykDalis: papildykDalis, dalisRiba: dalisRiba, daliuIsimtys: daliuIsimtys, nuokrypioTekstas: nuokrypioTekstas, MAX_DALIU: MAX_DALIU,
     siulomasRezimas: siulomasRezimas, siulykRezima: siulykRezima, rusiesPrasme: rusiesPrasme, dienuTekstu: dienuTekstu, ikainisTekstu: ikainisTekstu,
+    IKL_STULPELIAI: IKL_STULPELIAI, IKL_PAV: IKL_PAV, MAX_EILUCIU: MAX_EILUCIU, iklijuok: iklijuok, aprepties: aprepties, pozicijos: pozicijos,
     baziuMenesiai: baziuMenesiai, bazesSuma: bazesSuma, indeksoPokytis: indeksoPokytis, skaiciuok: skaiciuok, ribos: ribos, nuokrypis: nuokrypis, trukumai: trukumai,
     rodikliuLaikotarpiai: rodikliuLaikotarpiai, pastabos: pastabos, vykdytojoPav: vykdytojoPav, serijosMenuo: serijosMenuo,
     bazesEiga: bazesEiga, lubuTekstas: lubuTekstas, santrauka: santrauka, dokumentas: dokumentas, dokumentoTekstas: dokumentoTekstas, ribuTekstai: ribuTekstai,

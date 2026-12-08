@@ -823,6 +823,8 @@
      žmogaus veiksmu: lape užfiksuota vertė ir skaičiavimo santrauka - lauko kilmės citata (šaltinis pp-plan, modulis „Vertės pagrindimo lapas“).
      Kiti įrankiai esamą kortelės vertę keičia tik šiuo keliu (kitaip pildo tik tuščius laukus); pakeitimas matomas istorijoje ir poveikio
      pranešimuose. Ta pati vertė - kilmė atnaujinama (patvirtintas naujas skaičiavimas), istorijoje įrašo nėra.
+     o.dalys (2026-12-08, B8): [{ pavadinimas, verte }] - pirkimas dalimis, bent dvi dalys, kiekvienos vertė > 0, suma lygi vertei (centais);
+     įrašomos į `dalys` (tos pačios dalies, t. y. to paties numerio ir pavadinimo, kiti laukai paliekami).
      -> issaugok rezultatas su buvo (ankstesnė vertė) | { ok: false, r } */
   function irasykVerte(id, verte, o) {
     o = o || {};
@@ -830,10 +832,18 @@
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     var v = skaicius(verte);
     if (!(v > 0)) return { ok: false, r: { ok: false, kodas: "kita", klaida: "vertė turi būti didesnė už nulį" } };
-    var buvo = k.verte;
-    k.verte = Math.round(v * 100) / 100;
-    var r = issaugok(k, { saugykla: o.saugykla, saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas",
-      kilme: { verte: { saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas", citata: tekstas(o.citata) } } });
+    var vc = Math.round(v * 100), dalys = null;
+    if (o.dalys != null) {
+      var dl = Array.isArray(o.dalys) ? o.dalys.map(function (d) { d = d || {}; var x = skaicius(d.verte); return { pavadinimas: tekstas(d.pavadinimas), c: x > 0 ? Math.round(x * 100) : 0 }; }) : [];
+      if (dl.length < 2 || dl.some(function (d) { return !d.pavadinimas || !(d.c > 0); }) || dl.reduce(function (a, d) { return a + d.c; }, 0) !== vc)
+        return { ok: false, r: { ok: false, kodas: "kita", klaida: "dalių vertės netinka (bent dvi dalys su pavadinimais ir vertėmis, jų suma lygi vertei)" } };
+      var sen = Array.isArray(k.dalys) ? k.dalys : [];
+      dalys = dl.map(function (d, i) { return Object.assign({}, sen[i] && tekstas(sen[i].pavadinimas) === d.pavadinimas ? sen[i] : {}, { pavadinimas: d.pavadinimas, verte: d.c / 100 }); });
+    }
+    var buvo = k.verte, kl = { verte: { saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas", citata: tekstas(o.citata) } };
+    k.verte = vc / 100;
+    if (dalys) { k.dalys = dalys; kl.dalys = { saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas", citata: tekstas(o.citata) }; }
+    var r = issaugok(k, { saugykla: o.saugykla, saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas", kilme: kl });
     if (r && r.ok) r.buvo = buvo;
     return r;
   }
