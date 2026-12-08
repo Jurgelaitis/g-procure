@@ -243,6 +243,8 @@
     return '<input id="' + id + '" type="' + (t === "menuo" ? "month" : "text") + '"' + (t && t !== "menuo" ? ' inputmode="' + (/^men/.test(t) ? "numeric" : "decimal") + '"' : "") +
       (t ? ' data-t="' + t + '"' : "") + " " + attr + ' value="' + esc(reiksme(v)) + '" placeholder="' + esc(pvz || "") + '" autocomplete="off">';
   }
+  /* C4: lentelės langelio pavadinimas - matomas tik kortelėse (siaurame rėmelyje); t - jau saugus tekstas */
+  function kz(id, t) { return '<label class="vp-kz" for="' + id + '">' + t + "</label>"; }
   function zyme(id, attr, tiesa, tekstas) {
     return '<label class="vp-zyme" for="' + id + '"><input type="checkbox" id="' + id + '" ' + attr + (tiesa ? " checked" : "") + "> " + esc(tekstas) + "</label>";
   }
@@ -291,16 +293,17 @@
         "Nebūtina - rezervo sprendimui ir palyginimui su ankstesne sutartimi.", paaisk("lubos", p + "lubos-pa"));
       h += "</div>";
       if (T.eilutes) {
-        h += '<div class="vp-remas" id="' + p + 'eilutes" tabindex="-1"><table class="vp-lent" style="min-width:760px"><caption class="vp-uzuomina" style="text-align:left">Kiekiai ir įkainiai</caption><thead><tr><th scope="col" style="width:30%">Pozicija</th><th scope="col">Kiekis</th><th scope="col">Įkainis, Eur</th><th scope="col">Įkainio šaltinis</th><th scope="col">Kainų mėnuo</th><th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
+        // C4: siauresniame nei lentelė rėmelyje (telefone) eilutės rodomos kortelėmis - prie kiekvieno lauko jo pavadinimas (.vp-kz, CSS @container)
+        h += '<div class="vp-remas" id="' + p + 'eilutes" tabindex="-1"><table class="vp-lent vp-lent--eilutes"><caption class="vp-uzuomina" style="text-align:left">Kiekiai ir įkainiai</caption><thead><tr><th scope="col" style="width:30%">Pozicija</th><th scope="col">Kiekis</th><th scope="col">Įkainis, Eur</th><th scope="col">Įkainio šaltinis</th><th scope="col">Kainų mėnuo</th><th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
         b.eilutes.forEach(function (e, j) {
-          var ea = 'data-vpe="' + esc(b.id) + '" data-i="' + j + '"', q = p + "e" + j + "-";
-          h += "<tr><td>" + ivestis(q + "pav", ea + ' data-f="pav" aria-label="Pozicija ' + (j + 1) + '"', e.pav, "pvz., gręžinio priežiūra") + "</td><td>" +
-            ivestis(q + "kiekis", ea + ' data-f="kiekis" aria-label="Kiekis ' + (j + 1) + '"', e.kiekis, "pvz., 12", "kiekis") + "</td><td>" +
-            ivestis(q + "ikainis", ea + ' data-f="ikainis" aria-label="Įkainis ' + (j + 1) + '"' + (e.nezinomas ? " disabled" : ""), e.ikainis, e.nezinomas ? "nežinomas" : "pvz., 850", "suma") +
-            zyme(q + "nezinomas", ea + ' data-f="nezinomas" aria-label="Įkainis nežinomas ' + (j + 1) + '"', e.nezinomas, "nežinomas") + "</td><td>" +
-            ivestis(q + "saltinis", ea + ' data-f="saltinis" aria-label="Įkainio šaltinis ' + (j + 1) + '"', e.saltinis, "pvz., sutartis Nr. 23-001") + "</td><td>" +
-            ivestis(q + "menuo", ea + ' data-f="menuo" aria-label="Kainų mėnuo ' + (j + 1) + '"', e.menuo, "pvz., 2024-03", "menuo") + "</td><td>" +
-            '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiEilute" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti eilutę ' + (j + 1) + '">Pašalinti</button></td></tr>';
+          var ea = 'data-vpe="' + esc(b.id) + '" data-i="' + j + '"', q = p + "e" + j + "-", n = " " + (j + 1);
+          h += '<tr><td class="vp-kp">' + kz(q + "pav", "Pozicija" + n) + ivestis(q + "pav", ea + ' data-f="pav" aria-label="Pozicija' + n + '"', e.pav, "pvz., gręžinio priežiūra") + "</td><td>" +
+            kz(q + "kiekis", "Kiekis") + ivestis(q + "kiekis", ea + ' data-f="kiekis" aria-label="Kiekis' + n + '"', e.kiekis, "pvz., 12", "kiekis") + "</td><td>" +
+            kz(q + "ikainis", "Įkainis, Eur") + ivestis(q + "ikainis", ea + ' data-f="ikainis" aria-label="Įkainis, Eur' + n + '"' + (e.nezinomas ? " disabled" : ""), e.ikainis, e.nezinomas ? "nežinomas" : "pvz., 850", "suma") +
+            zyme(q + "nezinomas", ea + ' data-f="nezinomas" aria-label="Įkainis nežinomas' + n + '"', e.nezinomas, "nežinomas") + '</td><td class="vp-kp">' +
+            kz(q + "saltinis", "Įkainio šaltinis") + ivestis(q + "saltinis", ea + ' data-f="saltinis" aria-label="Įkainio šaltinis' + n + '"', e.saltinis, "pvz., sutartis Nr. 23-001") + '</td><td class="vp-kp">' +
+            kz(q + "menuo", "Kainų mėnuo") + ivestis(q + "menuo", ea + ' data-f="menuo" aria-label="Kainų mėnuo' + n + '"', e.menuo, "pvz., 2024-03", "menuo") + '</td><td class="vp-kv">' +
+            '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiEilute" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti eilutę' + n + '">Pašalinti</button></td></tr>';
         });
         h += '</tbody></table></div><div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiEilute" data-baze="' + esc(b.id) + '">+ Eilutė</button>' +
           '<button type="button" class="btn btn--mazas" id="' + p + 'nezinomi" data-veiksmas="vpNezinomi" data-baze="' + esc(b.id) + '" hidden>Tuščius įkainius pažymėti „nežinomas“</button></div>' +
@@ -317,18 +320,21 @@
           laukas(p + "vienetas", "Mato vienetas", ivestis(p + "vienetas", a + ' data-f="vienetas"', b.vienetas, "pvz., val.")) +
           laukas(p + "kiekioPagrindimas", "Iš kur kiekis", ivestis(p + "kiekioPagrindimas", a + ' data-f="kiekioPagrindimas"', b.kiekioPagrindimas, "pvz., techninė specifikacija: 100 val. per mėnesį, 48 mėn."), true) + "</div>";
         // C3: Word priede dalyviai - kodais (GP_VERTES.dalyviuKodai), pavadinimai lieka tik lape; kodus įrašo pieskRezultata (keičiasi rašant)
-        h += '<div class="vp-remas" id="' + p + 'kainos" tabindex="-1"><table class="vp-lent" style="min-width:320px"><caption class="vp-uzuomina" style="text-align:left">' +
+        // C4: siaurame rėmelyje (telefone) - kortelėmis, kaip kiekių lentelė
+        var ikEt = "Įkainis, Eur" + (b.vienetas ? "/" + b.vienetas : ""), kEt = ik ? "Kaina už visą kiekį" : "Kaina už visą apimtį, Eur";
+        h += '<div class="vp-remas" id="' + p + 'kainos" tabindex="-1"><table class="vp-lent vp-lent--kainos"><caption class="vp-uzuomina" style="text-align:left">' +
           (ik ? "Dalyvių įkainiai (kaina - įkainis x bendras kiekis, naudojama mediana)." : "Dalyvių preliminarios kainos už visą pirkimo apimtį (naudojama mediana).") +
           " Word priede dalyviai nurodomi kodais." + '</caption><thead><tr><th scope="col">Kodas</th><th scope="col">Dalyvis</th>' +
-          (ik ? '<th scope="col">Įkainis, Eur' + (b.vienetas ? "/" + esc(b.vienetas) : "") + '</th><th scope="col">Kaina už visą kiekį</th>' : '<th scope="col">Kaina už visą apimtį, Eur</th>') +
+          (ik ? '<th scope="col">' + esc(ikEt) + '</th>' : "") + '<th scope="col">' + kEt + '</th>' +
           '<th scope="col"><span class="vp-uzuomina">Veiksmas</span></th></tr></thead><tbody>';
         b.kainos.forEach(function (e, j) {
-          var ea = 'data-vpk="' + esc(b.id) + '" data-i="' + j + '"';
-          h += '<tr><td><span class="vp-viso" id="' + p + "k" + j + '-kodas">-</span></td><td>' +
-            ivestis(p + "k" + j + "-dalyvis", ea + ' data-f="dalyvis" aria-label="Dalyvis ' + (j + 1) + '"', e.dalyvis, "pvz., UAB „Alfa“") + "</td><td>" +
-            (ik ? ivestis(p + "k" + j + "-ikainis", ea + ' data-f="ikainis" aria-label="Įkainis ' + (j + 1) + '"', e.ikainis, "pvz., 85", "suma") + '</td><td><span class="vp-viso" id="' + p + "k" + j + '-viso">-</span>'
-              : ivestis(p + "k" + j + "-kaina", ea + ' data-f="kaina" aria-label="Kaina už visą apimtį ' + (j + 1) + '"', e.kaina, "pvz., 98 000", "suma")) + "</td><td>" +
-            '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiKaina" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti dalyvį ' + (j + 1) + '">Pašalinti</button></td></tr>';
+          var ea = 'data-vpk="' + esc(b.id) + '" data-i="' + j + '"', q = p + "k" + j + "-", n = " " + (j + 1);
+          h += '<tr><td><span class="vp-kz">Kodas</span><span class="vp-viso" id="' + q + 'kodas">-</span></td><td class="vp-kp">' +
+            kz(q + "dalyvis", "Dalyvis") + ivestis(q + "dalyvis", ea + ' data-f="dalyvis" aria-label="Dalyvis' + n + '"', e.dalyvis, "pvz., UAB „Alfa“") + "</td>" +
+            (ik ? "<td>" + kz(q + "ikainis", esc(ikEt)) + ivestis(q + "ikainis", ea + ' data-f="ikainis" aria-label="' + esc(ikEt) + n + '"', e.ikainis, "pvz., 85", "suma") +
+              '</td><td><span class="vp-kz">' + kEt + '</span><span class="vp-viso" id="' + q + 'viso">-</span>'
+              : '<td class="vp-kp">' + kz(q + "kaina", kEt) + ivestis(q + "kaina", ea + ' data-f="kaina" aria-label="' + kEt + n + '"', e.kaina, "pvz., 98 000", "suma")) + '</td><td class="vp-kv">' +
+            '<button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpSalintiKaina" data-baze="' + esc(b.id) + '" data-i="' + j + '" aria-label="Pašalinti dalyvį' + n + '">Pašalinti</button></td></tr>';
         });
         h += '</tbody></table></div><div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiKaina" data-baze="' + esc(b.id) + '">+ Dalyvis</button></div>';
       }
