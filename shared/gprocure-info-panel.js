@@ -133,6 +133,7 @@
     "mano-pirkimai": ["vpt"],
     "pp-graphs": ["vpt"],
     "pp-plan": ["vda_sutartys"],
+    "pp-plan-verte": ["osp"],
     "pp-qual": ["vda_sutartys", "ted", "rc"],
     "pp-ts": ["vda_sutartys", "ted"],
     "pp-sutartys": ["vda_sutartys", "osp", "eurostat_hicp", "rc_statusas"],

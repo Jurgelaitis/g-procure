@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob: https://osp-rs.stat.gov.lt">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Numatomos pirkimo vertės pagrindimas | G-Procure</title>
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="description" content="Numatomos pirkimo vertės skaičiavimas su šaltiniais: ankstesnio pasiūlymo kaina, kiekiai ir įkainiai, rinkos konsultacija ar sąmata, kainų indeksas, apimtis, rezervas ir ribų patikra. Be DI, duomenys lieka naršyklėje." />
+<link rel="canonical" href="https://g-procure.com/PP-plan/vertes-pagrindimas.html">
+<!-- Nuorodos peržiūra (Outlook, Teams, socialiniai tinklai): G-Procure kortelė. Pavadinimas, aprašymas ir adresas - tie patys kaip <title>, description ir canonical. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="G-Procure">
+<meta property="og:title" content="Numatomos pirkimo vertės pagrindimas | G-Procure">
+<meta property="og:description" content="Numatomos pirkimo vertės skaičiavimas su šaltiniais: ankstesnio pasiūlymo kaina, kiekiai ir įkainiai, rinkos konsultacija ar sąmata, kainų indeksas, apimtis, rezervas ir ribų patikra. Be DI, duomenys lieka naršyklėje.">
+<meta property="og:url" content="https://g-procure.com/PP-plan/vertes-pagrindimas.html">
+<meta property="og:image" content="https://g-procure.com/shared/img/og-kortele.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="G-Procure - pirkimų įrankių prototipai">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="../shared/epso-g.css" />
+<link rel="stylesheet" href="../shared/modulio-antraste.css" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--font-base);font-size:14px;line-height:1.55;color:var(--color-graphite);background:var(--color-white);
+    background-image:radial-gradient(1100px 600px at 90% -200px, rgba(22,196,146,.07), transparent 60%);background-attachment:fixed;min-height:100vh}
+  .container{max-width:var(--container-max);margin:0 auto;padding:0 24px 48px}
+  @media(max-width:640px){.container{padding:0 16px 32px}}
+  #infoPanelMount:not(:empty){margin-top:24px}
+  .intro{padding:32px 0 16px}
+  .intro h1{font-size:32px;font-weight:700;margin-bottom:6px}
+  @media(max-width:640px){.intro h1{font-size:24px}}
+  .intro p{color:var(--color-graphite-50-strong)}
+  .vp-blokas{background:var(--color-white);border:1px solid var(--color-graphite-15);border-radius:var(--radius-lg);padding:24px;margin:0 0 16px}
+  @media(max-width:640px){.vp-blokas{padding:16px}}
+  .vp-blokas h2{font-size:20px;font-weight:700;margin-bottom:4px}
+  .vp-blokas h3{font-size:16px;font-weight:700}
+  .vp-apie{color:var(--color-graphite-50-strong);margin-bottom:16px}
+  .vp-tinklas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px 16px}
+  .vp-tinklas--2{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+  .vp-laukas{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .vp-laukas--platus{grid-column:1/-1}
+  .vp-laukas>label,.vp-et{font-size:13px;font-weight:700}
+  .vp-laukas input:not([type=checkbox]):not([type=radio]),.vp-laukas select,.vp-laukas textarea{font-size:14px;padding:9px 12px;border:1.5px solid var(--color-graphite-15);border-radius:var(--radius-md);background:var(--color-white);color:var(--color-graphite);width:100%;min-width:0}
+  .vp-laukas input:focus,.vp-laukas select:focus,.vp-laukas textarea:focus{outline:none;border-color:var(--color-emerald-strong);box-shadow:0 0 0 3px rgba(0,160,114,.25)}
+  .vp-uzuomina{font-size:13px;color:var(--color-graphite-50-strong)}
+  .vp-zyme{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+  .vp-zyme input{width:16px;height:16px;accent-color:var(--color-emerald-strong)}
+  .btn{font-family:var(--font-base);font-size:14px;font-weight:700;border-radius:999px;padding:9px 18px;cursor:pointer;border:1.5px solid var(--color-graphite-30);background:var(--color-white);color:var(--color-graphite)}
+  .btn:hover{border-color:var(--color-graphite-50)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn--pagr{background:var(--color-emerald-strong);border-color:var(--color-emerald-strong);color:var(--color-white)}
+  .btn--pagr:hover{background:var(--color-emerald-strong-hover)}
+  .btn--mazas{font-size:13px;padding:6px 12px}
+  .btn--tekstas{border:0;background:none;padding:4px 6px;color:var(--color-emerald-strong);text-decoration:underline}
+  .btn:focus-visible{outline:2px solid var(--color-emerald-strong);outline-offset:2px}
+  .vp-mygtukai{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+  .vp-baze{border:1px solid var(--color-graphite-15);border-left:4px solid var(--color-graphite-30);border-radius:var(--radius-md);padding:16px;margin-bottom:12px;background:var(--color-graphite-5)}
+  .vp-baze--pagr{border-left-color:var(--color-emerald-strong);background:var(--color-green-5)}
+  .vp-baze-galva{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .vp-baze-galva h3{flex:1 1 16em;min-width:0}
+  .vp-baze-rez{margin-top:10px;font-size:13px;color:var(--color-graphite);overflow-wrap:anywhere}
+  .vp-remas{overflow-x:auto;max-width:100%;margin-top:8px}
+  .vp-lent{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
+  .vp-lent th{text-align:left;font-weight:700;padding:6px;border-bottom:1px solid var(--color-graphite-15)}
+  .vp-lent td{padding:4px 6px;vertical-align:top}
+  .vp-lent input{width:100%;font-size:13px;padding:6px 8px;border:1px solid var(--color-graphite-15);border-radius:var(--radius-sm);min-width:0}
+  .vp-siuloma{display:inline-block;font-size:12px;font-weight:700;color:var(--color-warning-strong);background:var(--color-warning-5);border:1px solid var(--color-warning);border-radius:999px;padding:2px 10px}
+  .vp-ded{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px 12px;align-items:end;padding:12px 0;border-bottom:1px solid var(--color-graphite-15)}
+  .vp-ded--ranka{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) auto}
+  @media(max-width:760px){.vp-ded,.vp-ded--ranka{grid-template-columns:minmax(0,1fr)}}
+  .vp-ded-info{grid-column:1/-1;font-size:13px;color:var(--color-graphite-50-strong);overflow-wrap:anywhere}
+  .vp-ded-klaida{grid-column:1/-1;font-size:13px;color:var(--color-error-strong)}
+  .vp-rez-skaicius{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
+  @media(max-width:640px){.vp-rez-skaicius{font-size:24px}}
+  .vp-rez-tinklas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
+  .vp-rez-langas{border:1px solid var(--color-graphite-15);border-radius:var(--radius-md);padding:12px}
+  .vp-rez-langas .vp-et{display:block;color:var(--color-graphite-50-strong);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .vp-rez-langas b{font-size:18px;font-variant-numeric:tabular-nums}
+  .vp-trukumai{border:1px solid var(--color-warning);background:var(--color-warning-5);border-radius:var(--radius-md);padding:12px 16px;margin:12px 0}
+  .vp-trukumai ul{margin:6px 0 0 18px}
+  .vp-trukumai li{margin:2px 0}
+  .vp-ribos{border-left:4px solid var(--color-emerald);padding:8px 12px;background:var(--color-green-5);border-radius:var(--radius-sm);margin:12px 0}
+  .vp-ribos--demesio{border-left-color:var(--color-warning);background:var(--color-warning-5)}
+  .vp-ribos p{margin:4px 0}
+  .vp-kaip{margin-top:12px}
+  .vp-kaip summary{cursor:pointer;font-weight:700}
+  .vp-kaip ol{margin:8px 0 0 20px}
+  .vp-kaip li{margin:4px 0;overflow-wrap:anywhere}
+  .vp-busena{margin-top:10px}
+  .vp-patvirtinta{font-weight:700;color:var(--color-emerald-strong)}
+  .ftr{color:var(--color-graphite-50-strong);font-size:13px;margin-top:24px}
+</style>
+</head>
+<body>
+<script src="../shared/portal-link.js"></script>
+<script src="../shared/ivykiai.js"></script>
+<script src="../shared/prieinamumas.js"></script>
+<script src="../shared/sutikimas.js"></script>
+<script src="../shared/analitika.js"></script>
+<script src="../shared/bibliotekos-atmintis.js"></script>
+<script src="../shared/pranesimas.js"></script>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#16C492" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 16V9"/><path d="M11 16V5"/><path d="M16 16v-4"/><path d="m14 7 3-3 3 3"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-group">G-Procure · Planavimas</span>
+        <span class="brand-module">Vertės pagrindimo lapas</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <a class="btn-header" href="../pirkimu-korteles.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg><span>Pirkimų kortelės</span></a>
+      <a class="btn-header" href="EPSO-G_pirkimu_planavimas_MVP.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h12"/><circle cx="20" cy="19" r="2"/></svg><span>Pirkimų planavimas</span></a>
+    </div>
+  </div>
+</header>
+<script src="../shared/modulio-antraste.js"></script>
+
+<main class="container" id="vpTurinys">
+  <div id="infoPanelMount"></div>
+  <section class="intro">
+    <h1>Numatomos pirkimo vertės pagrindimas</h1>
+    <p>Vertė skaičiuojama nuo jūsų pasirinktos bazės - ankstesnio laimėjusio pasiūlymo kainos, kiekių ir įkainių, rinkos konsultacijos ar sąmatos - perskaičiuojant PVM, laikotarpį, kainų pokytį pagal indeksą, apimtį ir rezervą. Dirbtinis intelektas nenaudojamas; lapas saugomas tik šioje naršyklėje.</p>
+  </section>
+  <div id="vpSaugykla"></div>
+
+  <section class="vp-blokas" aria-labelledby="vpH1">
+    <h2 id="vpH1">1. Pirkimas</h2>
+    <p class="vp-apie">Pasirinkite pirkimo kortelę - jos duomenys bus perkelti, o patvirtintą vertę galėsite įrašyti atgal į kortelę.</p>
+    <div class="vp-tinklas vp-tinklas--2">
+      <div class="vp-laukas vp-laukas--platus">
+        <label for="vpKortele">Pirkimo kortelė</label>
+        <select id="vpKortele" data-veiksmas-change="vpKortele"><option value="be-korteles">Be kortelės (duomenis įrašysiu čia)</option></select>
+        <span class="vp-uzuomina" id="vpKorteleInfo"></span>
+      </div>
+    </div>
+    <div class="vp-tinklas" style="margin-top:12px">
+      <div class="vp-laukas vp-laukas--platus"><label for="vpPav">Pirkimo objektas</label>
+        <input id="vpPav" type="text" data-vp="pirkimas.pavadinimas" placeholder="pvz., Artezinių gręžinių priežiūros paslaugos" autocomplete="off"></div>
+      <div class="vp-laukas"><label for="vpRezimas">Taikomas įstatymas</label>
+        <select id="vpRezimas" data-vp="pirkimas.rezimas"><option value="">Pasirinkite</option><option value="PI">PĮ (perkantysis subjektas)</option><option value="VPI">VPĮ (perkančioji organizacija)</option></select></div>
+      <div class="vp-laukas"><label for="vpObjektas">Objekto rūšis</label>
+        <select id="vpObjektas" data-vp="pirkimas.objektas"><option value="">Pasirinkite</option><option value="prekes">Prekės</option><option value="paslaugos">Paslaugos</option><option value="paslaugos_it">Paslaugos (IT / IS)</option><option value="darbai">Darbai</option><option value="misrus">Mišrus pirkimas</option></select></div>
+      <div class="vp-laukas"><label for="vpBvpz">BVPŽ kodas</label>
+        <input id="vpBvpz" type="text" data-vp="pirkimas.bvpz" placeholder="pvz., 45262220-9" autocomplete="off"></div>
+      <div class="vp-laukas"><label for="vpTrukme">Sutarties trukmė, mėn.</label>
+        <input id="vpTrukme" type="text" inputmode="decimal" data-vp="pirkimas.trukmeMen" placeholder="pvz., 36" autocomplete="off"></div>
+      <div class="vp-laukas"><label for="vpPratesimai">Pratęsimai, mėn.</label>
+        <input id="vpPratesimai" type="text" inputmode="decimal" data-vp="pirkimas.pratesimaiMen" placeholder="pvz., 12 (0 - jei nėra)" autocomplete="off"></div>
+    </div>
+  </section>
+
+  <section class="vp-blokas" aria-labelledby="vpH2" id="vpBazes" tabindex="-1">
+    <h2 id="vpH2">2. Bazė</h2>
+    <p class="vp-apie">Nuo ko skaičiuojama: įrašykite vieną ar kelias bazes su šaltiniu. Kelių bazių perskaičiuotos sumos rodomos kaip intervalas, vertė skaičiuojama nuo pagrindinės.</p>
+    <div id="vpBaziuSarasas" role="group" aria-label="Bazės: kuri iš jų pagrindinė ir kurios įtraukiamos į intervalą"></div>
+    <div class="vp-mygtukai" role="group" aria-label="Pridėti bazę">
+      <button type="button" class="btn btn--mazas" id="vpPridetiBaze" data-veiksmas="vpPridetiBaze" data-tipas="pasiulymas">+ Ankstesnio pasiūlymo kaina</button>
+      <button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiBaze" data-tipas="islaidos">+ Faktinės išlaidos</button>
+      <button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiBaze" data-tipas="ikainiai">+ Kiekiai x įkainiai</button>
+      <button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiBaze" data-tipas="konsultacija">+ Rinkos konsultacija</button>
+      <button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiBaze" data-tipas="samata">+ Sąmata</button>
+    </div>
+  </section>
+
+  <section class="vp-blokas" aria-labelledby="vpH3">
+    <h2 id="vpH3">3. Kainų pokytis</h2>
+    <p class="vp-apie">Bazės kaina perskaičiuojama nuo jos kainų mėnesio iki paskutinio paskelbto indekso mėnesio. Vėlesnis kainų pokytis neprognozuojamas.</p>
+    <div class="vp-mygtukai" role="radiogroup" aria-label="Ar taikyti kainų indeksus" style="margin-top:0">
+      <label class="vp-zyme"><input type="radio" name="vpIndeksasBudas" id="vpIndeksasTaikyti" value="taikyti" data-veiksmas-change="vpIndeksasBudas"> Taikyti kainų indeksus</label>
+      <label class="vp-zyme"><input type="radio" name="vpIndeksasBudas" id="vpIndeksasNetaikyti" value="netaikyti" data-veiksmas-change="vpIndeksasBudas"> Netaikyti</label>
+    </div>
+    <div id="vpIndeksasNe" hidden style="margin-top:12px">
+      <div class="vp-laukas"><label for="vpIndeksasPriezastis">Kodėl kainų pokytis netaikomas</label>
+        <input id="vpIndeksasPriezastis" type="text" data-vp="indeksas.priezastis" placeholder="pvz., bazė - 2026 m. lapkričio rinkos konsultacija" autocomplete="off"></div>
+    </div>
+    <div id="vpIndeksasTaip" hidden>
+      <div id="vpDedamosios" tabindex="-1"></div>
+      <div class="vp-mygtukai">
+        <button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiDedamaja">+ Rodiklis</button>
+        <button type="button" class="btn btn--pagr btn--mazas" id="vpGautiIndeksus" data-veiksmas="vpGautiIndeksus">Gauti indeksų reikšmes</button>
+      </div>
+      <p class="vp-uzuomina" style="margin-top:6px">Paspaudus į Oficialiosios statistikos portalą siunčiamas tik indekso duomenų rinkinio kodas ir laikotarpis - jokių pirkimo duomenų.</p>
+      <div class="vp-busena" id="vpIndeksuBusena"></div>
+    </div>
+  </section>
+
+  <section class="vp-blokas" aria-labelledby="vpH4">
+    <h2 id="vpH4">4. Apimtis, rezervas ir pasirinkimo galimybės</h2>
+    <div class="vp-tinklas vp-tinklas--2">
+      <div class="vp-laukas"><label for="vpApimtis">Apimties pokytis, %</label>
+        <input id="vpApimtis" type="text" inputmode="decimal" data-vp="apimtis.proc" placeholder="pvz., 10 arba -5 (0 - nesikeičia)" autocomplete="off">
+        <span class="vp-uzuomina">Taikomas bazėms, kuriose pažymėta „Taikyti apimties pokytį“.</span></div>
+      <div class="vp-laukas"><label for="vpApimtisPriezastis">Kas keičiasi ir kodėl</label>
+        <input id="vpApimtisPriezastis" type="text" data-vp="apimtis.priezastis" placeholder="pvz., prijungti 2 nauji gręžiniai" autocomplete="off"></div>
+      <div class="vp-laukas"><label for="vpRezervas">Rezervas, %</label>
+        <input id="vpRezervas" type="text" inputmode="decimal" data-vp="rezervas.proc" placeholder="pvz., 15 (0 - rezervo nėra)" autocomplete="off">
+        <span class="vp-uzuomina" id="vpLubuInfo"></span></div>
+      <div class="vp-laukas"><label for="vpRezervasPriezastis">Rezervo priežastis</label>
+        <input id="vpRezervasPriezastis" type="text" data-vp="rezervas.priezastis" placeholder="pvz., avariniai darbai, užsakymai pagal poreikį" autocomplete="off"></div>
+    </div>
+    <h3 style="margin-top:16px">Pasirinkimo galimybės</h3>
+    <p class="vp-uzuomina">Papildomi pirkiniai, kuriuos galima įsigyti pagal sutartį: jų vertė įskaičiuojama į numatomą pirkimo vertę. Pratęsimai įskaičiuojami per sutarties trukmę (1 skyrius).</p>
+    <div id="vpPasirinkimai"></div>
+    <div class="vp-mygtukai"><button type="button" class="btn btn--mazas" data-veiksmas="vpPridetiPasirinkima">+ Pasirinkimo galimybė</button></div>
+  </section>
+
+  <section class="vp-blokas" aria-labelledby="vpH5" aria-live="polite">
+    <h2 id="vpH5">5. Rezultatas ir ribų patikra</h2>
+    <div id="vpRezultatas"></div>
+  </section>
+
+  <section class="vp-blokas" aria-labelledby="vpH6">
+    <h2 id="vpH6">6. Numatoma pirkimo vertė</h2>
+    <p class="vp-apie">Galutinę vertę nustato žmogus - galite naudoti apskaičiuotą arba ją suapvalinti.</p>
+    <div class="vp-tinklas vp-tinklas--2">
+      <div class="vp-laukas"><label for="vpGalutine">Numatoma pirkimo vertė be PVM, Eur</label>
+        <input id="vpGalutine" type="text" inputmode="decimal" data-vp="galutine.verte" placeholder="pvz., 150 000" autocomplete="off"></div>
+    </div>
+    <div class="vp-mygtukai">
+      <button type="button" class="btn btn--mazas" id="vpNaudotiApsk" data-veiksmas="vpNaudotiApsk" disabled>Naudoti apskaičiuotą</button>
+      <button type="button" class="btn btn--pagr" id="vpPatvirtinti" data-veiksmas="vpPatvirtinti" disabled>Patvirtinti vertę</button>
+    </div>
+    <p id="vpPatvirtinimas" class="vp-busena"></p>
+    <div class="vp-mygtukai">
+      <button type="button" class="btn" id="vpWord" data-veiksmas="vpWord" disabled>Atsisiųsti Word priedą</button>
+      <button type="button" class="btn" id="vpIKortele" data-veiksmas="vpIKortele" disabled>Įrašyti vertę į kortelę</button>
+      <button type="button" class="btn btn--tekstas btn--mazas" data-veiksmas="vpIsvalyti">Pradėti iš naujo</button>
+    </div>
+    <div class="vp-busena" id="vpVeiksmuBusena"></div>
+  </section>
+
+  <p class="ftr">G-Procure prototipas. Skaičiavimą ir galutinę vertę tikrina ir tvirtina pirkimo iniciatorius ar organizatorius.</p>
+</main>
+
+<script src="../shared/saugykla.js"></script>
+<script src="../shared/busena.js"></script>
+<script src="../shared/money.js"></script>
+<script src="../shared/thresholds.js"></script>
+<script src="../shared/procurement-methods.js"></script>
+<script src="../shared/workdays.js"></script>
+<script src="../shared/organizacijos.js"></script>
+<script src="../shared/teises-nuorodos.js"></script>
+<script src="../shared/taisykles.js"></script>
+<script src="../shared/pirkimo-kortele.js"></script>
+<script src="../shared/osp-indeksai.js"></script>
+<script src="../shared/eksportas.js"></script>
+<script src="vertes-pagrindimas.js"></script>
+<script src="../shared/gprocure-info-panel.js"></script>
+<script src="vertes-pagrindimas-ui.js"></script>
+</body>
+</html>

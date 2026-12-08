@@ -819,6 +819,25 @@
     return issaugok(k, su(o, { saltinis: "pp-salygos" }));
   }
 
+  /* Numatoma vertė iš vertės pagrindimo lapo (2026-12-08, PP-plan/vertes-pagrindimas.html; naudotojo sprendimas „Kurti lapą be DI“). Įrašo tik
+     žmogaus veiksmu: lape patvirtinta vertė ir skaičiavimo santrauka - lauko kilmės citata (šaltinis pp-plan, modulis „Vertės pagrindimo lapas“).
+     Kiti įrankiai esamą kortelės vertę keičia tik šiuo keliu (kitaip pildo tik tuščius laukus); pakeitimas matomas istorijoje ir poveikio
+     pranešimuose. Ta pati vertė - kilmė atnaujinama (patvirtintas naujas skaičiavimas), istorijoje įrašo nėra.
+     -> issaugok rezultatas su buvo (ankstesnė vertė) | { ok: false, r } */
+  function irasykVerte(id, verte, o) {
+    o = o || {};
+    var k = gauk(id, o);
+    if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
+    var v = skaicius(verte);
+    if (!(v > 0)) return { ok: false, r: { ok: false, kodas: "kita", klaida: "vertė turi būti didesnė už nulį" } };
+    var buvo = k.verte;
+    k.verte = Math.round(v * 100) / 100;
+    var r = issaugok(k, { saugykla: o.saugykla, saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas",
+      kilme: { verte: { saltinis: "pp-plan", modulis: "Vertės pagrindimo lapas", citata: tekstas(o.citata) } } });
+    if (r && r.ok) r.buvo = buvo;
+    return r;
+  }
+
   /* Įrankio rekomenduoti veiksmai kortelėje (2026-10-06, naudotojo sprendimas: „Priskirti pirkimui“ - į bendrą kortelę, ne į modulio
      saugyklą). Vienintelė vieta, kur modulis keičia esamą kortelę, ir tik šį lauką: veiksmas atpažįstamas pagal `raktas`
      (pvz., „pp-market-kpi:programine:red:0“) - esamas atnaujinamas (būsena, tekstas), naujas pridedamas; kiti laukai neliečiami.
@@ -1988,7 +2007,7 @@
     skaityk: skaityk, aktyvios: aktyvios, gauk: gauk, issaugok: issaugok, archyvuok: archyvuok, pridekVeiksmus: pridekVeiksmus,
     irasykGrafika: irasykGrafika, grafikoForma: grafikoForma, grafikasNekeicia: grafikasNekeicia,
     irasykVertinima: irasykVertinima, salinkVertinima: salinkVertinima, vertinimoForma: vertinimoForma, irasoData: irasoData,
-    irasykDerybas: irasykDerybas, derybuForma: derybuForma, derybuRezultatuForma: derybuRezultatuForma, APIMTYS: APIMTYS,
+    irasykDerybas: irasykDerybas, irasykVerte: irasykVerte, derybuForma: derybuForma, derybuRezultatuForma: derybuRezultatuForma, APIMTYS: APIMTYS,
     pradekIsNaujo: pradekIsNaujo, pazymekPerziureta: pazymekPerziureta, importuok: importuok,
     saugykla: function () { return saug({}); },
     SALTINIAI: SALTINIAI, ISTORIJOS_RIBA: ISTORIJOS_RIBA, ISTORIJOS_NUO: ISTORIJOS_NUO, ISTORIJOS_LAUKAI: ISTORIJOS_LAUKAI,

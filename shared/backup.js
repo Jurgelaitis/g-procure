@@ -37,6 +37,7 @@
     ["epsog_mpp",                "PP-plan",         { lt: "Metinis pirkimų planas", en: "Annual procurement plan" }],
     ["gprocure.planas.organizacijos", "PP-plan",    { lt: "Pirkimų plano organizacijos (pavadinimai, kodai, taikomas įstatymas)", en: "Procurement plan organisations (names, codes, applicable law)" }],
     ["gprocure.planas.stulpeliai", "PP-plan",      { lt: "Pirkimų plano importo stulpelių susiejimas (stulpelių pavadinimai ir plano laukai)", en: "Procurement plan import column mapping (column names and plan fields)" }],
+    ["gprocure.vertesPagrindimas", "PP-plan",     { lt: "Vertės pagrindimo lapai (bazės, sumos, indeksų reikšmės, apimtis, rezervas, patvirtinta vertė)", en: "Value justification sheets (bases, amounts, index values, scope, reserve, confirmed value)" }],
     ["epsog_dash_metric",        "PP-plan",         { lt: "Suvestinėje rodomas rodiklis (vertė ar kiekis)", en: "Dashboard measure (value or count)" }],
     ["epsog_derybos",            "PP-negotiation",  { lt: "Derybų pasirengimas", en: "Negotiation preparation" }],
     ["ppnegotiation.lang",       "PP-negotiation",  { lt: "Pasirinkta kalba", en: "Chosen language" }],
