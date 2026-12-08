@@ -800,6 +800,8 @@
   /* Ką pirkimo rūšis reiškia praktiškai (lapui, „?“ prie ribų): trumpiausias atviro konkurso pasiūlymų terminas (GP_TAISYKLES.TERMINAI,
      perskaityta e-tar) ir planavimo trukmė pagal standartines trukmes (GP_TRUKMES - vidaus planavimo įvertis, ne teisės akto terminas).
      Lapo bandymas: iniciatoriui rūšies pavadinimas nieko nesakė. -> [sakiniai] */
+  /* Skaičius su „diena“ tinkamu linksniu: 1, 21 diena; 2-9, 22-29 dienos; 10-20, 30 dienų (gyvai buvo „12 dienos“) */
+  function dienuTekstu(n) { var d = n % 100, v = n % 10; return n + " " + (v === 1 && d !== 11 ? "diena" : v >= 2 && v <= 9 && (d < 10 || d >= 20) ? "dienos" : "dienų"); }
   function rusiesPrasme(rb, rezimas, diena) {
     if (!rb || !rb.kodas) return [];
     var T = global.GP_TAISYKLES, TR = global.GP_TRUKMES, M = global.GP_METHODS, o = [];
@@ -807,7 +809,7 @@
     if (rb.kodas === "mazos_vertes") o.push("Mažos vertės pirkimo terminų įstatymas nenustato - pirkimas vykdomas pagal organizacijos mažos vertės pirkimų tvarkos aprašą.");
     else {
       var tl = T && T.TERMINAI && T.TERMINAI.atviras && T.TERMINAI.atviras[rezimas], r = rb.kodas === "tarptautinis" ? "T" : "S";
-      if (tl) o.push("Trumpiausias pasiūlymų terminas atvirame konkurse - " + tl.bazinis[r] + " dienos nuo skelbimo (" + tl.el[r] + ", jei skelbime nurodytos elektroninės priemonės).");
+      if (tl) o.push("Trumpiausias pasiūlymų terminas atvirame konkurse - " + dienuTekstu(tl.bazinis[r]) + " nuo skelbimo (" + dienuTekstu(tl.el[r]) + ", jei skelbime nurodytos elektroninės priemonės).");
     }
     var v = TR && TR.numatyta ? TR.numatyta(diena || siandien()) : null, tr = v && v.trukmes[budas];
     var pav = M && M.label ? M.label(budas, rb.kodas === "mazos_vertes" ? { forma: "trumpas" } : null) : "";
@@ -973,7 +975,7 @@
     SIULOMI: SIULOMI, OBJEKTAI: OBJEKTAI, REZIMAI: REZIMAI, KAT_PAV: KAT_PAV, ARTI_RIBOS: ARTI_RIBOS, NUOKRYPIS: NUOKRYPIS, MAZA_KAINA: MAZA_KAINA, PLOTIS: PLOTIS,
     tuscias: tuscias, forma: forma, migruok1: migruok1, tikrink: tikrink, isKorteles: isKorteles, kortelesSkirtumai: kortelesSkirtumai, siulomi: siulomi, naujasId: naujasId,
     laisvas: laisvas, naujasLaisvas: naujasLaisvas, papildyk: papildyk, priskirk: priskirk, arTuscias: arTuscias, salink: salink,
-    siulomasRezimas: siulomasRezimas, siulykRezima: siulykRezima, rusiesPrasme: rusiesPrasme, ikainisTekstu: ikainisTekstu,
+    siulomasRezimas: siulomasRezimas, siulykRezima: siulykRezima, rusiesPrasme: rusiesPrasme, dienuTekstu: dienuTekstu, ikainisTekstu: ikainisTekstu,
     baziuMenesiai: baziuMenesiai, bazesSuma: bazesSuma, indeksoPokytis: indeksoPokytis, skaiciuok: skaiciuok, ribos: ribos, nuokrypis: nuokrypis, trukumai: trukumai,
     rodikliuLaikotarpiai: rodikliuLaikotarpiai, pastabos: pastabos, vykdytojoPav: vykdytojoPav, serijosMenuo: serijosMenuo,
     bazesEiga: bazesEiga, lubuTekstas: lubuTekstas, santrauka: santrauka, dokumentas: dokumentas, dokumentoTekstas: dokumentoTekstas, ribuTekstai: ribuTekstai,
