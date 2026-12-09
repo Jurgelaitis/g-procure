@@ -31,6 +31,9 @@
  *   neįtraukta - sutarties kainos perskaičiavimo taisyklėse (PP-sutartys) jų nėra. Pjūvis - keli matmenų vardai (visi turi sutapti).
  *   Ketvirtinių rodiklių reikšmė priskiriama paskutiniam ketvirčio mėnesiui („2026K2“ -> „2026-06“), užklausa praplečiama iki ketvirčių ribų;
  *   serijosMenuo(id, "2026-05") -> „2026-06“ (ketvirtiniam), kitiems - tas pats mėnuo.
+ *
+ * ANGLŲ KALBA (nuo 2026-12-09, PP-plan vertės lapas angliškai, C5): kiekvienas rodiklis turi pavEn; pavadinimas(id, "en") ir
+ *   menuoZodziais("2024-10", "en") -> „October 2024“. Be kalbos (ar kita reikšme) - lietuviškai, kaip iki tol.
  * ========================================================================== */
 ;(function (global) {
   "use strict";
@@ -41,15 +44,15 @@
 
   var KATALOGAS = {
     sski_visos: { flow: "S7R287_M2020424_2", pjuvis: "Visos statybos sąnaudos", rodiklis: SSKI,
-      pav: "Statybos sąnaudų elementų kainų indeksas „Visos statybos sąnaudos“", trumpai: "Bendras Indeksas" },
+      pav: "Statybos sąnaudų elementų kainų indeksas „Visos statybos sąnaudos“", pavEn: "Construction cost element price index “Total construction costs”", trumpai: "Bendras Indeksas" },
     sski_du: { flow: "S7R287_M2020424_2", pjuvis: "Darbo užmokestis ir pridėtinės išlaidos", rodiklis: SSKI,
-      pav: "Statybos sąnaudų elementų kainų indeksas „Darbo užmokestis ir pridėtinės išlaidos“", trumpai: "Konkretus Indeksas „Darbo užmokestis ir pridėtinės išlaidos“" },
+      pav: "Statybos sąnaudų elementų kainų indeksas „Darbo užmokestis ir pridėtinės išlaidos“", pavEn: "Construction cost element price index “Wages and overheads”", trumpai: "Konkretus Indeksas „Darbo užmokestis ir pridėtinės išlaidos“" },
     sski_med: { flow: "S7R287_M2020424_2", pjuvis: "Medžiagos ir gaminiai", rodiklis: SSKI,
-      pav: "Statybos sąnaudų elementų kainų indeksas „Medžiagos ir gaminiai“", trumpai: "Konkretus Indeksas „Medžiagos ir gaminiai“" },
+      pav: "Statybos sąnaudų elementų kainų indeksas „Medžiagos ir gaminiai“", pavEn: "Construction cost element price index “Materials and products”", trumpai: "Konkretus Indeksas „Medžiagos ir gaminiai“" },
     sski_mas: { flow: "S7R287_M2020424_2", pjuvis: "Mašinų ir mechanizmų darbas", rodiklis: SSKI,
-      pav: "Statybos sąnaudų elementų kainų indeksas „Mašinų ir mechanizmų darbas“", trumpai: "Konkretus Indeksas „Mašinų ir mechanizmų darbas“" },
+      pav: "Statybos sąnaudų elementų kainų indeksas „Mašinų ir mechanizmų darbas“", pavEn: "Construction cost element price index “Operation of machinery and equipment”", trumpai: "Konkretus Indeksas „Mašinų ir mechanizmų darbas“" },
     vki: { flow: "S7R330_M2020121_2", pjuvis: "Visos vartojimo prekės ir paslaugos", rodiklis: "Vartotojų kainų indeksas",
-      pav: "Vartotojų kainų indeksas „Vartojimo prekės ir paslaugos“", trumpai: "indeksas „Vartojimo prekės ir paslaugos“" }
+      pav: "Vartotojų kainų indeksas „Vartojimo prekės ir paslaugos“", pavEn: "Consumer price index “Consumer goods and services”", trumpai: "indeksas „Vartojimo prekės ir paslaugos“" }
   };
 
   /* Vertės pagrindimo lapui (2026-12-08). Rinkiniai ir pjūviai - kaip PP-market-KPI/osp.js (RODIKLIAI ir TESTUI), patikrinta prie šaltinio
@@ -57,21 +60,21 @@
   var PKI = "Paslaugų kainų indeksas (2021 m. - 100)", GKI = "Gamintojų parduotos pramonės produkcijos kainų indeksas (2021 m. - 100)";
   var PAPILDOMI = {
     vmdu: { flow: "S3R0050_M3060322", pjuvis: ["Bruto", "Lietuvos Respublika", "Šalies ūkis su individualiosiomis įmonėmis", "Vyrai ir moterys"], ketvirtinis: true,
-      rodiklis: "Darbo užmokestis (mėnesinis), Eur", pav: "Vidutinis mėnesinis bruto darbo užmokestis (šalies ūkis su individualiosiomis įmonėmis), Eur, ketvirtinis" },
+      rodiklis: "Darbo užmokestis (mėnesinis), Eur", pav: "Vidutinis mėnesinis bruto darbo užmokestis (šalies ūkis su individualiosiomis įmonėmis), Eur, ketvirtinis", pavEn: "Average monthly gross earnings (national economy including sole proprietorships), EUR, quarterly" },
     pki_viso: { flow: "S7R290_M2020910_1", pjuvis: ["Iš viso pagal ekonomines veiklos rūšis"], ketvirtinis: true, rodiklis: PKI,
-      pav: "Paslaugų kainų indeksas „Iš viso pagal ekonomines veiklos rūšis“, ketvirtinis" },
+      pav: "Paslaugų kainų indeksas „Iš viso pagal ekonomines veiklos rūšis“, ketvirtinis", pavEn: "Services producer price index “Total by economic activity”, quarterly" },
     pki_inz: { flow: "S7R290_M2020910_1", pjuvis: ["Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė"], ketvirtinis: true, rodiklis: PKI,
-      pav: "Paslaugų kainų indeksas „Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė“, ketvirtinis" },
+      pav: "Paslaugų kainų indeksas „Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė“, ketvirtinis", pavEn: "Services producer price index “Architectural and engineering activities; technical testing and analysis”, quarterly" },
     pki_it: { flow: "S7R290_M2020910_1", pjuvis: ["Kompiuterių programavimo, konsultacinė ir susijusi veikla"], ketvirtinis: true, rodiklis: PKI,
-      pav: "Paslaugų kainų indeksas „Kompiuterių programavimo, konsultacinė ir susijusi veikla“, ketvirtinis" },
+      pav: "Paslaugų kainų indeksas „Kompiuterių programavimo, konsultacinė ir susijusi veikla“, ketvirtinis", pavEn: "Services producer price index “Computer programming, consultancy and related activities”, quarterly" },
     gki: { flow: "S7R130_M2020330", pjuvis: ["Pramonė", "Visa rinka"], rodiklis: GKI,
-      pav: "Gamintojų kainų indeksas „Pramonė“, visa rinka" },
+      pav: "Gamintojų kainų indeksas „Pramonė“, visa rinka", pavEn: "Producer price index of industrial products sold “Industry”, total market" },
     gki_be_naftos: { flow: "S7R130_M2020330", pjuvis: ["Pramonės produkcija išskyrus rafinuotus naftos produktus", "Visa rinka"], rodiklis: GKI,
-      pav: "Gamintojų kainų indeksas „Pramonės produkcija išskyrus rafinuotus naftos produktus“, visa rinka" },
+      pav: "Gamintojų kainų indeksas „Pramonės produkcija išskyrus rafinuotus naftos produktus“, visa rinka", pavEn: "Producer price index of industrial products sold “Industrial products excluding refined petroleum products”, total market" },
     gki_elektros: { flow: "S7R130_M2020330", pjuvis: ["Elektros įrangos gamyba", "Visa rinka"], rodiklis: GKI,
-      pav: "Gamintojų kainų indeksas „Elektros įrangos gamyba“, visa rinka" },
+      pav: "Gamintojų kainų indeksas „Elektros įrangos gamyba“, visa rinka", pavEn: "Producer price index of industrial products sold “Manufacture of electrical equipment”, total market" },
     gki_elektronikos: { flow: "S7R130_M2020330", pjuvis: ["Kompiuterinių, elektroninių ir optinių gaminių gamyba", "Visa rinka"], rodiklis: GKI,
-      pav: "Gamintojų kainų indeksas „Kompiuterinių, elektroninių ir optinių gaminių gamyba“, visa rinka" }
+      pav: "Gamintojų kainų indeksas „Kompiuterinių, elektroninių ir optinių gaminių gamyba“, visa rinka", pavEn: "Producer price index of industrial products sold “Manufacture of computer, electronic and optical products”, total market" }
   };
   function aprasas(id) {
     var h = Object.prototype.hasOwnProperty;
@@ -110,10 +113,18 @@
     return (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5) - +a.slice(5));
   }
   var MEN_K = ["sausio", "vasario", "kovo", "balandžio", "gegužės", "birželio", "liepos", "rugpjūčio", "rugsėjo", "spalio", "lapkričio", "gruodžio"];
-  /* "2024-10" -> "2024 m. spalio mėn." */
-  function menuoZodziais(s) {
+  var MEN_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  /* "2024-10" -> "2024 m. spalio mėn."; kalba "en" -> "October 2024" (2026-12-09, PP-plan vertės lapas anglų kalba). Kitas antras
+     argumentas (pvz., masyvo indeksas iš .map) - lietuviškai. */
+  function menuoZodziais(s, kalba) {
     var m = menuo(s);
-    return m ? m.slice(0, 4) + " m. " + MEN_K[+m.slice(5) - 1] + " mėn." : "";
+    if (!m) return "";
+    return kalba === "en" ? MEN_EN[+m.slice(5) - 1] + " " + m.slice(0, 4) : m.slice(0, 4) + " m. " + MEN_K[+m.slice(5) - 1] + " mėn.";
+  }
+  /* Rodiklio pavadinimas pagal kalbą: { pav, pavEn } -> pav arba pavEn (anglų - 2026-12-09, PP-plan vertės lapas) */
+  function pavadinimas(id, kalba) {
+    var a = aprasas(id);
+    return a ? (kalba === "en" && a.pavEn ? a.pavEn : a.pav) : "";
   }
 
   /* SDMX atsakymas -> { "2024-10": reikšmė } vienam pjūviui (vardas arba vardų masyvas - kiekvienas turi sutapti kuriame nors matmenyje).
@@ -238,7 +249,7 @@
 
   global.GP_OSP_INDEKSAI = {
     KATALOGAS: KATALOGAS, PAPILDOMI: PAPILDOMI, SALTINIS: SALTINIS, EUROSTAT: EUROSTAT,
-    aprasas: aprasas, ketvirtinis: ketvirtinis, serijosMenuo: serijosMenuo, menuo: menuo, menesiuTarp: menesiuTarp, menuoZodziais: menuoZodziais, serijosPav: serijosPav,
+    aprasas: aprasas, ketvirtinis: ketvirtinis, serijosMenuo: serijosMenuo, menuo: menuo, menesiuTarp: menesiuTarp, menuoZodziais: menuoZodziais, pavadinimas: pavadinimas, serijosPav: serijosPav,
     eilute: eilute, serijos: serijos, gauk: gauk, klaidosTekstas: klaidosTekstas
   };
 })(typeof window !== "undefined" ? window : this);

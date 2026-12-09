@@ -38,6 +38,7 @@
     ["gprocure.planas.organizacijos", "PP-plan",    { lt: "Pirkimų plano organizacijos (pavadinimai, kodai, taikomas įstatymas)", en: "Procurement plan organisations (names, codes, applicable law)" }],
     ["gprocure.planas.stulpeliai", "PP-plan",      { lt: "Pirkimų plano importo stulpelių susiejimas (stulpelių pavadinimai ir plano laukai)", en: "Procurement plan import column mapping (column names and plan fields)" }],
     ["gprocure.vertesPagrindimas", "PP-plan",     { lt: "Vertės pagrindimo lapai (bazės, sumos, indeksų reikšmės, apimtis, rezervas, užfiksuota vertė)", en: "Value justification sheets (bases, amounts, index values, scope, reserve, recorded value)" }],
+    ["ppplan.lang",              "PP-plan",         { lt: "Pasirinkta kalba (vertės pagrindimo lapas)", en: "Chosen language (value justification sheet)" }],
     ["epsog_dash_metric",        "PP-plan",         { lt: "Suvestinėje rodomas rodiklis (vertė ar kiekis)", en: "Dashboard measure (value or count)" }],
     ["epsog_derybos",            "PP-negotiation",  { lt: "Derybų pasirengimas", en: "Negotiation preparation" }],
     ["ppnegotiation.lang",       "PP-negotiation",  { lt: "Pasirinkta kalba", en: "Chosen language" }],

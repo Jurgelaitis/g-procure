@@ -85,6 +85,7 @@
   var NE_BUTINI = [
     ["gprocure-lang", "nustatymai"], ["ppmarket.lang", "nustatymai"], ["ppnegotiation.lang", "nustatymai"],
     ["ppcarbon.lang", "nustatymai"], ["pptiekejams.lang", "nustatymai"], ["ppesg.lang", "nustatymai"],
+    ["ppplan.lang", "nustatymai"],
     ["gprocure.infoPanel.", "nustatymai"], ["gprocure_help_collapsed", "nustatymai"], ["epsog_dash_metric", "nustatymai"],
     ["gprocure.sutartys.stebejimas", "tobulinimo"]
   ];

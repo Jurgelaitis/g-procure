@@ -31,6 +31,7 @@
  *   const D = GP_DOCX_STILIAI.oficialus(window.docx);        // tekste ilgieji brūkšniai (U+2013, U+2014) -> „-“
  *   new D.Document({ externalStyles: GP_DOCX_STILIAI.xml({ oficialus: true }), ... });   // antraštės grafito
  *   shading: GP_DOCX_STILIAI.fonas(D)                         // CLEAR, F2F2F2; tekstas - OFICIALUS.tekstas / juodas
+ * Dokumentas anglų kalba: xml({ ..., kalba: "en" }) - numatytoji teksto kalba en-GB (rašybos tikrinimas), kitaip lt-LT.
  *
  * Savi pastraipų stiliai (perrašo to paties `id` bazinį):
  *   GP_DOCX_STILIAI.xml({ font: "Nunito Sans", size: 21, stiliai: [
@@ -159,7 +160,8 @@
       "<w:docDefaults><w:rPrDefault><w:rPr>" +
       (font ? '<w:rFonts w:ascii="' + font + '" w:eastAsia="' + font + '" w:hAnsi="' + font + '" w:cs="' + font + '"/>' : "") +
       (size ? '<w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/>' : "") +
-      '<w:lang w:val="lt-LT" w:eastAsia="lt-LT" w:bidi="ar-SA"/>' +
+      // kalba "en" - dokumentas anglų kalba (rašybos tikrinimas; 2026-12-09, PP-plan vertės lapas), kitaip lietuvių
+      '<w:lang w:val="' + (o.kalba === "en" ? "en-GB" : "lt-LT") + '" w:eastAsia="lt-LT" w:bidi="ar-SA"/>' +
       "</w:rPr></w:rPrDefault>" +
       '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
       "</w:docDefaults>" +
