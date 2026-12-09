@@ -1535,6 +1535,8 @@
   var T = {
     lt: {
       zyme: "Pirkimo kortelė", pirkimas: "Pirkimo kortelė", be: "- nepasirinkta -",
+      pavyzdyje: "- pavyzdyje nenaudojama -",
+      pavyzdyjeZin: "Pavyzdyje pirkimo kortelė nenaudojama - jūsų kortelės nepakeistos. Baigus pavyzdį kortelė vėl rodoma.",
       redaguoti: "Keisti kortelę", kurti: "Sukurti kortelę iš šių duomenų", visos: "Visos kortelės",
       naujasSkirtukas: "(atsidaro naujame skirtuke)",
       nera: "Kortelių dar nėra. Sukurkite kortelę - tada pirkimo duomenų nereikės įvesti kiekviename įrankyje iš naujo.",
@@ -1556,6 +1558,8 @@
     },
     en: {
       zyme: "Procurement card", pirkimas: "Procurement card", be: "- none selected -",
+      pavyzdyje: "- not used in the example -",
+      pavyzdyjeZin: "The procurement card is not used in the example - your cards are unchanged. When the example ends, the card is shown again.",
       redaguoti: "Edit card", kurti: "Create a card from this data", visos: "All cards",
       naujasSkirtukas: "(opens in a new tab)",
       nera: "There are no cards yet. Create a card so procurement data does not have to be typed into every tool again.",
@@ -1736,6 +1740,21 @@
 
     function skaitykSarasa() { ctx.sar = aktyvios(); }
 
+    /* Mokomajame pavyzdyje (shared/pavyzdys.js) juosta pasirinktos kortelės nerodo ir jos lyginti nesiūlo (2026-12-09, naujo naudotojo
+       patikra: pavyzdyje matėsi jūsų tikra kortelė šalia išgalvotų duomenų, o iš naujo ją parinkus - „Pildyti tuščius laukus iš kortelės“).
+       Pasirinkimas (ctx.kortele) nekeičiamas - baigus pavyzdį (įvykis „gp-pavyzdys“) juosta vėl rodo jūsų kortelę. */
+    function pavyzdyje() { return !!(global.GP_PAVYZDYS && global.GP_PAVYZDYS.aktyvus()); }
+    function pieskPavyzdyje() {
+      sel.innerHTML = "";
+      var po = document.createElement("option"); po.value = ""; po.textContent = t("pavyzdyje"); sel.appendChild(po);
+      sel.value = ""; sel.disabled = true;
+      el.querySelector("#gpk-sant").textContent = "";
+      el.querySelector(".gpk-mygt").innerHTML = "";
+      var z = el.querySelector("#gpk-zin"); z.className = "gpk-zin"; z.innerHTML = "";
+      var x = document.createElement("p"); x.textContent = t("pavyzdyjeZin"); z.appendChild(x);
+    }
+    document.addEventListener("gp-pavyzdys", function () { piesk(); });
+
     function piesk() {
       el.setAttribute("aria-label", t("zyme"));
       el.querySelector(".gpk-et").textContent = t("pirkimas");
@@ -1776,6 +1795,7 @@
     }
 
     function zinute() {
+      if (pavyzdyje()) { pieskPavyzdyje(); return; }      // ir piesk() pabaigoje - todėl patikra viena, čia
       var z = el.querySelector("#gpk-zin");
       z.className = "gpk-zin";
       z.innerHTML = "";

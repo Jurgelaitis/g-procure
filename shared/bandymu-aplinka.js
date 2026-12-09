@@ -104,12 +104,21 @@
     return el;
   }
 
-  /* Skirtuko pavadinimas - su „Bandymai · “ (ir kai įrankis pavadinimą pakeičia, pvz., perjungus kalbą) */
+  /* Skirtuko pavadinimas - su „Bandymai · “ (ir kai įrankis pavadinimą pakeičia, pvz., perjungus kalbą). Su mokomuoju pavyzdžiu
+     (shared/pavyzdys.js) - viena tvarka „Bandymai · Pavyzdys · ...“: abu failai nuima visus priešdėlius ir sudeda tą patį pavadinimą.
+     Iki 2026-12-09 kiekvienas savo priešdėlį dėjo pirmą - pavadinimas augo be galo ir puslapis užstrigdavo (rado naujo naudotojo patikra). */
+  var PRIESDELIAI = [PRIESDELIS.lt, PRIESDELIS.en];
+  function be(t, visi) {
+    var buvo;
+    do { buvo = t; visi.forEach(function (x) { if (t.indexOf(x) === 0) t = t.slice(x.length); }); } while (t !== buvo);
+    return t;
+  }
+  function priesdelis(doc) { return bandymai() && virsutinis() ? PRIESDELIS[kalba(doc || global.document)] : ""; }
   function pavadinimas(doc) {
-    var p = PRIESDELIS[kalba(doc)], kiti = [PRIESDELIS.lt, PRIESDELIS.en];
-    var dabar = doc.title || "";
-    kiti.forEach(function (x) { if (dabar.indexOf(x) === 0) dabar = dabar.slice(x.length); });
-    if (doc.title !== p + dabar) doc.title = p + dabar;
+    var pav = global.GP_PAVYZDYS;
+    var dabar = be(doc.title || "", PRIESDELIAI.concat((pav && pav.PRIESDELIAI) || []));
+    var norimas = PRIESDELIS[kalba(doc)] + (pav && pav.priesdelis ? pav.priesdelis() : "") + dabar;
+    if (doc.title !== norimas) doc.title = norimas;
   }
 
   function paleisk() {
@@ -123,7 +132,7 @@
     if (ti) new global.MutationObserver(function () { pavadinimas(doc); }).observe(ti, { childList: true, characterData: true, subtree: true });
   }
 
-  global.GP_APLINKA = { VARDAS: VARDAS, bandymai: bandymai, isvalyk: isvalyk, juosta: juosta };
+  global.GP_APLINKA = { VARDAS: VARDAS, bandymai: bandymai, isvalyk: isvalyk, juosta: juosta, PRIESDELIAI: PRIESDELIAI, priesdelis: priesdelis };
 
   if (bandymai() && virsutinis() && global.document) {
     if (global.document.readyState === "loading") global.document.addEventListener("DOMContentLoaded", paleisk, { once: true });
