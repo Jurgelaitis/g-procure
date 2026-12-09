@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-W0doyMGj1jcxeor8NyGOkmMElro6J8QYAaL1TFOrz/U=' 'sha256-Pkoaudpadq4DGufrVCBcZ1XKQpdmewJw5G1mFo2skh4=' 'sha256-6jkqwTcziI/SKkVONVJK5Ncf0u6AkcaBGxke4e8oDck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mmIHP7734EpFtKZTC4ZSN4iM06TNqy68e2lxDKvD1MY=' 'sha256-Pkoaudpadq4DGufrVCBcZ1XKQpdmewJw5G1mFo2skh4=' 'sha256-6jkqwTcziI/SKkVONVJK5Ncf0u6AkcaBGxke4e8oDck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ekonominio naudingumo skaičiuoklė · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -45,6 +45,7 @@
 <!-- Bendra pirkimo kortelė (A1): pavadinimas, subjektas ir objektas pildomi iš kortelės; būdų klasifikatorius - kortelės santraukai -->
 <script src="../shared/procurement-methods.js"></script>
 <script src="../shared/organizacijos.js"></script>
+<script src="../shared/pavyzdys.js"></script>
 <script src="../shared/pirkimo-kortele.js"></script>
 <!-- Chart.js - iš pačios svetainės (shared/vendor/), tas pats failas kaip kituose moduliuose -->
 <script src="../shared/vendor/chartjs-4.4.1/chart.umd.js"></script>
@@ -359,6 +360,7 @@ footer{padding:24px 0 40px;font-size:12px;color:var(--muted)}
 <script src="../shared/prieinamumas.js"></script>
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
+<script src="../shared/bandymu-aplinka.js"></script>
 <script src="../shared/bibliotekos-atmintis.js"></script>
 <script src="../shared/pranesimas.js"></script>
 <script src="../shared/kopija.js"></script>
@@ -378,7 +380,7 @@ footer{padding:24px 0 40px;font-size:12px;color:var(--muted)}
     <div class="header-right header-right--glaustai">
       <span class="header-zyma" id="busena"></span>
       <div class="lang-toggle" role="group" aria-label="Kalba / Language"><button type="button" data-kalba="lt" class="active" aria-pressed="true">LT</button><button type="button" data-kalba="en" aria-pressed="false">EN</button></div>
-      <button class="btn-header" id="btnPavyzdys" type="button" title="Įkelti pavyzdinius duomenis" data-en-title="Load example data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V3"/><path d="M7.5 14h9"/></svg><span data-en="Load example">Įkelti pavyzdį</span></button>
+      <button class="btn-header" id="btnPavyzdys" type="button" title="Rodyti mokomąjį pavyzdį - jūsų duomenys lieka nepakeisti" data-en-title="Show a training example - your data stay unchanged"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V3"/><path d="M7.5 14h9"/></svg><span data-en="Show example">Rodyti pavyzdį</span></button>
       <button class="btn-header btn-header--ikona" id="btnEksportas" type="button" title="Atsarginė kopija (JSON)" data-en-title="Backup copy (JSON)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span data-en="Backup copy (JSON)">Atsarginė kopija (JSON)</span></button>
       <button class="btn-header btn-header--ikona" id="btnImportas" type="button" title="Atkurti iš kopijos" data-en-title="Restore from copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span data-en="Restore from copy">Atkurti iš kopijos</span></button>
       <input type="file" id="importoFailas" accept=".json,application/json" style="display:none">
@@ -408,10 +410,6 @@ footer{padding:24px 0 40px;font-size:12px;color:var(--muted)}
     <a href="#s5"><span class="n">5</span><span data-en="Results">Rezultatai</span></a>
   </nav>
 
-  <div class="juosta" id="pavyzdzioJuosta" role="status">
-    <span aria-hidden="true">⚠️</span>
-    <span><b data-en="A training example is loaded.">Įkeltas mokomasis pavyzdys.</b> <span data-en="The figures are invented to show how the formulas work. Before using it in a real procurement, change the procurement data, criteria and tenders - the bar disappears once you start editing.">Skaičiai išgalvoti, kad matytumėte, kaip veikia formulės. Prieš naudodami tikrame pirkime pakeiskite pirkimo duomenis, kriterijus ir pasiūlymus - juosta dings pradėjus redaguoti.</span></span>
-  </div>
 
   <!-- 1 ŽINGSNIS -->
   <section class="sek" id="s1">
@@ -1760,7 +1758,11 @@ function kriterijausLentele(k, zym, sv, balais){
 /* Priedo turinys: vienam rinkiniui - priedoTurinysVienas(); dalims - įžangos punktas ir kiekvienos dalies (ar kelių dalių, kurių vertinimo
    tvarka vienoda) skyrius su antrašte (blokas „d“), punktai numeruojami ištisai. Dalies skyrius - visas vienos dalies priedas, todėl jame
    yra ir sakinys, pagal ką ta dalis vertinama (jį skaito Pirkimo sąlygų generatoriaus skaitytuvas). */
-function priedoTurinys(st){ return dokumentui(()=> priedoTurinysVisas(st)); }
+function priedoTurinys(st){
+  const t = dokumentui(()=> priedoTurinysVisas(st));
+  if(st.pavyzdys) t.blokai.unshift({ t:"pp", tekstas:L("MOKOMASIS PAVYZDYS - duomenys išgalvoti.", "TRAINING EXAMPLE - the data are invented."), r:false });   // Word, tekstas ir peržiūra
+  return t;
+}
 function priedoTurinysVisas(st){
   if(!st.dalys) return priedoTurinysVienas(st);
   const T = daliuBusenos(st).map(priedoTurinysVienas), N = st.dalys.length;
@@ -2032,6 +2034,7 @@ function renderKortelesVertinimas(tekstas){
     : L("Pirkimo kortelėje „", "The procurement card “") + k.pavadinimas + L("“ įrašyta ankstesnė vertinimo metodika", "” contains an earlier evaluation methodology") + (data ? " (" + data + ")" : "") + L(" - ji skiriasi nuo dabartinės. Įrašykite iš naujo, kad Pirkimo sąlygų generatorius naudotų šią.", " - it differs from the current one. Save again so that the Procurement conditions and draft contract tool uses this one.");
 }
 function irasykIKortele(){
+  if(pavyzdyje()){ renderKortelesVertinimas(GP_PAVYZDYS.negalima()); return; }
   const k = pasirinktaKortele();
   if(!k || !window.GP_KORTELE || !GP_KORTELE.irasykVertinima){ renderKortelesVertinimas(L("Pirmiausia viršuje, juostoje „Pirkimo kortelė“, pasirinkite arba sukurkite pirkimo kortelę - vertinimo metodika įrašoma į ją.", "First select or create a procurement card in the “Procurement card” bar at the top - the evaluation methodology is saved to it.")); return; }
   const r = skaiciuok(state), kl = visosKlaidos(state);
@@ -2090,7 +2093,7 @@ function ataskaitosTurinysVienas(st){
   const lent = o => B.push(Object.assign({ t:"l" }, o));
   const plociai = (pirmi, kiek) => { const lieka = 100 - pirmi.reduce((a, b)=>a + b, 0); return pirmi.concat(Array.from({ length:kiek }, ()=> lieka / Math.max(1, kiek))); };
   const enT = v => v === null || v === undefined ? "-" : (eurais ? fmtEUR(v) + L(" Eur", " EUR") : fmtSk(v, r.apv));
-  if(st.pavyzdys) pp(L("MOKOMASIS PAVYZDYS - skaičiai išgalvoti.", "TRAINING EXAMPLE - the figures are invented."));
+  if(st.pavyzdys) pp(L("MOKOMASIS PAVYZDYS - duomenys išgalvoti.", "TRAINING EXAMPLE - the data are invented."));
 
   /* 1. Pirkimas ir vertinimo tvarka */
   const budo = r.budas === "fiksuota" ? L("kainos ir kokybės santykį, kai kaina yra fiksuota (", "the best price-quality ratio where the price is fixed (") + teise('en_fiksuota_kaina', st) + ")"
@@ -2727,7 +2730,6 @@ function renderAll(){
   renderKriterijai();
   renderPasiulymai();
   renderRezultatai();
-  document.getElementById("pavyzdzioJuosta").classList.toggle("rodoma", !!state.pavyzdys);
 }
 
 /* ---------- Įvesties skaitymas (be pilno perpiešimo, kad neprarastume fokuso) ---------- */
@@ -2803,7 +2805,6 @@ function nuskaityk(el){
   return null;
 }
 function poPakeitimo(kaip, el){
-  if(state.pavyzdys){ state.pavyzdys = false; document.getElementById("pavyzdzioJuosta").classList.remove("rodoma"); }
   _liesta = true;
   if(kaip === "struktura") renderAll();
   else {
@@ -2834,11 +2835,13 @@ function perskaiciuokSvorius(tikslas){
 /* ---------- Saugojimas ---------- */
 function planuokIssaugojima(){
   clearTimeout(_autosaveT);
+  if(pavyzdyje()) return;              // pavyzdys neišsaugomas (shared/pavyzdys.js)
   _autosaveT = setTimeout(()=>{ if(_liesta) issaugok(true); }, 600);
 }
 /* Q3: „Išsaugota“ - tik pavykus; nepavykus (ir automatiškai) - antraštėje „Neišsaugota“ ir juosta,
    o ne senas laikas (anksčiau nepavykęs automatinis išsaugojimas palikdavo seną „Išsaugota 14:32“). */
 function issaugok(tyliai){
+  if(pavyzdyje()){ if(!tyliai) showToast(GP_PAVYZDYS.negalima()); return; }
   state.schemaVersion = SCHEMA_VERSION;
   sinchronizuokDali();                 // dalims: aktyvios dalies duomenys - ir į dalių sąrašą
   // kitasSkirtukas: skaičiuoklė atverta ir kitame skirtuke - jo pakeitimai neperrašomi (iki 2026-09-28 laimėdavo paskutinis įrašęs)
@@ -2953,7 +2956,29 @@ function atstatyk(){
   renderAll();
   if(window.KORTELE) KORTELE.atsiek();   // išvalyta - ir be pirkimo kortelės (kitaip juosta rodytų kortelę, o laukai tušti)
 }
+/* Mokomasis pavyzdys (nuo 2026-12-09 - shared/pavyzdys.js): rodomas atskirai, neišsaugomas, į kortelę nepatenka; jūsų duomenys nekeičiami
+   ir grįžta paspaudus „Baigti pavyzdį“ (iki tol pavyzdys pakeisdavo duomenis, buvo išsaugomas, o žyma dingdavo pradėjus redaguoti). */
+function pavyzdyje(){ return !!(window.GP_PAVYZDYS && GP_PAVYZDYS.aktyvus()); }
+let _pavyzdzioPries = null;           // jūsų duomenys tokie, kokie buvo ekrane prieš pavyzdį (ir dar neišsaugoti) - grąžinami baigus
+function isimink(){ _pavyzdzioPries = { state: JSON.stringify(state), liesta: _liesta, busena: _busenosTekstas }; }
 function ikelkPavyzdi(){
+  if(!pavyzdyje()){ if(_liesta) issaugok(true); isimink(); }   // jūsų dar neišsaugoti pakeitimai - išsaugomi ir įsimenami
+  clearTimeout(_autosaveT);
+  state = pavyzdzioBusena(); _liesta = false;
+  if(window.GP_PAVYZDYS && !pavyzdyje()) GP_PAVYZDYS.pradek({ onBaigti: baikPavyzdi });
+  rodykBusena(()=> L("Pavyzdys - neišsaugomas", "Example - not saved"));
+  renderAll();
+}
+function baikPavyzdi(){
+  const p = _pavyzdzioPries; _pavyzdzioPries = null;
+  _liesta = false; rodykBusena(null);
+  if(p){ state = JSON.parse(p.state); _liesta = p.liesta; rodykBusena(p.busena); }
+  else if(!ikelk()) state = tusciaBusena();
+  if(state.pavyzdys){ try{ localStorage.removeItem(STORE_KEY); }catch(e){} state = tusciaBusena(); _liesta = false; rodykBusena(null); }   // iki 2026-12-09 išsaugotas nekeistas pavyzdys
+  renderAll();
+  if(window.KORTELE) KORTELE.skirtumai(true);
+}
+function pavyzdzioBusena(){
   const s = tusciaBusena();
   s.pavyzdys = true;
   s.pirkimas.pavadinimas = L("110 kV jungtuvų pirkimas (pavyzdys)", "Procurement of 110 kV circuit breakers (example)");
@@ -2969,9 +2994,7 @@ function ikelkPavyzdi(){
   const b = naujasPasiulymas(L("Tiekėjas B", "Supplier B")); b.kaina = 1050000; b.reiksmes[g.id] = 0;  b.reiksmes[t.id] = 180; b.reiksmes[e.id] = [3, 3, 3];
   const c = naujasPasiulymas(L("Tiekėjas C", "Supplier C")); c.kaina = 1300000; c.reiksmes[g.id] = 24; c.reiksmes[t.id] = 90;  c.reiksmes[e.id] = [5, 5, 4];
   s.pasiulymai = [a, b, c];
-  state = s; _liesta = true;
-  renderAll(); planuokIssaugojima();
-  if(window.KORTELE) KORTELE.skirtumai(true);
+  return s;
 }
 
 /* ---------- Įvykiai ---------- */
@@ -2982,7 +3005,7 @@ document.addEventListener("input", e=>{
   if(kaip === "reiksme") poPakeitimo("reiksme", el);
   else if(kaip === "struktura" && el.tagName !== "INPUT") poPakeitimo("struktura");   // select - iš karto
   else if(kaip === "struktura"){ // teksto laukai, kurių pakeitimas keičia korteles ar lenteles - perpiešiam tik po redagavimo (change)
-    _liesta = true; if(state.pavyzdys){ state.pavyzdys = false; document.getElementById("pavyzdzioJuosta").classList.remove("rodoma"); }
+    _liesta = true;
     renderSvoriai(); renderRezultatai(); planuokIssaugojima();
   }
 });
@@ -3076,22 +3099,24 @@ document.getElementById("btnIKortele").addEventListener("click", ()=>{ irasykIKo
 document.getElementById("btnPagrindimas").addEventListener("click", ()=>{ sukurkPagrindima(); });
 document.getElementById("btnAtaskaita").addEventListener("click", ()=>{ sukurkAtaskaita(); });
 document.getElementById("btnPridetiPasiulyma").addEventListener("click", ()=>{ const p = naujasPasiulymas(); state.pasiulymai.push(p); poPakeitimo("struktura"); fokusuok('input[data-pas="' + p.id + '"][data-laukas="tiekejas"]'); });
-document.getElementById("btnPavyzdys").addEventListener("click", ()=>{ if(!state.kriterijai.length && !state.pasiulymai.length || confirm(L("Pakeisti dabartinius duomenis mokomuoju pavyzdžiu?", "Replace the current data with the training example?"))) ikelkPavyzdi(); });
-document.getElementById("btnValyti").addEventListener("click", ()=>{ if(confirm(L("Išvalyti visus įvestus duomenis? Atsarginę kopiją galite pasidaryti mygtuku „Atsarginė kopija (JSON)“.", "Clear all entered data? You can make a backup copy with the “Backup copy (JSON)” button."))) { atstatyk(); showToast(L("Išvalyta", "Cleared")); } });
+document.getElementById("btnPavyzdys").addEventListener("click", ()=>{ ikelkPavyzdi(); });          // jūsų duomenys nekeičiami - klausti nebereikia
+document.getElementById("btnValyti").addEventListener("click", ()=>{ if(pavyzdyje()){ showToast(GP_PAVYZDYS.negalima()); return; } if(confirm(L("Išvalyti visus įvestus duomenis? Atsarginę kopiją galite pasidaryti mygtuku „Atsarginė kopija (JSON)“.", "Clear all entered data? You can make a backup copy with the “Backup copy (JSON)” button."))) { atstatyk(); showToast(L("Išvalyta", "Cleared")); } });
 document.getElementById("btnSpausdinti").addEventListener("click", ()=>{ renderRezultatai(); window.print(); });
 document.getElementById("btnEksportas").addEventListener("click", ()=>{
+  if(pavyzdyje()){ showToast(GP_PAVYZDYS.negalima()); return; }
   sinchronizuokDali();
   const blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = GP_EKSPORTAS.failoVardas({ dokumentas: "ekonominis_naudingumas", pavadinimas: state.pirkimas.pavadinimas, pletinys: "json" }); a.click();
   showToast(L("Kopija atsisiųsta", "Copy downloaded"));
 });
-document.getElementById("btnImportas").addEventListener("click", ()=> document.getElementById("importoFailas").click());
+document.getElementById("btnImportas").addEventListener("click", ()=>{ if(pavyzdyje()){ showToast(GP_PAVYZDYS.negalima()); return; } document.getElementById("importoFailas").click(); });
 document.getElementById("importoFailas").addEventListener("change", e=>{
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if(!f) return;
   const r = new FileReader();
   r.onload = ()=>{
-    try{ const s = sanitizeBusena(JSON.parse(r.result)); if(!s){ showToast(L("Failas nėra šios skaičiuoklės kopija", "The file is not a copy of this calculator")); return; } state = s; _liesta = true; renderAll(); issaugok(true); pranesIsKainos(); if(window.KORTELE) KORTELE.skirtumai(true); showToast(L("Atkurta iš kopijos", "Restored from the copy")); }
+    try{ const s = sanitizeBusena(JSON.parse(r.result)); if(!s){ showToast(L("Failas nėra šios skaičiuoklės kopija", "The file is not a copy of this calculator")); return; } if(s.pavyzdys && window.GP_PAVYZDYS){ if(!pavyzdyje()) isimink(); state = s; _liesta = false; GP_PAVYZDYS.pradek({ onBaigti: baikPavyzdi }); rodykBusena(()=> L("Pavyzdys - neišsaugomas", "Example - not saved")); renderAll(); showToast(L("Faile - mokomasis pavyzdys: rodomas kaip pavyzdys ir neišsaugomas", "The file holds a training example: shown as an example and not saved")); return; }
+    state = s; _liesta = true; renderAll(); issaugok(true); pranesIsKainos(); if(window.KORTELE) KORTELE.skirtumai(true); showToast(L("Atkurta iš kopijos", "Restored from the copy")); }
     catch(err){ showToast(L("Failo nepavyko perskaityti", "The file could not be read")); }
   };
   r.readAsText(f);
@@ -3171,7 +3196,10 @@ document.querySelectorAll(".lang-toggle button").forEach(b=> b.addEventListener(
 
 /* startas */
 kalbaStatiniam();
-if(ikelk()) rodykBusena(()=> L("Įkelti išsaugoti duomenys", "Saved data loaded"));
+if(ikelk()){
+  if(state.pavyzdys && window.GP_PAVYZDYS){ GP_PAVYZDYS.pradek({ onBaigti: baikPavyzdi }); rodykBusena(()=> L("Pavyzdys - neišsaugomas", "Example - not saved")); }   // iki 2026-12-09 išsaugotas nekeistas pavyzdys
+  else rodykBusena(()=> L("Įkelti išsaugoti duomenys", "Saved data loaded"));
+}
 renderAll();
 </script>
 <!-- Q4 (2026-09-26): informacinė skiltis „Kas tai ir kaip naudotis“ - bendras komponentas

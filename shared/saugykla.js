@@ -197,6 +197,7 @@
   /* Žmogui suprantamas pranešimas apie nepavykusį skaitymą ar rašymą (kalba - iš <html lang>). */
   function pranesimas(r, pav) {
     if (!r) return "";
+    if (r.kodas === "pavyzdys") return r.klaida;      // rodomas mokomasis pavyzdys (shared/pavyzdys.js) - tekstas jau žmogui
     var en = typeof document !== "undefined" && /^en/i.test(document.documentElement.getAttribute("lang") || "");
     if (r.kodas === "kitas-skirtukas") {
       var kas = pav ? (en ? "The \u201C" + pav + "\u201D data" : "Duomenys „" + pav + "“") : (en ? "The data" : "Duomenys");

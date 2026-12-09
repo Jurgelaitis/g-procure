@@ -129,7 +129,7 @@
     };
   }
 
-  /* Failo tekstas -> { ok: true, obj } arba { ok: false, priezastis: "json" | "formatas" | "reiksmes", raktai } */
+  /* Failo tekstas -> { ok: true, obj } arba { ok: false, priezastis: "json" | "formatas" | "reiksmes" | "versija" | "bandymai" | "sugadinta", raktai } */
   function patikrinti(tekstas) {
     var obj;
     try { obj = saugusJson(tekstas); } catch (e) { return { ok: false, priezastis: "json" }; }
@@ -142,6 +142,13 @@
     if (blogi.length) return { ok: false, priezastis: "reiksmes", raktai: blogi };
     /* Naujesnės kopijos formato versijos šis puslapis nežino (2026-11-06; iki tol atkurdavo be įspėjimo). */
     if (typeof obj.version === "number" && obj.version > VERSION) return { ok: false, priezastis: "versija", versija: obj.version };
+    /* Kopija iš bandymų aplinkos (shared/bandymu-aplinka.js, 2026-12-09) - bandomieji duomenys; kitur neatkuriama, kad bandomieji
+       duomenys niekada nepatektų tarp tikrų. Bandymų aplinkoje (ir be GP_APLINKA, pvz., testuose) tikrinama pagal tą patį vardą. */
+    var A = global.GP_APLINKA, kur = "";
+    try { kur = new URL(String(obj.origin || "")).hostname; } catch (e) { kur = ""; }
+    var ji = A ? A.bandymai(kur) : kur.toLowerCase() === "bandymai.localhost";
+    var cia = A ? A.bandymai() : false;
+    if (ji && !cia) return { ok: false, priezastis: "bandymai" };
     /* Reikšmė, kuri atrodo kaip JSON, bet neperskaitoma (nukirptas ar ranka taisytas failas), - visa kopija neatkuriama: kitaip
        ji perrašytų gerus duomenis, o modulis rodytų „sugadinta“ (2026-11-06, naujo naudotojo patikra - dingo 12 kortelių).
        Neperskaitomų įrašų kopijos („.sugadinta-“) - tokios ir turi būti. */

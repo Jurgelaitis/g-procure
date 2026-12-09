@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0MpjXSKwwg9lk70HmKIIQmUTdM9PNWimvbuByT30yac=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-Bam+YgzoFMaJlj2LfNer+dM68weSGo+A944EAthvj68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eLzgIt/yPBHVhOi7v9CxPVG6xHA2ZFNCrqgGAjJ/NK0=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-Bam+YgzoFMaJlj2LfNer+dM68weSGo+A944EAthvj68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -57,6 +57,7 @@
 <script src="../shared/workdays.js"></script>
 <script src="../shared/eksportas.js"></script>
 <script src="../shared/organizacijos.js"></script>
+<script src="../shared/pavyzdys.js"></script>
 <script src="../shared/pirkimo-kortele.js"></script>
 <!-- Tiekėjo pasiūlymo skaitymas su DI (C lygis, 2026-10-21): tik mygtuku prie konkretaus failo, per G-Procure serverį (ai-proxy.js) -->
 <script src="../shared/ai-proxy.js"></script>
@@ -393,6 +394,8 @@ a:hover { text-decoration: underline; }
 .pill--error { background: var(--color-error-5); color: var(--color-error-strong); }
 .pill--info { background: var(--color-cyan-5); color: var(--color-blue); }
 .pill--neutral { background: var(--color-graphite-5); color: var(--color-graphite); }
+.neg-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--color-graphite-5); color: var(--color-graphite); font-size: 14px; }
+.neg-demo span { flex: 1 1 240px; min-width: 0; }
 .neg-di input { text-decoration: underline dotted var(--color-graphite); text-underline-offset: 3px; }   /* DI perskaitytas ir priimtas įkainis (C lygis) */
 .pill--emerald { background: var(--color-green-5); color: var(--color-emerald-strong); }
 
@@ -699,6 +702,7 @@ a:hover { text-decoration: underline; }
 <script src="../shared/prieinamumas.js"></script>
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
+<script src="../shared/bandymu-aplinka.js"></script>
 <script src="../shared/bibliotekos-atmintis.js"></script>
 <script src="../shared/pranesimas.js"></script>
 <!-- Kopijavimas į iškarpinę su tikru rezultatu (GP_KOPIJA) -->
@@ -1225,6 +1229,7 @@ function normalizuokProjekta(st) {
 const PROJEKTO_PAV = () => L('Derybų projektas', 'Negotiation project');   // saugyklos pranešimams (kalba - pranešimo rodymo metu)
 const storage = {
   save() {
+    if (pavyzdyje()) return true;   // mokomasis pavyzdys neišsaugomas (shared/pavyzdys.js); jūsų projektas saugykloje nepakeistas
     APP.state.project.updatedAt = new Date().toISOString();
     // kitasSkirtukas: projektas atvertas ir kitame skirtuke - jo pakeitimai neperrašomi (iki 2026-09-28 laimėdavo paskutinis įrašęs)
     const r = GP_SAUGYKLA.rasyk(APP.storageKey, APP.state, { kitasSkirtukas: PROJEKTO_PAV });
@@ -1239,6 +1244,7 @@ const storage = {
       GP_BUSENA.juosta({ raktas: 'skaitymas', tipas: 'nezinoma', tekstas: () => GP_SAUGYKLA.pranesimas(r, PROJEKTO_PAV()) });
   },
   exportJSON() {
+    if (pavyzdyje()) { toast(GP_PAVYZDYS.negalima(), 'info'); return; }
     const blob = new Blob([JSON.stringify(APP.state, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1271,6 +1277,7 @@ const storage = {
     r.readAsText(file);
   },
   reset() {
+    if (pavyzdyje()) { toast(GP_PAVYZDYS.negalima(), 'info'); return; }
     APP.state = defaultState();
     localStorage.removeItem(APP.storageKey);
     if (window.GP_NS_DI) GP_NS_DI.isvalyk();         // naujas pirkimas - nacionalinio saugumo atsakymas ir DI patvirtinimas iš naujo (G-06)
@@ -1775,7 +1782,7 @@ const views = {
           </div>
           <div class="flex gap-1">
             <button class="btn btn--secondary btn--sm" id="btnAddPosition">${L('+ Pridėti poziciją', '+ Add item')}</button>
-            <button class="btn btn--ghost btn--sm" id="btnSamplePositions">${L('Pavyzdinės pozicijos', 'Sample items')}</button>
+            <button class="btn btn--ghost btn--sm" id="btnSamplePositions" title="${L('Mokomasis pavyzdys - jūsų projektas lieka nepakeistas', 'Training example - your project stays unchanged')}">${L('Rodyti pavyzdį', 'Show example')}</button>
           </div>
         </div>
         <div id="positionsTable"></div>
@@ -2521,7 +2528,9 @@ const render = {
       <td></td>
     </tr>`;
 
-    c.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr>${head.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows}${totalsRow}</tbody></table></div>` + diLenteles(yraDi);
+    const demo = s.positions.filter(p => p.demo).length;   // iki 2026-12-09 prie projekto pridėtos pavyzdinės pozicijos
+    c.innerHTML = (demo ? `<div class="neg-demo" role="note"><span>${L(`Projekte yra ${demo} pavyzdinės pozicijos, pridėtos anksčiau (pažymėtos „Demonstracinis“). Tai ne jūsų pirkimo duomenys.`, `The project has ${demo} sample items added earlier (marked “Demonstration”). They are not your procurement data.`)}</span> <button class="btn btn--secondary btn--sm" id="btnPasalintiPavyzdines">${L('Pašalinti pavyzdines pozicijas', 'Remove sample items')}</button></div>` : '')
+      + `<div class="table-wrap"><table class="table"><thead><tr>${head.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows}${totalsRow}</tbody></table></div>` + diLenteles(yraDi);
 
     $$('[data-pos-edit]').forEach(inp => inp.oninput = () => {
       const p = s.positions.find(x => x.id === inp.dataset.posEdit);
@@ -3466,6 +3475,7 @@ function derybuRezultatai() {
 function derybosIKortele() {
   const uz = $('#derybosIKorteleUz'), k = window.KORTELE && window.KORTELE.pasirinkta && window.KORTELE.pasirinkta();
   if (!uz) return;
+  if (pavyzdyje()) { uz.textContent = GP_PAVYZDYS.negalima(); return; }
   if (!k || !window.GP_KORTELE) { uz.textContent = L('Neįrašyta: pirma pasirinkite pirkimo kortelę puslapio viršuje.', 'Not saved: first select a procurement card at the top of the page.'); return; }
   const R = derybuRezultatai(), p = APP.state.project;
   if (!R.length) { uz.textContent = L('Neįrašyta: sesijoje nėra užfiksuotų tiekėjų siūlymų.', 'Not saved: no supplier offers are recorded in the session.'); return; }
@@ -4551,7 +4561,7 @@ function diIkainiuSantrauka(c) {
 function diRodyk() {
   const out = $('#aiPromptOutput');
   if (!out) return '';
-  out.value = generatePrompt($('#aiTemplate') ? $('#aiTemplate').value : 'strategy');
+  out.value = (pavyzdyje() ? GP_PAVYZDYS.zyma() + '\n\n' : '') + generatePrompt($('#aiTemplate') ? $('#aiTemplate').value : 'strategy');
   const r = $('#aiKodai');
   if (r) {
     const raktas = diKontekstas().raktas;
@@ -4647,24 +4657,51 @@ function addPosition() {
   storage.save(); render.positionsTable();
 }
 
-function addSamplePositions() {
-  const samples = LANG === 'en' ? [
-    { name: '110 kV power transformer 40 MVA', unit: 'pcs', quantity: 2, plannedUnitPrice: 850000 },
-    { name: 'Installation works', unit: 'set', quantity: 1, plannedUnitPrice: 120000 },
-    { name: 'Warranty service, 5 years', unit: 'years', quantity: 5, plannedUnitPrice: 8000 },
-    { name: 'Spare parts', unit: 'set', quantity: 1, plannedUnitPrice: 45000 },
-    { name: 'Training', unit: 'session', quantity: 2, plannedUnitPrice: 3500 },
+/* Mokomasis pavyzdys (nuo 2026-12-09 - shared/pavyzdys.js; naudotojo prašymas: pavyzdys neturi klaidinti). Rodomas atskiras pavyzdinis projektas:
+   jūsų projektas nekeičiamas ir neišsaugomas pavyzdžio vietoje, į kortelę iš pavyzdžio niekas nepatenka, failai neįkeliami, XLSX ir DI užklausoje -
+   žyma; „Baigti pavyzdį“ - grįžta jūsų projektas. Iki tol pavyzdinės pozicijos buvo pridedamos prie jūsų projekto ir išsaugomos. */
+function pavyzdyje() { return !!(window.GP_PAVYZDYS && GP_PAVYZDYS.aktyvus()); }
+function pavyzdinisProjektas() {
+  const P = defaultState(), en = LANG === 'en';
+  P.project.name = L('110 kV galios transformatorių pirkimas (pavyzdys)', 'Procurement of 110 kV power transformers (example)');
+  const poz = en ? [
+    ['110 kV power transformer 40 MVA', 'pcs', 2, 850000], ['Installation works', 'set', 1, 120000], ['Warranty service, 5 years', 'years', 5, 8000],
+    ['Spare parts', 'set', 1, 45000], ['Training', 'session', 2, 3500],
   ] : [
-    { name: '110 kV galios transformatorius 40 MVA', unit: 'vnt.', quantity: 2, plannedUnitPrice: 850000 },
-    { name: 'Montavimo darbai', unit: 'kompl.', quantity: 1, plannedUnitPrice: 120000 },
-    { name: 'Garantinis aptarnavimas 5 m.', unit: 'metai', quantity: 5, plannedUnitPrice: 8000 },
-    { name: 'Atsarginės dalys', unit: 'kompl.', quantity: 1, plannedUnitPrice: 45000 },
-    { name: 'Mokymai', unit: 'sesija', quantity: 2, plannedUnitPrice: 3500 },
+    ['110 kV galios transformatorius 40 MVA', 'vnt.', 2, 850000], ['Montavimo darbai', 'kompl.', 1, 120000], ['Garantinis aptarnavimas 5 m.', 'metai', 5, 8000],
+    ['Atsarginės dalys', 'kompl.', 1, 45000], ['Mokymai', 'sesija', 2, 3500],
   ];
-  // demonstracinės (V6, 2026-10-27): pažymėtos, į numatomą vertę neįskaičiuojamos; pakeitus - tampa žmogaus pozicija
-  samples.forEach(s => APP.state.positions.push(Object.assign({ id: uid(), weight: 1, demo: true }, s)));
+  P.positions = poz.map(([name, unit, quantity, plannedUnitPrice]) => ({ id: uid(), code: '', name, unit, quantity, plannedUnitPrice, weight: 1 }));
+  P.project.plannedValue = P.positions.reduce((a, x) => a + x.quantity * x.plannedUnitPrice, 0);
+  const SPALVOS = ['#00A072', '#00667D', '#FAB03B'], KAINOS = [[830000, 125000, 7500, 47000, 3000], [870000, 110000, 9000, 42000, 4000], [845000, 118000, 8200, 44000, 3500]];
+  P.suppliers = ['A', 'B', 'C'].map((x, i) => ({ id: uid(), name: L('Tiekėjas ', 'Supplier ') + x, code: '', contact: '', country: '', notes: '', color: SPALVOS[i], riskLevel: '' }));
+  P.suppliers.forEach((t, i) => { P.offers[t.id] = {}; P.positions.forEach((x, j) => { P.offers[t.id][x.id] = { unitPrice: KAINOS[i][j] }; }); });
+  return P;
+}
+let pavyzdzioPries = null;   // jūsų projektas toks, koks buvo ekrane prieš pavyzdį (ir dar neišsaugotas) - grąžinamas baigus
+function rodykPavyzdi() {
+  if (!window.GP_PAVYZDYS) return;
+  if (!pavyzdyje()) pavyzdzioPries = JSON.stringify(APP.state);
+  APP.state = pavyzdinisProjektas();     // jau rodomas - pavyzdys pradedamas iš naujo
+  if (pavyzdyje()) { render.all(); return; }
+  GP_PAVYZDYS.pradek({ onBaigti: baikPavyzdi });
+  render.all();
+}
+function baikPavyzdi() {
+  const p = pavyzdzioPries; pavyzdzioPries = null;
+  if (p) APP.state = JSON.parse(p); else storage.load();
+  render.all();
+  if (window.KORTELE) KORTELE.skirtumai(true);
+}
+/* Anksčiau (iki 2026-12-09) prie projekto pridėtos pavyzdinės pozicijos (demo: true) - pašalinamos kartu su tiekėjų įkainiais joms */
+function pasalinkPavyzdinesPozicijas() {
+  const s = APP.state, ids = new Set(s.positions.filter(p => p.demo).map(p => p.id));
+  if (!ids.size) return 0;
+  s.positions = s.positions.filter(p => !ids.has(p.id));
+  Object.keys(s.offers || {}).forEach(t => { Object.keys(s.offers[t] || {}).forEach(id => { if (ids.has(id)) delete s.offers[t][id]; }); });
   storage.save(); render.all();
-  toast(L('Pridėtos 5 pavyzdinės pozicijos (demonstracinės) - pakeiskite jas savo pirkimo pozicijomis arba ištrinkite.', '5 sample items added (demonstration) - replace them with your procurement items or delete them.'), 'info');
+  toast(L(`Pašalinta pavyzdinių pozicijų: ${ids.size}.`, `Sample items removed: ${ids.size}.`), 'success');
+  return ids.size;
 }
 
 /* Lapų ir stulpelių pavadinimai - su lietuviškomis raidėmis (iki 2026-09-28 dalis buvo be jų: „Tiekejai“, „Pradzia“), EN režimu - angliški.
@@ -4677,7 +4714,7 @@ function exportXlsx() {
   // laukų pavadinimai ir reikšmės žmogui (V13, 2026-10-27: iki tol vidiniai raktai - „law | PSI“, „procedureType | derybos_skelb“)
   const pr = s.project, metodas = window.GP_METHODS ? GP_METHODS.fromLegacy('pp-negotiation', pr.procedureType) : null;
   const vietinis = t => { const d = t ? new Date(t) : null; return d && !isNaN(d) ? GP_WORKDAYS.fmtDate(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''; };
-  const projData = [[L('Laukas', 'Field'), L('Reikšmė', 'Value')],
+  const projData = (pavyzdyje() ? [[GP_PAVYZDYS.zyma(), '']] : []).concat([[L('Laukas', 'Field'), L('Reikšmė', 'Value')],
     [L('Pirkimo pavadinimas', 'Procurement title'), pr.name], [L('Pirkimo vykdytojas', 'Contracting authority or entity'), pr.contractingEntity],
     [L('Taikomas įstatymas', 'Applicable law'), pr.law === 'PSI' ? 'PĮ' : 'VPĮ'],
     [L('Pirkimo būdas', 'Procedure type'), metodas ? (LANG === 'en' && GP_METHODS.label(metodas.id, { kalba: 'en' })) || metodas.label : pr.procedureType],
@@ -4686,7 +4723,7 @@ function exportXlsx() {
     [L('Vertinimo kriterijus', 'Award criterion'), pr.criteriaModel === 'meat' ? L('Kainos ir kokybės santykis (MEAT)', 'MEAT (price and quality)') : L('Mažiausia kaina', 'Lowest price')],
     [L('Kainos svoris (%)', 'Price weight (%)'), pr.priceWeight], [L('Kokybės svoris (%)', 'Quality weight (%)'), pr.qualityWeight],
     [L('Sutarties trukmė (mėn.)', 'Contract duration (months)'), pr.contractTermMonths], [L('Tikslas', 'Objective'), pr.objective],
-    [L('Kontekstas', 'Background'), pr.backgroundNotes], [L('Sukurta', 'Created'), vietinis(pr.createdAt)], [L('Atnaujinta', 'Updated'), vietinis(pr.updatedAt)]];
+    [L('Kontekstas', 'Background'), pr.backgroundNotes], [L('Sukurta', 'Created'), vietinis(pr.createdAt)], [L('Atnaujinta', 'Updated'), vietinis(pr.updatedAt)]]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(projData), L('Pirkimas', 'Procurement'));
 
   const supHead = [L('Pavadinimas', 'Name'), L('Kodas', 'Code'), L('Šalis', 'Country'), L('Kontaktas', 'Contact'), L('Rizika', 'Risk'), L('Pastabos', 'Notes'), L('Bendra kaina', 'Total price')];
@@ -4928,7 +4965,8 @@ function bindViewEvents() {
   document.addEventListener('click', (e) => {
     if (e.target.id === 'btnAddSupplier') addSupplierModal();
     if (e.target.id === 'btnAddPosition') addPosition();
-    if (e.target.id === 'btnSamplePositions') addSamplePositions();
+    if (e.target.id === 'btnSamplePositions') rodykPavyzdi();
+    if (e.target.id === 'btnPasalintiPavyzdines') pasalinkPavyzdinesPozicijas();
 
     if (e.target.matches('[data-imp-tab]')) {
       $$('.tab').forEach(t => t.classList.toggle('active', t === e.target));
@@ -5026,6 +5064,15 @@ function bindViewEvents() {
     const dz = e.target.closest('[data-drop]');
     if (dz) { e.preventDefault(); dz.classList.remove('dragover'); dropVeiksmas(dz, e.dataTransfer.files); }
   });
+  /* Mokomasis pavyzdys: projekto išsaugojimas, atidarymas, naujas, trynimas, kopija ir failų įkėlimas neatliekami - jūsų duomenys nemaišomi su pavyzdžiu */
+  const PAVYZDYJE_NE = '#btnSave, #btnLoad, #btnNew, #btnReset, #btnExportProject, #btnImportProject, [data-drop]';
+  const pavyzdzioSargas = e => {
+    if (!pavyzdyje() || !e.target.closest || !e.target.closest(PAVYZDYJE_NE)) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.type !== 'dragover') toast(GP_PAVYZDYS.negalima(), 'info');
+  };
+  ['click', 'keydown', 'drop', 'dragover'].forEach(t => document.addEventListener(t, pavyzdzioSargas, true));
   const dzAtverk = dz => {
     const kas = dz.dataset.drop;
     if (kas === 'sup') { const inp = $('#supFileInput'); inp.dataset.sup = dz.dataset.sup; inp.click(); }

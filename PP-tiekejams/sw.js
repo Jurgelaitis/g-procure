@@ -23,7 +23,7 @@
  * ==========================================================================*/
 "use strict";
 
-var VERSIJA = "ppt-2026-12-07-2";
+var VERSIJA = "ppt-2026-12-09-1";
 
 var SAVI = [
   "./",
@@ -56,6 +56,7 @@ var SAVI = [
   "../shared/lang-detect.js",
   "../shared/portal-link.js",
   "../shared/ivykiai.js",
+  "../shared/bandymu-aplinka.js",
   "../shared/sutikimas.js",
   "../shared/analitika.js",
   "../shared/bibliotekos-atmintis.js",

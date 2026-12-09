@@ -36,9 +36,9 @@
   var SCHEMA = 1;
   var RAKTAS = "gprocure.korteles";
 
-  /* Testams: ?saugykla=testine - kortelės laikomos tik atmintyje, tikri duomenys neliečiami
-     (kaip PP-teise). Tik vietoje (localhost, 127.0.0.1): svetainėje parametras nepaisomas, kad nuoroda
-     negalėtų priversti dirbti neišsaugant (saugumo auditas G-10, 2026-11-23). naudokSaugykla(s) - paduoti savo (netikrą) saugyklą. */
+  /* Testams: ?saugykla=testine - kortelės laikomos tik atmintyje, tikri duomenys neliečiami (kaip PP-teise; tai automatiniams
+     testams - žmogus bando bandymų aplinkoje, shared/bandymu-aplinka.js). Tik vietoje (localhost, 127.0.0.1): svetainėje
+     parametras nepaisomas, kad nuoroda negalėtų priversti dirbti neišsaugant (saugumo auditas G-10, 2026-11-23). naudokSaugykla(s) - paduoti savo (netikrą) saugyklą. */
   var TESTINE = false;
   try { TESTINE = /[?&]saugykla=testine(&|$)/.test(global.location.search) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(global.location.hostname); } catch (e) {}
   function atmintine() {
@@ -560,8 +560,17 @@
 
   /* Įrašo vieną kortelę: perskaito iš naujo, pakeičia tik tą id (kitos - žaliai kaip buvo).
      Grąžina { ok, kortele } arba { ok: false, r } - r tinka GP_SAUGYKLA.pranesimas(). */
+  /* Mokomasis pavyzdys (shared/pavyzdys.js, 2026-12-09): kol jis rodomas, į korteles niekas neįrašoma ir iš įrankio duomenų kortelė
+     nekuriama - pavyzdys niekada netampa naudotojo duomenimis, net jei įrankis to nepatikrintų. Kiekviena įrašymo funkcija tikrina pirmiausia:
+     pavyzdyje žmogus gauna šį paaiškinimą, ne kitą klaidą (kortelė nerasta, vertė netinka). */
+  function pavyzdys() { return !!(global.GP_PAVYZDYS && global.GP_PAVYZDYS.aktyvus()); }
+  function pavyzdzioAtsakymas() {
+    return { ok: false, r: { ok: false, kodas: "pavyzdys", klaida: global.GP_PAVYZDYS.negalima() } };
+  }
+  function pavyzdzioPranesimas() { if (global.GP_PAVYZDYS.pranesk) global.GP_PAVYZDYS.pranesk(); }
   function issaugok(k, o) {
     o = o || {};
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     if (!global.GP_SAUGYKLA) return { ok: false, r: { ok: false, kodas: "neprieinama", klaida: "shared/saugykla.js neprijungtas" } };
     var r = global.GP_SAUGYKLA.skaityk(RAKTAS, { saugykla: saug(o), tikrink: sandara });
     if (r.busena === "sugadinta" || r.busena === "neprieinama") return { ok: false, r: r };
@@ -614,6 +623,7 @@
      pakeičiama (sprendžia žmogus kortelių puslapyje). Neperskaitoma saugykla neperrašoma. -> { ok, kortele, nauja } | { ok: false, r } */
   function importuok(k, o) {
     o = o || {};
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     if (!global.GP_SAUGYKLA) return { ok: false, r: { ok: false, kodas: "neprieinama", klaida: "shared/saugykla.js neprijungtas" } };
     var n = normalizuok(k);
     if (!n || !tekstas(n.pavadinimas)) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė be pavadinimo" } };
@@ -641,6 +651,7 @@
      atskirai (GP_SAUGYKLA „<raktas>.sugadinta-<data>“ - ją išsaugo atsarginė kopija). Grąžina { ok } arba { ok: false, kodas, r }. */
   function pradekIsNaujo(o) {
     o = o || {};
+    if (pavyzdys()) return { ok: false, kodas: "pavyzdys", r: pavyzdzioAtsakymas().r };
     if (!global.GP_SAUGYKLA) return { ok: false, kodas: "neprieinama" };
     var r = global.GP_SAUGYKLA.skaityk(RAKTAS, { saugykla: saug(o), tikrink: sandara });
     if (r.busena !== "sugadinta") return { ok: false, kodas: r.busena, r: r };
@@ -670,6 +681,7 @@
   /* Antra vieta (po pridekVeiksmus), kur modulis keičia esamą kortelę: tik grafikas ir, jei paduota, planuojamos paskelbimo ir sutarties
      sudarymo datos (`datos`: { paskelbimas, sutartiesData }; "" - nekeisti). Kiti laukai neliečiami. Kviečiama tik žmogui patvirtinus. */
   function irasykGrafika(id, grafikas, datos, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     var g = grafikoForma(grafikas);
@@ -738,6 +750,7 @@
   /* Trečia vieta (po pridekVeiksmus ir irasykGrafika), kur modulis keičia esamą kortelę: tik vertinimo metodika ir, jei ji nurodo, vertinimo
      kriterijus (kortelės sprendimas `kriterijus` - kad jis neprieštarautų metodikai). Kiti laukai neliečiami. Kviečiama tik žmogui patvirtinus. */
   function irasykVertinima(id, vertinimas, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     var v = vertinimoForma(vertinimas);
@@ -748,6 +761,7 @@
   }
   /* Vertinimo metodikos pašalinimas iš kortelės (kortelių puslapio mygtukas; vertinimo kriterijus lieka - tai atskiras kortelės sprendimas) */
   function salinkVertinima(id, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     k.vertinimas = null;
@@ -794,6 +808,7 @@
      naujame sąraše nėra (įrankis juos parodo). Tas pats turinys (be įrašymo laiko) - neįrašoma (`nepakeista`), kad istorijoje nebūtų tuščių
      įrašų. Kviečiama tik žmogui paspaudus. */
   function irasykDerybas(id, derybos, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     if (derybos && typeof derybos === "object" && "rezultatai" in derybos) {
@@ -827,6 +842,7 @@
      įrašomos į `dalys` (tos pačios dalies, t. y. to paties numerio ir pavadinimo, kiti laukai paliekami).
      -> issaugok rezultatas su buvo (ankstesnė vertė) | { ok: false, r } */
   function irasykVerte(id, verte, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     o = o || {};
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
@@ -854,6 +870,7 @@
      Kviečiama tik žmogui paspaudus „Įrašyti į kortelę“. o.salink (2026-12-03) - to paties įrankio veiksmų raktai, kuriuos naujieji pakeičia
      (pvz., kitos rinkos apžvalga); kito įrankio įrašai nešalinami. */
   function pridekVeiksmus(id, veiksmai, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     var esami = Array.isArray(k.veiksmai) ? k.veiksmai.slice() : [];
@@ -881,6 +898,7 @@
   /* Žmogus pažymi, kad kortelės pakeitimų poveikį rezultatui peržiūrėjo (2026-11-14, 1.2): rezultatas - „grafikas“, „vertinimas“,
      „veiksmai“ ar „juodrastis:<id>“. Keičiamas tik poveikisPerziureta (istorijos įrašo nėra). Kviečia tik kortelių puslapis. */
   function pazymekPerziureta(id, rezultatas, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     if (!PERZIUROS_RAKTAS.test(String(rezultatas || ""))) return { ok: false, r: { ok: false, kodas: "kita", klaida: "nežinomas rezultatas" } };
@@ -889,6 +907,7 @@
   }
 
   function archyvuok(id, taip, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
     var k = gauk(id, o);
     if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
     k.archyvuota = taip !== false;
@@ -1324,6 +1343,7 @@
    * ==========================================================================================*/
   function kurkLange(duom, o) {
     o = o || {};
+    if (pavyzdys()) { pavyzdzioPranesimas(); return Promise.resolve(null); }
     stilius();
     var l = kalba();
     var pries = document.activeElement;
@@ -1500,6 +1520,7 @@
      onIssaugota(id) - kviečiama, kai atvertame skirtuke kortelė išsaugoma. Grąžina langą arba null. */
   function atverkPuslapi(x) {
     x = x || {};
+    if (pavyzdys() && x.laukai) { pavyzdzioPranesimas(); return null; }   // esamą kortelę atverti galima, kurti iš pavyzdžio - ne
     klausyk();
     var url = puslapioAdresas() + (x.id ? "#kortele=" + encodeURIComponent(x.id) : "#nauja");
     var w = null;

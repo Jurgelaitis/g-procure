@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I78MRO5yqKiC/0Woe0JkGDtP0aGGlqu+b/XtBEEkHj4=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-C0VtLq7dnRuZQ4RWk3ClmSycruffjz4z3Jyx44Uc9NU=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -350,6 +350,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <script src="../shared/prieinamumas.js"></script>
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
+<script src="../shared/bandymu-aplinka.js"></script>
 <script src="../shared/bibliotekos-atmintis.js"></script>
 <script src="../shared/lauku-busena.js"></script>
 
@@ -397,7 +398,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
     <option value="ALL">Visa grupė</option>
   </select>
 </div>
-<div class="alert info" id="demoJuosta" hidden style="margin-bottom:14px"><span class="alert-icon" aria-hidden="true">ℹ</span><div class="alert-body"><strong>Rodomi demonstraciniai duomenys</strong> - išgalvoti pirkimai, ne tikras planas. Eksportuotame Excel faile jie pažymėti stulpeliu „Demonstracinis“, PDF - antraštėje; pirkimo kortelė iš jų nekuriama.</div></div>
+<div class="alert info" id="demoJuosta" hidden style="margin-bottom:14px"><span class="alert-icon" aria-hidden="true">ℹ</span><div class="alert-body"><strong>Plane yra demonstracinių įrašų</strong> - išgalvoti pirkimai (sąraše pažymėti „Demonstracinis“), ne jūsų plano duomenys. Pirkimo kortelė iš jų nekuriama. <button type="button" class="btn secondary sm" data-veiksmas="salintiDemo" style="margin-top:6px">Pašalinti demonstracinius įrašus</button></div></div>
 
 <section class="section active" id="sec-dashboard">
   <h2>Apžvalga<span class="h2-sub">Bendras grupės metinio pirkimų plano vaizdas</span></h2>
@@ -646,7 +647,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
         <div>Vienos eilutės pajėgumas - <strong>30 balų/mėn.</strong> (įrankio prielaida: apytiksliai vienas etatas; šaltinio nėra). Skaičiuojami tik pirkimai, kurių vykdymo mėnuo patenka į rodomus 14 mėnesių.</div>
       </div>
     </details>
-    <div id="capacityResult" style="margin-top:14px"><div class="empty"><div class="icon">📅</div>Pasirinkite duomenis arba įkelkite pavyzdžius, kad pamatytumėte krūvio pasiskirstymą.</div></div>
+    <div id="capacityResult" style="margin-top:14px"><div class="empty"><div class="icon">📅</div>Pasirinkite duomenis arba peržiūrėkite pavyzdį, kad pamatytumėte krūvio pasiskirstymą.</div></div>
   </div>
 </section>
 
@@ -781,6 +782,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <!-- Bendra pirkimo kortelė (A1, A2): plano eilutė -> kortelė (kuriama čia pat, esama atveriama kortelių puslapyje) -->
 <script src="../shared/money.js"></script>
 <script src="../shared/organizacijos.js"></script>
+<script src="../shared/pavyzdys.js"></script>
 <script src="../shared/pirkimo-kortele.js"></script>
 <!-- To paties tipo pirkimų grupės ir dalių išimtys (VPT vertės skaičiavimo metodika, PĮ 13 / VPĮ 5 str.) - pertvarka 2026-11-07 -->
 <script src="../shared/specialiosios-paslaugos.js"></script>
@@ -857,6 +859,7 @@ function orgSkaityk(){
   else if(r.busena !== "nera") GP_BUSENA.juosta({ raktas:"orgSkaitymas", tipas:"nezinoma", tekstas: GP_SAUGYKLA.pranesimas(r, "Organizacijų sąrašas") + " Kol jis neperskaitytas, rodomos EPSO-G grupės įmonės." });
 }
 function orgIrasyk(){
+  if(pavyzdyje()) return { ok: false, kodas: "pavyzdys", klaida: GP_PAVYZDYS.negalima() };
   if(ORG_SKAITYMAS === "sugadinta" || ORG_SKAITYMAS === "neprieinama") return { ok: false, kodas: "neperskaityta" };
   KAT_A = null;
   const r = GP_SAUGYKLA.rasyk(ORG_KEY, ORG);
@@ -1094,7 +1097,8 @@ const THRESHOLDS = window.GP_THRESHOLDS;
 const PLANO_PAV = "Metinis pirkimų planas";
 let PLANO_SKAITYMAS = "nera";          // yra | nera | sugadinta | neprieinama
 function save(){
-  KAT_A = null;   // grupių analizė (procCategory) - iš naujo
+  KAT_A = null;
+  if(pavyzdyje()) return true;          // mokomasis pavyzdys neišsaugomas (shared/pavyzdys.js); jūsų planas saugykloje nepakeistas   // grupių analizė (procCategory) - iš naujo
   // kitasSkirtukas: planas atvertas ir kitame skirtuke - jo pakeitimai neperrašomi (iki 2026-09-28 laimėdavo paskutinis įrašęs)
   const r = GP_SAUGYKLA.rasyk(STORAGE_KEY, DATA, { kitasSkirtukas: PLANO_PAV });
   if (r.ok) GP_BUSENA.juostaSlepk("irasymas");
@@ -2329,6 +2333,7 @@ GP_IVYKIAI.veiksmai({
   naujasPirkimas: () => addNewProc(),
   perskaiciuoti: () => recalcAll(),
   isvalytiPlana: () => clearAll(),
+  salintiDemo: () => salinkDemo(),
   pavyzdziai: () => loadDemo(),
   imone: el => pasirinkImone(el.dataset.imone, el.dataset.kur),
   atvertiPirkima: el => atverkPirkima(el.dataset.id),
@@ -2621,7 +2626,7 @@ function renderRegister(){
     wrap.innerHTML = !DATA.procurements.length
       ? (planoNezinomas()
         ? `<div class="empty"><div class="icon">⚠️</div>Išsaugoto plano perskaityti nepavyko - pirkimų sąrašas nežinomas (žr. pranešimą viršuje).<br>Galite atkurti planą iš atsarginės kopijos arba pradėti naują.</div>`
-        : `<div class="empty"><div class="icon">📋</div>Plane pirkimų nėra.<br><button class="btn" style="margin-top:12px" data-veiksmas="importas">📥 Importuoti planą iš Excel</button> <button class="btn secondary" style="margin-top:12px" data-veiksmas="pavyzdziai">▶ Įkelti pavyzdžius</button> <button class="btn secondary" style="margin-top:12px" data-veiksmas="naujasPirkimas">➕ Pridėti pirkimą</button></div>`)
+        : `<div class="empty"><div class="icon">📋</div>Plane pirkimų nėra.<br><button class="btn" style="margin-top:12px" data-veiksmas="importas">📥 Importuoti planą iš Excel</button> <button class="btn secondary" style="margin-top:12px" data-veiksmas="pavyzdziai">▶ Rodyti pavyzdį</button> <button class="btn secondary" style="margin-top:12px" data-veiksmas="naujasPirkimas">➕ Pridėti pirkimą</button></div>`)
       : `<div class="empty"><div class="icon">🔎</div>Pagal pasirinktus filtrus pirkimų nėra.</div>`;
     panele.hidden = true; grid.classList.remove("su-panele");
     return;
@@ -2777,7 +2782,7 @@ function perpieskViska(){
 }
 /* Skirtukų skaitikliai: kiek pirkimų su klaidomis ir kiek grupių su klaidomis */
 function atnaujinkSkaitiklius(A, W){
-  const dj = document.getElementById("demoJuosta"); if(dj) dj.hidden = !DATA.procurements.some(p => p.demo);
+  const dj = document.getElementById("demoJuosta"); if(dj) dj.hidden = pavyzdyje() || !DATA.procurements.some(p => p.demo);
   KLAIDOS_PAGAL_IMONE = {};
   const kl = DATA.procurements.filter(p => {
     const k = pirkimoPastabos(p, A, W).lygis === "klaida";
@@ -3021,7 +3026,7 @@ function kortelesLaukaiIsPlano(p){
   return l;
 }
 function korteliuMygtukas(p, ids, didelis){
-  if(!window.GP_KORTELE || p.demo) return "";   // iš demonstracinio įrašo tikra pirkimo kortelė nekuriama (V10)
+  if(!window.GP_KORTELE || p.demo || pavyzdyje()) return "";   // iš demonstracinio įrašo ir pavyzdžio tikra pirkimo kortelė nekuriama (V10)
   const yra = p.kortele && ids.has(p.kortele);
   const pav = yra ? "Atverti pirkimo kortelę (naujame skirtuke)" : "Sukurti pirkimo kortelę";
   // Ekrano skaitytuvo pavadinimas prasideda matomu žodžiu „Kortelė“ (WCAG 2.5.3 - valdantis balsu sako tai, ką mato)
@@ -3232,7 +3237,7 @@ function renderRibos(){
   szInit();   // sutarčių žemėlapis veikia ir tuščiam planui (planą galima pradėti nuo baigiančių galioti sutarčių)
   if(!DATA.procurements.length){
     host.innerHTML = planoNezinomas() ? `<div class="empty"><div class="icon">⚠️</div>Išsaugoto plano perskaityti nepavyko - grupių suvestinė nežinoma.</div>`
-      : `<div class="empty"><div class="icon">📊</div>Plane pirkimų nėra. <button class="btn ghost sm" data-veiksmas="importas">Importuoti planą</button> arba <button class="btn ghost sm" data-veiksmas="pavyzdziai">įkelti pavyzdžius</button>.</div>`;
+      : `<div class="empty"><div class="icon">📊</div>Plane pirkimų nėra. <button class="btn ghost sm" data-veiksmas="importas">Importuoti planą</button> arba <button class="btn ghost sm" data-veiksmas="pavyzdziai">peržiūrėti pavyzdį</button>.</div>`;
     return;
   }
   const cf = pasirinktaImone();
@@ -4067,7 +4072,7 @@ function renderWarningCenter(A, W){
   const wrap = document.getElementById("warningCenter");
   if(!wrap) return;
   if(DATA.procurements.length === 0){
-    wrap.innerHTML = `<div class="muted" style="text-align:center;padding:20px">Nėra duomenų. Importuokite planą arba įkelkite pavyzdžius.</div>`;
+    wrap.innerHTML = `<div class="muted" style="text-align:center;padding:20px">Nėra duomenų. Importuokite planą arba peržiūrėkite pavyzdį.</div>`;
     return;
   }
   A = A || analizuokPlana(); W = W || computeWarnings();
@@ -4109,7 +4114,7 @@ function renderEmptyHint(){
       Planas tuščias. Pasirinkite, nuo ko pradėti:
       <div class="pradzia-btn"><button class="btn" data-veiksmas="importas">📥 Įkelti turimą planą (Excel, CSV)</button>
         <button class="btn secondary" data-veiksmas="tuscias">+ Pradėti tuščią planą</button>
-        <button class="btn ghost" data-veiksmas="pavyzdziai">▶ Išbandyti su pavyzdžiu</button></div>
+        <button class="btn ghost" data-veiksmas="pavyzdziai" title="Mokomasis pavyzdys - jūsų planas lieka nepakeistas">▶ Išbandyti su pavyzdžiu</button></div>
       <p style="margin:8px 0 0">Ne EPSO-G grupės įmonė? <button class="btn ghost sm" style="padding:2px 8px" data-veiksmas="organizacijos">⚙ Pridėkite savo organizaciją</button> - nurodysite taikomą įstatymą (PĮ ar VPĮ), pagal jį skaičiuojamos ribos.</p>
       <p class="muted" style="margin:6px 0 0"><strong>Kas matys mano duomenis?</strong> Planas saugomas tik šioje naršyklėje ir niekur nesiunčiamas; kitiems jis pasiekiamas tik jūsų atsisiųstu failu (Excel, PDF) ar atsargine kopija.</p>
     </div></div>`;
@@ -4574,7 +4579,7 @@ function eksportoEilute(p, laukai){
     if(k === "istatymas") v = p.istatymas === "PI" ? "PĮ" : p.istatymas === "VPI" ? "VPĮ" : "";
     if(k === "verte") v = p.verte || (p.verteTekstas || 0);
     if(k === "trukme") v = p.trukme || p.trukmeTekstas || "";
-    if(k === "demo") v = p.demo ? "Taip" : "";
+    if(k === "demo") v = p.demo || pavyzdyje() ? "Taip" : "";
     if(k === "objektoPagrindas") v = p.objektoPagrindas === "panasus" ? "21.2 - panašūs to paties statinio darbai" : p.objektoPagrindas === "projektas" ? "21.1 - vienas projektas" : "";
     r[h] = v == null ? "" : v;
   });
@@ -4680,7 +4685,7 @@ async function kurkPdf(){
   const orgs = filter === "ALL" ? Object.keys(COMPANIES) : [filter];
   doc.setFillColor(0,160,114); doc.rect(0,0,297,18,"F");
   doc.setTextColor(255,255,255); doc.setFontSize(14); doc.setFont(F,"bold");
-  doc.text(pdfText("Pirkimų planas: " + pavA + (PS.some(p => p.demo) ? " - DEMONSTRACINIAI DUOMENYS" : "")),14,11);
+  doc.text(pdfText("Pirkimų planas: " + pavA + (PS.some(p => p.demo) || pavyzdyje() ? " - DEMONSTRACINIAI DUOMENYS" : "")),14,11);
   doc.setFontSize(9); doc.setFont(F,"normal"); doc.text(today,270,11);
   doc.setTextColor(46,54,65);
 
@@ -5047,9 +5052,43 @@ async function cvpParenk(file, pasirinktiMetai){
 
 /* ==================== DEMO DATA ==================== */
 /* Demonstraciniai duomenys (V10, 2026-10-26): išgalvoti pirkimai ir vardai, datos - nuo šiandienos (iki tol - fiksuotos ir jau
-   praėjusios), įrašai pažymėti demo: registre - žyma „Demonstracinis“, kortelės iš jų nekuriamos. */
+   praėjusios), įrašai pažymėti demo: registre - žyma „Demonstracinis“, kortelės iš jų nekuriamos.
+   Nuo 2026-12-09 - mokomasis pavyzdys (shared/pavyzdys.js; naudotojo prašymas: pavyzdys neturi klaidinti): jūsų planas nekeičiamas
+   ir neišsaugomas pavyzdžio vietoje, importas, organizacijų keitimas ir valymas neleidžiami, Excel ir PDF - pažymėti, „Baigti pavyzdį“ -
+   grįžta jūsų planas. Iki tol pavyzdys pakeisdavo planą ir būdavo išsaugomas, o vienintelis kelias atgal - „Išvalyti viską“. */
+function pavyzdyje(){ return !!(window.GP_PAVYZDYS && GP_PAVYZDYS.aktyvus()); }
+let PAVYZDZIO_PRIES = null;            // jūsų planas toks, koks buvo ekrane prieš pavyzdį (ir dar neišsaugotas) - grąžinamas baigus
+function baikPavyzdi(){
+  const p = PAVYZDZIO_PRIES; PAVYZDZIO_PRIES = null;
+  KAT_A = null; PASIRINKTAS = null;
+  if(p){ DATA = JSON.parse(p.data); PLANO_SKAITYMAS = p.skaitymas; }
+  else { DATA = { procurements: [] }; loadPlana(); }
+  perkraukImones(); perpieskViska();
+}
+/* Anksčiau (iki 2026-12-09) išsaugoti arba iš Excel grįžę demonstraciniai įrašai - pašalinami tik jie */
+function salinkDemo(){
+  const n = DATA.procurements.filter(p => p.demo).length;
+  if(!n || pavyzdyje()) return 0;
+  DATA.procurements = DATA.procurements.filter(p => !p.demo);
+  if(PASIRINKTAS && !DATA.procurements.some(p => p.id === PASIRINKTAS)) PASIRINKTAS = null;
+  save(); perpieskViska();
+  GP_BUSENA.juosta({ raktas: "demo", tipas: "gerai", tekstas: `Pašalinta demonstracinių įrašų: ${n}. Jūsų plane liko pirkimų: ${DATA.procurements.length}.`,
+    mygtukai: [{ tekstas: "Gerai", veiksmas: () => GP_BUSENA.juostaSlepk("demo") }] });
+  return n;
+}
+/* Pavyzdyje neatliekama: importas, CVP IS suvestinė, organizacijų sąrašas, plano valymas (jūsų duomenys nemaišomi su pavyzdžiu) */
+const PAVYZDYJE_NE = ["importas", "importasISarasa", "cvpPasirinkti", "organizacijos", "orgNauja", "orgRedaguoti", "orgSalinti", "orgIsImporto", "isvalytiPlana", "salintiDemo"]
+  .map(v => `[data-veiksmas="${v}"]`).join(",") + ",#dz";
+["click", "keydown", "drop", "dragover"].forEach(t => document.addEventListener(t, e => {
+  if(!pavyzdyje() || !e.target.closest || !e.target.closest(PAVYZDYJE_NE)) return;
+  if(e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if(e.type !== "dragover") GP_PAVYZDYS.pranesk();
+}, true));
 function loadDemo(){
-  if(DATA.procurements.length && !confirm("Pakeisti esamus duomenis demonstraciniais?")) return;
+  if(!window.GP_PAVYZDYS) return;
+  if(!pavyzdyje()) PAVYZDZIO_PRIES = { data: JSON.stringify(DATA), skaitymas: PLANO_SKAITYMAS };
+  DATA = { procurements: [] };          // jau rodomas - pavyzdys pradedamas iš naujo
   // Plano metai: nuo birželio - kitų metų planas, iki tol - einamųjų; sutartys birželio-gruodžio mėn., kad visi pirkimai būtų tų metų
   // ir to paties tipo grupės rodytų tikrus atvejus (pertvarka 2026-11-07: viršyta mažos vertės dalių suma, per didelė dalis
   // tarptautinės vertės grupėje, grupė arti ribos, pirkimas be BVPŽ).
@@ -5086,8 +5125,9 @@ function loadDemo(){
   DATA.procurements.find(p => p.id === "d2").esLesos = "Taip";
   DATA.procurements.find(p => p.id === "d9").natSaugumas = "Taip";
   perskaiciuokDatas(DATA.procurements);
-  save(); PASIRINKTAS = null;
-  goTab("dashboard");
+  KAT_A = null; PASIRINKTAS = null;
+  if(!pavyzdyje()) GP_PAVYZDYS.pradek({ onBaigti: baikPavyzdi });
+  perkraukImones(); goTab("dashboard");
 }
 
 /* ==================== FILTERS ==================== */

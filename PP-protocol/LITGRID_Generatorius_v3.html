@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tdKBQROVpH6gCFxqj2a6tO0gGlEHhGxxzi18bNyDi10=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-ISRNrET0zsD2m/4SAjFXutFFT+dj5pa2aSIcNIZbW9c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lDT4Zw8TZyCkn4mvI8ZLoK6CRjAfY7G6O1IaGqSlMik=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-ISRNrET0zsD2m/4SAjFXutFFT+dj5pa2aSIcNIZbW9c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -397,6 +397,7 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
 <script src="../shared/prieinamumas.js"></script>
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
+<script src="../shared/bandymu-aplinka.js"></script>
 <script src="../shared/bibliotekos-atmintis.js"></script>
 <script src="../shared/lauku-busena.js"></script>
 <script src="../shared/pranesimas.js"></script>
@@ -7351,7 +7352,7 @@ function exportToExcel(){
 // EXCEL IMPORTAS - masinis pirkimų sukūrimas
 // ════════════════════════════════════════════════════════
 const IMPORT_COLUMNS = [
-  {key:'id', label:'Pirkimo Nr.', required:true, example:'26-PK10'},
+  {key:'id', label:'Pirkimo Nr.', required:true, example:'PAVYZDYS'},   // pavyzdinė šablono eilutė atpažįstama ir neimportuojama (2026-12-09)
   {key:'name', label:'Pavadinimas', required:true, example:'Elektros tinklo techninė priežiūra'},
   {key:'type', label:'Pirkimo būdas', required:true, example:'atviras_supaprastintas', hint:'atviras_tarptautinis | atviras_supaprastintas | derybos_tarptautinis | derybos_supaprastintas | neskelbiamos_tarptautinis | neskelbiamos_supaprastintas | dps_steigimas | dps_konkretus'},
   {key:'val_ex', label:'Vertė be PVM (EUR)', required:true, example:50000},
@@ -7378,7 +7379,7 @@ function downloadImportTemplate(){
   const hintRow = IMPORT_COLUMNS.map(c => c.hint || '');
   const data = [
     ['LITGRID AB - Kelių pirkimų importo šablonas'],
-    ['Užpildykite eilutes - kiekviena eilutė = vienas naujas pirkimas. Stulpeliai, pažymėti žvaigždute (*), privalomi.'],
+    ['Užpildykite eilutes - kiekviena eilutė = vienas naujas pirkimas. Stulpeliai, pažymėti žvaigždute (*), privalomi. Eilutė, kurios numeris „PAVYZDYS“, - tik pavyzdys: ji neimportuojama, ištrinkite ją arba įrašykite savo pirkimą su tikru numeriu.'],
     [],
     headers,
     hintRow.map(h => h ? '👉 ' + h : ''),
@@ -7407,7 +7408,8 @@ function importFromExcel(event){
       // Surandam antraštės eilutę (kurioje yra "Pirkimo Nr.")
       let headerRowIdx = -1;
       for(let i = 0; i < Math.min(rawData.length, 10); i++){
-        if(rawData[i].some(c => String(c).includes('Pirkimo Nr.'))){ headerRowIdx = i; break; }
+        // antraštės langelis - „Pirkimo Nr.“ (su „*“), ne sakinys, kuriame tie žodžiai paminėti
+        if(rawData[i].some(c => /^Pirkimo Nr\.\s*\*?$/.test(String(c).trim()))){ headerRowIdx = i; break; }
       }
       if(headerRowIdx === -1){ toast('Antraštė nerasta - naudokite atsisiųstą šabloną','error'); return; }
       const headers = rawData[headerRowIdx].map(h => String(h).replace(/\s+\*$/, '').trim());
@@ -7417,7 +7419,7 @@ function importFromExcel(event){
         dataStartIdx++;
       }
       // Konvertuojam į objektus
-      const rows = [];
+      const rows = [], pavyzdines = [];
       for(let i = dataStartIdx; i < rawData.length; i++){
         const r = rawData[i];
         if(!r || r.every(c => !c || String(c).trim() === '')) continue;
@@ -7426,12 +7428,14 @@ function importFromExcel(event){
           const hdrIdx = headers.findIndex(h => h === col.label);
           if(hdrIdx >= 0) obj[col.key] = r[hdrIdx];
         });
-        // Pavyzdinė eilutė (skip example row su exact match)
-        if(obj.id === '26-PK10' && obj.name === 'Elektros tinklo techninė priežiūra') continue;
+        // Pavyzdinė šablono eilutė (Pirkimo Nr. „PAVYZDYS“; iki 2026-12-09 šablone - „26-PK10“ su tuo pačiu pavadinimu) neimportuojama,
+        // bet ir tyliai nepraleidžiama: peržiūroje pasakoma, kad ji praleista ir kodėl (iki tol praleidžiama tik tiksliai sutapusi, be žodžio)
+        obj._idx = i + 1;
+        if(pavyzdineImportoEilute(obj)){ pavyzdines.push(obj); continue; }
         rows.push(obj);
       }
-      if(rows.length === 0){ toast('Faile nerasta pirkimų duomenų','error'); event.target.value = ''; return; }
-      showImportPreview(rows);
+      if(rows.length === 0){ toast(pavyzdines.length ? 'Faile tik pavyzdinė šablono eilutė (Pirkimo Nr. „PAVYZDYS“) - pirkimų neimportuota. Įrašykite savo pirkimus su tikrais numeriais.' : 'Faile nerasta pirkimų duomenų','error'); event.target.value = ''; return; }
+      showImportPreview(rows, pavyzdines);
       event.target.value = '';
     } catch(err){
       console.error(err);
@@ -7472,7 +7476,11 @@ function validateImportRow(row){
 
 let _importRows = [];
 
-function showImportPreview(rows){
+function pavyzdineImportoEilute(o){
+  const id = String(o.id == null ? '' : o.id).trim().toUpperCase();
+  return id === 'PAVYZDYS' || (id === '26-PK10' && String(o.name || '').trim() === 'Elektros tinklo techninė priežiūra');
+}
+function showImportPreview(rows, pavyzdines){
   _importRows = rows;
   const validRows = [];
   const invalidRows = [];
@@ -7503,6 +7511,9 @@ function showImportPreview(rows){
         </div>
       </div>`;
 
+  if(pavyzdines && pavyzdines.length){
+    html += `<div class="alert alert-info" role="note" style="margin-bottom:14px;font-size:13px">${pavyzdines.map(r => `<div><strong>Eil. ${hx(r._idx)}:</strong> pavyzdinė šablono eilutė (Pirkimo Nr. „${hx(String(r.id).trim())}“) - neimportuojama. Jei tai jūsų pirkimas, įrašykite tikrą pirkimo numerį.</div>`).join('')}</div>`;
+  }
   if(invalidRows.length > 0){
     html += `<div style="background:rgba(219,53,74,.05);border:1px solid var(--epso-error);border-radius:8px;padding:12px;margin-bottom:14px"><div style="font-weight:700;color:var(--color-error-strong);margin-bottom:8px;font-size:13px">⚠ Eilutės su klaidomis (nebus importuojamos):</div>`;
     invalidRows.forEach(r => {
