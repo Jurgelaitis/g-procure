@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BluHKL3LSu9GLH25FAgCl8AMb29xppB4rV89V2QA7wc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-U03NcS9Rx1O9SqiEv9YB/msgnk9aDns7l4wjThl/Idw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Anglies pėdsakas ir ESRS duomenys · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -291,8 +291,6 @@ table.calc tbody tr.winner td{font-weight:700}
 .epd-cand .epd-quote{margin:6px 0 0}
 .epd-cand-no{display:block;font-size:12px;color:var(--color-error-strong);font-weight:600;margin-top:4px}
 .epd-siunciama{font-size:13px;line-height:1.45;color:var(--color-graphite-50-strong);margin-top:var(--space-2)}
-.demo-tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--color-warning-5);color:var(--color-warning-strong);border:1px solid var(--color-warning)}
-.demo-kortele{border:1px dashed var(--color-graphite-30)}
 .ev-epd-sk{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:flex-end;margin-top:var(--space-2)}
 .ev-epd-sk .field{min-width:min(200px,100%)}
 .ev-epd-sk .rez{font-weight:700;padding-bottom:9px;flex:1 1 200px;min-width:0}
@@ -346,6 +344,7 @@ footer{max-width:var(--container-max);margin:0 auto;padding:var(--space-4) var(-
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
 <script src="../shared/bandymu-aplinka.js"></script>
+<script src="../shared/pavyzdys.js"></script>
 <script src="../shared/bibliotekos-atmintis.js"></script>
 
 <header class="app-header">
@@ -364,6 +363,7 @@ footer{max-width:var(--container-max);margin:0 auto;padding:var(--space-4) var(-
         <button data-lang="lt" class="active" data-veiksmas="kalba">LT</button>
         <button data-lang="en" data-veiksmas="kalba">EN</button>
       </div>
+      <button type="button" class="btn-header" id="btnPavyzdys" data-veiksmas="pavyzdys" title="Rodyti mokomąjį pavyzdį - jūsų duomenys lieka nepakeisti" data-i18n-title="demo.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V3"/><path d="M7.5 14h9"/></svg><span data-i18n="demo.show">Rodyti pavyzdį</span></button>
       <a class="btn-header" href="./epd.html">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>
         <span data-i18n="btn.epd">Tiekėjo EPD</span>
@@ -666,6 +666,18 @@ const PAVYZDINIAI = [
   { name: "Tiekėjas B - pigiausias", bidPrice: "950000", embodiedCarbon: "1500" },
   { name: "Tiekėjas C - be PCF", bidPrice: "980000", embodiedCarbon: "" }
 ];
+/* Mokomasis pavyzdys (2026-12-09, shared/pavyzdys.js; naudotojo prašymas: pavyzdys neturi klaidinti). Iki tol pasiūlymų skirtuke greta
+   jūsų pasiūlymų buvo rodoma atskira kortelė „Demonstracinis“, be juostos. Dabar, kaip kituose įrankiuose: pavyzdys rodomas vietoj jūsų duomenų
+   visuose skirtukuose, Store ir ESRS duomenys skaitomi ir rašomi tik atmintyje, apačioje - juosta „Pavyzdys“; „Baigti pavyzdį“ grąžina jūsų
+   duomenis (jie nekeičiami). Naujas projektas, ESRS atsisiuntimas ir EPD įkėlimas pavyzdyje neatliekami, Word - su žyma. */
+const _pavyzdzio = { duomenys: null, esg: null };
+function pavyzdyje() { return !!(window.GP_PAVYZDYS && GP_PAVYZDYS.aktyvus()); }
+// ESRS duomenys (GP_ESG_EXPORT) pavyzdyje - atminties saugykla: jūsų ppesg.esrs nematomas ir nekeičiamas
+function esgSaugykla() {
+  if (!pavyzdyje()) return window.localStorage;
+  const m = _pavyzdzio.esg || (_pavyzdzio.esg = {});
+  return { getItem: k => (Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } };
+}
 function arPavyzdiniai(sar) {
   return sar.length === PAVYZDINIAI.length && sar.every(function (o, i) {
     const p = PAVYZDINIAI[i];
@@ -681,12 +693,14 @@ const Store = {
      atskirai, viršuje - „būsena nežinoma“ arba įrašymo klaida. */
   _pav() { return (typeof LANG !== "undefined" && LANG === "en") ? "Carbon footprint data" : "Anglies pėdsako duomenys"; },
   _readAll() {
+    if (pavyzdyje()) return _pavyzdzio.duomenys ? JSON.parse(_pavyzdzio.duomenys) : null;   // mokomasis pavyzdys - tik atmintyje
     const r = GP_SAUGYKLA.skaityk(this.KEY, { tikrink: v => (v && typeof v === "object" && !Array.isArray(v)) || "netinkama duomenų sandara" });
     if (r.busena === "yra") return r.reiksme;
     if (r.busena !== "nera") GP_BUSENA.juosta({ raktas: "skaitymas", tipas: "nezinoma", tekstas: () => GP_SAUGYKLA.pranesimas(r, this._pav()) });
     return null;
   },
   _writeAll(data) {
+    if (pavyzdyje()) { _pavyzdzio.duomenys = JSON.stringify(data); return true; }           // į saugyklą nerašoma
     const r = GP_SAUGYKLA.rasyk(this.KEY, data);
     if (r.ok) GP_BUSENA.juostaSlepk("irasymas");
     else GP_BUSENA.juosta({ raktas: "irasymas", tipas: "klaida", tekstas: () => GP_SAUGYKLA.pranesimas(r, this._pav()) });
@@ -762,7 +776,10 @@ const Store = {
 
   /* ---- Pasiūlymų vertinimas (sekcijos evalOffers + evalSettings tame pačiame rakte) ---- */
   // Iki 2026-11-04 tuščiai naršyklei į saugyklą įrašyti pavyzdiniai tiekėjai būdavo vertinami ir patekdavo į Word ataskaitą.
-  _tikriPasiulymai(d) { return Array.isArray(d.evalOffers) && !arPavyzdiniai(d.evalOffers) ? d.evalOffers : []; },
+  _tikriPasiulymai(d) {
+    if (pavyzdyje()) return Array.isArray(d.evalOffers) ? d.evalOffers : [];
+    return Array.isArray(d.evalOffers) && !arPavyzdiniai(d.evalOffers) ? d.evalOffers : [];
+  },
   _ensureEvalSettings(d) {
     if (!d.evalSettings || typeof d.evalSettings !== "object") d.evalSettings = {};
     const s = d.evalSettings;
@@ -780,6 +797,7 @@ const Store = {
   },
   // Pavyzdiniai, tiksliai tokie, kokius įrašydavo modulis, - neįvesti duomenys: šalinami (kiti nekeičiami)
   salinkPavyzdinius() {
+    if (pavyzdyje()) return;
     const r = this._readAll();
     if (r && Array.isArray(r.evalOffers) && arPavyzdiniai(r.evalOffers)) { delete r.evalOffers; this._writeAll(r); }
   },
@@ -981,11 +999,9 @@ const I18N = {
     "ev.calc.unit": "A1-A3 iš EPD, kg CO₂e vienetui",
     "ev.calc.qty": "Perkamas kiekis, vnt.",
     "ev.calc.res": "= {x} t CO₂e viso pasiūlymo. Įrašykite į tiekėjo eilutę.",
-    "ev.demo.show": "Rodyti pavyzdį",
-    "ev.demo.hide": "Slėpti pavyzdį",
-    "ev.demo.tag": "Demonstracinis",
-    "ev.demo.title": "Pavyzdys",
-    "ev.demo.note": "Išgalvoti duomenys - parodyta, kaip atrodo rezultatas. Neišsaugoma ir į ataskaitas nepatenka.",
+    "demo.show": "Rodyti pavyzdį",
+    "demo.title": "Rodyti mokomąjį pavyzdį - jūsų duomenys lieka nepakeisti",
+    "demo.project": "Pavyzdinis projektas: 110 kV oro linija (12 km)",
     "ev.notGiven": "nenurodyta",
     "ev.noPcf": "Nė vienas pasiūlymas anglies pėdsako nenurodė, todėl jis nevertintas: pasiūlymų eilė sudaroma tik pagal kainą.",
     "ev.excl": "Į pasiūlymų eilę neįtraukta: {l}.",
@@ -1167,11 +1183,10 @@ const I18N = {
     "ev.calc.unit": "A1-A3 from the EPD, kg CO₂e per unit",
     "ev.calc.qty": "Quantity bought, units",
     "ev.calc.res": "= {x} t CO₂e for the whole bid. Enter it in the supplier's row.",
-    "ev.demo.show": "Show an example",
-    "ev.demo.hide": "Hide the example",
-    "ev.demo.tag": "Demonstration",
-    "ev.demo.title": "Example",
-    "ev.demo.note": "Made-up data showing what the result looks like. It is not saved and does not go into reports.",
+    "demo.show": "Show example",
+    "demo.title": "Show a training example - your data stay unchanged",
+    "demo.project": "Example project: 110 kV overhead line (12 km)",
+    "demo.offers": "Supplier A - greener production|Supplier B - cheapest|Supplier C - no PCF",
     "ev.notGiven": "not stated",
     "ev.noPcf": "No bid stated a carbon footprint, so it was not assessed: the ranking is by price only.",
     "ev.excl": "Not included in the ranking: {l}.",
@@ -1204,6 +1219,7 @@ function applyI18n() {
   if (mdesc) mdesc.setAttribute("content", t("meta.desc"));
   document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
   document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  document.querySelectorAll("[data-i18n-title]").forEach(el => el.title = t(el.dataset.i18nTitle));
   document.querySelectorAll(".lang-toggle button").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
 }
 // Įvykiai - be onclick= ir kitų įterptų atributų (griežta CSP, 2026-11-25): veiksmai pagal data-veiksmas (shared/ivykiai.js)
@@ -1240,7 +1256,7 @@ GP_IVYKIAI.veiksmai({
   pasiulymasZyma: el => onOfferInput(el, "ghgPlan", el.checked),
   pasiulymasSalinti: el => removeOffer(el.closest("tr").dataset.of),
   pasiulymasPrideti: () => addOffer(),
-  pavyzdys: () => perjunkPavyzdi(),
+  pavyzdys: () => rodykPavyzdi(),
   epdSkaiciuok: () => evEpdSkaiciuok(),
   epdFailas: el => onEpdFile(el),
   epdAnalizuok: () => analyzeEpd(),
@@ -1830,7 +1846,6 @@ function naujasProjektas() {
     const rp = $("#reportPreview"); if (rp) rp.innerHTML = "";
     const er = $("#esgResult"); if (er) er.innerHTML = "";
     const ec = $("#esgCoverage"); if (ec) ec.value = "";
-    _evalPavyzdys = false;
     renderAll();
     const bt = $("#naujasProjektasBtn"); if (bt) bt.focus();
   } });
@@ -1863,7 +1878,6 @@ function evalParinktys(s) {
   return { model: s.model, shadowPrice: s.shadowPrice, lifetimeYears: s.lifetimeYears, priceWeight: s.priceWeight, carbonWeight: s.carbonWeight, reikalautiVardo: true };
 }
 
-let _evalPavyzdys = false;   // pavyzdys rodomas tik ekrane, neišsaugomas
 function renderBids() {
   const box = $("#bidsBody");
   if (!box) return;
@@ -1941,7 +1955,7 @@ function renderBids() {
       '<p class="esg-hint" style="margin-bottom:var(--space-2)">' + esc(t("ev.total.note")) + '</p>' +
       offersTable +
       '<div class="toolbar-actions" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-sm" data-veiksmas="pasiulymasPrideti">+ ' + esc(t("ev.add")) + '</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="evPavyzdysBtn" data-veiksmas="pavyzdys">' + esc(t(_evalPavyzdys ? "ev.demo.hide" : "ev.demo.show")) + '</button></div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="evPavyzdysBtn" data-veiksmas="pavyzdys" title="' + esc(t("demo.title")) + '">' + esc(t("demo.show")) + '</button></div>' +
       '<div class="ev-epd-sk" aria-label="' + esc(t("ev.calc.title")) + '" role="group">' +
         '<div class="field"><label for="evEpdVnt">' + esc(t("ev.calc.unit")) + '</label><input class="input" id="evEpdVnt" inputmode="decimal" data-veiksmas-input="epdSkaiciuok" /></div>' +
         '<div class="field"><label for="evEpdKiekis">' + esc(t("ev.calc.qty")) + '</label><input class="input" id="evEpdKiekis" inputmode="decimal" data-veiksmas-input="epdSkaiciuok" /></div>' +
@@ -1958,9 +1972,8 @@ function renderBids() {
       '<div class="disclaimer">' + esc(t("ev.disclaimer")) + '</div>' +
     '</div>';
 
-  box.innerHTML = settings + offersCard + results + '<div id="evalPavyzdys"></div>';
+  box.innerHTML = settings + offersCard + results;
   recomputeEval();
-  piesPavyzdi();
 }
 
 // Rezultatų lentelė: bendra tikriems duomenims ir pavyzdžiui
@@ -2065,23 +2078,50 @@ function recomputeEval() {
     cross.innerHTML = html;
   }
 }
-// Pavyzdys (K3): tik ekrane, su žyma; į saugyklą, Word ir viešą pjūvį nepatenka
-function perjunkPavyzdi() {
-  _evalPavyzdys = !_evalPavyzdys;
-  const b = $("#evPavyzdysBtn"); if (b) b.textContent = t(_evalPavyzdys ? "ev.demo.hide" : "ev.demo.show");
-  piesPavyzdi();
+// Pavyzdžio duomenys: išgalvotas 110 kV oro linijos projektas ir trys pasiūlymai (PAVYZDINIAI) - puslapio kalba
+function pavyzdzioDuomenys() {
+  const vardai = LANG === "en" ? t("demo.offers").split("|") : null;
+  return {
+    projects: [], bids: [], reports: [], meta: { createdAt: new Date().toISOString() },
+    calc: { name: t("demo.project"), type: "line", period: String(new Date().getFullYear()), lineKm: "12", powerMva: "",
+      qty: { "lineEquipment.pole_concrete": "40", "lineEquipment.pole_steel": "60000", "lineEquipment.acsr": "30000", "construction.concrete": "150",
+        "construction.rebar": "12000", "transport.truck": "250000", "constructionWorks.cw_diesel": "8000" },
+      manual: {}, epdSource: {} },
+    evalOffers: PAVYZDINIAI.map(function (o, i) { return Object.assign({ id: "PV-" + (i + 1) }, o, vardai ? { name: vardai[i] } : {}); }),
+    evalSettings: { model: "A", shadowPrice: 100, lifetimeYears: 30, priceWeight: 80, carbonWeight: 20 }
+  };
 }
-function piesPavyzdi() {
-  const box = $("#evalPavyzdys"); if (!box) return;
-  if (!_evalPavyzdys) { box.innerHTML = ""; return; }
-  const s = Store.getEvalSettings();
-  const offers = PAVYZDINIAI.map(function (o, i) { return pasiulymoIsLauku(Object.assign({ id: "PV" + i }, o)); });
-  const res = GP_CARBON_EVAL.evaluate(offers, evalParinktys(s));
-  box.innerHTML = '<div class="card card-pad demo-kortele" id="evalPavyzdysKortele" style="margin-bottom:var(--space-3)">' +
-    '<div class="card-title"><span>' + esc(t("ev.demo.title")) + '</span><span class="demo-tag">' + esc(t("ev.demo.tag")) + '</span></div>' +
-    '<p class="esg-hint" style="margin-bottom:var(--space-2)">' + esc(t("ev.demo.note")) + '</p>' +
-    rezultatuLentele(res, s, {}) + '</div>';
+// Ekrane likę rezultatai (peržiūra, PP-ESG perkėlimas, langas) - kitų duomenų, todėl išvalomi
+function isvalykRodinius() {
+  closeModal();
+  const rp = $("#reportPreview"); if (rp) rp.innerHTML = "";
+  const er = $("#esgResult"); if (er) er.innerHTML = "";
+  const ec = $("#esgCoverage"); if (ec) ec.value = "";
 }
+// „Rodyti pavyzdį“ - be patvirtinimo: jūsų duomenys nekeičiami; jau rodomas - pradedamas iš naujo
+function rodykPavyzdi() {
+  if (!window.GP_PAVYZDYS) return;
+  _pavyzdzio.duomenys = JSON.stringify(pavyzdzioDuomenys());
+  _pavyzdzio.esg = {};
+  if (!pavyzdyje()) GP_PAVYZDYS.pradek({ onBaigti: baikPavyzdi });
+  isvalykRodinius();
+  renderAll();
+}
+function baikPavyzdi() {
+  _pavyzdzio.duomenys = null; _pavyzdzio.esg = null;
+  isvalykRodinius();
+  renderAll();
+}
+// Pavyzdyje neatliekama: naujas projektas (valymas), ESRS atsisiuntimas, EPD įkėlimas (jūsų dokumentas pavyzdyje būtų prarastas)
+const PAVYZDYJE_NE = ["naujasProjektas", "esrsAtsisiusti", "epdLangas"].map(v => '[data-veiksmas="' + v + '"]').join(",");
+["click", "keydown"].forEach(function (tipas) {
+  document.addEventListener(tipas, function (e) {
+    if (!pavyzdyje() || !e.target.closest || !e.target.closest(PAVYZDYJE_NE)) return;
+    if (tipas === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    GP_PAVYZDYS.pranesk();
+  }, true);
+});
 // Iš EPD į viso pasiūlymo tonas (D1): nieko neįrašo, tik parodo
 function evEpdSkaiciuok() {
   const v = skaitykLauka(($("#evEpdVnt") || {}).value), q = skaitykLauka(($("#evEpdKiekis") || {}).value), el = $("#evEpdRez");
@@ -2106,7 +2146,6 @@ function onEvalSetting(field, val, laukas) {
   Store.updateEvalSettings(function (s) { s[field] = r.reiksme; });
   if (field === "shadowPrice") { const sl = $("#shadowRange"); if (sl) sl.value = String(r.reiksme); }
   recomputeEval();
-  piesPavyzdi();
 }
 function onShadowRange(val) {
   const inp = $("#shadowInput"); if (inp) inp.value = val;
@@ -2621,7 +2660,7 @@ function transferToEsg() {
   if (pirmas) { pirmas.focus(); res.innerHTML = ""; return; }
   const projectName = (data.project && data.project.name) || "";
   const naujas = GP_ESG_EXPORT.buildEsrsPoint(totalKg, { projectName: projectName, coverage: coverage, metai: metai });
-  const esamas = GP_ESG_EXPORT.esamasTaskas(window.localStorage, naujas);
+  const esamas = GP_ESG_EXPORT.esamasTaskas(esgSaugykla(), naujas);
   // Prieš perrašant - klausimas su senu ir nauju skaičiumi (D8): vienas taškas kiekvienam projektui ir metams
   if (esamas && (esamas.value !== naujas.value || esamas.name !== naujas.name || esamas.coverage !== naujas.coverage)) {
     klausk({ pavadinimas: t("esg.ow.title"),
@@ -2634,7 +2673,7 @@ function transferToEsg() {
 function atlikEsg(totalKg, projectName, coverage, metai) {
   const res = $("#esgResult"); if (!res) return;
   // Branduolys pats saugiai skaito/atnaujina ppesg.esrs. UI daugiau nieko į localStorage nerašo.
-  const out = GP_ESG_EXPORT.exportTotal(window.localStorage, totalKg, { projectName: projectName, coverage: coverage, metai: metai });
+  const out = GP_ESG_EXPORT.exportTotal(esgSaugykla(), totalKg, { projectName: projectName, coverage: coverage, metai: metai });
   if (out.error) { res.innerHTML = '<div class="esg-err">' + esc(t("esg.err.generic") + ": " + out.error) + '</div>'; return; }
   const valT = out.point ? out.point.value : GP_ESG_EXPORT.kgToTonString(totalKg);
   const covOut = out.point ? out.point.coverage : coverage;
@@ -2671,7 +2710,7 @@ function renderEsrs() {
     GP_BUSENA.rodyk(busena, { tipas: "klaida", tekstas: t("esg.err.lib") });
     kpi.innerHTML = ""; metuBox.innerHTML = ""; box.innerHTML = ""; return;
   }
-  const r = GP_ESG_EXPORT.skaitykSarasa(window.localStorage);
+  const r = GP_ESG_EXPORT.skaitykSarasa(esgSaugykla());
   if (r.error) {
     // Neperskaitytas įrašas niekada nerodomas kaip „duomenų nėra“ ir neperrašomas
     GP_BUSENA.rodyk(busena, { tipas: "nezinoma", tekstas: t("esrs.err." + r.error) });
@@ -2726,7 +2765,7 @@ function esrsKodoPasirinkimai(dabartinis) {
     grupes[g].map(k => '<option value="' + k + '"' + (k === dabartinis ? " selected" : "") + '>' + k + '</option>').join("") + '</optgroup>').join("");
 }
 function esrsForma(ref) {
-  const r = GP_ESG_EXPORT.skaitykSarasa(window.localStorage);
+  const r = GP_ESG_EXPORT.skaitykSarasa(esgSaugykla());
   if (r.error) { renderEsrs(); return; }
   let p = null;
   if (ref) {
@@ -2768,7 +2807,7 @@ function esrsIssaugoti() {
   const f = { esrs: ($("#efKod") || {}).value, metai: ($("#efMetai") || {}).value, name: ($("#efPav") || {}).value, value: ($("#efVal") || {}).value,
     unit: ($("#efUnit") || {}).value, coverage: ($("#efCov") || {}).value };
   Object.keys(ESRS_LAUKAI).forEach(k => esrsLaukoKlaida(ESRS_LAUKAI[k], ""));
-  const out = GP_ESG_EXPORT.irasykRankini(window.localStorage, f, _esrsTaisomas);
+  const out = GP_ESG_EXPORT.irasykRankini(esgSaugykla(), f, _esrsTaisomas);
   if (out.klaidos) {
     let pirmas = null;
     ["esrs", "metai", "name", "value", "unit", "coverage"].forEach(k => {
@@ -2791,14 +2830,14 @@ function esrsIssaugoti() {
 }
 function esrsSalinti(ref) {
   if (!ref) return;
-  const r = GP_ESG_EXPORT.skaitykSarasa(window.localStorage);
+  const r = GP_ESG_EXPORT.skaitykSarasa(esgSaugykla());
   if (r.error) { renderEsrs(); return; }
   const idx = GP_ESG_EXPORT.rask(r.list, ref);
   if (idx < 0) { esrsDlPranesimas(t("esrs.err.pakeista"), true); renderEsrs(); return; }
   const p = r.list[idx];
   klausk({ pavadinimas: t("esrs.del.title"), tekstas: t("esrs.del.text").replace("{n}", () => String(p.name || "-")).replace("{k}", () => String(p.esrs || "-")), taip: t("esrs.del.ok"),
     veiksmas: function () {
-      const out = GP_ESG_EXPORT.salink(window.localStorage, ref);
+      const out = GP_ESG_EXPORT.salink(esgSaugykla(), ref);
       if (out.error) esrsDlPranesimas(t("esrs.err." + out.error), true);
       renderEsrs();
       const nb = $("#esrsNaujas"); if (nb) nb.focus();
@@ -2809,7 +2848,7 @@ function esrsDlPranesimas(tekstas, klaida) {
   b.innerHTML = tekstas ? '<div class="' + (klaida ? "esg-err" : "esg-ok") + '">' + esc(tekstas) + '</div>' : "";
 }
 function esrsAtsisiusti(formatas) {
-  const r = GP_ESG_EXPORT.skaitykSarasa(window.localStorage);
+  const r = GP_ESG_EXPORT.skaitykSarasa(esgSaugykla());
   if (r.error) { renderEsrs(); return; }
   const list = r.list.filter(p => p && typeof p === "object" && !GP_ESG_EXPORT.arDemo(p));
   if (!list.length) { esrsDlPranesimas(t("esrs.dl.none"), true); return; }
@@ -2883,6 +2922,7 @@ function buildReportDoc(model) {
     return new Table({ width: { size: CW, type: WidthType.DXA }, columnWidths: widths, layout: D.TableLayoutType.FIXED, rows: [head].concat(body) });
   }
   const children = [];
+  if (pavyzdyje()) children.push(new Paragraph({ children: [run(GP_PAVYZDYS.zyma(), { b: true })], spacing: { after: 160 } }));   // mokomasis pavyzdys
   children.push(new Paragraph({ children: [run(model.title, { b: true, size: 28 })], alignment: AlignmentType.CENTER, spacing: { after: 240 } }));
   if (model.meta && model.meta.length) {
     const lw = Math.floor(CW * 0.35), rw = CW - lw;
