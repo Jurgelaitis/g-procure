@@ -55,6 +55,9 @@
  * šaltinių, skiltyje rodomas suskleistas sąrašas „Duomenų šaltiniai: ...“ - kas tai, kokie duomenys ir kaip gaunami
  * (tiesiai iš naršyklės ar per G-Procure serverį). Sąrašas - SALTINIAI ir IRANKIU_SALTINIAI žemiau; įrankiui pradėjus
  * naudoti naują šaltinį (ar nustojus) - taisyti čia (sargas shared/testai.html lygina su įrankių kodu).
+ *
+ * Vaizdo įrašai (2026-12-10, naudotojo sprendimas): įrankiui, apie kurį yra G-Procure YouTube filmas, skiltyje - eilutė
+ * „Vaizdo įrašas apie įrankį (anglų k.): Žiūrėti YouTube“ (VAIZDO_IRASAI žemiau). Tik nuoroda, be įterpto grotuvo.
  * ==========================================================================*/
 (function (global) {
   "use strict";
@@ -144,17 +147,36 @@
     return (IRANKIU_SALTINIAI[moduleId] || []).map(function (id) { return Object.assign({ id: id }, SALTINIAI[id]); }).filter(function (x) { return x.lt; });
   }
 
+  /* Vaizdo įrašai apie įrankius (2026-12-10, naudotojo sprendimas): G-Procure YouTube kanalo (@gprocure) filmai anglų kalba.
+     Tik nuoroda naujame skirtuke - įterpto grotuvo nėra, todėl puslapis į YouTube nesikreipia, kol naudotojas nepaspaudžia.
+     Naujas filmas apie įrankį - įrašyk čia (moduleId: YouTube ID ir trukmė, kaip ją rodo viešas YouTube puslapis žiūrovams, pvz., grojaraštyje). */
+  var VAIZDO_IRASAI = {
+    "pp-plan": { id: "70Ps2FUzemY", trukme: "2:24" },
+    "pp-market-kpi": { id: "A98T9qs8wEs", trukme: "1:05" },
+    "pp-salygos": { id: "gR0BuVTzteM", trukme: "2:41" },
+    "pp-tiekejams": { id: "jXPPFEcjwVA", trukme: "2:47" },
+    "pp-cost-benefit-ens": { id: "jJgwatOFDeM", trukme: "2:38" },
+    "pp-negotiation": { id: "K4M-0u-xxNA", trukme: "1:19" },
+    "pp-carbon": { id: "aI6IwF4XU1k", trukme: "2:46" }
+  };
+  function vaizdoIrasas(moduleId) {
+    var v = VAIZDO_IRASAI[moduleId];
+    return v && /^[A-Za-z0-9_-]{11}$/.test(v.id) ? { id: v.id, trukme: v.trukme, nuoroda: "https://www.youtube.com/watch?v=" + v.id } : null;
+  }
+
   var UI = {
     lt: { collapse: "Suskleisti", expand: "Išskleisti", more: "Plačiau", close: "Uždaryti", aria: "Informacinė skiltis", dialog: "Išsami instrukcija",
           trust: "Kaip G-Procure valdo DI ir saugo duomenis:", ai: "DI valdymas ir rizikų kontrolė", privacy: "Privatumo politika", cookies: "Slapukų nustatymai",
           fb: "Pastebėjote netikslumą ar turite idėją?", fbLink: "Pasiūlykite patobulinimą",
           src: "Duomenų šaltiniai:", srcBy: { narsykle: "gaunama tiesiai iš naršyklės", serveris: "gaunama per G-Procure serverį" },
-          srcNote: "„Per G-Procure serverį“ - į šaltinį kreipiasi serveris, o naršyklė gauna tik rezultatą; „tiesiai iš naršyklės“ - jūsų naršyklė kreipiasi į šaltinį pati. Ką įrankis siunčia - privatumo politikoje.", srcLink: "atverti šaltinį" },
+          srcNote: "„Per G-Procure serverį“ - į šaltinį kreipiasi serveris, o naršyklė gauna tik rezultatą; „tiesiai iš naršyklės“ - jūsų naršyklė kreipiasi į šaltinį pati. Ką įrankis siunčia - privatumo politikoje.", srcLink: "atverti šaltinį",
+          video: "Vaizdo įrašas apie įrankį (anglų k.):", videoLink: "Žiūrėti YouTube", videoNew: "atsidaro naujame skirtuke" },
     en: { collapse: "Collapse", expand: "Expand", more: "Learn more", close: "Close", aria: "Information panel", dialog: "Detailed guide",
           trust: "How G-Procure governs AI and protects data:", ai: "AI governance and risk control", privacy: "Privacy", cookies: "Cookie settings",
           fb: "Spotted an inaccuracy or have an idea?", fbLink: "Suggest an improvement",
           src: "Data sources:", srcBy: { narsykle: "fetched directly by your browser", serveris: "fetched via the G-Procure server" },
-          srcNote: "“Via the G-Procure server” - the server queries the source and your browser receives only the result; “directly by your browser” - your browser queries the source itself. What the tool sends is described in the privacy policy.", srcLink: "open source" }
+          srcNote: "“Via the G-Procure server” - the server queries the source and your browser receives only the result; “directly by your browser” - your browser queries the source itself. What the tool sends is described in the privacy policy.", srcLink: "open source",
+          video: "Video about this tool:", videoLink: "Watch on YouTube", videoNew: "opens in a new tab" }
   };
   /* Svetainės šaknis (2026-10-05): DI valdymo ir privatumo puslapiai - šaknyje, šis failas - shared/ kataloge. Moduliai - pakatalogiuose,
      šaknies puslapiai (pirkimu-korteles.html) - šaknyje, todėl adresas skaičiuojamas iš šio skripto adreso, ne iš puslapio. */
@@ -212,6 +234,9 @@
       ".gpi-fb{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:13px;color:var(--color-graphite-50-strong,#5B6470)}",
       ".gpi-fb svg{width:15px;height:15px;flex-shrink:0;color:var(--color-emerald-strong,#007554)}",
       ".gpi-fb a{color:var(--color-emerald-strong,#007554);font-weight:700;text-decoration:underline;text-underline-offset:2px}",
+      ".gpi-video{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:10px;font-size:13px;color:var(--color-graphite-50-strong,#5B6470)}",
+      ".gpi-video svg{width:15px;height:15px;flex-shrink:0;color:var(--color-emerald-strong,#007554)}",
+      ".gpi-video a{color:var(--color-emerald-strong,#007554);font-weight:700;text-decoration:underline;text-underline-offset:2px}",
       /* Duomenų šaltiniai (2026-11-24): suskleistas sąrašas virš „Kaip G-Procure valdo DI ...“ */
       ".gpi-src{margin-top:10px;font-size:13px;color:var(--color-graphite-50-strong,#5B6470)}",
       ".gpi-src summary{cursor:pointer;display:flex;align-items:center;gap:6px;flex-wrap:wrap;list-style:none;width:fit-content;max-width:100%;border-radius:4px}",
@@ -310,6 +335,7 @@
   var ICON_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
   var ICON_CHEV = '<svg class="gpi-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   var ICON_DB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>';
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>';
   var ICON_FB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14.5h4.5"/></svg>';
   var ICON_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.4 7.7 8 10 4.6-2.3 8-5 8-10V6z"/></svg>';
   var ICON_BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
@@ -332,6 +358,14 @@
         return '<li><a href="' + esc(x.nuoroda) + '" target="_blank" rel="noopener noreferrer">' + esc(x[k][0]) + '</a>' +
           '<span class="gpi-src-ka">' + esc(x[k][1]) + '</span><span class="gpi-src-kaip">' + esc(ui.srcBy[x.kaip]) + '</span></li>';
       }).join("") + '</ul><p class="gpi-src-pastaba">' + esc(ui.srcNote) + '</p></details>';
+  }
+
+  // Nuoroda į filmą apie įrankį (2026-12-10); be filmo - nieko
+  function vaizdoHtml(moduleId, ui) {
+    var v = vaizdoIrasas(moduleId);
+    if (!v) return "";
+    return '<div class="gpi-video">' + ICON_PLAY + '<span>' + esc(ui.video) + '</span> <a href="' + esc(v.nuoroda) + '" target="_blank" rel="noopener noreferrer" aria-label="' +
+      esc(ui.videoLink + " (" + v.trukme + ", " + ui.videoNew + ")") + '">' + esc(ui.videoLink) + '</a> <span class="gpi-video-t">' + esc(v.trukme) + '</span></div>';
   }
 
   function render(cfg) {
@@ -371,7 +405,7 @@
         '</div>' +
         '<div class="gpi-body"><div class="gpi-inner">' +
           (c.stepsTitle ? '<div class="gpi-steps-title">' + esc(c.stepsTitle) + '</div>' : "") +
-          '<div class="gpi-steps">' + steps + '</div>' + noteHtml + saltiniuHtml(cfg.moduleId, lang, ui) +
+          '<div class="gpi-steps">' + steps + '</div>' + noteHtml + saltiniuHtml(cfg.moduleId, lang, ui) + vaizdoHtml(cfg.moduleId, ui) +
           '<div class="gpi-trust">' + ICON_SHIELD + '<span>' + esc(ui.trust) + '</span><a href="' +
             // ?irankis=<moduleId> (2026-11-15): DI valdymo puslapis atveria šio įrankio DI funkcijas su savarankiškumo lygiu (shared/di-funkcijos.js)
             esc(SAKNIS + "ai-valdymas.html" + (cfg.moduleId ? "?irankis=" + encodeURIComponent(cfg.moduleId) : "")) + '">' + esc(ui.ai) +
@@ -516,7 +550,7 @@
     mount: function (cfg) { current = cfg; render(cfg); return this; },
     refresh: function () { if (current) render(current); },
     // Duomenų šaltiniai (2026-11-24): sąrašas įrankiui ir visas registras (testams, kitiems puslapiams)
-    saltiniai: saltiniai, SALTINIAI: SALTINIAI, IRANKIU_SALTINIAI: IRANKIU_SALTINIAI,
+    saltiniai: saltiniai, SALTINIAI: SALTINIAI, IRANKIU_SALTINIAI: IRANKIU_SALTINIAI, vaizdoIrasas: vaizdoIrasas, VAIZDO_IRASAI: VAIZDO_IRASAI,
     open: function () { if (current) { setOpen(current, true); render(current); } },
     collapse: function () { if (current) { setOpen(current, false); render(current); } },
     openDetails: function () { if (current) openDetails(current, null); },
