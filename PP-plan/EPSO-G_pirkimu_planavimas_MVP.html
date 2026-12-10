@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lHvW7Wk2+gd7LXtITw0KpfS6cTJDrq3DToWAKeebPIY=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XRaH5ptYE7zjFE7g3qxx38ROD8zZ5IdXeK/p4btriwY=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -570,7 +570,8 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
     <div id="npRez" aria-live="polite" style="margin-top:14px"></div>
   </div>
   <details class="card flat" id="ribuLentele">
-    <summary>VPT vertės ribos (galiojančios nuo 2026-01-01)</summary>
+    <summary>VPT vertės ribos <span id="ribuLaikotarpis"></span></summary>
+    <p class="hint" id="ribuGalHint" style="margin-top:12px" hidden></p>
     <div class="grid grid-2" style="margin-top:12px">
       <div>
         <h4 id="ribosVpi">VPĮ - perkančiosios organizacijos (pvz., UAB EPSO-G)</h4>
@@ -1320,6 +1321,10 @@ function validateProc(p){
   if(bp.busena === "kliutis") issues.push({ sev:"err", sritis:"budas", msg:bp.tekstas, budoVerte:true });
   if(bp.busena === "tikrinti") issues.push({ sev:"warn", sritis:"budas", msg:bp.tekstas, budoVerte:true });
   if(bp.busena === "gerai" && bp.specialiosios) issues.push({ sev:"info", sritis:"budas", msg:bp.tekstas });
+  // ES tarptautinio pirkimo ribos įrašytos tik GP_THRESHOLDS.GALIOJA laikotarpiui (2026-12-10): kitų metų pirkimui - patikrinti pagal tuo metu taikomas
+  const ribuMetai = pirkimoMetai(p), RG = THRESHOLDS && THRESHOLDS.GALIOJA;
+  if(RG && ribuMetai && company && rusisK(p.rusis) && !beProceduros(p) && (ribuMetai > +RG.iki.slice(0, 4) || ribuMetai < +RG.nuo.slice(0, 4)))
+    b("warn", `ES tarptautinio pirkimo vertės ribos įrankyje įrašytos laikotarpiui nuo ${RG.nuo} iki ${RG.iki}, o pirkimas - ${ribuMetai} m.: pirkimo rūšį ir būdą patikrinkite pagal tuo metu taikomas ribas.`);
   if(bp.busena === "netaikoma"){
     issues.push({ sev:"info", sritis:"budas", msg:bp.tekstas });
     // Nauja vidaus sandorių tvarka - pirkimams, pradedamiems nuo 2027-01-01 (datos nežinant - primenama)
@@ -3397,6 +3402,17 @@ function szGrupesPlane(k, g){
   return yra;
 }
 function szIki(siandien, men){ const d = parseDate(siandien); if(!d) return null; d.setMonth(d.getMonth() + men); return fmtDate(d); }
+/* Paskelbtos vertės PVM prielaida (shared/viesos-sutartys.js, 2026-12-10, naudotojo „Vertės pagrindimo likučiai“) - ta pati, kurią naudoja
+   PP-sutartys. Prielaida, ne faktas: rodoma po paskelbta verte, į pirkimo vertę neįrašoma. */
+function szBePvm(v){
+  const V = window.GP_VIESOS_SUTARTYS, k = V && V.kainaIsViesos ? V.kainaIsViesos(v) : null;
+  const t = window.GP_MONEY && GP_MONEY.pvmTarifas ? GP_MONEY.pvmTarifas() : null, pr = t ? Math.round(t * 100) + " % " : "";
+  if(!k) return "";
+  return { "su-tiketina": `be PVM tikėtina ${fmtMoney(k.verte)} (atėmus ${pr}PVM suma apvalesnė)`,
+    su: `be PVM ${fmtMoney(k.verte)}, jei paskelbta su PVM`,
+    "be-negali": "tikėtina jau be PVM (atėmus PVM nesigauna centai)",
+    "be-apvali": "tikėtina jau be PVM (apvali suma)" }[k.kaip] || "";
+}
 function piesSutarciuZemelapi(){
   const host = document.getElementById("szRez"); if(!host || !SZ.z) return;
   const z = SZ.z, men = +document.getElementById("szLaikotarpis").value || 24, k = SZ.imone, V = window.GP_VIESOS_SUTARTYS;
@@ -3429,12 +3445,12 @@ function piesSutarciuZemelapi(){
       return `<div class="sz-grupe" id="sz-${gid}"><h4>${gid} - ${escapeHtml(BVPZ3(g.grupe) || "BVPŽ grupė")}</h4>
         <div class="table-wrap" style="max-height:none"><table class="sz-lent"><caption class="sr-only">Sutartys, kurios baigiasi: BVPŽ grupė ${gid}</caption>
         <thead><tr><th scope="col">Sutarties objektas</th><th scope="col">Tiekėjas</th><th scope="col">Paskelbta vertė</th><th scope="col">Galioja iki</th><th scope="col">Planas</th></tr></thead><tbody>`
-        + g.sutartys.slice(0, 10).map(c => `<tr><td>${escapeHtml(c.pav || "objektas nenurodytas")}${c.pirkimoNr ? ` <span class="muted">Nr. ${escapeHtml(c.pirkimoNr)}</span>` : ""}</td><td>${szTiekejas(c)}</td><td>${c.verte != null ? fmtMoney(c.verte) : "-"}</td><td>${escapeHtml(c.galioja)} <span class="muted">(po ${+c.menesiu || 0} mėn.)</span></td><td>${veiksmas(c)}</td></tr>`).join("")
+        + g.sutartys.slice(0, 10).map(c => `<tr><td>${escapeHtml(c.pav || "objektas nenurodytas")}${c.pirkimoNr ? ` <span class="muted">Nr. ${escapeHtml(c.pirkimoNr)}</span>` : ""}</td><td>${szTiekejas(c)}</td><td>${c.verte != null ? fmtMoney(c.verte) + (szBePvm(c.verte) ? `<br><span class="muted sz-pvm">${escapeHtml(szBePvm(c.verte))}</span>` : "") : "-"}</td><td>${escapeHtml(c.galioja)} <span class="muted">(po ${+c.menesiu || 0} mėn.)</span></td><td>${veiksmas(c)}</td></tr>`).join("")
         + `</tbody></table></div>${g.sutartys.length > 10 ? `<p class="muted">Rodoma 10 iš ${g.sutartys.length}.</p>` : ""}${planas}${konc}</div>`;
     }).join("");
   }
   /* Vertės pagrindimo bandymas (2026-12-07): LITGRID sutarčių vertės VDA duomenyse - su PVM (4 iš 4), o stulpelis vadinosi „Vertė be PVM“ */
-  html += `<p class="muted sz-saltinis">${escapeHtml(V.saltiniuTekstas(["vda"], "lt"))} Vertės - kaip paskelbtos: viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM, todėl numatomai pirkimo vertei be PVM jos tiesiogiai netinka. Tai viešų duomenų pagalba planuojant, ne sutarčių apskaita: ar ir kada pirkti, sprendžiate jūs.</p>`;
+  html += `<p class="muted sz-saltinis">${escapeHtml(V.saltiniuTekstas(["vda"], "lt"))} Vertės - kaip paskelbtos: viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM, todėl numatomai pirkimo vertei be PVM jos tiesiogiai netinka. Po paskelbta verte - tikėtina vertė be PVM pagal tą pačią prielaidą kaip sutarčių pakeitimų įrankyje; tai prielaida, ne faktas. Tai viešų duomenų pagalba planuojant, ne sutarčių apskaita: ar ir kada pirkti, sprendžiate jūs.</p>`;
   host.innerHTML = html;
   host.querySelectorAll("[data-sz-itraukti]").forEach(b => b.addEventListener("click", () => szItraukti(b.dataset.szItraukti, b.dataset.szSutartis)));
   // Įrašius pirkimą iš žemėlapio fokusas - į tos sutarties eilutę (mygtukas perpieštas, žyma „Įtraukta“)
@@ -3451,7 +3467,7 @@ function szItraukti(grupe, sutartis){
   openProcModal(undefined, {
     imone: k, rusis: SZ_RUSIS(grupe), objektas: c.pav || BVPZ3(grupe) || "", bvpz: cpv,
     sutarciesData: c.galioja,
-    pastabos: `Pagal viešą CVP IS sutartį, kuri baigiasi ${c.galioja}${c.verte != null ? ` (paskelbta vertė ${fmtMoney(c.verte)}; viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM)` : ""}${c.pirkimoNr ? `, pirkimo Nr. ${c.pirkimoNr}` : ""}. Vertę, būdą ir datas nustatykite patys.`,
+    pastabos: `Pagal viešą CVP IS sutartį, kuri baigiasi ${c.galioja}${c.verte != null ? ` (paskelbta vertė ${fmtMoney(c.verte)}; viešuose duomenyse sutarties vertė dažniausiai nurodoma su PVM${szBePvm(c.verte) ? "; " + szBePvm(c.verte) : ""})` : ""}${c.pirkimoNr ? `, pirkimo Nr. ${c.pirkimoNr}` : ""}. Vertę, būdą ir datas nustatykite patys.`,
     szSutartis: SZ_ID.test(String(c.id)) ? String(c.id) : undefined
   });
 }
@@ -5189,6 +5205,16 @@ document.getElementById("modal").addEventListener("click", e=>{ if(e.target.id==
     c.append(`${o.pavadinimas} ${o.centrinesValdzios ? "įrašyta į" : "nėra"} centrinės valdžios institucijų sąraše (`, a,
       `), todėl jos prekių ir paslaugų pirkimams taikoma ${fmtMoney(o.centrinesValdzios ? THRESHOLDS.VPI.intl_goods_cva : THRESHOLDS.VPI.intl_goods)} riba.`);
     c.hidden = false;
+  }
+  // ES ribų galiojimo laikotarpis (GP_THRESHOLDS.GALIOJA, 2026-12-10; iki tol data buvo įrašyta šiame puslapyje)
+  const RG = THRESHOLDS && THRESHOLDS.GALIOJA, rgS = document.getElementById("ribuLaikotarpis"), rgH = document.getElementById("ribuGalHint");
+  if (RG && rgS) rgS.textContent = `(ES ribos - nuo ${RG.nuo} iki ${RG.iki})`;
+  if (RG && rgH) {
+    const g = window.GP_TAISYKLES && GP_TAISYKLES.ribuGaliojimas ? GP_TAISYKLES.ribuGaliojimas() : null;
+    rgH.textContent = `Tarptautinio pirkimo ribos (prekės, paslaugos ir darbai) - ${RG.aktai.join(" ir ")}, taikomi nuo ${RG.nuo} iki ${RG.iki}; ES ribos peržiūrimos kas dvejus metus. Specialiųjų paslaugų ir mažos vertės ribų šie reglamentai nekeičia.` +
+      (g && !g.galioja ? ` Šiandien (${g.data}) - ne šiame laikotarpyje: pirkimo rūšį patikrinkite pagal dabar taikomas ribas.` : "");
+    if (g && !g.galioja) rgH.className = "alert warn";
+    rgH.hidden = false;
   }
   if (h && D) h.textContent = `Net jei numatoma vertė pasiekia tarptautinio pirkimo ribą, atskiroms dalims, kurių kiekviena mažesnė kaip ${fmtMoney(D.prekes_paslaugos)} (prekės, paslaugos) ar ${fmtMoney(D.darbai)} (darbai), galima atlikti supaprastintus pirkimus, jei tokių dalių bendra vertė ne didesnė kaip ${D.dalisProc} % visų pirkimo dalių vertės (${GP_TEISE.cit('dalys_supaprastintai', 'PI')}; ${GP_TEISE.cit('dalys_supaprastintai', 'VPI')}).`;
 })();

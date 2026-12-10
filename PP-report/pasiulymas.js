@@ -21,7 +21,8 @@
 
   function L(lt, en) { return KALBA === "en" ? en : lt; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function tarifas() { var m = window.GP_THRESHOLDS && window.GP_THRESHOLDS.MOKESCIAI; return m && m.pvmStandartinis > 0 ? m.pvmStandartinis : null; }
+  // PVM tarifas - shared/money.js (vienoje vietoje visiems įrankiams, 2026-12-10)
+  function tarifas() { var M = window.GP_MONEY; return M && M.pvmTarifas ? M.pvmTarifas() : null; }
   /* Tiekėjo įrašytas kitas PVM tarifas procentais (T1): skaičius tarp 0 ir 100, iki dviejų skaitmenų po kablelio; kitaip - null */
   function pvmTarifasSk() {
     var t = String(F.pvmTarifas || "").trim().replace(/\s*%$/, "");

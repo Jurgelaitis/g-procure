@@ -55,10 +55,26 @@
     dalys: ["Procurement lots", "When a procurement is divided into lots (e.g., by region or product group), each lot gets its own bases and options, and the reserve applies to each lot. All lots are included in the estimated procurement value and the type of procurement depends on the value of all lots. The law allows other procedures for individual smaller lots - the sheet shows which ones, and a person decides."],
     ikainiai: ["Participants' unit prices", "If the market consultation participants gave a unit price (e.g., EUR/h) rather than a price for the full scope, tick this box and enter the total quantity (e.g., hours over the contract period) with its source. Each participant's price = unit price x quantity, the median is used."]
   };
+  /* Vertės skaičiavimo metodikos punktai prie sąvokų (2026-12-10, naudotojo „Vertės pagrindimo likučiai“): numeris - tik iš GP_TEISE,
+     čia - ką punktas reiškia šiai sąvokai. Registro nėra arba raktas neperskaitomas - eilutė nerodoma (ne išgalvota). */
+  var PAAISK_TEISE = {
+    baze: ["vvm_duomenys", "vertė nustatoma remiantis skaičiuojamosiomis kainomis, panašių pirkimų praktika, rinkos ir kitais tyrimais; informaciją apie sutartis ir jų faktines vertes verta kaupti.",
+      "the value is set on the basis of estimated prices, the practice of similar procurements, market and other research; information on contracts and their actual values should be kept."],
+    pasirinkimai: ["vvm_visos_sumos", "į vertę įtraukiamos visos mokėtinos sumos be PVM, įskaitant pasirinkimo ir atnaujinimo galimybes.",
+      "the value includes all amounts payable excluding VAT, including options and renewals."],
+    prielaida: ["vvm_skaiciavimo_budas", "skaičiavimo būdas pasirenkamas taip, kad būtų taikoma įstatymo nustatyta tvarka: jei dėl pasirinkimo galimybių ar papildomų kiekių riba būtų viršyta, pasirenkamas aukštesnės rūšies pirkimas.",
+      "the calculation method is chosen so that the procedure laid down by law applies: if options or additional quantities would exceed a threshold, the higher type of procurement is chosen."]
+  };
+  function teisesSakinys(raktas, lt, enT) {
+    var T = global.GP_TEISE, c = "";
+    try { c = T ? T.cit(raktas, null, en() ? "en" : "lt") : ""; } catch (e) { c = ""; }
+    return c ? c + ": " + (en() ? enT : lt) : "";
+  }
   function paaisk(raktas, id, papildomai) {
-    var P = global.GP_PAAISKINIMAS, x = (en() ? PAAISK_EN : PAAISK)[raktas];
+    var P = global.GP_PAAISKINIMAS, x = (en() ? PAAISK_EN : PAAISK)[raktas], t = PAAISK_TEISE[raktas];
     if (!P || !x) return "";
-    return P.html({ id: id, etikete: x[0], turinys: "<p>" + esc(x[1]) + "</p>" + (papildomai || "") });
+    var ts = t ? teisesSakinys(t[0], t[1], t[2]) : "";
+    return P.html({ id: id, etikete: x[0], turinys: "<p>" + esc(x[1]) + "</p>" + (papildomai || "") + (ts ? '<p class="vp-pa-teise">' + esc(ts) + "</p>" : "") });
   }
 
   /* ---------------------------------------------------------------- netinkamos reikšmės */
@@ -188,6 +204,13 @@
   /* „?“ prie pastovių antraščių ir laukų (2 skyriaus bazė, rezervas, pasirinkimo galimybės) */
   function statiniaiPaaiskinimai() {
     [].forEach.call(doc.querySelectorAll("[data-vp-pa]"), function (el) { el.innerHTML = paaisk(el.getAttribute("data-vp-pa"), "vpPa-" + el.getAttribute("data-vp-pa")); });
+    // 6 skyrius: kada vertė fiksuojama (metodikos punktas - registro raktas vvm_uzfiksuoti, numeris - iš GP_TEISE)
+    var f = $("vpFiksTeise");
+    if (f) {
+      var ts = teisesSakinys("vvm_uzfiksuoti", "preliminari vertė apskaičiuojama rengiant pirkimų planą, o prieš pirkimo procedūros pradžią patikslinama ir užfiksuojama (pvz., pirkimo paraiškoje). Jei ji skiriasi nuo pirkimų plane numatytos, įvertinkite, ar reikia koreguoti planą.",
+        "the preliminary value is calculated when preparing the procurement plan and is refined and recorded before the procurement procedure starts (e.g., in the procurement request). If it differs from the value in the procurement plan, consider whether the plan needs to be corrected.");
+      f.textContent = ts; f.hidden = !ts;
+    }
   }
 
   function ikelk(id) {
@@ -532,7 +555,8 @@
       rt.map(function (t) {
         var pa = !buvoPr && /^(Rūšį lemia prielaida|The type is determined by an assumption)/.test(t) ? paaisk("prielaida", "vpPa-prielaida") : "";
         if (pa) buvoPr = true;
-        return "<p>" + esc(t) + pa + "</p>";
+        // „?“ turinys turi <p>: <p> viduje naršyklė jį ištraukdavo iš langelio (langelis tuščias, paaiškinimas - ribų tekste; rasta 2026-12-10)
+        return pa ? '<div class="vp-ribos-p">' + esc(t) + pa + "</div>" : "<p>" + esc(t) + "</p>";
       }).join("") + "</div>";
     var kaip = s.bazes.map(function (x) {
       var e = V.bazesEiga(L, s, x), dl = dal ? s.dalys.filter(function (y) { return y.id === L.bazes[x.nr - 1].dalis; })[0] : null;

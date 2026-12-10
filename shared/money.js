@@ -135,5 +135,33 @@
     return n > 0 ? n : null;
   }
 
-  global.GP_MONEY = { parseEUR: parseEUR, formatEUR: formatEUR, parseSkaicius: parseSkaicius, sumaLauke: sumaLauke };
+  /* PVM (2026-12-10, naudotojo „Vertės pagrindimo likučiai“): tarifas - GP_THRESHOLDS.MOKESCIAI.pvmStandartinis (vienas tiesos šaltinis),
+     skaičiavimas - čia. Iki tol tarifą kiekvienas įrankis skaitė savo funkcija (PP-report trimis, PP-salygos, PP-sutartys, PP-plan).
+     Tarifo nėra ar jis netinkamas - null (suma su PVM neskaičiuojama, o ne skaičiuojama su spėtu tarifu). Sumos - centais. */
+  function pvmTarifas() {
+    var m = global.GP_THRESHOLDS && global.GP_THRESHOLDS.MOKESCIAI, t = m && m.pvmStandartinis;
+    return typeof t === "number" && t > 0 && t < 1 ? t : null;
+  }
+  // centais - kaip PP-sutartys apvalink(n, 2): per dešimtainę eksponentę, kad 1,005 taptų 1,01, o ne 1,00
+  function centai(n) {
+    var r = +(Math.round(+(Math.abs(n) + "e2")) + "e-2");
+    if (!isFinite(r)) r = Math.round(Math.abs(n) * 100) / 100;
+    return n < 0 ? -r : r;
+  }
+  function skaicius(n) { return typeof n === "number" && isFinite(n); }
+  // suma be PVM -> { pvm, viso, tarifas } arba null
+  function suPvm(n, tarifas) {
+    var t = tarifas != null ? tarifas : pvmTarifas();
+    if (!skaicius(n) || !skaicius(t) || !(t > 0)) return null;
+    var p = centai(n * t);
+    return { pvm: p, viso: centai(n + p), tarifas: t };
+  }
+  // suma su PVM -> suma be PVM (centais) arba null
+  function bePvm(n, tarifas) {
+    var t = tarifas != null ? tarifas : pvmTarifas();
+    return skaicius(n) && skaicius(t) && t > 0 ? centai(n / (1 + t)) : null;
+  }
+
+  global.GP_MONEY = { parseEUR: parseEUR, formatEUR: formatEUR, parseSkaicius: parseSkaicius, sumaLauke: sumaLauke,
+    pvmTarifas: pvmTarifas, suPvm: suPvm, bePvm: bePvm };
 })(typeof window !== "undefined" ? window : this);

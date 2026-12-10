@@ -677,8 +677,9 @@
     S.ankstesni.forEach(function (a) { if (a.pokytis != null) v += a.pokytis; });
     return r2(v);
   }
-  function pvmTarifas() { var T = global.GP_THRESHOLDS; return T && T.MOKESCIAI && sk(T.MOKESCIAI.pvmStandartinis) != null ? T.MOKESCIAI.pvmStandartinis : null; }
-  function suPvm(n) { var t = pvmTarifas(); if (n == null || t == null) return null; var p = r2(n * t); return { pvm: p, viso: r2(n + p), tarifas: t }; }
+  /* PVM - vienoje vietoje (shared/money.js, 2026-12-10): tarifas iš GP_THRESHOLDS, sumos centais. Be GP_MONEY - null (neskaičiuojama). */
+  function pvmTarifas() { var M = global.GP_MONEY; return M && M.pvmTarifas ? M.pvmTarifas() : null; }
+  function suPvm(n) { var M = global.GP_MONEY; return M && M.suPvm ? M.suPvm(n) : null; }
 
   /* ---------- vertės ribos (PĮ 97 str. 1 d. 2-3 p., 2 ir 3 d.) ---------- */
   /* 3 d.: jei kaina peržiūrėta pagal Sutarties kainų peržiūros sąlygas, ribos skaičiuojamos nuo patikslintos vertės. Peržiūros dalis - ankstesnio
@@ -2541,15 +2542,8 @@
      su centais 98 % verčių atėmus 21 % PVM duoda kainą centais, kai atsitiktinėms būtų ~83 %): todėl laikoma, kad su PVM, išskyrus kai
      suma negali būti su PVM (atėmus PVM nesigauna centai) arba ji apvali, o atėmus PVM - ne (pvz. 15 000 Eur - tikėtina, be PVM).
      -> { verte, kaip: su | su-tiketina | be | be-negali | be-apvali } arba null */
-  function kainaIsViesos(v) {
-    v = teig(v); var t = pvmTarifas();
-    if (v == null || !v || t == null) return null;
-    var be = v / (1 + t), cent = Math.abs(be * 100 - Math.round(be * 100)), sveika = Math.abs(v - Math.round(v)) < 0.005;
-    if (tiketinaSuPvm(v)) return { verte: r2(be), kaip: "su-tiketina" };
-    if (cent > 0.4135) return { verte: r2(v), kaip: "be-negali" };   /* su PVM suapvalinus iki cento paklaida ne didesnė kaip 0,5 / 1,21 = 0,413 cento */
-    if (sveika && Math.abs(be - Math.round(be)) > 0.005) return { verte: r2(v), kaip: "be-apvali" };
-    return { verte: r2(be), kaip: "su" };
-  }
+  /* Viešos vertės PVM prielaida - shared/viesos-sutartys.js (2026-12-10 perkelta, kad PP-plan ir kiti įrankiai skaitytų vienodai) */
+  function kainaIsViesos(v) { var V = global.GP_VIESOS_SUTARTYS; return V && V.kainaIsViesos ? V.kainaIsViesos(v) : null; }
   /* Iš viešų duomenų pasiūlytos reikšmės, kurias žmogus turi patikrinti: [{ k: laukas, pav, tekstas }] */
   function pasiulytos(S) {
     var s = S.sutartis, out = [];
@@ -2581,16 +2575,8 @@
     r.keliosSutartys = x.keliosSutartys;
     return r;
   }
-  /* Ar paskelbta vertė tikėtinai su PVM: atėmus PVM gaunama sveika ir „apvalesnė“ suma (daugiau nulių gale) nei paskelbtoji.
-     Tik užuomina prie pasiūlymo - kainą įrašo žmogus. */
-  function tiketinaSuPvm(v) {
-    var t = pvmTarifas();
-    if (teig(v) == null || !v || t == null) return false;
-    var be = v / (1 + t), sv = Math.round(be);
-    if (Math.abs(be - sv) > 0.005 || !sv) return false;
-    function nuliai(n) { var k = 0; n = Math.round(n * 100); while (n && n % 10 === 0) { n /= 10; k++; } return k; }
-    return nuliai(sv) > nuliai(v);
-  }
+  /* Ar paskelbta vertė tikėtinai su PVM - shared/viesos-sutartys.js. Tik užuomina prie pasiūlymo - kainą įrašo žmogus. */
+  function tiketinaSuPvm(v) { var V = global.GP_VIESOS_SUTARTYS; return !!(V && V.tiketinaSuPvm && V.tiketinaSuPvm(v)); }
   /* Ko dar trūksta, kad būtų galima rengti pakeitimą (1 žingsnio viršuje): [{ k: laukas, pav }] */
   function trukstaSutarciai(S) {
     var s = S.sutartis, out = [];

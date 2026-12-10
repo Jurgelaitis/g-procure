@@ -271,7 +271,36 @@
     return en ? "Centre of Registers open data" + (d ? " (as of " + d + ")" : " (date unknown)") : "Registrų centro atvirieji duomenys" + (d ? " (būklė " + d + ")" : " (būklės data nežinoma)");
   }
 
+  /* PVM viešose sutarčių vertėse (2026-12-10, perkelta iš PP-sutartys/pakeitimai.js - naudotojo „Vertės pagrindimo likučiai“: kad PP-plan ir kiti
+     įrankiai skaitytų tą pačią vertę vienodai). Viešuose duomenyse vertės dažniausiai skelbiamos su PVM (LITGRID AB 2 739 sutartyse su centais
+     98 % verčių atėmus 21 % PVM duoda kainą centais, kai atsitiktinėms būtų ~83 %). Tarifas - GP_MONEY.pvmTarifas(); jo nėra - null / false.
+     tiketinaSuPvm(v): atėmus PVM gaunama apvalesnė suma (daugiau nulių gale) nei paskelbta.
+     kainaIsViesos(v) -> { verte (be PVM), kaip: su | su-tiketina | be | be-negali | be-apvali } arba null: laikoma, kad su PVM, išskyrus kai suma
+     negali būti su PVM (atėmus PVM nesigauna centai) arba ji apvali, o atėmus PVM - ne (pvz., 15 000 Eur - tikėtina, be PVM). Tai prielaida,
+     kurią žmogus patvirtina ar pakeičia - moduliai ją rodo su paaiškinimu, ne kaip faktą. */
+  function tarifas() { var M = global.GP_MONEY; return M && M.pvmTarifas ? M.pvmTarifas() : null; }
+  function c2(n) { var r = +(Math.round(+(Math.abs(n) + "e2")) + "e-2"); if (!isFinite(r)) r = Math.round(Math.abs(n) * 100) / 100; return n < 0 ? -r : r; }
+  function teigiama(v) { return typeof v === "number" && isFinite(v) && v > 0 ? v : null; }
+  function tiketinaSuPvm(v) {
+    var t = tarifas();
+    if (teigiama(v) == null || t == null) return false;
+    var be = v / (1 + t), sv = Math.round(be);
+    if (Math.abs(be - sv) > 0.005 || !sv) return false;
+    function nuliai(n) { var k = 0; n = Math.round(n * 100); while (n && n % 10 === 0) { n /= 10; k++; } return k; }
+    return nuliai(sv) > nuliai(v);
+  }
+  function kainaIsViesos(v) {
+    v = teigiama(v); var t = tarifas();
+    if (v == null || t == null) return null;
+    var be = v / (1 + t), cent = Math.abs(be * 100 - Math.round(be * 100)), sveika = Math.abs(v - Math.round(v)) < 0.005;
+    if (tiketinaSuPvm(v)) return { verte: c2(be), kaip: "su-tiketina" };
+    if (cent > 0.4135) return { verte: c2(v), kaip: "be-negali" };   /* su PVM suapvalinus iki cento paklaida ne didesnė kaip 0,5 / 1,21 = 0,413 cento */
+    if (sveika && Math.abs(be - Math.round(be)) > 0.005) return { verte: c2(v), kaip: "be-apvali" };
+    return { verte: c2(be), kaip: "su" };
+  }
+
   global.GP_VIESOS_SUTARTYS = {
+    tiketinaSuPvm: tiketinaSuPvm, kainaIsViesos: kainaIsViesos,
     API_BAZE: API_BAZE, SALTINIAI: SALTINIAI, TEKSTAI: TEKSTAI,
     pirkejas: pirkejas, rinka: rinka, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, sutartiesNr: sutartiesNr,
     juridinis: juridinis, juridinioTekstas: juridinioTekstas, juridinioSaltinis: juridinioSaltinis, JAR_PAIESKA: JAR_PAIESKA, GRUPES: GRUPES,

@@ -1,6 +1,7 @@
 /* ==================== VPT VERTĖS RIBOS ====================
- * Galioja nuo 2026-01-01. VPT jas atnaujina (paprastai kas 2 metus) -
- * tada atnaujink TIK šį failą (vienas tiesos šaltinis visiems moduliams).
+ * Tarptautinio pirkimo ribos (intl_goods, intl_goods_cva, intl_works) - ES: Komisija jas peržiūri kas 2 metus
+ * (nuo sausio 1 d.), galiojimo laikotarpis - GALIOJA. Pasikeitus atnaujink TIK šį failą (vienas tiesos šaltinis
+ * visiems moduliams) ir GALIOJA; pasibaigus GALIOJA, GP_TAISYKLES.ribuGaliojimas() įspėja naudotoją.
  *
  * VPI - perkančioji organizacija (VPĮ, klasikinė direktyva 2014/24/ES)
  * PI  - perkantysis subjektas (PĮ sektorinis, direktyva 2014/25/ES)
@@ -11,6 +12,13 @@
 window.GP_THRESHOLDS = {
   VPI: { intl_goods: 216000, intl_goods_cva: 140000, intl_special: 750000, intl_works: 5404000, mv_goods: 70000, mv_works: 174000 },
   PI:  { intl_goods: 432000, intl_special: 1000000, intl_works: 5404000, mv_goods: 70000, mv_works: 174000 },
+  // ES ribų galiojimas (perskaityta lietuviškai ES leidinių biuro saugykloje 2026-12-10): Komisijos deleguotasis reglamentas (ES) 2025/2150
+  // (Direktyva 2014/25/ES 15 str.: 432 000 ir 5 404 000 EUR) ir (ES) 2025/2152 (Direktyva 2014/24/ES 4 str.: 5 404 000, 140 000 ir 216 000 EUR) -
+  // „dėl 2026-2027 m. ... ribų“, taikomi nuo 2026-01-01. Specialiųjų paslaugų (intl_special) ir mažos vertės (mv_*) ribų šie reglamentai nekeičia,
+  // todėl jų galiojimas čia neribojamas. Naujas laikotarpis - nauji skaičiai ir nauja GALIOJA (nuo, iki, aktai).
+  GALIOJA: { nuo: "2026-01-01", iki: "2027-12-31", ribos: ["intl_goods", "intl_goods_cva", "intl_works"],
+             aktai: ["Komisijos deleguotasis reglamentas (ES) 2025/2150", "Komisijos deleguotasis reglamentas (ES) 2025/2152"],
+             aktaiEn: ["Commission Delegated Regulation (EU) 2025/2150", "Commission Delegated Regulation (EU) 2025/2152"] },
   // Dalių išimtis (abu įstatymai, GP_TEISE "dalys_supaprastintai"; perskaityta e-tar 2026-09-26): tarptautinės vertės
   // pirkimo dalims, kurių kiekviena mažesnė už šias sumas, galima supaprastinta tvarka, jei jų bendra vertė
   // ne didesnė kaip dalisProc procentų visų dalių vertės. Skaičiai įrašyti pačiame įstatyme (ne VPT peržiūrimi).

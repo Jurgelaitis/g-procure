@@ -24,7 +24,8 @@
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function dabarIso() { return new Date().toISOString().replace(/\.\d{3}Z$/, "Z"); }
-  function tarifas() { var m = global.GP_THRESHOLDS && global.GP_THRESHOLDS.MOKESCIAI; return m && m.pvmStandartinis > 0 ? m.pvmStandartinis : null; }
+  // PVM tarifas - shared/money.js (vienoje vietoje visiems įrankiams, 2026-12-10)
+  function tarifas() { var M = global.GP_MONEY; return M && M.pvmTarifas ? M.pvmTarifas() : null; }
   function fmt(n, dmin, dmax) {
     if (typeof n !== "number" || !isFinite(n)) return "";
     var s = n.toFixed(dmax === undefined ? 2 : dmax), d = s.split("."), tr = d[1] || "";

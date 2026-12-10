@@ -874,6 +874,16 @@
       bendra: { a: "VVM", p: "22" } },
     vvm_dalys_kartu: { tikrinta: "2026-11-07", apie: "kai vertė lygi tarptautinio pirkimo ribai ar ją viršija, mažos vertės ir supaprastintų pirkimų dalių bendra vertė - ne daugiau kaip 20 procentų visų dalių ir pirkimų vertės, ir tenkinamos dalių išimčių sąlygos",
       bendra: { a: "VVM", p: "37" } },
+    // 2026-12-10 (PP-plan vertės pagrindimo lapas, naudotojo sprendimas „Vertės pagrindimo likučiai“) - metodikos II skyrius, perskaityta e-tar
+    // suvestinėje redakcijoje (asr) per Lietuvos viešųjų duomenų jungtį: pagrindinės skaičiavimo taisyklės, kurias lapas taiko
+    vvm_visos_sumos: { tikrinta: "2026-12-10", apie: "pirkimo vertė skaičiuojama įtraukiant visas mokėtinas sumas be PVM, nepriklausomai nuo finansavimo šaltinių, įskaitant vertes, galinčias atsirasti dėl sutarties pasirinkimo ir atnaujinimo galimybių, ir pirkimo dokumentuose numatytus prizus ar kitas išmokas kandidatams ar dalyviams",
+      bendra: { a: "VVM", p: "4" } },
+    vvm_uzfiksuoti: { tikrinta: "2026-12-10", apie: "preliminari pirkimo vertė apskaičiuojama rengiant pirkimų planą, o prieš pirkimo procedūros pradžią patikslinama ir užfiksuojama prieš pirkimą rengiamuose dokumentuose (pvz., pirkimo paraiškoje), įvertinant, ar reikia koreguoti pirkimų planą",
+      bendra: { a: "VVM", p: "6" } },
+    vvm_skaiciavimo_budas: { tikrinta: "2026-12-10", apie: "vertės skaičiavimo būdas pasirenkamas taip, kad būtų taikoma įstatymo pirkimui nustatyta tvarka: pvz., jei dėl sutartyje numatytų keitimo galimybių (papildomų kiekių) riba būtų viršyta, į tai atsižvelgiama ir pasirenkamas „aukštesnis“ pirkimo būdas",
+      bendra: { a: "VVM", p: "8" } },
+    vvm_duomenys: { tikrinta: "2026-12-10", apie: "tinkamam vertės skaičiavimui pirkimo vykdytojas turėtų kaupti informaciją apie įvykdytus ir vykdomus pirkimus, sutartis, jų terminus ir faktines vertes, apgalvoti sutarčių sąlygas (terminus, kainodarą, pratęsimą) ir vertę nustatyti remdamasis skaičiuojamosiomis kainomis, panašių pirkimų praktika, rinkos ir kitais tyrimais",
+      bendra: { a: "VVM", p: "11" } },
     dalys_isimtys_kartu: { tikrinta: "2026-11-07", apie: "kai numatoma vertė lygi tarptautinio pirkimo ribai ar ją viršija ir naudojamasi supaprastintų bei mažos vertės pirkimų dalims išimtimis, šių dalių bendra vertė - ne didesnė kaip 20 procentų bendros visų pirkimo dalių vertės",
       PI: { a: "PI", s: 13, d: 10 }, VPI: { a: "VPI", s: 5, d: 10 } },
     /* ---- Poveikio klimatui neutralizavimo pramonės aktas (NZIA), 25 str. (2026-11-19, perskaityta LT ES leidinių biuro saugykloje). ES reglamentas -

@@ -135,7 +135,8 @@
     return m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 2000 && +m[1] <= 2100 ? m[0] : "";
   }
   function centai(n) { return Math.round(n * 100) / 100; }
-  function pvm() { var T = global.GP_THRESHOLDS; return T && T.MOKESCIAI ? T.MOKESCIAI.pvmStandartinis : null; }
+  // PVM tarifas - shared/money.js (vienoje vietoje visiems įrankiams, 2026-12-10)
+  function pvm() { var M = global.GP_MONEY; return M && M.pvmTarifas ? M.pvmTarifas() : null; }
   /* „432 000 Eur“; angliškai - „EUR 432 000“, centai po taško (C5) */
   function eur(n) {
     var M = global.GP_MONEY, s = n == null || !isFinite(n) ? "-" : n === 0 ? "0" : (M ? M.formatEUR(Math.abs(n)) : Math.abs(n).toFixed(2));
@@ -665,7 +666,8 @@
     var k = kat(v);
     if (k.misrus) return { kodas: null, misrus: true, truksta: [] };
     if (!k.kodas) return { kodas: null, truksta: k.truksta || [] };
-    var rb = k.ribos, out = { kodas: k.kodas, pav: katPav(k.kodas), verte: v, ribos: { maza: rb.maza, tarptautine: rb.tarptautine }, arti: [], lemia: [], cva: !!k.cva };
+    var rb = k.ribos, out = { kodas: k.kodas, pav: katPav(k.kodas), verte: v, ribos: { maza: rb.maza, tarptautine: rb.tarptautine }, arti: [], lemia: [], cva: !!k.cva,
+      galiojimas: k.galiojimas || null };   // ES ribų galiojimas skaičiavimo dienai (GP_TAISYKLES, 2026-12-10)
     [["tarptautine", "tarptautinio pirkimo rib"], ["maza", "mažos vertės pirkimo rib"]].forEach(function (r) {
       var riba = rb[r[0]], d = (v - riba) / riba;
       if (Math.abs(d) <= ARTI_RIBOS) out.arti.push({ riba: riba, pav: r[1], kodas: r[0], skirtumas: d });
@@ -1199,6 +1201,8 @@
     pastabos(L, s).filter(function (x) { return x !== laikotarpiuTekstas(L); }).forEach(function (x) { bl.push({ t: "p", tekstas: x }); });
     bl.push({ t: "p", pusjuodis: true, tekstas: tr("6. Pirkimo rūšis pagal vertę", "6. Type of procurement by value") });
     ribuTekstai(L, rb).forEach(function (x) { bl.push({ t: "p", tekstas: x }); });
+    var mt = metodikosTaikymas();
+    if (mt) bl.push({ t: "p", tekstas: mt });
     var nuor = "", vvm = null;
     try { nuor = T && P.rezimas ? T.cit("verte", P.rezimas, KALBA, { pilnas: true }) : ""; } catch (e) { nuor = ""; }
     try { vvm = T && T.aktas ? T.aktas("VVM") : null; } catch (e) { vvm = null; }
@@ -1210,6 +1214,22 @@
         " Calculated with a G-Procure prototype without artificial intelligence; the bases, weights, reserve and value were chosen and recorded by the preparer.") });
     bl.push({ t: "parasai", kaire: tr("Parengė:\n(pareigos, vardas, pavardė, parašas)", "Prepared by:\n(position, name, surname, signature)"), desine: tr("Data:", "Date:") });
     return { pavadinimas: tr("Numatomos pirkimo vertės skaičiavimas", "Calculation of the estimated procurement value") + (P.pavadinimas ? " - " + P.pavadinimas : ""), blokai: bl };
+  }
+
+  /* Kaip lapas taiko Vertės skaičiavimo metodikos punktus - visos sumos, duomenys, skaičiavimo būdas, fiksavimas (2026-12-10, naudotojo „Vertės pagrindimo likučiai“): Word priedo 6 skyriui.
+     Punktų numeriai - tik GP_TEISE (cit); bent vieno nėra registre - sakinys nerašomas visai (ne dalinis). */
+  function metodikosTaikymas() {
+    var T = global.GP_TEISE, c = {};
+    try { ["vvm_visos_sumos", "vvm_duomenys", "vvm_skaiciavimo_budas", "vvm_uzfiksuoti"].forEach(function (r) { c[r] = " (" + T.cit(r, null, KALBA) + ")"; }); }
+    catch (e) { return ""; }
+    return tr("Taikytos metodikos nuostatos: į vertę įtraukiamos visos mokėtinos sumos be PVM, įskaitant pasirinkimo galimybes" + c.vvm_visos_sumos +
+      "; bazės nustatomos remiantis ankstesnėmis sutartimis ir faktinėmis išlaidomis, rinkos konsultacija, kiekiais ir įkainiais ar sąmata" + c.vvm_duomenys +
+      "; pirkimo rūšis patikrinta su rezervu, pasirinkimo galimybėmis ir bazių intervalu ir be jų" + c.vvm_skaiciavimo_budas +
+      "; vertė patikslinama ir užfiksuojama prieš pirkimo procedūros pradžią" + c.vvm_uzfiksuoti + ".",
+      "Provisions of the Methodology applied: the value includes all amounts payable excluding VAT, including options" + c.vvm_visos_sumos +
+      "; the bases are set on the basis of previous contracts and actual expenditure, a market consultation, quantities and unit prices or a cost estimate" + c.vvm_duomenys +
+      "; the type of procurement was checked with and without the reserve, the options and the range of bases" + c.vvm_skaiciavimo_budas +
+      "; the value is refined and recorded before the procurement procedure starts" + c.vvm_uzfiksuoti + ".");
   }
 
   /* C3 (lapo bandymas): Word priede rinkos konsultacijos dalyviai - kodais (GP_UZKODAVIMAS.kodas: „Dalyvis A“, „Dalyvis B“...), pavadinimai lieka
@@ -1254,6 +1274,8 @@
           : "Nė viena dalis nėra mažesnė nei " + eur(I.riba) + "."));
     }
     if (rb.cva) o.push("Rūšis priklauso nuo to, ar pirkimo vykdytojas yra centrinės valdžios institucijų sąraše.");
+    if (rb.galiojimas && !rb.galiojimas.galioja) o.push("ES tarptautinio pirkimo vertės ribos šiame lape taikomos nuo " + rb.galiojimas.nuo + " iki " + rb.galiojimas.iki +
+      ", o skaičiavimo diena - " + rb.galiojimas.data + ": pirkimo rūšį patikrinkite pagal tuo metu taikomas ribas.");
     rb.arti.forEach(function (a) {
       o.push(a.skirtumas ? "Vertė " + proc(Math.abs(a.skirtumas)) + " " + (a.skirtumas < 0 ? "mažesnė" : "didesnė") + " už " + a.pav + "ą (" + eur(a.riba) + ")."
         : "Vertė lygi " + a.pav + "ai (" + eur(a.riba) + ").");
@@ -1299,6 +1321,8 @@
           : "No lot is below " + eur(I.riba) + "."));
     }
     if (rb.cva) o.push("The type depends on whether the procuring organisation is on the list of central government authorities.");
+    if (rb.galiojimas && !rb.galiojimas.galioja) o.push("The EU international procurement thresholds on this sheet apply from " + rb.galiojimas.nuo + " to " + rb.galiojimas.iki +
+      ", while the calculation date is " + rb.galiojimas.data + ": check the type of procurement against the thresholds applicable at that time.");
     rb.arti.forEach(function (a) {
       var rp = RIBA_EN[a.kodas] || a.pav;
       o.push(a.skirtumas ? "The value is " + proc(Math.abs(a.skirtumas)) + (a.skirtumas < 0 ? " below" : " above") + " the " + rp + " (" + eur(a.riba) + ")."
@@ -1513,7 +1537,7 @@
     IKL_STULPELIAI: IKL_STULPELIAI, IKL_PAV: IKL_PAV, MAX_EILUCIU: MAX_EILUCIU, iklijuok: iklijuok, aprepties: aprepties, pozicijos: pozicijos,
     baziuMenesiai: baziuMenesiai, bazesSuma: bazesSuma, indeksoPokytis: indeksoPokytis, skaiciuok: skaiciuok, ribos: ribos, luzioIkainiai: luzioIkainiai, dalyviuKodai: dalyviuKodai, nuokrypis: nuokrypis, trukumai: trukumai,
     rodikliuLaikotarpiai: rodikliuLaikotarpiai, pastabos: pastabos, vykdytojoPav: vykdytojoPav, serijosMenuo: serijosMenuo,
-    bazesEiga: bazesEiga, lubuTekstas: lubuTekstas, santrauka: santrauka, dokumentas: dokumentas, dokumentoTekstas: dokumentoTekstas, ribuTekstai: ribuTekstai,
+    bazesEiga: bazesEiga, lubuTekstas: lubuTekstas, santrauka: santrauka, dokumentas: dokumentas, dokumentoTekstas: dokumentoTekstas, ribuTekstai: ribuTekstai, metodikosTaikymas: metodikosTaikymas,
     rodiklioPav: rodiklioPav, rodiklioEtikete: rodiklioEtikete, menuoTekstu: menuoTekstu, eur: eur, proc: proc, data: data, kiekisTekstu: kiekisTekstu,
     skaityk: skaityk, irasyk: irasyk, gaukIndeksus: gaukIndeksus, docx: docx,
     kalba: kalba, tr: tr, tipoPav: tipoPav, tipoPvz: tipoPvz, objektoPav: objektoPav, iklPav: iklPav, laikotarpiuTekstas: laikotarpiuTekstas, menTekstu: menTekstu,

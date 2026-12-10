@@ -126,7 +126,8 @@
      ar pradinė sutarties vertė įrašyta jau projekte - kai perkama pagal poreikį). Neprivalomas klausimas: „Taip“ - rengėjo suma be PVM, PVM
      (standartinis tarifas - shared/thresholds.js) ir suma su PVM; „Ne“ ar neatsakyta - vietos lieka sudarant sutartį. Suma iš numatomos
      pirkimo vertės nesiūloma. */
-  function pvmTarifas(){ var m = global.GP_THRESHOLDS && global.GP_THRESHOLDS.MOKESCIAI; return m && m.pvmStandartinis > 0 ? m.pvmStandartinis : null; }
+  // PVM tarifas - shared/money.js (vienoje vietoje visiems įrankiams, 2026-12-10)
+  function pvmTarifas(){ var M = global.GP_MONEY; return M && M.pvmTarifas ? M.pvmTarifas() : null; }
   function suma2(centai){
     var sv = String(Math.floor(centai / 100)), ct = centai % 100, out = "";
     for (var i = 0; i < sv.length; i++) out += ((sv.length - i) % 3 === 0 && i ? " " : "") + sv[i];

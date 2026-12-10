@@ -22,7 +22,8 @@
  *                                      patikros: [{ id, busena, truksta }] }
  *     lygis: "kliutis" (taisyti prieš skelbiant), "tikrinti" (priklauso nuo aplinkybių),
  *            "info", "gerai". busena: "gerai" | "radinys" | "truksta" | "netaikoma".
- *   GP_TAISYKLES.kategorija(k), ribos(rezimas, objektas, vykdytojas), terminas(k), budoVerte(k, kalba),
+ *   GP_TAISYKLES.kategorija(k) (su galiojimas - ar ES ribos įrašytos pirkimo datai), ribuGaliojimas(data),
+ *   ribos(rezimas, objektas, vykdytojas), terminas(k), budoVerte(k, kalba),
  *   dokumentai(budas, kalba), dalys(rezimas, kalba) - dalys naudoja moduliai tiesiogiai.
  *
  * Testai: shared/testai.html (grupė „Taisyklių variklis“).
@@ -101,6 +102,8 @@
       katNeSarase: "{org} nėra centrinės valdžios institucijų sąraše, todėl taikoma {r} EUR, ne {c} EUR riba.",
       katSarase: "{org} įrašyta į centrinės valdžios institucijų sąrašą, todėl taikoma {c} EUR, ne {r} EUR riba.",
       katSpec: "Jei perkamos socialinės ar kitos specialiosios paslaugos (įstatymo priedas), tarptautinio pirkimo riba - {s} EUR.",
+      ribosGalioja: "Įrankyje įrašytos ES tarptautinio pirkimo vertės ribos taikomos nuo {nuo} iki {iki}, o {kas} - {d}. Pirkimo rūšį patikrinkite pagal tuo metu taikomas ribas.",
+      ribuKas: { pradzia: "pirkimo pradžia", paskelbimas: "planuojamas paskelbimas", siandien: "šiandien" },
       organizacija: "organizacija",
       budasMv: "Pasirinktas mažos vertės pirkimo būdas, bet numatoma vertė {v} EUR ne mažesnė už mažos vertės ribą {m} EUR. Rinkitės supaprastinto ar tarptautinio pirkimo būdą.",
       budasMvIsimtis: "Išimtis - atskiros dalys, kurių bendra vertė mažesnė už {m} EUR.",
@@ -144,6 +147,8 @@
       katNeSarase: "{org} is not on the list of central government authorities, so the EUR {r} threshold applies, not EUR {c}.",
       katSarase: "{org} is on the list of central government authorities, so the EUR {c} threshold applies, not EUR {r}.",
       katSpec: "If social or other specific services (annex to the law) are purchased, the international threshold is EUR {s}.",
+      ribosGalioja: "The EU international procurement thresholds recorded in the tool apply from {nuo} to {iki}, while {kas} is {d}. Check the type of procurement against the thresholds applicable at that time.",
+      ribuKas: { pradzia: "the procurement start", paskelbimas: "the planned publication", siandien: "today" },
       organizacija: "the organisation",
       budasMv: "A low-value procedure is selected, but the estimated value of EUR {v} is not below the low-value threshold of EUR {m}. Choose a simplified or international procedure.",
       budasMvIsimtis: "Exception - individual lots with a combined value below EUR {m}.",
@@ -229,6 +234,26 @@
     if (out.sarase === true) out.tarptautine = out.centrinesValdzios;
     return out;
   }
+  /* ES tarptautinio pirkimo ribų galiojimas (GP_THRESHOLDS.GALIOJA; 2026-12-10, naudotojo „Vertės pagrindimo likučiai“): ar data patenka į
+     laikotarpį, kuriam ribos įrašytos. data - „YYYY-MM-DD“, kitaip - šiandien (GP_WORKDAYS.siandien, vietinė data).
+     -> { nuo, iki, data, galioja, pasibaige, dar } arba null (laikotarpis neįrašytas - nieko netvirtinama). */
+  function siandien() {
+    var W = global.GP_WORKDAYS;
+    if (W && W.siandien) return W.siandien();
+    var t = new Date();
+    return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+  }
+  function ribuGaliojimas(data) {
+    var G = (global.GP_THRESHOLDS || {}).GALIOJA;
+    if (!G || !G.nuo || !G.iki) return null;
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(data || "") ? data : siandien();
+    return { nuo: G.nuo, iki: G.iki, data: d, pasibaige: d > G.iki, dar: d < G.nuo, galioja: d >= G.nuo && d <= G.iki };
+  }
+  /* Kuriai datai tikrinamos ribos: pirkimo pradžia, jos nesant - planuojamas paskelbimas, jo nesant - šiandien (ribos taikomos pirkimo pradžioje). */
+  function ribuData(k) {
+    var ok = function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || ""); };
+    return ok(k.pradzia) ? { data: k.pradzia, kas: "pradzia" } : ok(k.paskelbimas) ? { data: k.paskelbimas, kas: "paskelbimas" } : { data: "", kas: "siandien" };
+  }
   function truksta(k) {
     var t = [];
     if (!(k.verte > 0)) t.push("verte");
@@ -247,7 +272,8 @@
     var rb = ribos(k.rezimas, k.objektas, k.vykdytojas);
     if (!rb) return { kodas: null, truksta: ["verte"] };
     var kodas = k.verte >= rb.tarptautine ? "tarptautinis" : k.verte < rb.maza ? "mazos_vertes" : "supaprastintas";
-    var out = { kodas: kodas, ribos: rb, cva: false };
+    var rd = ribuData(k), g = ribuGaliojimas(rd.data);
+    var out = { kodas: kodas, ribos: rb, cva: false, galiojimas: g ? Object.assign(g, { kas: rd.kas }) : null };
     if (rb.centrinesValdzios && k.verte >= rb.centrinesValdzios && k.verte < rb.kitoms) {
       if (rb.sarase === null) out.cva = true;
       else out.sarase = rb.sarase;
@@ -277,6 +303,10 @@
           + (sar ? " " + sub(kat.sarase ? X.katSarase : X.katNeSarase, { org: orgPav(k, l), c: eur(rb.centrinesValdzios), r: eur(rb.kitoms) }) : ""),
         teise: r });
     }
+    var g = kat.galiojimas;
+    if (g && !g.galioja)
+      out.push({ id: "ribos_galiojimas", lygis: "tikrinti", laukai: g.kas === "siandien" ? ["verte"] : [g.kas, "verte"],
+        tekstas: sub(X.ribosGalioja, { nuo: g.nuo, iki: g.iki, kas: X.ribuKas[g.kas], d: g.data }), teise: nuorodos(["tarptautinis_pirkimas"], k.rezimas, l) });
     if (rb.specialiosios && k.verte >= rb.tarptautine && k.verte < rb.specialiosios && k.objektas === "paslaugos")   // IT ir IS paslaugos - ne socialinės ar specialiosios (2026-11-06)
       out.push({ id: "kategorija_specialiosios", lygis: "info", laukai: ["objektas"], tekstas: sub(X.katSpec, { s: eur(rb.specialiosios) }),
         teise: nuorodos(["tarptautinis_pirkimas"], k.rezimas, l) });
@@ -474,6 +504,7 @@
     tikrink: tikrink,
     kategorija: kategorija,
     ribos: ribos,
+    ribuGaliojimas: ribuGaliojimas,
     budoVerte: budoVerte,
     terminas: terminas,
     dokumentai: dokumentai,
