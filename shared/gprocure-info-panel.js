@@ -158,7 +158,8 @@
     "pp-tiekejams": { id: "jXPPFEcjwVA", trukme: "2:47" },
     "pp-cost-benefit-ens": { id: "jJgwatOFDeM", trukme: "2:38" },
     "pp-negotiation": { id: "K4M-0u-xxNA", trukme: "1:19" },
-    "pp-carbon": { id: "aI6IwF4XU1k", trukme: "2:46" }
+    "pp-carbon": { id: "aI6IwF4XU1k", trukme: "2:46" },
+    "pp-sutartys": { id: "ekuQWZdEU3M", trukme: "2:30" }
   };
   function vaizdoIrasas(moduleId) {
     var v = VAIZDO_IRASAI[moduleId];
