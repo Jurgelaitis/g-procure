@@ -25,6 +25,7 @@ VERSIJOS = [
     ('LITGRID 2026-08-07', 'bfd750c', 'oficialios LITGRID formos (2026-08-07 įsakymas Nr. 26IS121) prieš modulio redakcinius taisymus'),
     ('iki 2026-08-07', 'bfd750c^', 'ankstesnės LITGRID formos (galiojo iki 2026-08-07)'),
     # paskutinė: pastraipa, buvusi ir ankstesnėse versijose, žymima šia (galiojo iki LITGRID 2026 m. lapkričio BPS papildymo)
+    # (mažos vertės BPS LITGRID papildė vėliau - 2026-12 paketuose; b7719c9 jų tekstas toks pat kaip prieš papildymą, todėl atskiros eilutės nereikia)
     ('iki 2026-11', 'b7719c9', 'LITGRID bendrosios pirkimo sąlygos iki 2026 m. lapkričio papildymo (neigiama ir nulinė kaina)'),
 ]
 # versijų eilė nuo seniausios (GP_PALYGINIMAS.redakcijos: dokumento redakcija - seniausia, kurios savitų pastraipų jame yra bent 2)

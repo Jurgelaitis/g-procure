@@ -2163,7 +2163,12 @@ def _numeris_28(taisyk):
 #     tik TSD LT/EN - po „Pirminius pasiūlymus bus kviečiami teikti ...“ (taip LITGRID TSD LT/EN pakete). Vėlesni rankiniai numeriai pastumiami +1, kaip LITGRID pakete (AK LT
 #     „7.4.1.2.“ -> „7.5.1.2.“, SSD LT „11.7.22.“ -> „11.7.23.“, LT/EN lentelių numerių langeliai). Nuorodų į pasislinkusius punktus šablonuose,
 #     SPS ir modulio kode nėra (patikrinta). AK LT/EN ir ND (LT, LT/EN) viešų paketų nėra - pagal tos pačios sandaros šablonus (AK LT, SSD).
-#     MVP (LITGRID jų nepapildė) ir AKV (VPĮ) nekeičiami. Žemėlapio pastraipos perskaičiuojamos. Pakartotinai - 0.
+#     AKV (VPĮ) nekeičiamas. Žemėlapio pastraipos perskaičiuojamos. Pakartotinai - 0.
+#     MVP (2026-12-11, formų stebėsena, naudotojo „Taip, perkelkite ir paskelbkite“): LITGRID mažos vertės pirkimo BPS papildė tomis pačiomis
+#     trimis nuostatomis (2026-12-08 viešas paketas, BPS „10 09“; 2026-12-02 paketas - dar be jų). Tekstas pažodžiui sutampa, vietos tos pačios
+#     ((1) - 7.4., (2) - prieš paskutinį atmetimo pagrindą, (3) - neįprastai mažos kainos punkto gale). MVP numeracija automatinė, todėl
+#     LT/EN eilutės numerio langelis kopijuojamas su ta pačia numeracija, rankinių numerių nėra. MVP LT/EN viešo paketo nėra - kaip AK LT/EN.
+#     Nuorodų į pasislinkusius MVP BPS 7.4-7.x punktus šablonuose nėra (patikrinta; BPS 11.6.16-11.6.18 - prieš įterpimą).
 _AW_LT1 = ('Pasiūlyme nurodomi įkainiai ir kainos sudedamosios dalys negali būti neigiami. Pasiūlymas, kuriame nurodytas neigiamas įkainis '
            'ar kainos sudedamoji dalis, laikomas neatitinkančiu Pirkimo dokumentuose nustatytų reikalavimų.')
 _AW_EN1 = ('The unit rates and price components specified in the Tender may not be negative. A Tender containing a negative unit rate or '
@@ -2179,12 +2184,14 @@ _AW = {   # šablonas: (po kurios pastraipos įterpiama (1), skyrius, naujo punk
     'AK_LT_BPS': (_AW_PATEIKTAS, 7, 3), 'AK_LTEN_BPS': (_AW_PATEIKTAS, 7, 3),
     'TSD_LT_BPS': (_AW_PATEIKTAS, 10, 4), 'TSD_LTEN_BPS': (r'Pirminius pasiūlymus bus kviečiami teikti visi Tiekėjai', 10, 5),
     'SSD_LT_BPS': (_AW_PATEIKTAS, 7, 4), 'SSD_LTEN_BPS': (_AW_PATEIKTAS, 7, 4),
-    'ND_LT_BPS': (_AW_PATEIKTAS, 7, 4), 'ND_LTEN_BPS': (_AW_PATEIKTAS, 7, 4)}
+    'ND_LT_BPS': (_AW_PATEIKTAS, 7, 4), 'ND_LTEN_BPS': (_AW_PATEIKTAS, 7, 4),
+    'MVP_LT_BPS': (_AW_PATEIKTAS, 7, 4), 'MVP_LTEN_BPS': (_AW_PATEIKTAS, 7, 4)}
 _AW_NR = _re.compile(r'^\s*(\d+(?:\.\d+)*)\.?\s*')
 _AW_ATMETIMAS = _re.compile(r'^(?:Pasiūlymas neatitinka kitų Pirkimo sąlygose ar PĮ numatytų reikalavimų|'
                             r'Yra kitų Pirkimo sąlygose ar PĮ numatytų Galutinio pasiūlymo atmetimo pagrindų)')
-_AW_NMK = (_re.compile(r'su prašymu dėl neįprastai mažos kainos ar sąnaudų pagrindimo.*ir kt\.\)\.$'),
-           _re.compile(r'to justify an abnormally low price or costs.*etc\.\)\.$'))
+_AW_NMK = (_re.compile(r'su prašymu dėl neįprastai mažos kainos ar sąnaudų pagrindimo.*ir kt\.(?:\)\.)?$'),   # MVP - be skliaustų
+           _re.compile(r'(?:to justify an abnormally low price or costs.*etc\.\)\.|'
+                       r'for justification of an abnormally low price or costs.*the Supplier\'s proposed price\.)$'))
 _AW_TR_RE = _re.compile(rb'<w:tr[ >](?:(?!<w:tr[ >]).)*?</w:tr>', _re.S)
 _AW_TC_RE = _re.compile(rb'<w:tc[ >].*?</w:tc>', _re.S)
 
@@ -2205,18 +2212,27 @@ def _aw_pastraipa(seg, tekstas):
     return pr + ppr + b'<w:r>' + rpr + b'<w:t xml:space="preserve">' + _esc(tekstas).encode('utf-8') + b'</w:t></w:r></w:p>'
 
 
+def _aw_auto(row):
+    """Ar eilutės numerio langelyje automatinė numeracija (MVP LT/EN)."""
+    c = _AW_TC_RE.search(row)
+    return bool(c) and b'<w:numPr>' in _P_RE.search(c.group(0)).group(0)
+
+
 def _aw_eilute(row, tekstai):
-    """Lentelės eilutės kopija: langeliai [numeris, LT, EN] - po vieną pastraipą su nauju tekstu."""
+    """Lentelės eilutės kopija: langeliai [numeris, LT, EN] - po vieną pastraipą su nauju tekstu; numeris None - automatinis
+    numerio langelis kopijuojamas toks pat (ta pati numeracija tęsiasi)."""
     row = _re.sub(rb'\sw14:(?:paraId|textId)="[^"]*"', b'', row)
     row = _re.sub(rb'<w:bookmark(?:Start|End) [^>]*/>', b'', row)
     cells = list(_AW_TC_RE.finditer(row))
     if len(cells) != 3:
         raise SystemExit(f'AW: eilutėje {len(cells)} langeliai (laukta 3) - nekeičiama')
     num_p = _P_RE.search(cells[0].group(0))
-    if b'<w:numPr>' in num_p.group(0):
-        raise SystemExit('AW: numerio langelyje automatinė numeracija - nekeičiama')
+    if (b'<w:numPr>' in num_p.group(0)) != (tekstai[0] is None):
+        raise SystemExit('AW: numerio langelio numeracija (automatinė ar rankinė) - ne tokia, kokios laukta')
     out = row
     for c, t in reversed(list(zip(cells, tekstai))):
+        if t is None:
+            continue
         cx = c.group(0); p = _P_RE.search(cx)
         nauja = cx[:p.start()] + _aw_pastraipa(p.group(0), t) + b'</w:tc>'
         out = out[:c.start()] + nauja + out[c.end():]
@@ -2249,7 +2265,8 @@ def _neigiama_kaina(taisyk):
             if lten:
                 if r is None:
                     raise SystemExit(f'AW: {f} - (1) pastraipa ne lentelėje')
-                darbai.append((r.end(), r.end(), _aw_eilute(r.group(0), [f'{sk}.{nuo}.', _AW_LT1, _AW_EN1]), 3))
+                auto = _aw_auto(r.group(0))
+                darbai.append((r.end(), r.end(), _aw_eilute(r.group(0), [None if auto else f'{sk}.{nuo}.', _AW_LT1, _AW_EN1]), 3))
                 riba = r.end()
             else:
                 darbai.append((PS[k].end(), PS[k].end(), _aw_pastraipa(PS[k].group(0), _AW_LT1), 1))
@@ -2271,7 +2288,10 @@ def _neigiama_kaina(taisyk):
             if len(k) != 1:
                 raise SystemExit(f'AW: {f} - atmetimo sąrašo paskutinis punktas rastas {len(k)} kartų')
             k = k[0]; r = eilute(PS[k].start())
-            if lten:
+            if lten and _aw_auto(r.group(0)):   # MVP LT/EN: nauja eilutė prieš paskutinę, numeris automatinis
+                darbai.append((r.start(), r.start(), _aw_eilute(r.group(0), [None, _AW_LT2, _AW_EN2]), 3))
+                apr.append(f'(2) nauja eilutė prieš „{T[k][:40]}...“ (automatinis numeris)')
+            elif lten:
                 cells = list(_AW_TC_RE.finditer(r.group(0)))
                 num_seg = _P_RE.search(cells[0].group(0)); nt = _pastraipos_tekstas(num_seg.group(0))
                 mm = _re.match(r'^\s*(\d+(?:\.\d+)+)\.?\s*$', nt)
