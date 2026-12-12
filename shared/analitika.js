@@ -43,7 +43,7 @@
 
   /* ---------- Žodynas (docs/analitika/ivykiu-sarasas.md, naudotojo patvirtinta 2026-10-16) ---------- */
   var MODULIAI = ["PP-plan", "PP-market-KPI", "PP-ts", "PP-qual", "PP-salygos", "PP-cost-benefit", "PP-graphs", "PP-protocol",
-    "PP-negotiation", "PP-report", "PP-esg", "PP-carbon", "PP-tiekejams", "PP-teise", "portalas", "korteles", "kita"];
+    "PP-negotiation", "PP-report", "PP-sutartys", "PP-esg", "PP-carbon", "PP-tiekejams", "PP-teise", "portalas", "korteles", "kita"];
   var REZULTATAS = ["pavyko", "klaida", "atsaukta"];
   var TRUKME = ["iki_10s", "10_30s", "30_60s", "virs_60s"];
   var TN = ["taip", "ne"];

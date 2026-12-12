@@ -154,6 +154,7 @@
     "pp-plan": { id: "70Ps2FUzemY", trukme: "2:24" },
     "pp-market-kpi": { id: "A98T9qs8wEs", trukme: "1:05" },
     "pp-ts": { id: "bTyeZzzzn6w", trukme: "2:38" },
+    "pp-qual": { id: "iSPbYYdrRrA", trukme: "2:41" },
     "pp-salygos": { id: "gR0BuVTzteM", trukme: "2:41" },
     "pp-tiekejams": { id: "jXPPFEcjwVA", trukme: "2:47" },
     "pp-cost-benefit-ens": { id: "jJgwatOFDeM", trukme: "2:38" },
