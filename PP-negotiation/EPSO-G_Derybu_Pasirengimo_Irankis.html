@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GsUYgRdX1quFXs+/O+VWB5sOkLPLj0GwsZmSmT9nVJs=' 'sha256-6FJBOmmK9wxis/je6OugwvTwN+Hgcc8M/Psfz9qvzIo=' 'sha256-Bam+YgzoFMaJlj2LfNer+dM68weSGo+A944EAthvj68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ABQbeDfUaZDwn8S/e+VYuh+GpOEHC2+6q1bl7O4dMEM=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-ttkK+R/X8QHUEWeDn39CR9IwhYD74Y6bGXTf/mchMWQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1061,6 +1061,7 @@ function defaultState() {
       criteriaModel: 'price', // price | meat
       priceWeight: 100,
       qualityWeight: 0,
+      minQuality: null,   // mažiausias priimtinas kokybės balas (kokybės svorio skalėje; 2026-12-14) - žr. strategy.zemaKokybe
       contractTermMonths: 12,
       derybos: null,   // derybų apimtis pagal pirkimo sąlygas (2026-12-05) - žr. derybuProjektui
       objective: '',
@@ -1073,7 +1074,7 @@ function defaultState() {
     offers: {},      // { supplierId: { positionId: { unitPrice, leadTime, comment } } }
     fixedOffers: {}, // { supplierId: { totalPrice, validity, paymentTerms, deliveryDays, comment } }
     quality: {
-      criteria: [], // { id, name, weight, scale (5|10|100) }
+      criteria: [], // { id, name, weight, scale (didžiausias balas, 1-1000), min (mažiausias priimtinas balas arba null) }
       scores: {},   // { supplierId: { criterionId: score } }
     },
     strategy: {
@@ -1185,7 +1186,9 @@ function normalizuokProjekta(st) {
     id: tx(P.id, D.project.id), name: tx(P.name), contractingEntity: vykdytojasIsSeno(tx(P.contractingEntity, D.project.contractingEntity)),
     procedureType: PROCEDUROS.includes(P.procedureType) ? P.procedureType : D.project.procedureType, law: P.law === 'VPI' ? 'VPI' : 'PSI',
     plannedValue: sk(P.plannedValue, 0, 0), currency: /^[A-Z]{3}$/.test(P.currency) ? P.currency : 'EUR', vatIncluded: P.vatIncluded === true,
-    criteriaModel: P.criteriaModel === 'meat' ? 'meat' : 'price', priceWeight: sk(P.priceWeight, 100, 0, 100), qualityWeight: sk(P.qualityWeight, 0, 0, 100),
+    criteriaModel: P.criteriaModel === 'meat' ? 'meat' : 'price', minQuality: sk(P.minQuality, null, 0, 100),
+    // svoriai iš pirkimo kortelės nežinomi (kriterijus - kainos ir kokybės santykis, metodikos nėra) - null, o ne 100 / 0
+    priceWeight: P.criteriaModel === 'meat' && P.priceWeight === null ? null : sk(P.priceWeight, 100, 0, 100), qualityWeight: P.criteriaModel === 'meat' && P.qualityWeight === null ? null : sk(P.qualityWeight, 0, 0, 100),
     contractTermMonths: sk(P.contractTermMonths, null, 0, 1200), derybos: derybuProjektui(P.derybos), objective: tx(P.objective), backgroundNotes: tx(P.backgroundNotes),
     createdAt: tx(P.createdAt, D.project.createdAt), updatedAt: tx(P.updatedAt, D.project.updatedAt) });
   const PALETE = ['#00A072', '#00667D', '#00A5C4', '#85BC28', '#459D54', '#FAB03B', '#DB354A', '#737483'];
@@ -1205,7 +1208,7 @@ function normalizuokProjekta(st) {
   st.fixedOffers = pagalTiekeja(st.fixedOffers, v => { const r = { totalPrice: sk(v.totalPrice, null, 0), validity: /^\d{4}-\d{2}-\d{2}$/.test(v.validity) ? v.validity : '',
     paymentTerms: tx(v.paymentTerms), deliveryDays: sk(v.deliveryDays, null, 0), comment: tx(v.comment) }; if (v.di === true) r.di = true; return r; });
   const Q = obj(st.quality) ? st.quality : D.quality;
-  const kriterijai = (Array.isArray(Q.criteria) ? Q.criteria : []).filter(obj).map((c, i) => ({ id: idOf(c.id, c.id == null ? 'c#' + i : 'c'), name: tx(c.name), weight: sk(c.weight, 0, 0, 100), scale: [5, 10, 100].includes(Number(c.scale)) ? Number(c.scale) : 10 }));
+  const kriterijai = (Array.isArray(Q.criteria) ? Q.criteria : []).filter(obj).map((c, i) => ({ id: idOf(c.id, c.id == null ? 'c#' + i : 'c'), name: tx(c.name), weight: sk(c.weight, 0, 0, 100), scale: sk(c.scale, 10, 1, 1000), min: sk(c.min, null, 0, 1000) }));
   const kIds = new Set(kriterijai.map(c => c.id));
   st.quality = { criteria: kriterijai, scores: pagalTiekeja(Q.scores, o => { const out = {}; Object.keys(o).forEach(k => { const id = idOf(k, 'c'), v = sk(o[k], null, 0); if (kIds.has(id) && v != null) out[id] = v; }); return out; }) };
   const S = obj(st.strategy) ? st.strategy : D.strategy, txs = a => (Array.isArray(a) ? a : []).map(v => tx(v));
@@ -1348,6 +1351,12 @@ const stats = {
 // =================================================================
 // 5. STRATEGY (BATNA/ZOPA, MEAT, scenarijai)
 // =================================================================
+const TIKSLO_DALIS = 0.8;   // įrankio prielaida, ne teisės norma
+/* Derybų tikslo tikimybė - bendras įvertis pagal nuolaidos dydį (B7): iki 10 % - scenarijaus įprasta, virš 10 % - ne daugiau kaip „Vidutinė-žema“, virš 20 % - „Žema“ */
+function tikimybe(iprasta, pasiulymas, tikslas) {
+  const n = pasiulymas > 0 ? (pasiulymas - tikslas) / pasiulymas * 100 : 0;
+  return n > 20 ? L('Žema', 'Low') : n > 10 ? L('Vidutinė–žema', 'Medium to low') : iprasta;
+}
 const strategy = {
   // Apskaičiuoja kiekvieno tiekėjo bendrą pasiūlymo vertę
   totalForSupplier(supId) {
@@ -1390,7 +1399,7 @@ const strategy = {
       .map(sup => {
         const total = strategy.totalForSupplier(sup.id), pl = strategy.pilnumas(sup.id), T = M && !pl.fiksuota ? M.tiekejai[sup.id] : null;
         return { id: sup.id, name: sup.name, total, deviation: pv ? ((total - pv) / pv) * 100 : 0, quality: strategy.qualityScore(sup.id), meat: 0,
-                 pilnas: pl.pilnas, truksta: pl.truksta, rizikingi: T ? (T.zymos.zemas || 0) : 0 };
+                 pilnas: pl.pilnas, truksta: pl.truksta, rizikingi: T ? (T.zymos.zemas || 0) : 0, zemaKokybe: strategy.zemaKokybe(sup.id) };
       });
   },
   rikiuotas() {
@@ -1410,6 +1419,44 @@ const strategy = {
     });
     return totalW ? total / totalW : null;
   },
+  /* Penktas pilotas 2026-12-14 (B5, B8): pasiūlymas, nesurinkęs mažiausio kokybės balo, reitinge nevertinamas ir kitų kainos balų nekeičia
+     (iki tol pigus, bet atmestinas pasiūlymas sumažindavo kitų balus ir pakeisdavo eilę); balai - pagal paskutinį sesijoje užfiksuotą siūlymą. */
+  arMeat() { return APP.state.project.criteriaModel === 'meat'; },
+  svoriai() { const p = APP.state.project; return { pw: Number(p.priceWeight) || 0, qw: Number(p.qualityWeight) || 0 }; },
+  /* Kokybės balai kokybės svorio skalėje (pvz., 21,33 iš 64), dviejų skaitmenų po kablelio tikslumu, kaip vertinimo skaičiuoklėje */
+  kokybesTaskai(supId) { const q = strategy.qualityScore(supId); return q == null ? null : Math.round((q / 100) * strategy.svoriai().qw * 100) / 100; },
+  zemaKokybe(supId) {
+    if (!strategy.arMeat()) return false;
+    const min = Number(APP.state.project.minQuality) || 0, k = strategy.kokybesTaskai(supId);
+    return (min > 0 && k != null && k < min) || strategy.zemiKriterijai(supId).length > 0;
+  },
+  /* Kriterijai, kurių mažiausio priimtino balo (kriterijaus skalėje) tiekėjas nesurinko, pvz., aprašymo vidurkis 7,83, kai riba 8 iš 15 */
+  zemiKriterijai(supId) {
+    const b = APP.state.quality.scores[supId] || {};
+    return APP.state.quality.criteria.filter(c => Number(c.min) > 0 && b[c.id] != null && !isNaN(b[c.id]) && Number(b[c.id]) < Number(c.min));
+  },
+  paskutinisSiulymas(supId) {
+    const r = (APP.state.session.rounds || []).filter(x => x.supplierId === supId && Number(x.offer) > 0).pop();
+    return r ? Number(r.offer) : null;
+  },
+  /* Kaina ekonominio naudingumo balui: paskutinis derybų siūlymas, o jei jo nėra - pirminis pasiūlymas */
+  dabartineKaina(supId) { return strategy.paskutinisSiulymas(supId) || strategy.totalForSupplier(supId); },
+  vertinami() { return APP.state.suppliers.filter(x => strategy.pilnumas(x.id).pilnas && strategy.totalForSupplier(x.id) > 0 && !strategy.zemaKokybe(x.id)); },
+  /* Didžiausia tiekėjo kaina, su kuria jis pagal kainos ir kokybės santykį būtų pirmas tarp pirminių pasiūlymų (B7). null - nustatyti negalima:
+     kriterijus - kaina, svoriai ne 100 %, trūksta kokybės balų ar nėra su kuo lyginti. Kuo kaina mažesnė, tuo skirtumas didesnis - ieškoma dalijant pusiau. */
+  pirmosVietosKaina(supId) {
+    const { pw, qw } = strategy.svoriai();
+    if (!strategy.arMeat() || Math.abs(pw + qw - 100) > 0.001 || strategy.zemaKokybe(supId)) return null;
+    const rizikingi = new Set(strategy.supplierRanking().filter(r => r.rizikingi).map(r => r.id));
+    const kiti = strategy.vertinami().filter(x => x.id !== supId && !rizikingi.has(x.id)).map(x => ({ k: strategy.totalForSupplier(x.id), q: strategy.qualityScore(x.id) }));
+    const viso = strategy.totalForSupplier(supId), q = strategy.qualityScore(supId);
+    if (!(viso > 0) || q == null || !kiti.length || kiti.some(x => x.q == null)) return null;
+    const pirmas = k => { const min = Math.min(k, ...kiti.map(x => x.k)), b = (kk, qq) => min / kk * pw + qq / 100 * qw, sav = b(k, q); return kiti.every(x => sav >= b(x.k, x.q)); };
+    if (pirmas(viso)) return viso;
+    let a = 0, z = viso;
+    for (let i = 0; i < 60; i++) { const v = (a + z) / 2; if (pirmas(v)) a = v; else z = v; }
+    return a > 0.01 ? Math.floor(a * 100) / 100 : null;
+  },
   meatScore(supId) {
     // Standartinė formulė: Kaina_min/Kaina_i * priceWeight + Q_i * qualityWeight
     const s = APP.state;
@@ -1417,9 +1464,10 @@ const strategy = {
     const qw = Number(s.project.qualityWeight) || 0;
     if (Math.abs(pw + qw - 100) > 0.001) return 0;   // svoriai turi sudaryti 100 % (V3: iki tol 80 / 30 duodavo balą 108,5 iš 100)
     if (!strategy.pilnumas(supId).pilnas) return 0;   // nepilnas pasiūlymas MEAT reitinge nevertinamas (K2)
-    const totals = strategy.palyginamosSumos();
+    if (strategy.zemaKokybe(supId)) return 0;   // nesurinkęs mažiausio kokybės balo nevertinamas (B5)
+    const totals = strategy.vertinami().map(x => strategy.dabartineKaina(x.id));
     const minTotal = totals.length ? Math.min(...totals) : 0;
-    const myTotal = strategy.totalForSupplier(supId);
+    const myTotal = strategy.dabartineKaina(supId);
     const priceScore = myTotal > 0 && minTotal > 0 ? (minTotal / myTotal) * pw : 0;
     const qScore = strategy.qualityScore(supId);
     const qualityComponent = qScore != null ? (qScore / 100) * qw : 0;
@@ -1443,8 +1491,13 @@ const strategy = {
     // (suma, kai kiekviena šio tiekėjo įkainota eilutė lygi mažiausiam įkainiui tarp tiekėjų; 2026-10-06)
     const eil = analitika.tiekejoEilutes(s, supId);
     const eiluciuTikslas = !(s.fixedOffers[supId] && s.fixedOffers[supId].totalPrice) && eil.ikainota ? eil.idealiSuma : 0;
-    let target = Math.min(minOffer, total * 0.92, pv || total * 0.92);
-    if (eiluciuTikslas > 0 && eiluciuTikslas < target) target = eiluciuTikslas;
+    /* Kainos ir kokybės santykis (B7, penktas pilotas 2026-12-14): kito pasiūlymo kaina be jo kokybės nieko nesako, todėl tikslas - 92 %
+       dabartinio ir PV, o jei pirmai vietai reikia mažesnės kainos ir ji ne mažesnė kaip TIKSLO_DALIS dabartinės - ta kaina. Tolimesnė pirmos
+       vietos kaina tik parodoma (iki tol visų tikslas buvo pigiausio pasiūlymo kaina, pvz., 44 % mažesnė už paties tiekėjo). */
+    const meat = strategy.arMeat(), pirmosKaina = meat ? strategy.pirmosVietosKaina(supId) : null;
+    let target = meat ? Math.min(total * 0.92, pv || total * 0.92) : Math.min(minOffer, total * 0.92, pv || total * 0.92);
+    if (meat && pirmosKaina && pirmosKaina < target && pirmosKaina >= total * TIKSLO_DALIS) target = pirmosKaina;
+    if (!meat && eiluciuTikslas > 0 && eiluciuTikslas < target) target = eiluciuTikslas;
     // Rezervinė (naudotojo sprendimas 2026-10-27, T2) - didžiausia kaina, kurią priimtume: dabartinis pasiūlymas (pirminį pasiūlymą galima
     // priimti), bet ne daugiau už PV. Iki tol - 98 % pasiūlymo ar 102 % PV: riba būdavo žemiau paties pasiūlymo
     const reservation = pv ? Math.min(total, pv) : total;
@@ -1462,6 +1515,7 @@ const strategy = {
       potentialSavings: total - target,
       potentialSavingsPct: total ? ((total - target) / total) * 100 : 0,
       eiluciuTikslas,
+      pirmosKaina,
       nenaudoti,
     };
   },
@@ -1482,7 +1536,7 @@ const strategy = {
         type: 'aggressive', label: L('Agresyvus', 'Aggressive'),
         target: ag.target,
         opener: ag.opener,
-        chance: L('Vidutinė–žema', 'Medium to low'),
+        chance: tikimybe(L('Vidutinė–žema', 'Medium to low'), t.currentOffer, ag.target),
         narrative: L(`Pradžia ${fmtMoney(ag.opener)} – stiprus atskaitos taškas, derybos dėl maksimalios nuolaidos. Tinka, kai turime alternatyvių tiekėjų ir tvirtą rinkos analizę.`,
           `Opening at ${fmtMoney(ag.opener)} - a strong anchor, negotiating for the maximum discount. Suitable when we have alternative suppliers and a solid market analysis.`),
         riskTags: [L('Tiekėjas gali atsisakyti', 'The supplier may walk away'), L('Reikia patikimos atsarginės išeities (BATNA)', 'Requires a strong BATNA')],
@@ -1491,7 +1545,7 @@ const strategy = {
         type: 'realistic', label: L('Realus', 'Realistic'),
         target: re.target,
         opener: re.opener,
-        chance: L('Aukšta', 'High'),
+        chance: tikimybe(L('Aukšta', 'High'), t.currentOffer, re.target),
         // N3 (ketvirtas pilotas 2026-12-07): kai pagal pirkimo sąlygas deramasi tik dėl kainos - mainų nesiūloma
         narrative: tikKaina
           ? L(`Subalansuotas požiūris: tikslas ${fmtMoney(re.target)}, pradinis siūlymas ${fmtMoney(re.opener)}. Deramasi tik dėl kainos - kitų sąlygų mainais nesiūloma.`,
@@ -1504,7 +1558,7 @@ const strategy = {
         type: 'safe', label: L('Atsargus', 'Cautious'),
         target: at.target,
         opener: at.opener,
-        chance: L('Labai aukšta', 'Very high'),
+        chance: tikimybe(L('Labai aukšta', 'Very high'), t.currentOffer, at.target),
         narrative: L(`Saugus scenarijus su mažesne, bet labiau garantuota nuolaida. Tinka, kai tiekėjas yra strateginis arba alternatyvų mažai.`,
           `A safe scenario with a smaller but more certain discount. Suitable when the supplier is strategic or there are few alternatives.`),
         riskTags: [L('Mažesnė ekonominė nauda', 'Smaller economic benefit'), L('Mažesnis derybų pertrūkio rizikos lygis', 'Lower risk of the negotiation breaking down')],
@@ -1719,6 +1773,11 @@ const views = {
           </div>
           <span class="field__hint">${L('Pvz., 70/30 = 70% kaina, 30% kokybė', 'E.g. 70/30 = 70% price, 30% quality')}</span>
         </div>
+        <div class="field" data-meat-only>
+          <label class="field__label" for="pfMinQuality">${L('Mažiausias priimtinas kokybės balas (jei nustatytas)', 'Minimum acceptable quality score (if set)')}</label>
+          <input type="text" inputmode="decimal" data-skaicius data-max="100" class="input" id="pfMinQuality" data-pf="minQuality" placeholder="${L('pvz., 20', 'e.g. 20')}" />
+          <span class="field__hint">${L('Balais iš kokybės svorio, kaip pirkimo sąlygose. Mažiau surinkęs pasiūlymas reitinge nevertinamas.', 'In points out of the quality weight, as in the procurement conditions. An offer below it is not ranked.')}</span>
+        </div>
       </div>
     </div>
 
@@ -1895,7 +1954,7 @@ const views = {
       <div class="card__header">
         <div>
           <div class="card__title">${L('Kokybės kriterijai', 'Quality criteria')}</div>
-          <p class="card__subtitle">${L('Apibrėžkite kokybės vertinimo kriterijus ir jų svorius (suma, 100%).', 'Define the quality criteria and their weights (total 100%).')}</p>
+          <p class="card__subtitle">${L('Apibrėžkite kokybės vertinimo kriterijus ir jų svorius (suma - 100 % arba kokybės svoris, kaip pirkimo sąlygose).', 'Define the quality criteria and their weights (total 100% or the quality weight, as in the procurement conditions).')}</p>
         </div>
         <button class="btn btn--secondary btn--sm" id="btnAddCriterion">${L('+ Pridėti kriterijų', '+ Add criterion')}</button>
       </div>
@@ -2011,7 +2070,7 @@ const views = {
     <div class="card mt-3">
       <div class="card__header">
         <div class="card__title">${L('Individualios derybų ribos kiekvienam tiekėjui', 'Individual negotiation limits for each supplier')}</div>
-        <p class="card__subtitle">${L('Siūlomos ribos (ne skaičiavimas, o įrankio prielaidos): tikslas - mažiausias iš kito pilno pasiūlymo be rizikingai žemų įkainių, 92 % dabartinio ir PV; pradinis siūlymas - 88 % dabartinio arba 96 % tikslo; rezervinė - dabartinis pasiūlymas, bet ne daugiau už PV. Eilučių tikslas - suma, kai kiekviena tiekėjo įkainota eilutė lygi mažiausiam ne rizikingai žemam įkainiui (kai jis žemesnis, tampa tikslu). Galutines ribas nusprendžiate jūs.', 'Suggested limits (not a calculation but the tool’s assumptions): target - the lowest of another complete offer without suspiciously low unit prices, 92% of the current offer and PV; opening - 88% of the current offer or 96% of the target; reservation - the current offer, but not more than PV. Line target - the total if each line priced by the supplier equalled the lowest unit price that is not suspiciously low (when lower, it becomes the target). You decide the final limits.')}</p>
+        <p class="card__subtitle">${L('Siūlomos ribos (ne skaičiavimas, o įrankio prielaidos): tikslas - mažiausias iš kito pilno pasiūlymo be rizikingai žemų įkainių, 92 % dabartinio ir PV; kai vertinama pagal kainos ir kokybės santykį - 92 % dabartinio, PV arba kaina, su kuria tiekėjas būtų pirmas (jei ji ne mažesnė kaip 80 % dabartinės); pradinis siūlymas - 88 % dabartinio arba 96 % tikslo; rezervinė - dabartinis pasiūlymas, bet ne daugiau už PV. Eilučių tikslas - suma, kai kiekviena tiekėjo įkainota eilutė lygi mažiausiam ne rizikingai žemam įkainiui (kai vertinama tik kaina ir jis žemesnis, tampa tikslu). Galutines ribas nusprendžiate jūs.', 'Suggested limits (not a calculation but the tool’s assumptions): target - the lowest of another complete offer without suspiciously low unit prices, 92% of the current offer and PV; when evaluating by price and quality - 92% of the current offer, PV or the price at which the supplier would rank first (if it is at least 80% of the current one); opening - 88% of the current offer or 96% of the target; reservation - the current offer, but not more than PV. Line target - the total if each line priced by the supplier equalled the lowest unit price that is not suspiciously low (when only the price is evaluated and it is lower, it becomes the target). You decide the final limits.')}</p>
       </div>
       <div id="targetsTable"></div>
     </div>
@@ -2628,7 +2687,8 @@ const render = {
           const pi = pilniR.indexOf(r), z = pi >= 0 ? zPilnu[pi] : null;
           const isOutlier = isskirtys.has(r.id);
           const busena = !r.pilnas ? `<span class="pill pill--neutral">${L(`Nepilnas: trūksta ${r.truksta} poz.`, `Incomplete: ${r.truksta} items missing`)}</span>`
-            : (pi === 0 ? `<span class="pill pill--success">🏆 ${L('Pirmaujantis', 'Leading')}</span>` : '')
+            : (pi === 0 ? `<span class="pill pill--success">${strategy.arMeat() ? L('Mažiausia kaina', 'Lowest price') : '🏆 ' + L('Pirmaujantis', 'Leading')}</span>` : '')
+              + (r.zemaKokybe ? ` <span class="pill pill--warning">${L('Nesurinko mažiausio kokybės balo', 'Below the minimum quality score')}</span>` : '')
               + (isOutlier ? ` <span class="pill pill--warning">⚠ ${L('Išskirtis', 'Outlier')}</span>` : '')
               + (r.rizikingi ? ` <span class="pill pill--warning">${L(`Rizikingai žemų įkainių: ${r.rizikingi}`, `Suspiciously low unit prices: ${r.rizikingi}`)}</span>` : '')
               || `<span class="pill pill--neutral">${L('Įprastas', 'Normal')}</span>`;
@@ -2653,7 +2713,9 @@ const render = {
     if (nepilni.length) insights.push({ type: 'warning', text: L(`Nepilni pasiūlymai (${nepilni.map(r => r.name + ' - trūksta ' + r.truksta + ' poz.').join('; ')}): jų sumos - tik įkainotų pozicijų, todėl į statistiką ir rikiavimą neįskaičiuoti. Paprašykite tiekėjų pateikti trūkstamus įkainius.`, `Incomplete offers (${nepilni.map(r => r.name + ' - ' + r.truksta + ' items missing').join('; ')}): their totals cover only the priced items, so they are not included in the statistics and the ranking. Ask the suppliers for the missing unit prices.`) });
     if (cv < 5) insights.push({ type: 'warning', text: L(`Mažas kainų išsibarstymas (CV ${fmtNum(cv, 1)}%), tiekėjų pasiūlymai labai panašūs. Galimas rinkos koncentracijos signalas, verta papildomai išanalizuoti.`, `Narrow price dispersion (CV ${fmtNum(cv, 1)}%): the offers are very similar. This may signal market concentration and is worth a closer look.`) });
     const above110 = arr.filter(v => pv && v > pv * 1.1).length;
-    if (above110) insights.push({ type: 'warning', text: L(`${above110} pasiūlymas(-ai) viršija PV daugiau kaip 10%, gali tekti svarstyti pirkimo nutraukimą arba esminį techninės specifikacijos peržiūrėjimą.`, `${above110} offer(s) exceed PV by more than 10%; terminating the procurement or substantially revising the technical specification may need to be considered.`) });
+    // Pirkimo nutraukimas svarstytinas tik kai PV viršija visi pasiūlymai (B9, penktas pilotas 2026-12-14: iki tol siūlyta ir dėl vieno iš keturių)
+    if (above110 && above110 === arr.length) insights.push({ type: 'warning', text: L(arr.length === 1 ? 'Vienintelis palyginamas pasiūlymas viršija PV daugiau kaip 10 % - įvertinkite techninės specifikacijos apimtį ir pirkimui skirtas lėšas; jei jų nepakaktų ir po derybų, gali tekti svarstyti pirkimo nutraukimą.' : `Visi pasiūlymai (${arr.length}) viršija PV daugiau kaip 10 % - įvertinkite techninės specifikacijos apimtį ir pirkimui skirtas lėšas; jei jų nepakaktų ir po derybų, gali tekti svarstyti pirkimo nutraukimą.`, arr.length === 1 ? 'The only comparable offer exceeds PV by more than 10% - review the scope of the technical specification and the funds allocated; if they remain insufficient after negotiation, terminating the procurement may need to be considered.' : `All offers (${arr.length}) exceed PV by more than 10% - review the scope of the technical specification and the funds allocated; if they remain insufficient after negotiation, terminating the procurement may need to be considered.`) });
+    else if (above110) insights.push({ type: 'info', text: L(`PV daugiau kaip 10 % viršija ${above110} iš ${arr.length} pasiūlymų - derybose su šiais tiekėjais aptarkite kainą ir patikrinkite, ar jų pasiūlymo apimtis atitinka techninę specifikaciją.`, `${above110} of ${arr.length} offers exceed PV by more than 10% - discuss the price with these suppliers and check that the scope of their offer matches the technical specification.`) });
     // Neįprastai maža kaina (D9, naudotojo patikra 2026-10-27; PĮ ir VPĮ tekstas - e-tar): įstatymo nustatytas atvejis - kaina 30 ir daugiau
     // proc. mažesnė už neatmestų ir pirkimui skirtų lėšų neviršijančių pasiūlymų kainų aritmetinį vidurkį. Atmestų pasiūlymų ir lėšų įrankis
     // nežino: vidurkis - iš pilnų pasiūlymų, neviršijančių PV (be PV - iš visų), ir tai pasakoma. PV orientyras (70 %) - modulio, ne įstatymo
@@ -2676,37 +2738,40 @@ const render = {
     const s = APP.state;
     const isMeat = s.project.criteriaModel === 'meat';
     const pw = Number(s.project.priceWeight) || 0, qw = Number(s.project.qualityWeight) || 0, svoriaiOk = Math.abs(pw + qw - 100) <= 0.001;
+    const min = isMeat ? Number(s.project.minQuality) || 0 : 0, zemi = s.suppliers.filter(x => strategy.zemaKokybe(x.id)), suSiulymais = s.suppliers.some(x => strategy.paskutinisSiulymas(x.id));
     const nepilni = s.suppliers.filter(x => strategy.totalForSupplier(x.id) > 0 && !strategy.pilnumas(x.id).pilnas);
     $('#meatModeBanner').innerHTML = (isMeat
-      ? `<div class="card card--accent" style="margin-bottom: var(--space-2);"><strong>${L('Vertinama pagal kainos ir kokybės santykį (MEAT)', 'MEAT mode active')}</strong> · ${L('Kainos svoris', 'Price weight')}: ${fmtNum(pw, 1)}%, ${L('kokybės', 'quality')}: ${fmtNum(qw, 1)}%</div>`
+      ? `<div class="card card--accent" style="margin-bottom: var(--space-2);"><strong>${L('Vertinama pagal kainos ir kokybės santykį (MEAT)', 'MEAT mode active')}</strong> · ${L('Kainos svoris', 'Price weight')}: ${fmtNum(pw, 1)}%, ${L('kokybės', 'quality')}: ${fmtNum(qw, 1)}%${min ? ' · ' + L('mažiausias kokybės balas', 'minimum quality score') + ': ' + fmtNum(min, 2) : ''}</div>`
       : `<div class="card card--warning" style="margin-bottom: var(--space-2);"><strong>${L('Mažiausios kainos kriterijus', 'Lowest price criterion')}</strong> · ${L('Šis pirkimas vykdomas pagal mažiausios kainos kriterijų. MEAT vertinimas nebus taikomas sprendimuose, bet galite jį naudoti vidaus analizei.', 'This procurement uses the lowest price criterion. The MEAT evaluation will not be applied in decisions, but you can use it for internal analysis.')} <button class="btn btn--ghost btn--sm" data-go="project">${L('Keisti', 'Change')}</button></div>`)
       + (svoriaiOk ? '' : `<div class="card card--warning" style="margin-bottom: var(--space-2);" role="alert"><strong>${L('Kainos ir kokybės svoriai turi sudaryti 100 %', 'The price and quality weights must add up to 100%')}</strong> · ${L(`dabar ${fmtNum(pw + qw, 1)} % - MEAT balai neskaičiuojami.`, `now ${fmtNum(pw + qw, 1)}% - MEAT scores are not calculated.`)} <button class="btn btn--ghost btn--sm" data-go="project">${L('Keisti', 'Change')}</button></div>`)
-      + (nepilni.length ? `<p class="muted" style="font-size:13px;" role="note">${L('MEAT reitinge nevertinami nepilni pasiūlymai: ', 'Incomplete offers are not scored in the MEAT ranking: ')}${nepilni.map(x => escapeHtml(x.name)).join(', ')}.</p>` : '');
+      + (nepilni.length ? `<p class="muted" style="font-size:13px;" role="note">${L('MEAT reitinge nevertinami nepilni pasiūlymai: ', 'Incomplete offers are not scored in the MEAT ranking: ')}${nepilni.map(x => escapeHtml(x.name)).join(', ')}.</p>` : '')
+      + (min > qw && svoriaiOk ? `<div class="card card--warning" style="margin-bottom: var(--space-2);" role="alert">${L(`Mažiausias kokybės balas (${fmtNum(min, 2)}) didesnis už kokybės svorį (${fmtNum(qw, 1)}) - jo nepasiektų nė vienas pasiūlymas.`, `The minimum quality score (${fmtNum(min, 2)}) exceeds the quality weight (${fmtNum(qw, 1)}) - no offer could reach it.`)}</div>` : '')
+      + (zemi.length ? `<p class="muted" style="font-size:13px; margin-bottom: var(--space-2);" role="note" id="meatZemaKokybe">${L('Nesurinko mažiausio kokybės balo, todėl reitinge nevertinami ir kitų kainos balų nekeičia: ', 'Below the minimum quality score, therefore not ranked and not used for the price scores of others: ')}${zemi.map(x => escapeHtml(x.name) + ' (' + (strategy.zemiKriterijai(x.id).map(c => escapeHtml(c.name || '') + ': ' + fmtNum(Number(s.quality.scores[x.id][c.id]), 2) + ' < ' + fmtNum(Number(c.min), 2)).join('; ') || fmtNum(strategy.kokybesTaskai(x.id), 2) + ' < ' + fmtNum(min, 2)) + ')').join(', ')}.</p>` : '')
+      + (suSiulymais ? `<p class="muted" style="font-size:13px; margin-bottom: var(--space-2);" role="note" id="meatSiulymai">${L('Balai skaičiuojami pagal paskutinius derybų sesijoje užfiksuotus siūlymus; kai siūlymo nėra - pagal pirminį pasiūlymą. Galutinė eilė - tik pagal galutinius pasiūlymus.', 'The scores use the latest offers recorded in the negotiation session, or the initial offer where none is recorded. The final ranking depends only on the final tenders.')}</p>` : '');
 
     const crit = s.quality.criteria;
-    const suma = stats.sum(crit.map(c => c.weight));
+    const suma = Math.round(stats.sum(crit.map(c => c.weight)) * 100) / 100;   // be slankiojo kablelio likučio (33,33 + 33,33 + 33,34)
+    const sumaOk = suma === 100 || (qw > 0 && suma === qw);   // svoriai - kokybės dalimis arba kaip pirkimo sąlygose (pvz., 24 + 40 iš 64)
     $('#criteriaTable').innerHTML = !crit.length
       ? '<p class="muted">' + L('Kriterijų nėra. Pridėkite naują kriterijų.', 'No criteria. Add a new criterion.') + '</p>'
       : `<div class="table-wrap"><table class="table">
-          <thead><tr><th>${L('Kriterijus', 'Criterion')}</th><th class="num">${L('Svoris (%)', 'Weight (%)')}</th><th>${L('Skalė', 'Scale')}</th><th></th></tr></thead>
+          <thead><tr><th>${L('Kriterijus', 'Criterion')}</th><th class="num">${L('Svoris (%)', 'Weight (%)')}</th><th class="num">${L('Didžiausias balas', 'Maximum score')}</th><th class="num">${L('Mažiausias priimtinas (neprivaloma)', 'Minimum acceptable (optional)')}</th><th></th></tr></thead>
           <tbody>${crit.map(c => `<tr>
             <td><input class="inline" value="${escapeHtml(c.name)}" data-crit="${escapeHtml(c.id)}|name" aria-label="${L('Kriterijus', 'Criterion')}"></td>
             <td class="num"><input class="inline num" type="text" inputmode="decimal" data-skaicius data-max="100" value="${laukoSkaicius(c.weight)}" data-crit="${escapeHtml(c.id)}|weight" aria-label="${L('Svoris (%)', 'Weight (%)')}: ${escapeHtml(c.name || '')}"></td>
-            <td><select class="inline" data-crit="${escapeHtml(c.id)}|scale" aria-label="${L('Skalė', 'Scale')}: ${escapeHtml(c.name || '')}">
-              <option value="5" ${c.scale==5?'selected':''}>1-5</option>
-              <option value="10" ${c.scale==10?'selected':''}>1-10</option>
-              <option value="100" ${c.scale==100?'selected':''}>0-100</option>
-            </select></td>
+            <td class="num"><input class="inline num" type="text" inputmode="decimal" data-skaicius data-max="1000" value="${laukoSkaicius(c.scale)}" data-crit="${escapeHtml(c.id)}|scale" aria-label="${L('Didžiausias balas', 'Maximum score')}: ${escapeHtml(c.name || '')}"></td>
+            <td class="num"><input class="inline num" type="text" inputmode="decimal" data-skaicius data-max="1000" value="${laukoSkaicius(c.min)}" data-crit="${escapeHtml(c.id)}|min" aria-label="${L('Mažiausias priimtinas balas', 'Minimum acceptable score')}: ${escapeHtml(c.name || '')}"></td>
             <td><button class="btn btn--ghost btn--icon btn--sm" data-del-crit="${escapeHtml(c.id)}" aria-label="${L('Pašalinti kriterijų', 'Remove criterion')} ${escapeHtml(c.name || '')}" title="${L('Pašalinti', 'Remove')}">×</button></td>
           </tr>`).join('')}
-          <tr style="font-weight:700; background: var(--color-green-5);"><td>${L('SVORIŲ SUMA', 'TOTAL WEIGHT')}</td><td class="num ${suma === 100 ? 'text-success' : 'text-error'}">${suma}%</td><td colspan="2">${suma === 100 ? L('✓ Tinkama', '✓ Correct') : L('⚠ Turi būti 100%', '⚠ Must be 100%')}</td></tr>
+          <tr style="font-weight:700; background: var(--color-green-5);"><td>${L('SVORIŲ SUMA', 'TOTAL WEIGHT')}</td><td class="num ${sumaOk ? 'text-success' : 'text-error'}">${fmtNum(suma, suma % 1 ? 2 : 0)}%</td><td colspan="3">${sumaOk ? L('✓ Tinkama', '✓ Correct') : L('⚠ Turi būti 100 %', '⚠ Must be 100%') + (qw > 0 && qw < 100 ? L(` arba kokybės svoris (${fmtNum(qw, 0)} %)`, ` or the quality weight (${fmtNum(qw, 0)}%)`) : '')}</td></tr>
           </tbody></table></div>`;
     $$('[data-crit]').forEach(inp => inp.oninput = () => {
       const [id, field] = inp.dataset.crit.split('|');
       const c = s.quality.criteria.find(x => x.id === id);
       if (!c) return;
       if (field === 'weight') { const v = skaiciusIsLauko(inp, { max: 100 }); if (v == null && String(inp.value).trim()) return; c.weight = v || 0; }
-      else c[field] = field === 'scale' ? ([5, 10, 100].includes(Number(inp.value)) ? Number(inp.value) : 10) : inp.value;
+      else if (field === 'scale' || field === 'min') { const v = skaiciusIsLauko(inp, { max: 1000 }); if (v == null && String(inp.value).trim()) return; c[field] = field === 'min' ? (v > 0 ? v : null) : v > 0 ? v : 10; }
+      else c[field] = inp.value;
       storage.save();
     });
     $$('[data-del-crit]').forEach(b => b.onclick = () => {
@@ -2748,11 +2813,11 @@ const render = {
     }
 
     const meatRank = s.suppliers
-      .map(sup => ({ name: sup.name, id: sup.id, meat: strategy.meatScore(sup.id), q: strategy.qualityScore(sup.id), total: strategy.totalForSupplier(sup.id) }))
+      .map(sup => ({ name: sup.name, id: sup.id, meat: strategy.meatScore(sup.id), q: strategy.qualityScore(sup.id), total: strategy.totalForSupplier(sup.id), siul: strategy.paskutinisSiulymas(sup.id) }))
       .filter(r => r.meat > 0).sort((a, b) => b.meat - a.meat);
     $('#meatRanking').innerHTML = meatRank.length ? `<div class="table-wrap"><table class="table">
-        <thead><tr><th>#</th><th>${L('Tiekėjas', 'Supplier')}</th><th class="num">${L('MEAT balas', 'MEAT score')}</th><th class="num">${L('Kaina', 'Price')}</th><th class="num">${L('Kokybė', 'Quality')}</th></tr></thead>
-        <tbody>${meatRank.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td class="num"><strong>${fmtNum(r.meat, 2)}</strong></td><td class="num">${fmtMoney(r.total, s.project.currency)}</td><td class="num">${r.q != null ? fmtNum(r.q, 1) : '–'}</td></tr>`).join('')}</tbody></table></div>`
+        <thead><tr><th>#</th><th>${L('Tiekėjas', 'Supplier')}</th><th class="num">${L('MEAT balas', 'MEAT score')}</th><th class="num">${suSiulymais ? L('Pirminė kaina', 'Initial price') : L('Kaina', 'Price')}</th>${suSiulymais ? `<th class="num">${L('Paskutinis siūlymas', 'Latest offer')}</th>` : ''}<th class="num">${L('Kokybė', 'Quality')}</th></tr></thead>
+        <tbody>${meatRank.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td class="num"><strong>${fmtNum(r.meat, 2)}</strong></td><td class="num">${fmtMoney(r.total, s.project.currency)}</td>${suSiulymais ? `<td class="num">${r.siul ? fmtMoney(r.siul, s.project.currency) : '–'}</td>` : ''}<td class="num">${r.q != null ? fmtNum(r.q, 1) : '–'}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">' + L('Įveskite kokybės balus.', 'Enter the quality scores.') + '</p>';
 
     renderChartMeat(meatRank);
@@ -2930,9 +2995,9 @@ function renderChartMeat(ranking) {
 function updateSensitivityTable(pw) {
   const s = APP.state;
   const qw = 100 - pw;
-  const totals = strategy.palyginamosSumos(), minT = totals.length ? Math.min(...totals) : 0;   // tik pilni pasiūlymai (K2)
-  const result = s.suppliers.filter(sup => strategy.pilnumas(sup.id).pilnas).map(sup => {
-    const total = strategy.totalForSupplier(sup.id);
+  const V = strategy.vertinami(), totals = V.map(x => strategy.dabartineKaina(x.id)), minT = totals.length ? Math.min(...totals) : 0;   // tik pilni, surinkę mažiausią kokybės balą
+  const result = V.map(sup => {
+    const total = strategy.dabartineKaina(sup.id);
     const q = strategy.qualityScore(sup.id);
     const priceScore = total > 0 ? (minT / total) * pw : 0;
     const qScore = q != null ? (q / 100) * qw : 0;
@@ -3285,15 +3350,16 @@ function renderTargetsTable() {
   if (!c) return;
   const s = APP.state;
   if (!s.suppliers.length) { c.innerHTML = `<p class="muted">${L('Pirma pridėkite tiekėjus.', 'Add suppliers first.')}</p>`; return; }
-  c.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>${L('Tiekėjas', 'Supplier')}</th><th class="num">${L('Pirminis pasiūlymas', 'Initial offer')}</th><th class="num">${L('Pradinis mūsų siūlymas', 'Opening offer')}</th><th class="num">${L('Tikslas', 'Target')}</th><th class="num">${L('Eilučių tikslas', 'Line target')}</th><th class="num">${L('Rezervinė riba', 'Reservation price')}</th><th class="num">${L('Galimas sutaupymas', 'Potential savings')}</th></tr></thead><tbody>` +
+  c.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>${L('Tiekėjas', 'Supplier')}</th><th class="num">${L('Pirminis pasiūlymas', 'Initial offer')}</th><th class="num">${L('Pradinis mūsų siūlymas', 'Opening offer')}</th><th class="num">${L('Tikslas', 'Target')}</th>${strategy.arMeat() ? `<th class="num">${L('Kaina pirmai vietai', 'Price for first place')}</th>` : ''}<th class="num">${L('Eilučių tikslas', 'Line target')}</th><th class="num">${L('Rezervinė riba', 'Reservation price')}</th><th class="num">${L('Galimas sutaupymas', 'Potential savings')}</th></tr></thead><tbody>` +
     s.suppliers.map(sup => {
       const t = strategy.suggestTargets(sup.id);
       if (!t.currentOffer) return '';
       return `<tr>
-        <td><strong>${escapeHtml(sup.name)}</strong></td>
+        <td><strong>${escapeHtml(sup.name)}</strong>${strategy.zemaKokybe(sup.id) ? ` <span class="pill pill--warning">${L('Nesurinko mažiausio kokybės balo', 'Below the minimum quality score')}</span>` : ''}</td>
         <td class="num">${fmtMoney(t.currentOffer, s.project.currency)}</td>
         <td class="num text-emerald">${fmtMoney(t.opener, s.project.currency)}</td>
         <td class="num"><strong class="text-success">${fmtMoney(t.target, s.project.currency)}</strong></td>
+        ${strategy.arMeat() ? `<td class="num">${!t.pirmosKaina ? '<span class="muted">-</span>' : t.pirmosKaina >= t.currentOffer ? L('jau pirmas', 'already first') : fmtMoney(t.pirmosKaina, s.project.currency)}</td>` : ''}
         <td class="num">${t.eiluciuTikslas ? fmtMoney(t.eiluciuTikslas, s.project.currency) : '<span class="muted">-</span>'}</td>
         <td class="num text-error">${fmtMoney(t.reservation, s.project.currency)}</td>
         <td class="num"><strong>${fmtMoney(t.potentialSavings, s.project.currency)}</strong> (${fmtPct(-t.potentialSavingsPct)})</td>
@@ -3503,7 +3569,7 @@ function renderSessionLog() {
   const s = APP.state;
   if (!s.session.rounds.length) { c.innerHTML = `<p class="muted">${L('Raundų protokolo nėra.', 'No round log yet.')}</p>`; return; }
   c.innerHTML = `<div class="table-wrap"><table class="table">
-    <thead><tr><th>#</th><th>${L('Tiekėjas', 'Supplier')}</th><th>${L('Pradžia', 'Start')}</th><th>${L('Pabaiga', 'End')}</th><th class="num">${L('Galutinis pasiūlymas', 'Final offer')}</th><th>${L('Pastabos', 'Notes')}</th></tr></thead>
+    <thead><tr><th>#</th><th>${L('Tiekėjas', 'Supplier')}</th><th>${L('Pradžia', 'Start')}</th><th>${L('Pabaiga', 'End')}</th><th class="num">${L('Paskutinis siūlymas', 'Latest offer')}</th><th>${L('Pastabos', 'Notes')}</th></tr></thead>
     <tbody>${s.session.rounds.map((r, i) => {
       const sup = s.suppliers.find(x => x.id === r.supplierId);
       return `<tr>
@@ -4217,7 +4283,7 @@ function generatePrompt(template) {
 - Taikomas įstatymas: ${p.law === 'PSI' ? 'PĮ (Pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymas)' : 'VPĮ (Viešųjų pirkimų įstatymas)'}${derybuDraudimasTekstas('lt') ? '\n- DĖMESIO: ' + derybuDraudimasTekstas('lt') + ' Derybų taktikos nesiūlyk.' : ''}
 - Procedūra: ${(metodas && metodas.label) || p.procedureType}
 ${p.derybos ? '- Dėl ko deramasi pagal pirkimo sąlygas: ' + sl(derybuApimtiesTekstas(p.derybos, 'lt')) : ''}
-- Vertinimo kriterijus: ${p.criteriaModel === 'meat' ? 'MEAT (kaina ' + p.priceWeight + '% / kokybė ' + p.qualityWeight + '%)' : 'Mažiausia kaina'}
+- Vertinimo kriterijus: ${p.criteriaModel === 'meat' ? 'MEAT (kaina ' + (p.priceWeight ?? '-') + '% / kokybė ' + (p.qualityWeight ?? '-') + '%' + (p.minQuality ? ', mažiausias kokybės balas ' + p.minQuality : '') + ')' : 'Mažiausia kaina'}
 - Numatoma vertė (PV): ${pv > 0 ? '100 % (absoliuti suma neįtraukta; ' + (p.vatIncluded ? 'su PVM' : 'be PVM') + ')' : 'nenurodyta'}
 - Sutarties trukmė: ${p.contractTermMonths} mėn.
 - Tikslas: ${sl(p.objective) || '-'}
@@ -4384,7 +4450,7 @@ function generatePromptEn(template, x) {
 - Applicable law: ${istatymas}${derybuDraudimasTekstas('en') ? '\n- NOTE: ' + derybuDraudimasTekstas('en') + ' Do not suggest negotiation tactics.' : ''}
 - Procedure: ${(metodas && (GP_METHODS.label(metodas.id, { kalba: 'en' }) || metodas.label)) || p.procedureType}
 ${p.derybos ? '- What is negotiated under the procurement conditions: ' + sl(derybuApimtiesTekstas(p.derybos, 'en')) : ''}
-- Award criterion: ${p.criteriaModel === 'meat' ? 'MEAT (price ' + p.priceWeight + '% / quality ' + p.qualityWeight + '%)' : 'Lowest price'}
+- Award criterion: ${p.criteriaModel === 'meat' ? 'MEAT (price ' + (p.priceWeight ?? '-') + '% / quality ' + (p.qualityWeight ?? '-') + '%' + (p.minQuality ? ', minimum quality score ' + p.minQuality : '') + ')' : 'Lowest price'}
 - Planned value (PV): ${pv > 0 ? '100 % (absolute amount not included; ' + (p.vatIncluded ? 'incl. VAT' : 'excl. VAT') + ')' : 'not specified'}
 - Contract duration: ${p.contractTermMonths} months
 - Objective: ${sl(p.objective) || '-'}
@@ -4729,6 +4795,7 @@ function exportXlsx() {
     [L('PV su PVM', 'PV incl. VAT'), pr.vatIncluded ? L('Taip', 'Yes') : L('Ne', 'No')],
     [L('Vertinimo kriterijus', 'Award criterion'), pr.criteriaModel === 'meat' ? L('Kainos ir kokybės santykis (MEAT)', 'MEAT (price and quality)') : L('Mažiausia kaina', 'Lowest price')],
     [L('Kainos svoris (%)', 'Price weight (%)'), pr.priceWeight], [L('Kokybės svoris (%)', 'Quality weight (%)'), pr.qualityWeight],
+    ...(pr.criteriaModel === 'meat' && pr.minQuality ? [[L('Mažiausias kokybės balas', 'Minimum quality score'), pr.minQuality]] : []),
     [L('Sutarties trukmė (mėn.)', 'Contract duration (months)'), pr.contractTermMonths], [L('Tikslas', 'Objective'), pr.objective],
     [L('Kontekstas', 'Background'), pr.backgroundNotes], [L('Sukurta', 'Created'), vietinis(pr.createdAt)], [L('Atnaujinta', 'Updated'), vietinis(pr.updatedAt)]];
   XLSX.utils.book_append_sheet(wb, lapas(projData), L('Pirkimas', 'Procurement'));
@@ -4769,9 +4836,10 @@ function exportXlsx() {
     XLSX.utils.book_append_sheet(wb, lapas(rd2), L('Rekomendacijos', 'Recommendations'));
   }
 
-  const rd = [[L('Vieta', 'Rank'), L('Tiekėjas', 'Supplier'), L('Bendra kaina', 'Total price'), L('Nuokrypis nuo PV (%)', 'Deviation from PV (%)'), L('MEAT balas', 'MEAT score'), L('Pasiūlymas', 'Offer')]];
+  const suSiul = s.suppliers.some(x => strategy.paskutinisSiulymas(x.id));   // MEAT balas - pagal paskutinį derybų siūlymą (B8)
+  const rd = [[L('Vieta', 'Rank'), L('Tiekėjas', 'Supplier'), L('Bendra kaina', 'Total price'), L('Nuokrypis nuo PV (%)', 'Deviation from PV (%)'), L('MEAT balas', 'MEAT score'), L('Pasiūlymas', 'Offer')].concat(suSiul ? [L('Paskutinis siūlymas', 'Latest offer')] : [])];
   // pilni - pagal kainą, nepilni - apačioje be vietos (K2)
-  strategy.rikiuotas().forEach((r, i) => rd.push([r.pilnas ? i + 1 : null, r.name, r.total, r.deviation, r.pilnas ? strategy.meatScore(r.id) : null, r.pilnas ? L('pilnas', 'complete') : L(`nepilnas: trūksta ${r.truksta} poz.`, `incomplete: ${r.truksta} items missing`)]));
+  strategy.rikiuotas().forEach((r, i) => rd.push([r.pilnas ? i + 1 : null, r.name, r.total, r.deviation, r.pilnas ? strategy.meatScore(r.id) : null, r.zemaKokybe ? L('nesurinko mažiausio kokybės balo', 'below the minimum quality score') : r.pilnas ? L('pilnas', 'complete') : L(`nepilnas: trūksta ${r.truksta} poz.`, `incomplete: ${r.truksta} items missing`)].concat(suSiul ? [strategy.paskutinisSiulymas(r.id)] : [])));
   XLSX.utils.book_append_sheet(wb, lapas(rd), L('Reitingas', 'Ranking'));
 
   if (s.suppliers.length) {
@@ -4785,7 +4853,7 @@ function exportXlsx() {
   }
 
   if (s.session.rounds.length) {
-    const rHead = ['#', L('Tiekėjas', 'Supplier'), L('Pradžia', 'Start'), L('Pabaiga', 'End'), L('Galutinis pasiūlymas', 'Final offer'), L('Pastabos', 'Notes')];
+    const rHead = ['#', L('Tiekėjas', 'Supplier'), L('Pradžia', 'Start'), L('Pabaiga', 'End'), L('Paskutinis siūlymas', 'Latest offer'), L('Pastabos', 'Notes')];
     const rData = [rHead];
     s.session.rounds.forEach((r, i) => {
       const sup = s.suppliers.find(x => x.id === r.supplierId);
@@ -4995,7 +5063,7 @@ function bindViewEvents() {
       storage.save(); renderRisks();
     }
     if (e.target.id === 'btnAddCriterion') {
-      APP.state.quality.criteria.push({ id: uid(), name: L('Naujas kriterijus', 'New criterion'), weight: 0, scale: 10 });
+      APP.state.quality.criteria.push({ id: uid(), name: L('Naujas kriterijus', 'New criterion'), weight: 0, scale: 10, min: null });
       storage.save(); render.meatView();
     }
     if (e.target.id === 'btnDerybosIKortele') derybosIKortele();
@@ -5166,7 +5234,7 @@ document.addEventListener('DOMContentLoaded', init);
     purpose: "Nuo tiekėjų pasiūlymų iki derybų plano: įkainių matrica, derybų ribos ir rekomendacijos kiekvienam tiekėjui.",
     stepsTitle: "Kaip naudotis",
     steps: [
-      "<b>Pasirengimas:</b> pirkimo informacija, tada tiekėjai ir jų pasiūlymai viename žingsnyje (failas - tiesiai ant tiekėjo kortelės, įkainiai - į lentelę arba iš Excel su Ctrl+V). Jei pirkimas turi <b>pirkimo kortelę</b>, pasirinkite ją viršuje - pavadinimas, vykdytojas, taikomas įstatymas, vertė, būdas ir trukmė bus perimti į projektą.",
+      "<b>Pasirengimas:</b> pirkimo informacija, tada tiekėjai ir jų pasiūlymai viename žingsnyje (failas - tiesiai ant tiekėjo kortelės, įkainiai - į lentelę arba iš Excel su Ctrl+V). Jei pirkimas turi <b>pirkimo kortelę</b>, pasirinkite ją viršuje - pavadinimas, vykdytojas, taikomas įstatymas, vertė, būdas, trukmė ir vertinimo kriterijus su svoriais bus perimti į projektą.",
       "<b>Analizė:</b> lyginamoji analizė su įkainių matrica (kuris įkainis brangiausias, kuris rizikingai žemas) ir ekonominio naudingumo (MEAT) vertinimas.",
       "<b>Derybos:</b> rekomendacijos kiekvienam tiekėjui (ką akcentuoti, ką prašyti pagrįsti), derybų ribos ir scenarijai, derybų sesijos eiga.",
       "<b>Eksportas:</b> Excel analizė ir spausdinama ataskaita (PDF)."
@@ -5179,7 +5247,7 @@ document.addEventListener('DOMContentLoaded', init);
     purpose: "From supplier offers to a negotiation plan: a line-item price matrix, negotiation limits and recommendations for each supplier.",
     stepsTitle: "How to use it",
     steps: [
-      "<b>Preparation:</b> procurement details, then suppliers and their offers in one step (drop a file straight onto the supplier card, enter unit prices in the table or paste them from Excel with Ctrl+V). If the procurement has a <b>procurement card</b>, select it at the top - the title, contracting entity, legal regime, value, procedure and duration are taken into the project.",
+      "<b>Preparation:</b> procurement details, then suppliers and their offers in one step (drop a file straight onto the supplier card, enter unit prices in the table or paste them from Excel with Ctrl+V). If the procurement has a <b>procurement card</b>, select it at the top - the title, contracting entity, legal regime, value, procedure, duration and award criterion with its weights are taken into the project.",
       "<b>Analysis:</b> comparative analysis with a unit price matrix (which price is the highest, which is suspiciously low) and the most economically advantageous tender (MEAT) evaluation.",
       "<b>Negotiation:</b> recommendations for each supplier (what to push on, what to ask them to justify), negotiation limits and scenarios, negotiation session log.",
       "<b>Export:</b> Excel analysis and a printable report (PDF)."
@@ -5215,6 +5283,27 @@ document.addEventListener('DOMContentLoaded', init);
   function sviezias() { return !String(P().name || '').trim(); }
   function dek(f, v) { P()[f] = v; P().updatedAt = new Date().toISOString(); storage.save(); render.all(); }
   function orgId(tekstas) { for (var k in ORG) if (ORG[k] === tekstas) return k; return SENI_VYKDYTOJAI[tekstas] || ''; }
+  /* Kortelės vertinimo metodika -> kainos svoris, kokybės svorių suma, mažiausias kokybės balas ir kokybės kriterijai. Be svorių, dalims ar
+     gyvavimo ciklo sąnaudoms - null (nespėliojama). */
+  function svoriaiIsKorteles(v) {
+    if (!v || typeof v !== 'object' || !Array.isArray(v.kriterijai) || v.dalys || (v.kriterijus && v.kriterijus !== 'kainos_kokybe')) return null;
+    var C = v.kriterijai.filter(function (x) { return x.zymuo === 'C'; }), K = v.kriterijai.filter(function (x) { return x.zymuo !== 'C'; });
+    if (C.length !== 1 || !K.length || v.kriterijai.some(function (x) { return typeof x.svoris !== 'number'; })) return null;
+    var ap = function (x) { return Math.round(x * 100) / 100; }, kok = ap(K.reduce(function (a, x) { return a + x.svoris; }, 0));
+    return Math.abs(C[0].svoris + kok - 100) > 0.01 || !(kok > 0) ? null : { kaina: ap(C[0].svoris), kokybe: kok, min: v.minKokybe || null, kriterijai: K };
+  }
+  function dekSvorius(x) {
+    var p = P(), Q = APP.state.quality;
+    p.priceWeight = x ? x.kaina : null; p.qualityWeight = x ? x.kokybe : null; p.minQuality = x ? x.min : null;
+    if (!x || Q.criteria.length) return;      // žmogaus įvesti kriterijai nekeičiami
+    // svoriai - kaip metodikoje (suma lygi kokybės svoriui); skalė ir mažiausias priimtinas balas - jei nustatyti, kitaip balai - iki svorio
+    Q.criteria = x.kriterijai.map(function (k) { return { id: uid(), name: k.pavadinimas, weight: k.svoris, scale: k.skale || k.svoris || 10, min: k.minBalas || null }; });
+  }
+  function perimkKriteriju(modelis, vertinimas) {
+    var p = P(); p.criteriaModel = modelis;
+    if (modelis === 'meat') dekSvorius(svoriaiIsKorteles(vertinimas)); else { p.priceWeight = 100; p.qualityWeight = 0; p.minQuality = null; }
+    p.updatedAt = new Date().toISOString(); storage.save(); render.all();
+  }
   window.KORTELE = GP_KORTELE.mount({
     modulis: 'PP-negotiation',
     vieta: '#kortelesVieta',
@@ -5237,6 +5326,18 @@ document.addEventListener('DOMContentLoaded', init);
       { kortele: 'trukmeMen', gauk: function () { return P().contractTermMonths > 0 ? String(P().contractTermMonths) : ''; },
         i: function (v) { return String(v); }, is: function (s) { return parseInt(s, 10) > 0 ? parseInt(s, 10) : undefined; },
         numatyta: sviezias, dek: function (v) { dek('contractTermMonths', Number(v)); } },
+      // Vertinimo kriterijus ir svoriai (B6, penktas pilotas 2026-12-14): iki tol neperimti - likdavo „mažiausia kaina“, 100 / 0
+      { kortele: 'kriterijus', gauk: function () { return P().criteriaModel === 'meat' ? 'kainos_kokybe' : 'kaina'; },
+        i: function (v) { return v === 'kaina' || v === 'kainos_kokybe' ? v : null; }, is: function (s) { return s === 'kainos_kokybe' ? s : undefined; },
+        lygu: function (s, v) { return s === v; }, numatyta: sviezias,
+        dek: function (v, k) { perimkKriteriju(v === 'kainos_kokybe' ? 'meat' : 'price', k && k.vertinimas); },
+        neimanoma: function () { return L('įrankis vertina pagal kainą arba kainos ir kokybės santykį', 'the tool evaluates by price or by price and quality'); } },
+      { kortele: 'vertinimas', gauk: function () { var p = P(); return p.criteriaModel !== 'meat' ? undefined : p.priceWeight == null && p.qualityWeight == null ? '' :
+          L('kaina ', 'price ') + laukoSkaicius(p.priceWeight) + L(', kokybė ', ', quality ') + laukoSkaicius(p.qualityWeight) + (p.minQuality ? L(', mažiausias kokybės balas ', ', minimum quality score ') + laukoSkaicius(p.minQuality) : ''); },
+        i: function (v) { return svoriaiIsKorteles(v); }, is: function () { return undefined; }, numatyta: sviezias,
+        lygu: function (s, v) { var x = svoriaiIsKorteles(v), p = P(); return !!x && x.kaina === p.priceWeight && x.kokybe === p.qualityWeight && (x.min || null) === (p.minQuality || null); },
+        dek: function (v) { dekSvorius(v); P().updatedAt = new Date().toISOString(); storage.save(); render.all(); },
+        neimanoma: function (v) { return v && v.dalys ? L('dalims nustatyti atskiri kriterijai - svorius įrašykite pagal savo dalį', 'separate criteria are set for the lots - enter the weights for your lot') : L('metodikoje nėra kainos ir kokybės svorių', 'the methodology has no price and quality weights'); } },
       { kortele: 'pavadinimas', gauk: function () { return P().name || ''; }, dek: function (v) { dek('name', v); } },
       // Derybų apimtis pagal pirkimo sąlygas (2026-12-05): įrašo pirkimo sąlygų įrankis, čia - strategijoje (šaltinis „kortele“)
       { kortele: 'derybos', gauk: function () { return derybuKortelei(P().derybos) || ''; },

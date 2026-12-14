@@ -42,7 +42,9 @@
         laukai: "Neužpildyti pasirinkimo laukai", lenteles: "Nuorodos į lenteles", priedu_nuorodos: "Nuorodos į SPS priedus", kalbu_sutapimas: "Sumos, procentai, datos ir terminai lietuviškai ir angliškai", skaiciai_zodziai: "Skaičiai ir žodžiai", grafikas: "SPS grafiko datų tvarka",
         nuos_terminai: "Pristatymo ar atlikimo terminas: TS ir sutartis", nuos_zalieji: "Žaliųjų reikalavimų vieta: SPS, TS ir sutartis", nuos_kvalifikacija: "Tiekėjo reikalavimai techninėje specifikacijoje", nuos_standartai: "Nuorodos į standartus su „arba lygiavertis“", nzia_salygos: "Poveikio klimatui neutralizavimo pramonės akto 25 straipsnio sąlygos", kiber_reikalavimai: "Kibernetinio saugumo reikalavimai SPS ir sutartyje",
         vykdytojo_savoka: "Pirkimo vykdytojo sąvoka: BPS ir SPS", rezimas_salygos: "Taikomas įstatymas: skelbimas ir pirkimo sąlygos",
-        rezimo_savokos: "Taikomo įstatymo sąvokos visuose dokumentuose",
+        rezimo_savokos: "Taikomo įstatymo sąvokos visuose dokumentuose", rezimo_nuorodos: "Kito įstatymo straipsniai dokumentuose",
+        priedu_turinys: "Ar SPS priedo numeris atitinka minimą formą", darbinis_tekstas: "Po dokumento pabaigos likęs darbinis tekstas",
+        bendras_pirkimas: "Bendras pirkimas: visi pirkėjai dokumentuose", cvpis_irasas: "CVP IS duomenys ir dokumentai",
         privalomi: "Privalomi dokumentų elementai", privalomi_kiti: "Kiti įstatyme išvardyti elementai",
         kval_reikalavimai: "Tiekėjo patirties ir pajamų reikalavimai SPS", kval_laikotarpis: "Patirties laikotarpis pagal Metodiką",
         kval_patirties_verte: "Patirties vertė pagal Metodiką", kval_pajamos: "Metinės pajamos pagal Metodiką",
@@ -70,6 +72,7 @@
       skelbimoData: "Skelbimas išsiųstas {s}, o SPS grafike paskelbimo data - {p}.",
       trukme: "Skelbime sutarties trukmė - {s} mėn., o sutartyje rasti terminai: {p}. Jei tai skirtingi dalykai (pvz., sutarties galiojimas ir darbų terminas), tai nėra klaida.",
       galiojimas: "Skelbime pasiūlymas turi galioti {s}, o pirkimo dokumentuose - {p}. Pasiūlymo galiojimo terminas turi būti vienodas - patikslinkite skelbimą arba pirkimo sąlygas.",
+      galiojimasTikDok: "pirkimo dokumentuose - {p}, o skelbime pasiūlymo galiojimas nenurodytas", galiojimasDok: "pasiūlymo formoje ir SPS",
       budas: "Skelbime pirkimo būdas - {s}, o SPS nurodyta: {p}.",
       vykdytojas: "Skelbime pirkėjas - {s}, o SPS antraštėje - {p}.",
       kortele: "Kortelėje {l} - {k}, o {kur} - {d}. Atnaujinkite kortelę arba dokumentą.",
@@ -80,6 +83,21 @@
       rezimoSavokos: "Pirkimui taikomas {r}, o dokumente rasta {s} ({n} k.) - kito įstatymo sąvoka. {kaip}",
       rezimoKaipVPI: "VPĮ pirkime pirkimo vykdytojas vadinamas „Perkančioji organizacija“ (angliškai „Contracting Authority“) arba pirkimo sąlygose apibrėžta sąvoka (pvz., „Pirkimo vykdytojas“), o nuorodos rašomos į VPĮ straipsnius.",
       rezimoKaipPI: "PĮ pirkime pirkimo vykdytojas vadinamas „Perkantysis subjektas“ (angliškai „Contracting Entity“).",
+      rezimoNuorodos: "Pirkimui taikomas VPĮ, o dokumente yra nuorodų į PĮ straipsnius: {s}. Patikslinkite nuorodas pagal VPĮ.",
+      rezimoNuorodaKita: "{pi} (atitinka {vpi})", rezimoNuorodosNetaikoma: "tikrinama, kai pirkimui taikomas VPĮ (PĮ pirkime nuorodos į VPĮ galimos)",
+      prieduTurinys: "Nuoroda į SPS {n} priedą rašoma prie „{f}“, bet SPS priedų sąraše {n} priedas yra „{p}“. {kitas}",
+      prieduTurinysKitas: "Tikėtina, turi būti {m} priedas „{q}“.", prieduTurinysNera: "Tokio priedo SPS priedų sąraše nerasta - pataisykite numerį arba pridėkite formą.",
+      prieduTurinysPast: "tikrinamos tik nuorodos, prie kurių įvardyta atpažįstama forma",
+      darbinisTekstas: "Po dokumento pabaigos linijos likęs tekstas, kuris nepanašus į pirkimo sąlygų dalį (apie {n} ž.). Jei tai darbinis tekstas, pvz., redakcijų palyginimas, pašalinkite jį prieš skelbdami.",
+      darbinisFailas: "Dokumento tekste minimas Word failas („{f}“) - tikėtina, liko darbinis tekstas. Pašalinkite jį prieš skelbdami.",
+      bendras: "Perkama kelioms įmonėms ({v}), o šiuose dokumentuose įvardytos ne visos: {s}. Patikrinkite, ar dokumentas skirtas tik tai įmonei, ar jį reikia papildyti.",
+      bendrasTik: "„{f}“ - tik {o}", bendrasGerai: "perkama kelioms įmonėms: {v}",
+      cvpisTerminas: "CVP IS pasiūlymų ar paraiškų terminas - {c}, o {kur} - {d}. Galioja CVP IS nurodytas terminas - suderinkite.",
+      cvpisTrukme: "CVP IS sutarties trukmė - {c} mėn., o {kur} - {d} mėn. Suderinkite.",
+      cvpisGaliojimas: "CVP IS pasiūlymo galiojimas - {c}, o pirkimo dokumentuose - {d}. Suderinkite.",
+      cvpisGaliojimasVnt: "CVP IS pasiūlymo galiojimas - {c}, o pirkimo dokumentuose - {d}. Skiriasi matavimo vienetas, todėl pabaigos data gali nesutapti - geriau nurodyti vienodai.",
+      cvpisSkelbime: "skelbime", cvpisGrafike: "SPS grafike", cvpisSutartyje: "sutartyje", cvpisSaltinis: "CVP IS duomenys (VPT)",
+      cvpisPaspauskite: "dar nepalyginta - paspauskite „Palyginti su CVP IS duomenimis“", cvpisBeNr: "CVP IS pirkimo numeris nežinomas (nėra skelbimo ar kortelės su numeriu)", cvpisNera: "nėra ką palyginti",
       rezimoNezinomas: "taikomas įstatymas nežinomas (nėra kortelės, skelbimas jo nenurodo, o pirkimo sąlygų sąvoka nevienoda)", rezimoBeDok: "nėra pirkimo sąlygų, formų ir priedų",
       rezimoGerai: "kito įstatymo sąvokų nerasta ({n} dok.)",
       rezimoPavPI: "PĮ sąvoka „Perkantysis subjektas“", rezimoPavPIen: "PĮ sąvoka „Contracting Entity“", rezimoPavPIsant: "santrumpa „PĮ“",
@@ -159,7 +177,9 @@
         laukai: "Unfilled choice fields", lenteles: "References to tables", priedu_nuorodos: "References to SPS annexes", kalbu_sutapimas: "Amounts, percentages, dates and periods in Lithuanian and English", skaiciai_zodziai: "Numbers and words", grafikas: "Order of SPS schedule dates",
         nuos_terminai: "Delivery or completion period: TS and contract", nuos_zalieji: "Where the green requirements are: SPC, TS and contract", nuos_kvalifikacija: "Supplier requirements in the technical specification", nuos_standartai: "References to standards with “or equivalent”", nzia_salygos: "Article 25 Net-Zero Industry Act conditions", kiber_reikalavimai: "Cybersecurity requirements in the SPC and contract",
         vykdytojo_savoka: "Contracting body term: BPS and SPS", rezimas_salygos: "Regime: notice and procurement conditions",
-        rezimo_savokos: "Terms of the applicable law in all documents",
+        rezimo_savokos: "Terms of the applicable law in all documents", rezimo_nuorodos: "Articles of the other law in the documents",
+        priedu_turinys: "Whether the SPS annex number matches the form mentioned", darbinis_tekstas: "Working text left after the end of the document",
+        bendras_pirkimas: "Joint procurement: all buyers in the documents", cvpis_irasas: "CVP IS data and documents",
         privalomi: "Required document elements", privalomi_kiti: "Other elements listed in the law",
         kval_reikalavimai: "Supplier experience and turnover requirements in the SPS", kval_laikotarpis: "Experience period under the Methodology",
         kval_patirties_verte: "Value of experience under the Methodology", kval_pajamos: "Annual turnover under the Methodology",
@@ -187,6 +207,7 @@
       skelbimoData: "The notice was dispatched on {s}, while the SPS schedule gives {p} as the publication date.",
       trukme: "The notice gives a contract duration of {s} months, while the contract mentions: {p}. If these are different things (e.g. contract validity and works period), that is fine.",
       galiojimas: "The notice requires the tender to remain valid for {s}, while the procurement documents say {p}. The tender validity period must be the same - correct the notice or the procurement conditions.",
+      galiojimasTikDok: "the procurement documents say {p}, while the notice does not state the tender validity period", galiojimasDok: "tender form and SPS",
       budas: "The notice gives the procedure as {s}, while the SPS says: {p}.",
       vykdytojas: "The buyer in the notice is {s}, while the SPS heading says {p}.",
       kortele: "On the card the {l} is {k}, while {kur} it is {d}. Update the card or the document.",
@@ -197,6 +218,21 @@
       rezimoSavokos: "The procurement is governed by {r}, but the document contains {s} ({n} times) - a term of the other law. {kaip}",
       rezimoKaipVPI: "Under VPĮ the contracting body is “Perkančioji organizacija” (“Contracting Authority”) or the term defined in the procurement conditions (e.g. “Pirkimo vykdytojas”), and references point to VPĮ articles.",
       rezimoKaipPI: "Under PĮ the contracting body is “Perkantysis subjektas” (“Contracting Entity”).",
+      rezimoNuorodos: "The procurement is governed by VPĮ, but the document refers to PĮ articles: {s}. Correct the references to VPĮ.",
+      rezimoNuorodaKita: "{pi} (counterpart: {vpi})", rezimoNuorodosNetaikoma: "checked when VPĮ applies (in a PĮ procurement references to VPĮ are possible)",
+      prieduTurinys: "A reference to SPS annex {n} stands next to “{f}”, but in the SPS list annex {n} is “{p}”. {kitas}",
+      prieduTurinysKitas: "It should probably be annex {m} “{q}”.", prieduTurinysNera: "The SPS list has no such annex - correct the number or add the form.",
+      prieduTurinysPast: "only references next to a recognised form are checked",
+      darbinisTekstas: "Text remains after the end-of-document line that does not look like part of the procurement conditions (about {n} characters). If it is working text, e.g. a comparison of versions, remove it before publication.",
+      darbinisFailas: "The document text mentions a Word file (“{f}”) - working text was probably left in. Remove it before publication.",
+      bendras: "The procurement is for several companies ({v}), but these documents do not name all of them: {s}. Check whether the document concerns only that company or needs to be completed.",
+      bendrasTik: "“{f}” - only {o}", bendrasGerai: "procurement for several companies: {v}",
+      cvpisTerminas: "The deadline in CVP IS is {c}, while {kur} it is {d}. The CVP IS deadline prevails - align them.",
+      cvpisTrukme: "The contract duration in CVP IS is {c} months, while {kur} it is {d} months. Align them.",
+      cvpisGaliojimas: "The tender validity in CVP IS is {c}, while the procurement documents say {d}. Align them.",
+      cvpisGaliojimasVnt: "The tender validity in CVP IS is {c}, while the procurement documents say {d}. The unit differs, so the end date may differ - it is better to state it the same way.",
+      cvpisSkelbime: "in the notice", cvpisGrafike: "in the SPS schedule", cvpisSutartyje: "in the contract", cvpisSaltinis: "CVP IS data (VPT)",
+      cvpisPaspauskite: "not compared yet - press “Compare with CVP IS data”", cvpisBeNr: "the CVP IS procurement number is unknown (no notice or card with a number)", cvpisNera: "nothing to compare",
       rezimoNezinomas: "the applicable law is unknown (no card, no regime in the notice and no consistent term in the procurement conditions)", rezimoBeDok: "no procurement conditions, forms or annexes",
       rezimoGerai: "no terms of the other law found ({n} documents)",
       rezimoPavPI: "the PĮ term “Perkantysis subjektas”", rezimoPavPIen: "the PĮ term “Contracting Entity”", rezimoPavPIsant: "the abbreviation “PĮ”",
@@ -296,6 +332,20 @@
         t = t.replace(/\s+/g, " ").trim();
         if (t) out.push({ t: t, loc: b.loc, bi: bi, li: li });
       });
+    });
+    return out;
+  }
+  /* PDF eilutės sujungtos į punktus (penktas pilotas 2026-12-14): PDF sakinys lūžta per kelias eilutes („... turi būti pateikiami / lietuvių arba
+     anglų kalba“), todėl ieškant po eilutę pasiūlymų kalba ir sutarties trukmė buvo „nerasta“. Naujas punktas - nuo numerio („7.3.“) ar raidės
+     („a)“); jungiama tik to paties puslapio ir stulpelio bloke. DOCX - kaip `eilutes` (pastraipa ten jau viena eilutė). */
+  var PUNKTO_PR = /^(?:\d{1,2}(?:\.\d{1,3}){0,4}\.?\s|\d{1,2}(?:\.\d{1,3}){0,4}\.$|[a-z]\)\s)/;
+  function pastraipos(doc) {
+    var out = [], dab = null;
+    eilutes(doc).forEach(function (e) {
+      if (!e.loc || !e.loc.page) { out.push(e); dab = null; return; }
+      if (dab && dab.bi === e.bi && !PUNKTO_PR.test(e.t) && dab.t.length < 1500) { dab.t += " " + e.t; return; }
+      dab = { t: e.t, loc: e.loc, bi: e.bi, li: e.li };
+      out.push(dab);
     });
     return out;
   }
@@ -412,6 +462,30 @@
   }
 
   /* ---------------------------------------------------------------- faktai iš SPS */
+  /* Grafikas PDF dokumente (penktas pilotas 2026-12-14): lentelės PDF tekste nėra, tik eilutės „Reception of Applications 2027-01-12“ (dvikalbėje
+     SPS datos - angliškame stulpelyje). Grafiku laikomos bent trys tokios eilutės tame pačiame puslapio stulpelyje, tarp jų - paraiškų ar
+     pasiūlymų gavimas. Ilgas etapas, perkeltas į kitą eilutę, sujungiamas, kai tęsinys prasideda mažąja raide. */
+  function pdfGrafikas(E) {
+    var blokai = {}, tvarka = [];
+    E.forEach(function (e, i) {
+      if (!e.loc || !e.loc.page || e.loc.table) return;
+      var m = /^(\S.{2,110}?)\s+(\d{4}-\d{2}-\d{2})(?:\s*[-\u2013]\s*(\d{4}-\d{2}-\d{2}))?$/.exec(e.t);
+      if (!m) return;
+      var et = m[1].replace(/^\d{1,2}(?:\.\d{1,3})*\.?\s+/, ""), pr = E[i - 1];
+      if (/^\p{Ll}/u.test(et) && pr && pr.bi === e.bi && !/\d{4}-\d{2}-\d{2}$/.test(pr.t)) et = pr.t.replace(/^\d{1,2}(?:\.\d{1,3})*\.?\s+/, "") + " " + et;
+      if (!/\p{L}{4}/u.test(et)) return;
+      if (!blokai[e.bi]) { blokai[e.bi] = []; tvarka.push(e.bi); }
+      blokai[e.bi].push({ etapas: et.trim(), data: m[3] || m[2], nuo: m[2], e: e });
+    });
+    var tinka = tvarka.map(function (b) { return blokai[b]; }).filter(function (g) { return g.length >= 3 && g.some(function (x) { return arGavimas(x.etapas); }); });
+    return tinka[0] || [];
+  }
+  // Pirmasis paraiškų ar pasiūlymų terminas grafike (galutinių pasiūlymų ir kvietimų - ne); angliškai - dvikalbės SPS stulpelis
+  function arGavimas(t) {
+    return (/(parai[šs]k|pasi[ūu]lym)[a-ząčęėįšųūž]*\s+(gavimas|rengimas|pateikimas|pri[ėe]mimas)/i.test(t) && !/galutin|kvietim/i.test(t)) ||
+      (/\b(?:reception|receipt|submission|receiving)\s+of\s+(?:the\s+)?(?:initial\s+)?(?:applications?|tenders?|requests?\s+to\s+participate)/i.test(t) && !/\bfinal\b|\bcall\b|invitation/i.test(t));
+  }
+  function arSkelbimas(t) { return /skelbim|contract\s+notice|publication\s+of\s+the\s+notice/i.test(t); }
   function spsFaktai(doc) {
     var E = eilutes(doc), f = { eil: E };
     // Antraštė ir pavadinimas: po „SPECIALIOSIOS PIRKIMO SĄLYGOS“ iki datos ar „TURINYS“
@@ -448,7 +522,7 @@
     f.kalbos = [];
     var KALBA = "(?:lietuvi[ųu]|angl[ųu]|vokie[čc]i[ųu]|lenk[ųu]|latvi[ųu]|est[ųu]|rus[ųu]|pranc[ūu]z[ųu])";
     var FRAZE = new RegExp("(" + KALBA + "(?:\\s*(?:,|arba|ir|bei|ar)\\s*" + KALBA + ")*)\\s+kalb(?:a|omis|ą)\\b", "gi");
-    E.forEach(function (e) {
+    pastraipos(doc).forEach(function (e) {
       var t = lt(e.t);
       if (!/kalb/i.test(t) || !/pateik/i.test(t)) return;
       var m, nuo = 0; FRAZE.lastIndex = 0;
@@ -479,6 +553,7 @@
       if (et === pask) return;
       f.grafikas.push({ etapas: et.trim(), data: m[2] || m[1], nuo: m[1], e: e });
     });
+    if (!f.grafikas.length) f.grafikas = pdfGrafikas(E);
     // Priedų sąrašas: „N priedas – Pavadinimas“ (ir be brūkšnio, kai pavadinimas didžiąja raide: LITGRID ND ir SSD SPS - „10 priedas Ekonomiškai ...“)
     f.priedai = [];
     E.forEach(function (e) {
@@ -496,13 +571,22 @@
   /* ---------------------------------------------------------------- faktai iš sutarties */
   function sutartiesTrukmes(doc) {
     var out = [];
+    var prid = function (n, vnt, tekstas, e) {
+      var men = /^met/i.test(vnt) ? +n * 12 : +n;
+      if (men > 0 && men <= 600) out.push({ men: men, e: e, tekstas: iskarpa(tekstas, 160) });
+    };
     eilutes(doc).forEach(function (e) {
       // Visi langeliai: sutarčių lentelėse „pavadinimas | turinys“, o terminas - turinyje; „[Sąvoka 1.1.2.4. punktas]“ turi taškų
       var t = e.t, m, re = new RegExp("(?:(?:prek" + R + "+\\s+tiekimo|darb" + R + "+\\s+atlikimo|paslaug" + R + "+\\s+teikimo|sutarties\\s+(?:galiojimo|vykdymo))\\s+terminas(?:\\s*\\[[^\\]]{0,60}\\])?[^.:\\[|]{0,60}?(?::|–|-|negali\\s+b[ūu]ti\\s+ilgesnis\\s+kaip|yra)|sutartis\\s+galioja)\\s*(\\d{1,3})\\s*(?:\\([^)]{0,40}\\)\\s*)?(m[ėe]n" + R + "*|met" + R + "*)", "gi");
-      while ((m = re.exec(t))) {
-        var men = /^met/i.test(m[2]) ? +m[1] * 12 : +m[1];
-        if (men > 0 && men <= 600) out.push({ men: men, e: e, tekstas: iskarpa(m[0], 160) });
-      }
+      while ((m = re.exec(t))) prid(m[1], m[2], m[0], e);
+    });
+    // „Sutartis ... galioja iki visiško įsipareigojimų įvykdymo, bet ne ilgiau nei 38 mėnesius“ ir
+    // „Paslaugos teikiamos iki ..., bet ne ilgiau kaip iki 18 (aštuoniolika) mėnesių nuo Sutarties įsigaliojimo“ (penktas pilotas 2026-12-14)
+    pastraipos(doc).forEach(function (e) {
+      var N = "\\s+ne\\s+ilgiau(?:\\s+(?:kaip|nei))?(?:\\s+iki)?\\s+(\\d{1,3})\\s*(?:\\([^)]{0,40}\\)\\s*)?(m[ėe]n" + R + "*|met" + R + "*)";
+      var m = new RegExp("sutartis(?:[^.|]{0,120}\\s)?\\s*galioja[^.|]{0,200}?" + N, "i").exec(e.t) ||
+              new RegExp("(?:paslaugos|prek[ėe]s|darbai)\\s+(?:yra\\s+)?(?:teikiam|tiekiam|atliekam)" + R + "+[^.|]{0,200}?" + N + "\\s+nuo\\s+(?:šios\\s+)?sutarties\\s+(?:[iį]sigalioj|pasira[šs]y|sudary)" + R + "*", "i").exec(e.t);
+      if (m) prid(m[1], m[2], m[0], e);
     });
     return out;
   }
@@ -595,6 +679,117 @@
     return out;
   }
 
+  /* ---- Penktas pilotas (2026-12-14, naudotojo „Taip, taisykite viską“) ---- */
+  /* Formos, į kurias SPS tekste rodoma priedo numeriu. Tik aiškūs pavadinimai: tas pats žodis nuorodoje ir priedų sąraše. */
+  var FORMOS = [
+    { id: "valdymas", pav: ["informacija apie valdymo ar priežiūros organus", "information on management or supervisory bodies"], re: /valdymo ar prieziuros org/g },
+    { id: "konfidencialumas", pav: ["konfidencialumo įsipareigojimas", "confidentiality commitment"], re: /konfidencialumo isipareigoj/g },
+    { id: "konfinfo", pav: ["konfidenciali informacija", "confidential information"], re: /konfidenciali\w* informacij/g },
+    { id: "derybos", pav: ["pasiūlymai dėl derėtinų sąlygų", "suggestions for negotiated conditions"], re: /deretinu salyg/g },
+    { id: "metodika", pav: ["vertinimo metodika", "evaluation methodology"], re: /vertinimo metodik|ekonominio naudingumo vertinim/g },
+    { id: "ebvpd", pav: ["EBVPD", "ESPD"], re: /ebvpd|europos bendr\w* viesuju pirkimu dokument/g },
+    { id: "paraiska", pav: ["paraiškos forma", "application form"], re: /paraiskos form/g },
+    { id: "pasiulymas", pav: ["pasiūlymo forma", "tender form"], re: /pasiulymo form/g },
+    { id: "ts", pav: ["techninė specifikacija", "technical specification"], re: /technin\w* specifikacij/g },
+    { id: "sutartis", pav: ["sutarties projektas", "draft contract"], re: /sutarties projekt/g },
+    { id: "nacsaug", pav: ["nacionalinio saugumo deklaracija", "national security declaration"], re: /nacionalinio saugumo[^.]{0,60}deklaracij/g }
+  ];
+  function formosTekste(t) {
+    var s = be(t), out = [];
+    FORMOS.forEach(function (f) { var m; f.re.lastIndex = 0; while ((m = f.re.exec(s))) out.push({ f: f, nuo: m.index, iki: m.index + m[0].length }); });
+    return out.sort(function (a, b) { return a.nuo - b.nuo; });
+  }
+  /* „... forma (SPS 3 priedas)“: forma, įvardyta iškart prieš skliaustus (iki 60 ženklų, tame pačiame sakinyje), turi būti to numerio priedo
+     pavadinime. Kai priedo pavadinime atpažįstamos formos nėra, - netikrinama (nespėjama). */
+  function prieduTurinys(doc, sps, l) {
+    var out = [], tikrinta = 0, buvo = {};
+    if (!sps || !sps.priedai.length) return { radiniai: out, tikrinta: 0 };
+    var pagal = {};
+    sps.priedai.forEach(function (p) { pagal[p.n] = { p: p, f: formosTekste(p.pav).map(function (x) { return x.f.id; }) }; });
+    pastraipos(doc).forEach(function (e) {
+      var re = /\(\s*SPS\s+(\d{1,2})\s*pried\p{L}*\s*\)/giu, m;
+      while ((m = re.exec(e.t))) {
+        var x = pagal[+m[1]];
+        if (!x || !x.f.length) continue;
+        var pries = e.t.slice(Math.max(0, m.index - 110), m.index), sak = pries.split(/[.;:]\s/).pop();
+        var rasta = formosTekste(sak), pask = rasta[rasta.length - 1];
+        if (!pask || sak.length - pask.iki > 60) continue;
+        tikrinta++;
+        if (x.f.indexOf(pask.f.id) >= 0 || buvo[m[1] + pask.f.id]) continue;
+        buvo[m[1] + pask.f.id] = 1;
+        var kitas = sps.priedai.filter(function (p) { return pagal[p.n].f.indexOf(pask.f.id) >= 0; })[0] || null;
+        out.push({ n: m[1], forma: pask.f.pav[l === "en" ? 1 : 0], pav: x.p.pav, kitas: kitas, vietos: [docVieta(doc, { loc: e.loc, t: e.t.slice(Math.max(0, m.index - 110), m.index + m[0].length) }, l), docVieta(sps.doc || doc, x.p.e, l)] });
+      }
+    });
+    return { radiniai: out, tikrinta: tikrinta };
+  }
+  /* PĮ straipsniai VPĮ pirkimo dokumentuose: „PĮ 96 str. 2 d.“, „... perkančiųjų subjektų, įstatymo (toliau - PĮ) 96 straipsnio 2 dalis“.
+     Kai tame pačiame sakinyje prieš nuorodą yra VPĮ straipsnis („VPĮ 91 straipsnyje / PĮ 99 straipsnyje“) - sąmoninga dviguba nuoroda.
+     Atitinkamas VPĮ straipsnis - tik iš registro (shared/teises-nuorodos.js), kitaip - be jo. */
+  function piNuorodos(doc) {
+    var out = [], buvo = {};
+    var re = /(?:^|[^\p{L}])(?:PĮ|perkančiųjų\s+subjektų,?\s+įstatymo)\)?\s+(?:\([^)]{0,30}\)\s*)?(\d{1,3})\s*(?:str\.|straips\p{L}*)(?:\s*(\d{1,2})\s*(?:d\.|dal\p{L}*))?/giu;
+    (doc.blocks || []).forEach(function (b) {
+      var t = String(b.text || "").replace(/\s+/g, " "), m;
+      re.lastIndex = 0;
+      while ((m = re.exec(t))) {
+        var pries = t.slice(Math.max(0, m.index - 90), m.index + 1);
+        if (/VPĮ\s[^.;]{0,80}$/.test(pries) || /^\s*\/\s*VPĮ/.test(t.slice(m.index + m[0].length))) continue;
+        var r = m[1] + "|" + (m[2] || "");
+        if (buvo[r]) continue;
+        buvo[r] = 1;
+        out.push({ s: +m[1], d: m[2] ? +m[2] : null, e: { loc: b.loc, t: t.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60).trim() } });
+      }
+    });
+    return out;
+  }
+  function vpiAtitikmuo(s, d, l) {
+    var T = global.GP_TEISE;
+    if (!T || !T.visos || d == null) return "";
+    var V = T.visos(), out = [];
+    V.forEach(function (x) {
+      if (x.rezimas !== "PI" || x.a !== "PI" || x.s !== s || x.d !== d || x.p) return;
+      var y = V.filter(function (z) { return z.raktas === x.raktas && z.rezimas === "VPI" && z.a === "VPI"; });
+      if (y.length !== 1) return;
+      try { var c = T.cit(x.raktas, "VPI", l); if (out.indexOf(c) < 0) out.push(c); } catch (e) {}
+    });
+    return out.length === 1 ? out[0] : "";
+  }
+  /* Darbinis tekstas po dokumento pabaigos: LITGRID BPS baigiasi linija „__________“. Tekstas po jos (ilgesnis kaip 300 ženklų, be priedo
+     antraštės) arba Word failo vardas sąlygų tekste - likęs darbinis tekstas (paskelbtame pirkime - dviejų BPS redakcijų palyginimo lentelė). */
+  function darbinisTekstas(doc) {
+    var E = eilutes(doc), nuo = -1;
+    E.forEach(function (e, i) { if (/^_{15,}$/.test(e.t)) nuo = i; });
+    if (nuo >= 0) {
+      var pb = E[nuo].loc && E[nuo].loc.page;
+      var po = E.filter(function (e, i) { return i > nuo && (!pb || e.bi === E[nuo].bi || (e.loc && e.loc.page > pb)); });
+      var n = po.reduce(function (a, e) { return a + e.t.length; }, 0);
+      if (n > 300 && !po.some(function (e) { return priedoAntraste(lt(e.t)) || /^(?:priedai|annexes|annex\s+\d|(?:[bs]ps\s+)?\d+(?:\.\d+)?\s*pried)/i.test(e.t); })) return { rusis: "tekstas", n: n, e: po[0] };
+    }
+    for (var i = 0; i < E.length; i++) {
+      var m = /[^\s„“"”][^„“"”\n]{0,80}\.docx?\b/i.exec(E[i].t);
+      if (m && !/format|pvz|e\. ?g\.|\.pdf/i.test(E[i].t)) return { rusis: "failas", f: m[0], e: E[i] };
+    }
+    return null;
+  }
+  /* Kelių grupės įmonių bendras pirkimas: SPS punktas „vykdomas bendras pirkimas UAB „EPSO-G“, LITGRID AB ir AB „Amber Grid“ poreikiams“
+     (bent dvi įmonės iš shared/organizacijos.js) arba pirkimo kortelės laukas „Kartu perkančios įmonės“. */
+  function imones(t) {
+    if (!global.GP_ORG) return [];
+    var x = String(t || "").replace(/\s*[\u2013\u2014]\s*(?=G\b)/g, "-").replace(/\s+/g, " ");
+    return global.GP_ORG.ORGANIZACIJOS.filter(function (o) { return o.atpazinimas.test(x); }).map(function (o) { return o.id; });
+  }
+  function bendrasPirkimas(doc) {
+    var r = null;
+    pastraipos(doc).some(function (e) {
+      if (!/bendr\p{L}*\s+(?:\p{L}+\s+){0,2}pirkim/iu.test(e.t)) return false;
+      var g = imones(e.t);
+      if (g.length >= 2) r = { imones: g, e: e };
+      return !!r;
+    });
+    return r;
+  }
+
   /* ---------------------------------------------------------------- palyginimai */
   var STOP = { pirkimas: 1, pirkimo: 1, pirkimu: 1, procurement: 1, darbu: 1, ir: 1, bei: 1, the: 1, and: 1 };
   /* „Rasta“ patikros tekstas: citata - prie tos vietos, iš kurios ji paimta (pirmos), ne sąrašo gale (pilotas su tikru pirkimu 2026-11-10:
@@ -655,6 +850,7 @@
       at.laukai.forEach(function (x) { sk.laukai[x.laukas] = x; });
     }
     var sps = P.sps ? spsFaktai(P.sps) : null;
+    if (sps) sps.doc = P.sps;
     var trukmes = P.sutartis ? sutartiesTrukmes(P.sutartis) : [];
     var k = o.kortele || null;
     // Pirkimo vykdytojo sąvoka BPS ir SPS (2026-10-17, shared/skelbimas.js rezimasDokumente): „Perkantysis subjektas – LITGRID AB“ - PĮ,
@@ -796,7 +992,7 @@
       var skPav = sk.laukai.pavadinimas;
       if (!skPav || !sps.pavadinimas) nera("pavadinimas", X.beDuomenu);
       else {
-        var pan = panasumas(skPav.reiksme, sps.pavadinimas.t);
+        var pan = panasumas(skPav.pilnas || skPav.reiksme, sps.pavadinimas.t);
         if (pan !== null && pan < 0.6) radinys({ id: "pavadinimas", grupe: "skelbimas", lygis: "tikrinti", tekstas: X.pavadinimas,
           vietos: [docVieta(sk.doc, { loc: null, t: skPav.citata }, l), docVieta(P.sps, sps.pavadinimas.e, l)], teise: teise(VIRS) });
         patikra("pavadinimas", "skelbimas", pan !== null && pan < 0.6 ? "radinys" : "gerai");
@@ -814,7 +1010,7 @@
       }
       // Terminas ir paskelbimo data prieš SPS grafiką
       var skT = sk.laukai.pasiulymuTerminas;
-      var pirmas = sps.grafikas.filter(function (g) { return /(parai[šs]k|pasi[ūu]lym)[a-ząčęėįšųūž]*\s+(gavimas|rengimas|pateikimas|pri[ėe]mimas)/i.test(g.etapas) && !/galutin|kvietim/i.test(g.etapas); })[0];
+      var pirmas = sps.grafikas.filter(function (g) { return arGavimas(g.etapas); })[0];
       if (!skT || !pirmas) nera("terminas", !skT ? X.beDuomenu : X.beGrafiko);
       else {
         var skir = skT.reiksme.slice(0, 10) !== pirmas.data;
@@ -830,7 +1026,7 @@
         .map(function (d) { var x = skelbimoInfo(d); x.doc = d; return x; }).filter(function (x) { return x.issiusta; }).sort(function (a, b) { return a.issiusta.localeCompare(b.issiusta); })[0] : null;
       var skData = sk.pakeitimas ? (pirminis ? pirminis.issiusta.slice(0, 10) : null) : (sk.issiusta || "").slice(0, 10);
       var skDataSaltinis = sk.pakeitimas ? pirminis : (function () { var x = skelbimoInfo(sk.doc); x.doc = sk.doc; return x; })();
-      var gSkelb = sps.grafikas.filter(function (g) { return /skelbim/i.test(g.etapas); })[0];
+      var gSkelb = sps.grafikas.filter(function (g) { return arSkelbimas(g.etapas); })[0];
       if (!skData || !gSkelb) nera("skelbimo_data", sk.pakeitimas && !pirminis ? X.pakeitimoData : !skData ? X.beDuomenu : X.beGrafiko);
       else {
         var sk2 = skData !== gSkelb.nuo;
@@ -879,9 +1075,9 @@
     var skGal = sk ? galiojimasTekste(skText, true, l) : null, dokGal = null;
     [P.pasiulymas, P.sps].concat(P.spsVisi || []).some(function (d) {
       if (!d) return false;
-      return eilutes(d).some(function (e) { var g = galiojimasTekste(e.t, false, l); if (g) { dokGal = { g: g, d: d, e: e }; return true; } return false; });
+      return pastraipos(d).some(function (e) { var g = galiojimasTekste(e.t, false, l); if (g) { dokGal = { g: g, d: d, e: e }; return true; } return false; });
     });
-    if (!skGal || !dokGal) patikra("galiojimas_skelbimas", "skelbimas", "nepatikrinta", !sk ? X.beSkelbimo : X.beDuomenu);
+    if (!skGal || !dokGal) patikra("galiojimas_skelbimas", "skelbimas", "nepatikrinta", !sk ? X.beSkelbimo : dokGal ? sub(X.galiojimasTikDok, { p: dokGal.g.tekstas }) : skGal ? X.beDuomenu + " (" + X.galiojimasDok + ")" : X.beDuomenu);
     else {
       var galSut = galiojimasLygus(skGal, dokGal.g);
       if (!galSut) radinys({ id: "galiojimas_skelbimas", grupe: "skelbimas", lygis: "tikrinti",
@@ -932,7 +1128,7 @@
       } else if (sps) {
         // pasiūlymų terminas kortelėje prieš SPS grafiką (be skelbimo - pvz., PP-salygos sugeneruotas paketas su grafiku iš kortelės; pilotas
         // 2026-11-10: grafike pasiūlymų gavimas baigėsi 2026-10-12, o kortelėje - pratęstas terminas 2026-10-13, ir perspėjimo nebuvo)
-        var gP = sps.grafikas.filter(function (g) { return /(parai[šs]k|pasi[ūu]lym)[a-ząčęėįšųūž]*\s+(gavimas|rengimas|pateikimas|pri[ėe]mimas)/i.test(g.etapas) && !/galutin|kvietim/i.test(g.etapas); })[0];
+        var gP = sps.grafikas.filter(function (g) { return arGavimas(g.etapas); })[0];
         // sugeneruotame pakete grafiko datos - šablono pavyzdžiai, nebent grafikas įterptas iš kortelės (o.grafikasIterptas)
         if (gP && (!o.sugeneruotas || o.grafikasIterptas)) palygink("pasiulymuTerminas", k.pasiulymuTerminas, gP.data, function (a, b) { return String(a).slice(0, 10) === String(b).slice(0, 10); }, function (v) { return String(v).replace("T", " "); }, X.korteleGrafike, docVieta(P.sps, gP.e, l));
         if (sps.pavadinimas) palygink("pavadinimas", k.pavadinimas, sps.pavadinimas.t, function (a, b) { var p = panasumas(a, b); return p === null || p >= 0.6; }, tekst, X.korteleSps, docVieta(P.sps, sps.pavadinimas.e, l));
@@ -1081,6 +1277,104 @@
         });
       });
       patikra("rezimo_savokos", "aiskumas", rzRad ? "radinys" : "gerai", rzRad ? "" : sub(X.rezimoGerai, { n: rzDocs.length }));
+    }
+
+    // PĮ straipsniai VPĮ pirkime (penktas pilotas 2026-12-14: 5 priedo trišalė sutartis rėmėsi PĮ 96 str. 2 d.)
+    if (!rezimas) patikra("rezimo_nuorodos", "aiskumas", "nepatikrinta", X.rezimoNezinomas);
+    else if (rezimas !== "VPI") patikra("rezimo_nuorodos", "aiskumas", "netaikoma", X.rezimoNuorodosNetaikoma);
+    else if (!rzDocs.length) patikra("rezimo_nuorodos", "aiskumas", "nepatikrinta", X.rezimoBeDok);
+    else {
+      var pnRad = 0;
+      rzDocs.forEach(function (d) {
+        var nn = piNuorodos(d);
+        if (!nn.length) return;
+        pnRad++;
+        radinys({ id: "rezimo_nuorodos", grupe: "aiskumas", lygis: "tikrinti", vietos: nn.slice(0, 3).map(function (x) { return docVieta(d, x.e, l); }), teise: teise(AISK),
+          tekstas: sub(X.rezimoNuorodos, { s: nn.map(function (x) {
+            var dl = x.d > 20 && x.d % 10 === 1 ? Math.floor(x.d / 10) + "\u00b9" : x.d,    // „4¹ dalis“: viršutinis indeksas dokumento tekste virsta „41“
+                pi = l === "en" ? "PĮ Art. " + x.s + (x.d ? "(" + dl + ")" : "") : "PĮ " + x.s + " str." + (x.d ? " " + dl + " d." : ""), v = vpiAtitikmuo(x.s, x.d, l);
+            return v ? sub(X.rezimoNuorodaKita, { pi: pi, vpi: v }) : pi;
+          }).join("; ").replace(/\.$/, "") }) });
+      });
+      patikra("rezimo_nuorodos", "aiskumas", pnRad ? "radinys" : "gerai");
+    }
+    // Ar SPS priedo numeris atitinka minimą formą
+    if (!sps || !sps.priedai.length) patikra("priedu_turinys", "aiskumas", "nepatikrinta", !sps ? X.beSps : X.bePriedu);
+    else {
+      var ptR = 0;
+      [P.sps, P.bps, P.pasiulymas, P.paraiska].filter(Boolean).forEach(function (d) {
+        prieduTurinys(d, sps, l).radiniai.forEach(function (x) {
+          ptR++;
+          radinys({ id: "priedu_turinys", grupe: "aiskumas", lygis: "tikrinti", vietos: x.vietos, teise: teise(AISK),
+            tekstas: sub(X.prieduTurinys, { n: x.n, f: x.forma, p: x.pav, kitas: x.kitas ? sub(X.prieduTurinysKitas, { m: x.kitas.n, q: x.kitas.pav }) : X.prieduTurinysNera }) });
+        });
+      });
+      patikra("priedu_turinys", "aiskumas", ptR ? "radinys" : "gerai", ptR ? "" : X.prieduTurinysPast);
+    }
+    // Po dokumento pabaigos likęs darbinis tekstas
+    if (!P.sps && !P.bps) patikra("darbinis_tekstas", "aiskumas", "nepatikrinta", X.beSps);
+    else {
+      var dtR = 0;
+      [P.bps, P.sps].filter(Boolean).forEach(function (d) {
+        var x = darbinisTekstas(d);
+        if (!x) return;
+        dtR++;
+        radinys({ id: "darbinis_tekstas", grupe: "aiskumas", lygis: "tikrinti", vietos: [docVieta(d, x.e, l)], teise: teise(AISK),
+          tekstas: x.rusis === "tekstas" ? sub(X.darbinisTekstas, { n: x.n }) : sub(X.darbinisFailas, { f: x.f }) });
+      });
+      patikra("darbinis_tekstas", "aiskumas", dtR ? "radinys" : "gerai");
+    }
+    // Bendras kelių įmonių pirkimas - patikra tik tada, kai perkama kelioms įmonėms
+    var bnd = P.sps ? bendrasPirkimas(P.sps) : null, pirkejai = bnd ? bnd.imones.slice() : [];
+    if (k && Array.isArray(k.kitiPirkejai) && k.kitiPirkejai.length) [k.vykdytojas].concat(k.kitiPirkejai).forEach(function (x) { if (x && pirkejai.indexOf(x) < 0) pirkejai.push(x); });
+    if (pirkejai.length > 1 && global.GP_ORG) {
+      var orgPav = function (id) { var x = global.GP_ORG.pagalId(id); return x ? x.pavadinimas : id; };
+      var neVisos = [];
+      docs.forEach(function (d) {
+        if (!{ bps: 1, sutartis: 1, pasiulymas: 1, paraiska: 1, priedas: 1 }[vaid[d.id]]) return;
+        var yra = imones((d.blocks || []).map(function (b) { return b.text; }).join("\n")).filter(function (x) { return pirkejai.indexOf(x) >= 0; });
+        if (!yra.length || yra.length === pirkejai.length) return;
+        neVisos.push({ d: d, yra: yra, e: (d.blocks || []).filter(function (b) { return imones(b.text).length; }).map(function (b) { return { loc: b.loc, t: b.text }; })[0] });
+      });
+      var vPav = pirkejai.map(orgPav).join(", ");
+      if (neVisos.length) radinys({ id: "bendras_pirkimas", grupe: "aiskumas", lygis: "tikrinti", teise: teise(AISK),
+        tekstas: sub(X.bendras, { v: vPav, s: neVisos.map(function (x) { return sub(X.bendrasTik, { f: trumpas(x.d.name), o: x.yra.map(orgPav).join(", ") }); }).join("; ") }),
+        vietos: (bnd ? [docVieta(P.sps, bnd.e, l)] : []).concat(neVisos.slice(0, 5).map(function (x) { return docVieta(x.d, x.e, l); })) });
+      patikra("bendras_pirkimas", "aiskumas", neVisos.length ? "radinys" : "gerai", neVisos.length ? "" : sub(X.bendrasGerai, { v: vPav }));
+    }
+
+    /* ---- C. CVP IS įrašas (penktas pilotas 2026-12-14): o.vpt - GP_VPT.pirkimas duomenys, kuriuos puslapis gauna tik naudotojui paspaudus.
+       Lyginama su skelbimu, SPS grafiku, sutartimi ir pasiūlymo galiojimu; patikros nėra sugeneruotame pakete (skelbimo dar nėra). */
+    if (!o.sugeneruotas) {
+      var cNr = (sk && sk.laukai.cvpisNr && sk.laukai.cvpisNr.reiksme) || (k && k.cvpisNr) || "", V = o.vpt;
+      if (!V) patikra("cvpis_irasas", "skelbimas", "nepatikrinta", o.vptPriezastis || (cNr ? X.cvpisPaspauskite : X.cvpisBeNr));
+      else {
+        var cR = 0, cT = 0, cV = function (t) { return { dok: "", failas: X.cvpisSaltinis, vieta: "", citata: t }; };
+        var cRad = function (lygis, t, vietos) { cR++; radinys({ id: "cvpis_irasas", grupe: "skelbimas", lygis: lygis, tekstas: t, vietos: vietos, teise: [] }); };
+        var vT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(V.tenderSubmissionDeadline || "")) ? V.tenderSubmissionDeadline.slice(0, 16) : "";
+        var velesnis = global.GP_VPT && global.GP_VPT.tolesnisEtapas && global.GP_VPT.tolesnisEtapas(V);   // CVP IS jau rodo kito etapo terminą
+        var skTm = sk && sk.laukai.pasiulymuTerminas, grT = sps ? sps.grafikas.filter(function (g) { return arGavimas(g.etapas); })[0] : null;
+        if (vT && !velesnis && (skTm || grT)) {
+          cT++;
+          if (skTm && skTm.reiksme.slice(0, 16) !== vT) cRad("kliutis", sub(X.cvpisTerminas, { c: vT.replace("T", " "), kur: X.cvpisSkelbime, d: skTm.reiksme.replace("T", " ") }), [cV("tenderSubmissionDeadline: " + V.tenderSubmissionDeadline), docVieta(sk.doc, { loc: null, t: skTm.citata }, l)]);
+          else if (!skTm && grT.data !== vT.slice(0, 10)) cRad("tikrinti", sub(X.cvpisTerminas, { c: vT.replace("T", " "), kur: X.cvpisGrafike, d: grT.data }), [cV("tenderSubmissionDeadline: " + V.tenderSubmissionDeadline), docVieta(P.sps, grT.e, l)]);
+        }
+        var vTi = global.GP_VPT && global.GP_VPT.trukmesInfo ? global.GP_VPT.trukmesInfo(V.contractDuration) : null;
+        var vM = vTi && !vTi.abejotina ? vTi.men : null;       // „36_years“ - abejotina (tikėtina, ne tas vienetas), nelyginama
+        if (vM && (skTr || trukmes.length)) {
+          cT++;
+          if (skTr && skTr.reiksme !== vM) cRad("tikrinti", sub(X.cvpisTrukme, { c: vM, kur: X.cvpisSkelbime, d: skTr.reiksme }), [cV("contractDuration: " + V.contractDuration), docVieta(sk.doc, { loc: null, t: skTr.citata }, l)]);
+          if (trukmes.length && !trukmes.some(function (t) { return t.men === vM; })) cRad("tikrinti", sub(X.cvpisTrukme, { c: vM, kur: X.cvpisSutartyje, d: trukmes.map(function (t) { return t.men; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ") }), [cV("contractDuration: " + V.contractDuration), docVieta(P.sutartis, trukmes[0].e, l)]);
+        }
+        var vg = /^(\d{1,3})_(days|weeks|months)$/.exec(String(V.tenderValidity || ""));
+        if (vg && dokGal) {
+          cT++;
+          var vG = galiojimasTekste("tender must remain valid: " + vg[1] + " " + vg[2], true, l), cv = [cV("tenderValidity: " + V.tenderValidity), docVieta(dokGal.d, dokGal.e, l)];
+          if (vG && !galiojimasLygus(vG, dokGal.g)) cRad("tikrinti", sub(X.cvpisGaliojimas, { c: vG.tekstas, d: dokGal.g.tekstas }), cv);
+          else if (vG && vG.vnt !== dokGal.g.vnt) cRad("info", sub(X.cvpisGaliojimasVnt, { c: vG.tekstas, d: dokGal.g.tekstas }), cv);
+        }
+        patikra("cvpis_irasas", "skelbimas", cR ? "radinys" : cT ? "gerai" : "nepatikrinta", cT ? "" : X.cvpisNera);
+      }
     }
 
     /* ---- E. Privalomi dokumentų elementai (shared/privalomi-elementai.js; PĮ 48 str. 2 d. / VPĮ 35 str. 2 d. - per registrą).
@@ -1287,6 +1581,7 @@
     vaidmenys: function () { return Object.keys(TXT.lt.vaidmuo); },
     vaidmensPav: function (r, l) { return tx(l).vaidmuo[r] || r; },
     grupesPav: function (g, l) { return tx(l).grupe[g] || g; },
-    _spsFaktai: spsFaktai, _sutartiesTrukmes: sutartiesTrukmes, _aiskumas: aiskumoRadiniai, _panasumas: panasumas, _eilutes: eilutes
+    _spsFaktai: spsFaktai, _sutartiesTrukmes: sutartiesTrukmes, _aiskumas: aiskumoRadiniai, _panasumas: panasumas, _eilutes: eilutes,
+    _pastraipos: pastraipos, _prieduTurinys: prieduTurinys, _piNuorodos: piNuorodos, _darbinisTekstas: darbinisTekstas, _bendrasPirkimas: bendrasPirkimas
   };
 })(typeof window !== "undefined" ? window : this);

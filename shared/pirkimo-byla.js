@@ -38,13 +38,13 @@
   var SARASO_RIBA = 200;                 // dalių ir veiksmų riba importuojant
 
   /* Kortelės laukai byloje „pirkimas“ (tvarka - kaip faile). Istorija, kilmė ir peržiūros žymos - atskiri bylos laukai. */
-  var PIRKIMO_LAUKAI = ["id", "sukurta", "atnaujinta", "pavadinimas", "numeris", "cvpisNr", "vykdytojas", "rezimas", "objektas", "bvpz",
+  var PIRKIMO_LAUKAI = ["id", "sukurta", "atnaujinta", "pavadinimas", "numeris", "cvpisNr", "vykdytojas", "kitiPirkejai", "rezimas", "objektas", "bvpz",
     "verte", "budas", "dalys", "trukmeMen", "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas",
     "grafikas", "vertinimas", "derybos", "derybuRezultatai", "iniciatorius", "organizatorius", "organizatoriausKontaktai", "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo",
     "esLesos", "kilmesReikalavimas", "pedsakoReikalavimas", "pasoReikalavimas", "nziaTaikymas", "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis",
     "veiksmai", "busena", "archyvuota"];
   /* Laukai, kurių reikšmė - kodas ar sudėtinė: byloje dar ir tekstas žmogui (`reiksmes`). */
-  var SKAITOMI = ["vykdytojas", "rezimas", "objektas", "verte", "budas", "dalys", "trukmeMen", "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas",
+  var SKAITOMI = ["vykdytojas", "kitiPirkejai", "rezimas", "objektas", "verte", "budas", "dalys", "trukmeMen", "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas",
     "grafikas", "vertinimas", "derybos", "derybuRezultatai",
     "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo", "esLesos", "kilmesReikalavimas", "pedsakoReikalavimas", "pasoReikalavimas",
     "nziaTaikymas", "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis", "busena"];
@@ -129,7 +129,7 @@
       if (PIRKIMO_LAUKAI.indexOf(f) < 0) { nezinomi.push(f); return; }
       var v = p[f];
       if (typeof v === "string") v = v.slice(0, TEKSTO_RIBA);
-      if ((f === "dalys" || f === "veiksmai") && Array.isArray(v)) v = v.slice(0, SARASO_RIBA);
+      if ((f === "dalys" || f === "veiksmai" || f === "kitiPirkejai") && Array.isArray(v)) v = v.slice(0, SARASO_RIBA);
       k[f] = v;
     });
     if (!tekstasV(k.pavadinimas).trim()) return klaida("pavadinimas", "kortelė be pavadinimo");

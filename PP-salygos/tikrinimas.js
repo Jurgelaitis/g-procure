@@ -67,7 +67,7 @@
   var B = nauja();
   function nauja() {
     return { docs: null, vaidmenys: {}, laikas: null, rez: null, ankstesne: null, palyg: {}, formos: {}, sprendimai: {},
-             vaizdas: "svarbiausia", palygDok: null, laukiami: false, radiniai: [], rodytiVisus: {}, atsisiusta: "{}", eiga: 0,
+             vaizdas: "svarbiausia", palygDok: null, laukiami: false, radiniai: [], rodytiVisus: {}, atsisiusta: "{}", eiga: 0, vpt: null, vptNr: "", vptPriezastis: "",
              nk: { irt: null, skaitmeniniai: null, kritinis: null, nzia: null, kat: [], s3: [], bat: null } };
   }
   function $(id) { return document.getElementById(id); }
@@ -653,10 +653,43 @@
   }
   function tikrinkParengti() {
     if (!B.docs) return;
-    var o = { docs: B.docs, vaidmenys: vaidmenysSuFormomis(), kortele: cfg.kortele ? cfg.kortele() : null, kalba: "lt" };
+    var o = { docs: B.docs, vaidmenys: vaidmenysSuFormomis(), kortele: cfg.kortele ? cfg.kortele() : null, kalba: "lt", vpt: B.vpt, vptPriezastis: B.vptPriezastis };
     B.rez = GP_PARENGTIS.patikrink(o);                 // pirmas kartas - faktai (skelbimo būdas, objektas) NZIA klausimams
     var pr = nkPrivalomos();
     if (pr) { o.privalomos = pr; B.rez = GP_PARENGTIS.patikrink(o); }
+  }
+  /* Palyginimas su CVP IS duomenimis (2026-12-14, penktas pilotas): TIK paspaudus mygtuką į G-Procure serverį siunčiamas pirkimo numeris
+     (skelbimo arba kortelės) - dokumentai lieka naršyklėje. Nepavykus - patikra lieka „nepatikrinta“ su priežastimi. */
+  function vptNumeris() {
+    var k = cfg.kortele ? cfg.kortele() : null, L = B.rez && B.rez.faktai && B.rez.faktai.skelbimas && B.rez.faktai.skelbimas.laukai || {};
+    var nr = String((L.cvpisNr && L.cvpisNr.reiksme) || (k && k.cvpisNr) || "").trim();
+    return /^\d{5,9}$/.test(nr) ? nr : "";
+  }
+  function vptHtml() {
+    var nr = global.GP_VPT ? vptNumeris() : "";
+    if (!nr) return "";
+    return '<p class="tk-saltinis"><button type="button" class="sec" id="tkVpt">' + (B.vpt ? "Palyginti iš naujo" : "Palyginti su CVP IS duomenimis") + "</button> " +
+      (B.vpt ? "Palyginta su CVP IS pirkimo " + esc(B.vptNr) + " duomenimis (terminas, sutarties trukmė, pasiūlymo galiojimas)."
+        : "Terminas, sutarties trukmė ir pasiūlymo galiojimas. Į G-Procure serverį siunčiamas tik pirkimo numeris " + esc(nr) + ".") + "</p>";
+  }
+  async function palyginkVpt() {
+    var nr = vptNumeris(), mano = B;
+    if (!nr) return;
+    var rez = await GP_BUSENA.vykdyk("#tkVptBusena", { tipas: "eiga", tekstas: "Gaunami CVP IS duomenys", klaidosPriesdelis: "CVP IS duomenų gauti nepavyko",
+      kartoti: palyginkVpt,
+      veiksmas: async function (signal) {
+        var r = await GP_VPT.pirkimas(nr, { signal: signal });
+        if (r.ok) return r;
+        if (r.rusis === "nera") return r;
+        throw new Error(r.rusis === "neikelta" ? "serverio duomenys dar ruošiami, pabandykite vėliau" : "nėra ryšio su G-Procure serveriu");
+      } });
+    if (mano !== B || !rez.ok) return;
+    var r = rez.reiksme;
+    B.vpt = r.ok ? r.pirkimas : null; B.vptNr = nr;
+    B.vptPriezastis = r.ok ? "" : "pirkimo " + nr + " VPT paskelbtuose CVP IS duomenyse dar nėra (jie atnaujinami kas 6 val.)";
+    GP_BUSENA.rodyk("#tkVptBusena", r.ok ? { tipas: "gerai", tekstas: "Palyginta su CVP IS duomenimis" } : { tipas: "tuscia", tekstas: "Nepalyginta: " + B.vptPriezastis + ". " + (GP_VPT.beSkelbimo ? GP_VPT.beSkelbimo("lt") : "") });
+    tikrinkParengti(); surinkRadinius(); piesk();
+    var m = $("tkVpt"); if (m) m.focus();
   }
   function parengtiesRaktas(r) {
     var c = (r.vietos || []).map(function (v) { return v.citata || ""; }).join("|");
@@ -1033,6 +1066,7 @@
     if (!B.docs) return;
     $("tkSantrauka").innerHTML = santraukaHtml();
     $("tkSaltinis").textContent = saltinisTekstas();
+    var vv = $("tkVptVieta"); if (vv) vv.innerHTML = vptHtml();
     var nk = $("tkNkVieta");
     if (nk) { var fid = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tkNk") ? document.activeElement : null;
       var fv = fid && fid.dataset ? { n: fid.dataset.tkNk, v: fid.value } : null;
@@ -1089,6 +1123,7 @@
     rez.addEventListener("click", function (e) {
       var b = e.target.closest("button, a[data-tk-sk]");
       if (!b) return;
+      if (b.id === "tkVpt") { palyginkVpt(); return; }
       var ds = b.dataset;
       if (ds.tkSpr) {
         var r = ds.tkR, s = B.sprendimai[r];
@@ -1158,7 +1193,7 @@
     $("tkSpausdinti").addEventListener("click", function () { window.print(); });
     $("tkKitas").addEventListener("click", function () {
       var e = B.eiga; B = nauja(); B.eiga = e + 1;
-      $("tkRezultatai").hidden = true; GP_BUSENA.slepk("#tkBusena"); $("tkRinktis").focus();
+      $("tkRezultatai").hidden = true; GP_BUSENA.slepk("#tkBusena"); GP_BUSENA.slepk("#tkVptBusena"); $("tkRinktis").focus();
     });
   }
 

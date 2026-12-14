@@ -199,7 +199,8 @@
     lt: { neregistre: "Pirkėjo „{p}“ G-Procure organizacijų sąraše nėra - pirkimo vykdytojo nesiūlome.",
           abuRezimai: "Skelbime yra ir PĮ, ir VPĮ požymių - taikomo įstatymo nesiūlome, patikrinkite skelbimo formą.",
           beDirektyvos: "Skelbimo teisinis pagrindas - „Kitas“ (direktyva netaikoma), todėl skelbimo forma („{f}“) įstatymo nenurodo - jo iš skelbimo nesiūlome. Kuris įstatymas taikomas pirkimui, nurodo pirkimo dokumentai.",
-          failoVardas: "failo vardas: ", numeris: "Patikrinkite numerį skliaustuose: skaitant PDF, numerių brūkšneliai (pvz., „VPP-268“) dingsta.",
+          failoVardas: "failo vardas: ", dvikalbis: "Pavadinimas skelbime dviem kalbomis - siūloma lietuviška dalis. Angliška dalis: „{e}“.",
+          numeris: "Patikrinkite numerį skliaustuose: skaitant PDF, numerių brūkšneliai (pvz., „VPP-268“) dingsta.",
           failas: " · failas: ", nacionalinis: "nacionalinis skelbimas", tarptautinis: "skelbimas apie pirkimą",
           variantas: "Pirkimo variantas ({r}) parinktas pagal skelbimo rūšį failo varde.", rusis: { supaprastintas: "supaprastintas", tarptautinis: "tarptautinis" },
           budas: "Pirkimo būdas skelbime: „{b}“", budasVariantas: " - pasirinkite supaprastinto ar tarptautinio pirkimo variantą (failo vardas to nerodo).",
@@ -215,7 +216,8 @@
     en: { neregistre: "Buyer “{p}” is not in the organisation register - no contracting body is suggested.",
           abuRezimai: "The notice has signs of both PĮ and VPĮ - no regime is suggested; check the notice form.",
           beDirektyvos: "The notice legal basis is “Other” (no directive applies), so the notice form (“{f}”) does not show the law - no regime is suggested from the notice. The procurement documents state which law applies.",
-          failoVardas: "file name: ", numeris: "Check the number in brackets: hyphens (e.g. “VPP-268”) are lost in the PDF text.",
+          failoVardas: "file name: ", dvikalbis: "The title in the notice is in two languages - the Lithuanian part is suggested. English part: “{e}”.",
+          numeris: "Check the number in brackets: hyphens (e.g. “VPP-268”) are lost in the PDF text.",
           failas: " · file: ", nacionalinis: "national notice", tarptautinis: "contract notice",
           variantas: "Variant ({r}) - from the notice type in the file name.", rusis: { supaprastintas: "simplified", tarptautinis: "international" },
           budas: "Procedure in the notice: “{b}”", budasVariantas: " - choose the simplified or international variant (the file name does not show it).",
@@ -301,8 +303,12 @@
     /* pdf.js teksto sluoksnis išmeta minkštąjį brūkšnelį, kuriuo TED PDF užkoduoja „-“ numeriuose:
        „(VPP-268)“ tampa „(VPP268)“ (patikrinta su Amber Grid 9742096 ir EPSO-G 9281765 PDF). Kur jis
        buvo - atkurti neįmanoma, todėl tik įspėjama, kai skliaustuose - suklijuotas raidžių ir skaičių numeris. */
-    if (pav) prideti("pavadinimas", pav.reiksme, pav.citata,
-      /\((?:[A-ZĄČĘĖĮŠŲŪŽ]{2,}\d+|\d{4}[A-ZĄČĘĖĮŠŲŪŽ]{2,}\d+)[^)]*\)/.test(pav.reiksme) ? P.numeris : null);
+    /* Dvikalbis pavadinimas („LT dalis/EN dalis“) - kortelei siūloma lietuviška dalis, kaip ir iš CVP IS duomenų (GP_VPT.dvikalbis, kai įkeltas;
+       penktas pilotas 2026-12-14); visas - `pilnas` (paketo patikrai, kuri pavadinimą lygina su SPS). */
+    var dk = pav && global.GP_VPT && global.GP_VPT.dvikalbis ? global.GP_VPT.dvikalbis(pav.reiksme) : null;
+    if (pav) prideti("pavadinimas", dk ? dk.lt : pav.reiksme, pav.citata,
+      /\((?:[A-ZĄČĘĖĮŠŲŪŽ]{2,}\d+|\d{4}[A-ZĄČĘĖĮŠŲŪŽ]{2,}\d+)[^)]*\)/.test(pav.reiksme) ? P.numeris : dk ? P.dvikalbis.replace("{e}", function () { return dk.en.slice(0, 200); }) : null);
+    if (dk) laukai[laukai.length - 1].pilnas = pav.reiksme;
     var bud = laukas(pr, "Pirkimo b[ūu]das");
     if (bud) {
       var b = null;

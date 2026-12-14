@@ -135,6 +135,7 @@
     "pirkimu-korteles": ["vpt"],
     "mano-pirkimai": ["vpt"],
     "pp-graphs": ["vpt"],
+    "pp-salygos": ["vpt"],     // 2026-12-14 - paketo patikros „Palyginti su CVP IS duomenimis“
     "pp-plan": ["vda_sutartys"],
     "pp-plan-verte": ["osp"],
     "pp-qual": ["vda_sutartys", "ted", "rc"],

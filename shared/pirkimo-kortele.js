@@ -130,6 +130,7 @@
     numeris: { lt: "Numeris", en: "Number" },
     cvpisNr: { lt: "CVP IS numeris", en: "CVP IS number" },
     vykdytojas: { lt: "Pirkimo vykdytojas", en: "Contracting body" },
+    kitiPirkejai: { lt: "Kartu perkančios įmonės", en: "Joint buyers" },     // 2026-12-14 - žr. kituPirkejuForma
     rezimas: { lt: "Taikomas įstatymas", en: "Legal regime" },
     objektas: { lt: "Objektas", en: "Subject" },
     bvpz: { lt: "BVPŽ kodas", en: "CPV code" },
@@ -188,6 +189,14 @@
     return null;
   }
 
+  /* Bendras pirkimas (2026-12-14, penktas pilotas): kitos grupės įmonės, kurioms perkama kartu su vykdytoju - tik žinomi kodai
+     (shared/organizacijos.js), be paties vykdytojo ir pasikartojimų; nė vienos - null. Taikomas įstatymas iš jų nenustatomas. */
+  function kituPirkejuForma(x, vyk) {
+    if (!Array.isArray(x)) return null;
+    var out = vykdytojai().map(function (o) { return o.id; }).filter(function (id) { return id !== vyk && x.indexOf(id) >= 0; });
+    return out.length ? out : null;
+  }
+
   /* ---------------------------------------------------------------- schema */
   function naujasId() {
     return "k-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
@@ -203,7 +212,7 @@
     var k = {
       id: naujasId(), sukurta: dabar, atnaujinta: dabar,
       pavadinimas: "", numeris: "", cvpisNr: "",
-      vykdytojas: "", rezimas: "",
+      vykdytojas: "", kitiPirkejai: null, rezimas: "",   // kitiPirkejai - bendras pirkimas (2026-12-14): kitų įmonių kodai, null - perka viena
       objektas: "", bvpz: "",
       verte: null, budas: "",
       dalys: null,                        // null - nenurodyta, [] - neskaidomas, [{ pavadinimas, verte }] - dalys
@@ -255,6 +264,7 @@
     o.esLesos = es === "taip" || es === "ne" ? es : null;
     o.verte = skaicius(o.verte);
     o.trukmeMen = sveikas(o.trukmeMen);
+    o.kitiPirkejai = kituPirkejuForma(o.kitiPirkejai, o.vykdytojas);
     if (!Array.isArray(o.dalys)) o.dalys = null;
     else o.dalys = o.dalys.filter(function (d) { return d && typeof d === "object"; })
       .map(function (d) { return Object.assign({}, d, { pavadinimas: tekstas(d.pavadinimas), verte: skaicius(d.verte) }); });
@@ -358,6 +368,7 @@
     if (v === null || v === undefined || v === "") return null;
     if (f === "verte") return skaicius(v);
     if (f === "trukmeMen") return sveikas(v);
+    if (f === "kitiPirkejai") return kituPirkejuForma(v, "");
     if (f === "dalys") {
       if (!Array.isArray(v)) return null;
       return v.slice(0, 30).filter(function (d) { return d && typeof d === "object"; })
@@ -707,15 +718,22 @@
   /* Pasiūlymų vertinimo metodika (2026-11-13, naudotojo sprendimas: ekonominio naudingumo skaičiuoklės kriterijų rinkinys perduodamas į
      pirkimo kortelę ir Pirkimo sąlygų generatorių automatiškai - iki tol Word priedą generatoriuje reikėjo įkelti ranka). Sudaro skaičiuoklė,
      įrašo tik žmogaus veiksmu (irasykVertinima); PP-salygos iš jos nustato SPS vertinimo kriterijų ir sudaro priedą su galutiniu numeriu.
-       { sudaryta: ISO, saltinis, kriterijus: SPRENDIMAI.kriterijus id | "", kriterijai: [{ zymuo, pavadinimas, svoris | null }],
+       { sudaryta: ISO, saltinis, kriterijus: SPRENDIMAI.kriterijus id | "", kriterijai: [{ zymuo, pavadinimas, svoris | null, skale, minBalas }] (du paskutiniai neprivalomi),
          minKokybe: skaičius | null, priedas: { priedas, pavadinimas, pirkimas, blokai: [...] } - priedo turinys (shared/vertinimo-priedas.js) }
      Čia tikrinama tik sandara ir dydis (priedo blokus pagal savo taisykles tikrina juos naudojantis modulis - GP_VERTINIMO_PRIEDAS.forma);
      netinkama sandara - null (nenurodyta). */
   var VERTINIMO_DYDIS = 200000;          // priedo turinio riba ženklais (įprastas priedas - keli tūkstančiai)
+  /* Kriterijus; ekspertinio kriterijaus skalė ir mažiausias priimtinas balas (penktas pilotas 2026-12-14) - tik kai riba nustatyta, kitaip laukų nėra */
+  function kriterijausForma(x) {
+    var k = { zymuo: tekstas(x.zymuo).slice(0, 8), pavadinimas: tekstas(x.pavadinimas).slice(0, 300), svoris: skaicius(x.svoris) };
+    var s = skaicius(x.skale), m = skaicius(x.minBalas);
+    if (s !== null && s > 0 && m !== null && m > 0 && m <= s) { k.skale = s; k.minBalas = m; }
+    return k;
+  }
   function vertinimoForma(v) {
     if (!v || typeof v !== "object" || !Array.isArray(v.kriterijai)) return null;
     var kr = v.kriterijai.slice(0, 20).filter(function (x) { return x && typeof x === "object" && tekstas(x.pavadinimas); }).map(function (x) {
-      return { zymuo: tekstas(x.zymuo).slice(0, 8), pavadinimas: tekstas(x.pavadinimas).slice(0, 300), svoris: skaicius(x.svoris) };
+      return kriterijausForma(x);
     });
     if (!kr.length) return null;
     var kod = tekstas(v.kriterijus), min = skaicius(v.minKokybe), pr = null;
@@ -733,7 +751,7 @@
         return { nr: tekstas(x.nr).slice(0, 8), pavadinimas: tekstas(x.pavadinimas).slice(0, 200),
           kriterijus: SPRENDIMAI.kriterijus.some(function (y) { return y.id === dk; }) ? dk : "",
           kriterijai: x.kriterijai.slice(0, 20).filter(function (y) { return y && typeof y === "object" && tekstas(y.pavadinimas); }).map(function (y) {
-            return { zymuo: tekstas(y.zymuo).slice(0, 8), pavadinimas: tekstas(y.pavadinimas).slice(0, 300), svoris: skaicius(y.svoris) }; }),
+            return kriterijausForma(y); }),
           minKokybe: dm !== null && dm > 0 ? dm : null };
       }).filter(function (x) { return x.kriterijai.length; });
       if (dal.length >= 2) out.dalys = dal;
@@ -1021,7 +1039,9 @@
     l = l || kalba();
     var en = l === "en", out = [];
     var v = vykdytojas(k.vykdytojas);
-    if (v && v.rezimas && k.rezimas && v.rezimas !== k.rezimas) {
+    // bendras pirkimas, kuriame yra įmonė, įprastai perkanti pagal kortelėje nurodytą įstatymą, - pastabos nereikia (2026-12-14)
+    var kitaPagal = (k.kitiPirkejai || []).some(function (id) { var x = vykdytojas(id); return x && x.rezimas === k.rezimas; });
+    if (v && v.rezimas && k.rezimas && v.rezimas !== k.rezimas && !kitaPagal) {
       out.push(en
         ? v.pavadinimas + " usually procures under " + REZIMAI[v.rezimas].en + ". Check which law the notice (directive) or the procurement documents state."
         : v.pavadinimas + " paprastai perka pagal " + REZIMAI[v.rezimas].lt + ". Patikrinkite, kurį įstatymą nurodo skelbimas (direktyva) ar pirkimo dokumentai.");
@@ -1154,7 +1174,7 @@
     if (k.budas && budoPav(k.budas, l)) d.push(budoPav(k.budas, l));   // be GP_METHODS - praleidžiama, ne tuščia vieta
     if (k.rezimas && REZIMAI[k.rezimas]) d.push(REZIMAI[k.rezimas][l]);
     var v = vykdytojas(k.vykdytojas);
-    if (v) d.push(v.pavadinimas);
+    if (v) d.push(v.pavadinimas + (k.kitiPirkejai && k.kitiPirkejai.length ? (l === "en" ? " with " : " kartu su ") + reiksmesTekstas("kitiPirkejai", k.kitiPirkejai, l) : ""));
     return d.join(" · ");
   }
 
@@ -1169,6 +1189,7 @@
     if (laukas === "rezimas") return REZIMAI[v] ? REZIMAI[v][l] : String(v);
     if (SPRENDIMAI[laukas]) return pav(SPRENDIMAI[laukas], v, l) || String(v);
     if (laukas === "vykdytojas") { var x = vykdytojas(v); return x ? x.pavadinimas : String(v); }
+    if (laukas === "kitiPirkejai") return Array.isArray(v) ? v.map(function (id) { var y = vykdytojas(id); return y ? y.pavadinimas : String(id); }).join(", ") : "";
     if (laukas === "trukmeMen") return v + (l === "en" ? " mo." : " mėn.");
     if (laukas === "vertinimas") {
       if (!v || !Array.isArray(v.kriterijai)) return "";

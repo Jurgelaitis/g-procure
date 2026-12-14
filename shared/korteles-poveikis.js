@@ -48,10 +48,10 @@
     "pp-report": { lt: "Mažos vertės pirkimo apklausa ir pažyma", en: "Low-value procurement survey and record", kelias: "PP-report/PP-report.html",
       laukai: ["budas", "bvpz", "cpo", "cvpisNr", "dalys", "iniciatorius", "kriterijus", "kvalifikacija", "nacsaugumas", "numeris", "organizatorius", "pavadinimas", "rezimas", "verte", "vykdytojas"] },
     "pp-protocol": { lt: "Pirkimo komisijos protokolai ir pranešimai", en: "Procurement committee minutes and notices", kelias: "PP-protocol/LITGRID_Generatorius_v3.html",
-      laukai: ["budas", "cpo", "cvpisNr", "dalys", "iniciatorius", "kriterijus", "kvalifikacija", "nacsaugumas", "numeris", "objektas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas",
+      laukai: ["budas", "cpo", "cvpisNr", "dalys", "iniciatorius", "kriterijus", "kvalifikacija", "nacsaugumas", "numeris", "objektas", "pavadinimas", "rezimas", "kitiPirkejai", "trukmeMen", "verte", "vykdytojas",
                "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas", "derybuRezultatai"] },   // nacsaugumas - ketvirtas pilotas 2026-12-07 (Koordinavimo komisija); terminai ir derybų rezultatai - kvietimų ir derybų formų siūlymai (2026-12-07, ketvirto piloto likučiai)
     "pp-negotiation": { lt: "Pasiūlymų analizė ir derybos", en: "Bid analysis and negotiation", kelias: "PP-negotiation/EPSO-G_Derybu_Pasirengimo_Irankis.html",
-      laukai: ["budas", "nacsaugumas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "derybos"] }
+      laukai: ["budas", "nacsaugumas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "derybos", "kriterijus", "vertinimas"] }
   };
 
   /* Rezultatai, susieti su kortele. laukai - kortelės laukai, nuo kurių rezultatas priklauso (ne visi, kuriuos įrankis skaito:

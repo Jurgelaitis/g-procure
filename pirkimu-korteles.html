@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Os+L2bTAGH+v6wGWIwOBmKbCbBJpPhjEMCd068C+Ch0=' 'sha256-nDnrdya1hFscNQ8vxx1i8IuCj3VIMr+NS15t5FAvqx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+UVTYxq7xUwh/6wh9B81eZ+KLFtGw0gufpJLimCGH4M=' 'sha256-nDnrdya1hFscNQ8vxx1i8IuCj3VIMr+NS15t5FAvqx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pirkimų kortelės · G-Procure</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
@@ -97,6 +97,8 @@
   .poveikis-pr p{margin:0}
   .radio{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
   .radio label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400}
+  .radio input[type=checkbox]{width:auto;flex:none;padding:0;margin:0}
+  #k-bendras>summary{cursor:pointer;font-size:14px}
   .dalys-sar{display:grid;gap:8px}
   .dalis{display:grid;grid-template-columns:28px minmax(0,1fr) 170px auto;gap:8px;align-items:center}
   .dalis .nr{font-weight:700;text-align:right}
@@ -358,6 +360,15 @@
           <span class="pag" data-lt="Pasirinkus vykdytoją, siūlomas jo įprastai taikomas įstatymas. Jei skelbimas ar pirkimo dokumentai nurodo kitą įstatymą, pakeiskite." data-en="Choosing a contracting body suggests its usual regime. If the notice or the procurement documents state a different law, change it.">Pasirinkus vykdytoją, siūlomas jo įprastai taikomas įstatymas. Jei skelbimas ar pirkimo dokumentai nurodo kitą įstatymą, pakeiskite.</span>
         </div>
       </div>
+      <!-- Bendras pirkimas (2026-12-14, penktas pilotas): kartu perkančios įmonės - užvertas, kol nereikia -->
+      <details class="laukas" id="k-bendras">
+        <summary data-lt="Bendras pirkimas kelioms įmonėms" data-en="Joint procurement for several companies">Bendras pirkimas kelioms įmonėms</summary>
+        <div class="laukas">
+          <span class="et" id="k-kiti-et" data-lt="Kartu perka" data-en="Buying jointly">Kartu perka</span>
+          <div class="radio" role="group" aria-labelledby="k-kiti-et" aria-describedby="k-kiti-pag" id="k-kitiPirkejai"></div>
+          <span class="pag" id="k-kiti-pag" data-lt="Pažymėkite, jei perkama ir kitos įmonės poreikiams. Tikrinant parengtus dokumentus bus žiūrima, ar juose įvardytos visos įmonės. Taikomo įstatymo tai nekeičia." data-en="Select if the procurement also covers another company's needs. The document check will verify that all companies are named. This does not change the applicable law.">Pažymėkite, jei perkama ir kitos įmonės poreikiams. Tikrinant parengtus dokumentus bus žiūrima, ar juose įvardytos visos įmonės. Taikomo įstatymo tai nekeičia.</span>
+        </div>
+      </details>
     </fieldset>
 
     <fieldset>
@@ -1099,7 +1110,7 @@
       var vk = K.vykdytojas(k.vykdytojas);
       var langeliai = [
         ["", null],
-        [tx("stVykdytojas"), (vk ? vk.pavadinimas : "") + (k.rezimas ? " · " + K.REZIMAI[k.rezimas][L] : "")],
+        [tx("stVykdytojas"), (vk ? vk.pavadinimas : "") + (k.kitiPirkejai ? ", " + K.reiksmesTekstas("kitiPirkejai", k.kitiPirkejai, L) : "") + (k.rezimas ? " · " + K.REZIMAI[k.rezimas][L] : "")],
         [tx("stVerte"), k.verte > 0 ? K.formatas(k.verte) + " EUR" : ""],
         [tx("stBudas"), K.budoPav(k.budas, L)],
         [tx("stBusena"), null],
@@ -1137,6 +1148,21 @@
                         "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas", "iniciatorius", "organizatorius", "organizatoriausKontaktai",
                         "kriterijus", "zaliasis", "nacsaugumas", "kvalifikacija", "cpo"].concat(K.PREKIU_LAUKAI, K.KIBER_LAUKAI);
   function rezimas() { var r = f.querySelector('input[name="rezimas"]:checked'); return r ? r.value : ""; }
+  /* Kartu perkančios įmonės: sąrašas - visos, išskyrus pasirinktą vykdytoją (pakeitus vykdytoją, pažymėjimai lieka). */
+  function kitiPirkejai() {
+    var x = [].map.call($("k-kitiPirkejai").querySelectorAll("input:checked"), function (i) { return i.value; });
+    return x.length ? x : null;
+  }
+  function rodykKitus(pazymeti) {
+    var v = f.elements.vykdytojas.value, d = $("k-kitiPirkejai");
+    d.innerHTML = "";
+    K.vykdytojai().forEach(function (o) {
+      if (o.id === v) return;
+      var lb = document.createElement("label"), i = document.createElement("input");
+      i.type = "checkbox"; i.name = "kitiPirkejai"; i.value = o.id; i.checked = (pazymeti || []).indexOf(o.id) >= 0;
+      lb.appendChild(i); lb.appendChild(document.createTextNode(" " + o.pavadinimas)); d.appendChild(lb);
+    });
+  }
   function skaidymas() { var r = f.querySelector('input[name="skaidymas"]:checked'); return r ? r.value : ""; }
 
   function dalisEil(d, i) {
@@ -1170,6 +1196,7 @@
     var k = redaguojama ? Object.assign({}, redaguojama) : K.tuscia();
     LAUKAI_TEKSTAI.forEach(function (x) { k[x] = f.elements[x].value.trim(); });
     k.rezimas = rezimas();
+    k.kitiPirkejai = kitiPirkejai();
     var vt = $("k-verte").value.trim();
     k.verte = vt ? GP_MONEY.sumaLauke(vt) : null;           // „1,5 mln.“ - neperskaityta (parseEUR duotų 1,5)
     k._verteTekstas = vt;
@@ -1203,6 +1230,7 @@
         el.value = v;
       });
     f.querySelectorAll('input[name="rezimas"]').forEach(function (r) { r.checked = r.value === (K.REZIMAI[k.rezimas] ? k.rezimas : ""); });
+    rodykKitus(k.kitiPirkejai); $("k-bendras").open = !!(k.kitiPirkejai && k.kitiPirkejai.length);
     $("k-verte").value = k.verte > 0 ? K.formatas(k.verte) : "";
     $("k-trukmeMen").value = k.trukmeMen > 0 ? String(k.trukmeMen) : "";
     $("k-esLesos").value = k.esLesos === "taip" || k.esLesos === "ne" ? k.esLesos : "";
@@ -1264,7 +1292,7 @@
      Šaltinį ir istoriją įrašo shared/pirkimo-kortele.js issaugok(); čia - tik rodoma ir perduodama, iš kur formoje atėjo reikšmė
      (KF: skelbimo PDF, VPT duomenys, modulis). Senos kortelės (iki K.ISTORIJOS_NUO) šaltinio neturi - prie laukų nieko nerodoma,
      istorijos skiltis tai pasako. */
-  var KILMES_LAUKAI = ["pavadinimas", "numeris", "cvpisNr", "objektas", "bvpz", "vykdytojas", "rezimas", "verte", "budas", "dalys",
+  var KILMES_LAUKAI = ["pavadinimas", "numeris", "cvpisNr", "objektas", "bvpz", "vykdytojas", "kitiPirkejai", "rezimas", "verte", "budas", "dalys",
     "trukmeMen", "busena", "pradzia", "paskelbimas", "sutartiesData", "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas", "iniciatorius", "organizatorius",
     "organizatoriausKontaktai", "kriterijus", "kvalifikacija", "zaliasis", "nacsaugumas", "cpo", "esLesos"].concat(K.PREKIU_LAUKAI, K.KIBER_LAUKAI);
   function kilmesVieta(lk) {
@@ -2085,6 +2113,7 @@
       if (skaidymas() === "taip" && !$("dalysSar").children.length) { dalisEil({}); dalisEil({}); }
     }
     if (e.target.name === "rezimas") rezimasAuto = false;
+    if (e.target.name === "vykdytojas") rodykKitus(kitiPirkejai());
     /* Režimas, kurį pažymėjo programa pagal vykdytoją, keičiamas kartu su vykdytoju (iki 2026-11-06 likdavo ankstesnio vykdytojo
        įstatymas, o taisyklių patikra rodė „Atitinka“ pagal jį). Žmogaus pasirinktas režimas nekeičiamas - tada pastaba apie įprastą. */
     if (e.target.name === "vykdytojas" && (!rezimas() || rezimasAuto)) {

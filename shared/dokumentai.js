@@ -220,14 +220,17 @@
     // \u201e... skelbimas apie pirkim\u0105 ... - bendroji direktyva ...\u201c (2026-09-24, EPSO-G 9281765, Energy cells
     // 9614756), ir \u017eodis \u201ebendroji\u201c juos paversdavo BPS - tada pirk\u0117jas ir re\u017eimas i\u0161 skelbimo neatpa\u017e\u012fstami
     if (/skelbimas\s+apie|contract\s+notice|contest\s+notice/.test(n)) return "Skelbimas";
+    // „5 priedas_ Paslaugų sutarties SS_5 SPECIAL TERMS AND CONDITIONS OF THE CONTRACT ...“ - sutarties, ne pirkimo specialiosios sąlygos
+    // (penktas pilotas 2026-12-14: „special terms“ failą paversdavo SPS)
+    if (/sutarties\s+(ss|bs)(?=$|[\s.,()-])|(special|general)\s+(terms(\s+and\s+conditions)?|conditions)\s+of\s+(the\s+)?contract|(special|general)\s+contract\s+conditions/.test(n)) return "Sutartis";
     // sutarties sąlygos ir be žodžio „sutarties“: „Paslaugu pirkimo-pardavimo bendrosios sąlygos“ (Energy cells 2026-10-22), rangos
     if (/sutarties\s*(specialiosios|bendrosios)?\s*s[aą]lyg|(specialiosios|bendrosios)\s+sutarties\s+s[aą]lyg|\b(bss|sss)\b|pardavimo\s+(bendrosios|specialiosios)\s+s[aą]lyg|rangos\s+(bendrosios|specialiosios)\s+s[aą]lyg/.test(n)) return "Sutartis";
     // „1.1 Bendrosios pirkimo sąlygos (SPS)_...“ - bendrosios, nors vardas mini SPS (2026-11-04)
     if (/bendrosios\s+(pirkimo\s+)?s[aą]lyg/.test(n)) return "BPS";
     // „special“ - tik specialiosios sąlygos (ne „Specialistų sąrašo forma“; 2026-10-22, Amber Grid)
-    if (/specialios|special\s+(conditions|terms|part)|sps\b|sps[ _.]/.test(n)) return "SPS";
+    if (/specialios|special\s+(procurement\s+)?(conditions|terms|part)|sps\b|sps[ _.]/.test(n)) return "SPS";
     if (/bendr|bps\b|bps[ _.]/.test(n)) return "BPS";
-    if (/technin|specifik|\bts\b|u[žz]duot/.test(n)) return "TS";
+    if (/technin|specifik|technical\s+specif|\bts\b|u[žz]duot/.test(n)) return "TS";
     if (/sutart/.test(n)) return "Sutartis";
     if (/klausimyn/.test(n)) return "Forma";   // rinkos konsultacijos klausimynas pildomas
     // „Klausimų pateikimo forma“, „Klausimu_atsakymu_forma.xlsx“ - tuščia forma, ne pirkimo vykdytojo atsakymai (2026-11-04)
