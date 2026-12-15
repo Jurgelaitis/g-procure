@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IKcmzQlnc+aqaz5/njXB/G+tWGGW2bOl3DIXqURdShE=' 'sha256-l4j6BmXtY5FGiSpAO4DcL02vAWzXrnuZteJ1inbEptM=' 'sha256-ScGu12yFMA3WubI5XZDBdSPGSrs2WQ2wx7NzHw8FcpE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IKcmzQlnc+aqaz5/njXB/G+tWGGW2bOl3DIXqURdShE=' 'sha256-I0tkMpiLR19MOMYIsEjjRCvRBYnN2k+rlb1RYX8sGH4=' 'sha256-9+aG6BIAviIl0eRLy2kYG9kBem+HPvNTCbmo7U9B1CY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>BVPŽ kodų paieška | G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -28,6 +28,9 @@
 <link rel="stylesheet" href="../shared/modulio-antraste.css" />
 <!-- BVPZ (CPV 2008) zodynas -> window.GP_CPV_DATA -->
 <script src="../shared/cpv-data.js"></script>
+<!-- Žodžiai iš CVP IS pirkimų pavadinimų ir paieškos variklis (2026-12-15) -->
+<script src="bvpz-zodziai.js"></script>
+<script src="bvpz-paieska.js"></script>
 
 <style>
   :root{
@@ -88,9 +91,8 @@
   .rdesc{font-size:14px;margin-top:2px}
   .rdesc-en{font-size:13px;color:var(--color-graphite-50-strong);font-style:italic;margin-top:1px}
   .rtype{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--color-graphite-50-strong);background:var(--color-graphite-5);border-radius:999px;padding:1px 8px;margin-top:6px}
-  .rpct{flex-shrink:0;text-align:right}
-  .rpct .num{font-size:20px;font-weight:700;color:var(--color-emerald-strong)}
-  .rpct .num.low{color:var(--color-graphite-50-strong)}
+  .rgrupe{font-size:13px;color:var(--color-graphite-50-strong);margin-top:4px}
+  .rkodel{font-size:13px;margin-top:6px}
   .racts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   .mini-btn{font-family:var(--font-base);font-size:12px;font-weight:700;border:1px solid var(--color-graphite-15);background:var(--color-white);color:var(--color-graphite-50-strong);border-radius:999px;padding:4px 12px;cursor:pointer;transition:all var(--tr)}
   .use-btn{font-family:var(--font-base);font-size:12px;font-weight:700;border:0;background:var(--color-emerald-strong);color:#fff;border-radius:999px;padding:5px 14px;cursor:pointer;transition:background var(--tr)}
@@ -102,8 +104,6 @@
   body.embed #infoPanelMount{display:none}   /* pasirinkimo lange (iš pirkimų plano) skiltis nereikalinga */
   .embed-note{display:none;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--color-emerald-strong);background:var(--color-green-5);border:1px solid var(--color-green-15);border-radius:var(--radius-sm);padding:8px 14px;margin-top:var(--sp1)}
   .mini-btn:hover{color:var(--color-emerald-strong);border-color:var(--color-emerald-50)}
-  .why{font-size:13px;color:var(--color-graphite-50-strong);background:var(--color-graphite-5);border:1px solid var(--color-graphite-15);border-radius:var(--radius-sm);padding:10px 14px;margin-top:var(--sp2)}
-  .why b{color:var(--color-graphite)}
   .empty{color:var(--color-graphite-50-strong);font-size:14px;padding:var(--sp2) 0}
 
   /* ---- Medis ---- */
@@ -134,7 +134,6 @@
   @media(max-width:640px){
     .search-row{flex-direction:column}
     .rcard{flex-wrap:wrap}
-    .rpct{order:-1;margin-left:auto}
   }
 </style>
 </head>
@@ -173,14 +172,14 @@
   <div id="infoPanelMount"></div>
   <section class="intro">
     <h1>BVPŽ kodų paieška</h1>
-    <p>Įveskite pirkimo objekto pavadinimą ar jo dalį - įrankis pasiūlys tiksliausius Bendrojo viešųjų pirkimų žodyno (CPV) kodus. Dirbtinis intelektas nenaudojamas: visa paieška vyksta jūsų naršyklėje.</p>
+    <p>Įveskite pirkimo objekto pavadinimą kasdieniais žodžiais arba kodo pradžią - įrankis pasiūlys Bendrojo viešųjų pirkimų žodyno (CPV) kodus. Dirbtinis intelektas nenaudojamas: visa paieška vyksta jūsų naršyklėje.</p>
     <span class="ver" id="verBadge"></span>
     <div class="embed-note">🔍 Pasirinkite kodą - jis bus įrašytas į pirkimo eilutę. Spauskite „✓ Naudoti šį kodą“.</div>
   </section>
 
   <section class="search-card">
     <div class="search-row">
-      <input class="search-input" id="q" type="text" aria-label="Pirkimo objekto aprašymas BVPŽ kodo paieškai" placeholder="pvz., palydovinio ryšio paslaugos, optinių skaidulų tiekimas" autocomplete="off" />
+      <input class="search-input" id="q" type="text" aria-label="Pirkimo objekto aprašymas BVPŽ kodo paieškai" placeholder="pvz., palydovinio ryšio paslaugos, darbo rūbai arba kodas 31170000" autocomplete="off" />
       <button class="btn btn-primary" id="goBtn" data-veiksmas="ieskoti">Ieškoti</button>
     </div>
     <div class="chips" id="typeChips">
@@ -238,164 +237,11 @@ function pickCode(code){
   } catch (e) {}
 }
 
-/* ---------------- Objekto tipas pagal CPV skyriu ---------------- */
-/* Prekes: 03-44 ir 48. Darbai: 45. Paslaugos: 50-98. */
-function cpvType(code){
-  var d = parseInt(code.slice(0,2), 10);
-  if (d === 45) return "works";
-  if (d === 48 || (d >= 3 && d <= 44)) return "goods";
-  if (d >= 50 && d <= 98) return "services";
-  return "goods";
-}
+/* Paieškos variklis - PP-plan/bvpz-paieska.js (GP_BVPZ_PAIESKA; iki 2026-12-15 buvo čia) */
+var P = window.GP_BVPZ_PAIESKA, norm = P.norm, VARIKLIS = null;
 var TYPE_LT = { goods:"Prekės", services:"Paslaugos", works:"Darbai" };
 
-/* ---------------- Teksto normalizacija ---------------- */
-var DIA = {"ą":"a","č":"c","ę":"e","ė":"e","į":"i","š":"s","ų":"u","ū":"u","ž":"z"};
-function norm(s){
-  s = String(s||"").toLowerCase();
-  var out = "";
-  for (var i=0;i<s.length;i++){ var ch=s[i]; out += (DIA[ch]||ch); }
-  return out.replace(/[^a-z0-9\s-]/g," ").replace(/[-]/g," ").replace(/\s+/g," ").trim();
-}
-/* Lengvas LT galuniu kirpimas: nukerpa dazniausias galunes, paliekant sakni (min 4 raides) */
-var SUFFIXES = ["iesiems","iausias","iausia","uosius","iosios","imams","iams","iais","iems","ioms","iose","iuose","umas","umai","ams","ais","iai","oms","ose","uose","yje","oje","eje","ymas","imas","yba","ybos","ius","is","ys","as","os","es","us","ui","iu","io","ia","ie","ai","ei","u","o","a","e","i","y"];
-function stem(t){
-  if (t.length <= 4) return t;
-  var r = t;
-  for (var i=0;i<SUFFIXES.length;i++){
-    var s = SUFFIXES[i];
-    if (t.length - s.length >= 4 && t.slice(-s.length) === s){ r = t.slice(0, t.length - s.length); break; }
-  }
-  // suvienodinam veiksmazodinius daiktavardzius: -imas ir -imo formos -> ta pati saknis
-  if (r.length >= 7 && r.slice(-2) === "im") r = r.slice(0, -2);
-  return r;
-}
-var STOP = { "ir":1,"bei":1,"su":1,"be":1,"is":1,"i":1,"del":1,"pagal":1,"kiti":1,"kitos":1,"kita":1,"kitas":1,"the":1,"and":1,"of":1,"for":1,"or":1 };
-function tokens(s){
-  return norm(s).split(" ").filter(function(t){ return t && !STOP[t] && t.length > 1; }).map(stem);
-}
-
-/* ---------------- Sinonimai (kuruojamas zodynelis, pleciamas) ---------------- */
-var SYN = {
-  "dron": ["orlaiv"],
-  "servis": ["technin","prieziur","remont"],
-  "kartograf": ["zemelap","topograf","matavim"],
-  "palydovin": ["palydov"],
-  "palydov": ["palydovin"],
-  "sviesolaid": ["optin","skaidul"],
-  "optin": ["skaidul","sviesolaid"],
-  "skaidul": ["sviesolaid","kabel"],
-  "kompiuter": ["programin","irang"],
-  "automobil": ["transport","priemon"],
-  "elektr": ["energ"],
-  "renginy": ["irengin"],
-  "apsaug": ["saugum"],
-  "mokym": ["kvalifikacij","seminar"],
-  "konsultacij": ["konsultavim","patarim"],
-  "statin": ["pastat","statyb"],
-  "rysi": ["telekomunikacij"],
-  "internet": ["tinkl","telekomunikacij"]
-};
-
-/* ---------------- Indeksas (TF-IDF, atvirkstinis) ---------------- */
-var docs = [];      // {code, lt, en, type, toks(map), len, normLt}
-var inv = {};       // token -> [docIdx,...]
-var idf = {};
-function buildIndex(){
-  var i, j, N = DATA.length;
-  for (i=0;i<N;i++){
-    var c = DATA[i];
-    var tks = tokens(c[1]).concat(tokens(c[2]||""));
-    var tf = {};
-    for (j=0;j<tks.length;j++){ tf[tks[j]] = (tf[tks[j]]||0)+1; }
-    docs.push({ code:c[0], lt:c[1], en:c[2]||"", type:cpvType(c[0]), tf:tf, len:0, normLt:norm(c[1]) });
-    for (var t in tf){
-      if (!inv[t]) inv[t]=[];
-      inv[t].push(i);
-    }
-  }
-  for (var tok in inv){ idf[tok] = Math.log(N / inv[tok].length); }
-  for (i=0;i<N;i++){
-    var d = docs[i], s = 0;
-    for (var t2 in d.tf){ var w = d.tf[t2]*(idf[t2]||0); s += w*w; }
-    d.len = Math.sqrt(s)||1;
-  }
-}
-
-/* Trigramu panasumas nezinomiems zodziams (rasybos klaidos, formos) */
-function trigrams(t){ var g={}, s="  "+t+" "; for(var i=0;i<s.length-2;i++) g[s.substr(i,3)]=1; return g; }
-function triSim(a,b){
-  var ga=trigrams(a), gb=trigrams(b), inter=0, na=0, nb=0, k;
-  for(k in ga){ na++; if(gb[k]) inter++; }
-  for(k in gb){ nb++; }
-  return (2*inter)/(na+nb||1);
-}
-function commonPrefix(a,b){
-  var n = Math.min(a.length,b.length), i = 0;
-  while (i < n && a[i] === b[i]) i++;
-  return i;
-}
-function triExpand(t){
-  // nezinomam zodziui randa artimiausius zodyno tokenus (LT formos, rasybos klaidos)
-  // Ilgas bendras prefiksas (>=7) - ta pati LT saknis, imami VISI tokie.
-  // Kiti (prefiksas 6 arba trigramos >= 0.7) - iki 3 geriausiu.
-  var sure=[], maybe=[], tok;
-  for (tok in inv){
-    if (Math.abs(tok.length - t.length) > 4) continue;
-    var pref = commonPrefix(t, tok);
-    if (pref >= 7){ sure.push(tok); continue; }
-    var s = triSim(t, tok);
-    if (pref >= 6 || s >= 0.7) maybe.push([Math.max(s, pref/Math.max(t.length,tok.length)), tok]);
-  }
-  maybe.sort(function(a,b){ return b[0]-a[0]; });
-  return sure.concat(maybe.slice(0,3).map(function(x){ return x[1]; }));
-}
-function expandToken(t){
-  var out=[t];
-  if (SYN[t]) out = out.concat(SYN[t]);
-  // kiekvienam kandidatui, kurio nera zodyne, pridedam trigraminius atitikmenis
-  var extra=[];
-  out.forEach(function(x){ if (!inv[x]) extra = extra.concat(triExpand(x)); });
-  return out.concat(extra);
-}
-
-/* ---------------- Paieskos variklis ---------------- */
-function search(query){
-  var qToks = tokens(query);
-  if (!qToks.length) return { results:[], qToks:[] };
-  // isplestas uzklausos vektorius (sinonimai/trigramos gauna mazesni svori)
-  // Bendriniai pirkimu zodziai signalizuoja tipa, bet neturi nustelbti turinio
-  var GENERIC = { "tiekim":1, "pirkim":1, "isigijim":1, "paslaug":1, "darb":1 };
-  var qv = {};
-  qToks.forEach(function(t){
-    expandToken(t).forEach(function(e, k){
-      if (!inv[e]) return;   // negyvi tokenai neispucia vektoriaus ilgio
-      var w = (k===0?1:0.7) * (idf[e]||0.5) * (GENERIC[e]?0.35:1);
-      qv[e] = Math.max(qv[e]||0, w);
-    });
-  });
-  var qlen = 0; for (var t in qv) qlen += qv[t]*qv[t]; qlen = Math.sqrt(qlen)||1;
-
-  // kandidatai per atvirkstini indeksa
-  var cand = {};
-  for (var qt in qv){
-    var list = inv[qt]; if (!list) continue;
-    for (var i=0;i<list.length;i++) cand[list[i]] = 1;
-  }
-  var qn = norm(query);
-  var scored = [];
-  for (var di in cand){
-    var d = docs[di], dot = 0;
-    for (var t2 in qv){ if (d.tf[t2]) dot += qv[t2] * d.tf[t2]*(idf[t2]||0); }
-    var c = dot / (qlen * d.len);
-    // frazes boost'ai
-    if (d.normLt === qn) c = 1.0;
-    else if (qn.length >= 8 && d.normLt.indexOf(qn) > -1) c = Math.max(c, 0.92);
-    if (c > 0.12) scored.push({ d:d, c:Math.min(1,c) });
-  }
-  scored.sort(function(a,b){ return b.c - a.c; });
-  return { results:scored, qToks:qToks };
-}
+function search(q, tipas){ return VARIKLIS.ieskok(q, { tipas: tipas || null }); }
 
 /* Tipo aptikimas uzklausoje */
 function detectType(query){
@@ -417,21 +263,30 @@ function setType(t){
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
 
-function pctOf(c){ return 50 + Math.round(c*50); }   // normalizacija 50-100
-var EXACT_PCT = 95;                                   // "Tikslus" = >= 95
-
-function whyText(top, qToks){
-  if (!top) return "";
-  var hits = [];
-  var descToks = norm(top.d.lt).split(" ");
-  qToks.forEach(function(qt){
-    for (var i=0;i<descToks.length;i++){
-      if (descToks[i].indexOf(qt) === 0){ hits.push(descToks[i]); return; }
-    }
-  });
-  if (!hits.length) return "artimiausias pagal bendrą aprašo panašumą.";
-  return 'raktažodžiai „' + hits.slice(0,3).join(", ") + '“ sutampa su kodo ' + top.d.code + " aprašu.";
+/* Kodėl pasiūlyta - prie kiekvieno kodo (iki 2026-12-15 - procentai, kurie ir netinkamam kodui rodė apie 70 %) */
+function kabutes(l){ return l.map(function(z){ return "„" + z + "“"; }).join(", "); }
+function kodel(x){
+  var k = x.kodel, d = [];
+  if (k.kodas) return x.tikslus ? "Įrašytas kodas." : "Kodas priklauso įrašytai grupei.";
+  if (k.savoka) d.push("BVPŽ atitikmuo " + (k.savoka.length > 1 ? "žodžiams " : "žodžiui ") + kabutes(k.savoka));
+  var z = (k.zodziai || []).filter(function(x){ return !/^(paslaug|darbai|darbų)/i.test(x); });
+  if (z.length) d.push("aprašyme yra " + kabutes(z));
+  if (k.pirkimai && k.pirkimai.d >= 0.1) d.push("nurodytas apie " + Math.round(k.pirkimai.d * 100) + " % CVP IS pirkimų, kurių pavadinime yra " + kabutes([k.pirkimai.z]));
+  var s = d.join("; ");
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) + "." : "Artimas pagal bendrą aprašymą.";
 }
+/* Aukštesnės BVPŽ grupės - kad matytųsi, kuriai sričiai kodas priklauso */
+function grupes(k8){
+  var out = [];
+  for (var s = 2; s < P.reiksmingas(k8); s++){
+    var c = (k8.slice(0, s) + "00000000").slice(0, 8), n = treeIndex[c];
+    if (n && c !== k8 && P.reiksmingas(c) === s) out.push(n.lt);
+  }
+  return out;
+}
+var RODOMA = 5, kiek = RODOMA, paskutine = "";
+var NUO_GERIAUSIO = 0.3;
+var SILPNA = 0.3;      // mažesnis atitikimas be sąvokos - patikimo kodo nėra (išmatuota su CVP IS pirkimais)
 
 function runSearch(){
   var q = $("q").value.trim();
@@ -439,47 +294,47 @@ function runSearch(){
   note.textContent = "";
   if (!q){ box.innerHTML = ""; return; }
 
-  var auto = detectType(q);
+  if (!VARIKLIS) return;
+  if (q + currentType !== paskutine){ paskutine = q + currentType; kiek = RODOMA; }
+  var auto = /^[\d\s-]+$/.test(q) ? null : detectType(q);
   var effType = currentType !== "all" ? currentType : auto;   // rankinis filtras virsesnis
+  var r = search(q, effType), list = r.results;
+  if (currentType === "all" && auto && !list.length){ auto = null; r = search(q); list = r.results; }
   if (currentType === "all" && auto){
     note.textContent = "Pagal įvestą tekstą atpažintas objekto tipas: " + TYPE_LT[auto] + " - kitų tipų kodai nerodomi. Norėdami matyti kito tipo kodus, pasirinkite tipą rankiniu būdu.";
   }
 
-  var r = search(q);
-  var list = r.results;
-  if (effType) list = list.filter(function(x){ return x.d.type === effType; });
-
-  // Tikslus / Artimas skirstymas ir limitai: iki 3 Tikslus, is viso ne daugiau 5
-  var exact = [], near = [];
-  list.forEach(function(x){
-    if (pctOf(x.c) >= EXACT_PCT && exact.length < 3) exact.push(x);
-    else near.push(x);
-  });
-  // „Artimas“ - pagal atitikimą (D7, 2026-10-26: iki tol mišriame sąraše paslaugos buvo keliamos į priekį, todėl geriausiai
-  // atitinkantis prekių ar darbų kodas, pvz., 45231400-9 „elektros linijų tiesimo darbams“, į ekraną nepatekdavo)
-  near.sort(function(a,b){ return b.c - a.c; });
-  near = near.slice(0, Math.min(3, 5 - exact.length));
-  var shown = exact.concat(near);
+  // „Tikslus“ - iki 3 kodų, kurių oficialus aprašymas sutampa su užklausa; kiti - pagal atitikimą
+  var exact = list.filter(function(x){ return x.tikslus; }).slice(0, 3);
+  var shown = exact.concat(list.filter(function(x){ return exact.indexOf(x) < 0; })).slice(0, kiek);
+  // Iš karto - tik kodai, ne per daug silpnesni už geriausią (kiti - „Rodyti daugiau“)
+  if (kiek === RODOMA && shown.length && !r.pagalKoda) shown = shown.filter(function(x){ return x.c >= NUO_GERIAUSIO * Math.min(1, list[0].c); });
 
   var h = '<div class="res-head">Rezultatai</div>';
+  if (r.nezinomi.length){
+    h += '<div class="res-msg">' + (r.nezinomi.length > 1 ? "Nerasti žodžiai " : "Nerastas žodis ") + esc(kabutes(r.nezinomi)) + (list.length ? " - ieškota pagal likusius." : ".") + " Pabandykite bendresnį pavadinimą ar sinonimą.</div>";
+  }
   if (!shown.length){
-    h += '<div class="empty">Nieko nerasta. Pabandykite kitą formuluotę ar bendresnį žodį (pvz., vietoj prekės modelio - jos rūšį).</div>';
+    h += '<div class="empty">' + (r.pagalKoda ? "Tokio kodo BVPŽ žodyne nėra. Patikrinkite skaitmenis." : "Nieko nerasta. Pabandykite kitą formuluotę ar bendresnį žodį (pvz., vietoj prekės modelio - jos rūšį).") + "</div>";
     box.innerHTML = h; return;
   }
-  if (!exact.length){
-    h += '<div class="res-msg">Tikslaus BVPŽ kodo nerasta, pateikiami artimiausi.</div>';
+  if (!exact.length && !r.pagalKoda){
+    h += '<div class="res-msg">' + (shown[0].kodel.savoka && shown[0].t < 0.2 ? "BVPŽ žodyne šis objektas vadinamas kitaip - pateikiami atitinkantys kodai."
+      : shown[0].c < SILPNA ? "Patikimo atitikmens nerasta. Žemiau - tik iš dalies panašūs kodai; patikrinkite BVPŽ medyje arba pabandykite kitą pavadinimą."
+      : "Tikslaus BVPŽ kodo nerasta, pateikiami artimiausi.") + "</div>";
   }
   h += '<div class="res-list">';
   shown.forEach(function(x){
-    var isEx = exact.indexOf(x) >= 0;   // „Tikslus“ - tik iki 3 geriausių su >= EXACT_PCT (iki tol žyma ir likusiems)
-    var pct = pctOf(x.c);
+    var isEx = exact.indexOf(x) >= 0, gr = grupes(x.d.k8);
     h += '<div class="rcard">' +
-      '<span class="rbadge ' + (isEx?"rbadge--exact":"rbadge--near") + '">' + (isEx?"Tikslus":"Artimas") + '</span>' +
+      '<span class="rbadge ' + (isEx?"rbadge--exact":"rbadge--near") + '">' + (isEx ? "Tikslus" : r.pagalKoda ? "Grupėje" : "Artimas") + '</span>' +
       '<div class="rmain">' +
         '<div class="rcode">' + esc(x.d.code) + '</div>' +
         '<div class="rdesc">' + esc(x.d.lt) + '</div>' +
         (x.d.en ? '<div class="rdesc-en">' + esc(x.d.en) + '</div>' : '') +
+        (gr.length ? '<div class="rgrupe">' + gr.map(esc).join(" › ") + '</div>' : '') +
         '<span class="rtype">' + TYPE_LT[x.d.type] + '</span>' +
+        '<div class="rkodel">' + esc(kodel(x)) + '</div>' +
         '<div class="racts">' +
           (EMBED ? '<button class="use-btn" data-veiksmas="naudoti" data-kodas="' + esc(x.d.code) + '">✓ Naudoti šį kodą</button>' : '') +
           '<button class="mini-btn" data-veiksmas="kopijuoti" data-kodas="' + esc(x.d.code) + '">Kopijuoti kodą</button>' +
@@ -487,11 +342,10 @@ function runSearch(){
           '<button class="mini-btn" data-veiksmas="medyje" data-kodas="' + esc(x.d.code) + '">Rodyti medyje</button>' +
         '</div>' +
       '</div>' +
-      '<div class="rpct"><span class="num' + (isEx?"":" low") + '">' + pct + ' %</span></div>' +
     '</div>';
   });
   h += '</div>';
-  h += '<div class="why"><b>Kodėl pasiūlyta:</b> ' + esc(whyText(shown[0], r.qToks)) + '</div>';
+  if (list.length > shown.length && kiek < 25) h += '<button class="mini-btn" data-veiksmas="daugiau">Rodyti daugiau kodų</button>';
   box.innerHTML = h;
 }
 
@@ -504,6 +358,7 @@ function copyText(s){ return GP_KOPIJA.kopijuok(s, { sekme: "Nukopijuota: " + s.
 // Įvykiai - be onclick= (griežta CSP, 2026-11-24): veiksmai pagal data-veiksmas (shared/ivykiai.js). Medžio eilutės mygtukai paspaudimo eilutei neperduoda.
 GP_IVYKIAI.veiksmai({
   ieskoti: function(){ runSearch(); },
+  daugiau: function(){ kiek += 10; runSearch(); var k = document.querySelectorAll("#results .rcard")[kiek - 10]; if (!k) k = document.querySelector("#results .rcard:last-child"); if (k){ k.tabIndex = -1; k.focus(); } },
   tipas: function(el){ setType(el.dataset.type); },
   naudoti: function(el, ev){ ev.stopPropagation(); pickCode(el.dataset.kodas); },
   kopijuoti: function(el, ev){ ev.stopPropagation(); copyText(el.dataset.kodas + (el.hasAttribute("data-aprasas") ? " " + el.dataset.aprasas : "")); },
@@ -601,7 +456,7 @@ function init(){
     return;
   }
   $("verBadge").textContent = (window.GP_CPV_DATA.version || "CPV") + " · " + DATA.length + " kodų · atnaujinta " + (window.GP_CPV_DATA.generated || "");
-  buildIndex();
+  VARIKLIS = P.sukurk(DATA, (window.GP_BVPZ_ZODZIAI || {}).zodziai);
   treeRoots = buildTree();
   $("tree").innerHTML = treeRoots.map(renderNode).join("");
   var deb = null;
@@ -618,7 +473,7 @@ function init(){
 
 window.setType = setType;
 // Vidinis API testams ir busimoms integracijoms (PP-ts, PP-qual deep-link)
-window.GP_BVPZ = { search: search, tokens: tokens, expandToken: expandToken, detectType: detectType };
+window.GP_BVPZ = { search: search, detectType: detectType };
 window.runSearch = runSearch;
 window.copyText = copyText;
 window.pickCode = pickCode;
@@ -640,13 +495,13 @@ document.addEventListener("DOMContentLoaded", init);
     purpose: "Bendrojo viešųjų pirkimų žodyno (BVPŽ, CPV) kodo paieška pagal pirkimo objekto pavadinimą.",
     stepsTitle: "Kaip naudotis",
     steps: [
-      "<b>Įrašykite objekto pavadinimą</b> ar jo dalį, pvz., „galios transformatorius“.",
+      "<b>Įrašykite objekto pavadinimą</b> įprastais žodžiais, pvz., „galios transformatorius“, arba kodo pradžią.",
       "<b>Susiaurinkite paiešką</b> pagal objekto tipą: prekės, paslaugos ar darbai.",
       "<b>Peržiūrėkite pasiūlymus ir BVPŽ medį</b> - kodas turi atitikti pagrindinį pirkimo objektą, ne tik žodį pavadinime.",
       "<b>Nukopijuokite kodą</b> į pirkimo dokumentus arba, atvėrę paiešką iš pirkimų plano, spauskite „Naudoti šį kodą“."
     ],
     noteTitle: "Kaip veikia paieška",
-    note: "Paieška vyksta <b>tik jūsų naršyklėje</b> pagal BVPŽ žodyną - nieko nesiunčiama ir nesaugoma, dirbtinis intelektas nenaudojamas. Siūlomi kodai tik padeda pasirinkti - galutinį kodą parenka pirkimo organizatorius."
+    note: "Paieška vyksta <b>tik jūsų naršyklėje</b> pagal BVPŽ žodyną, dažnų pavadinimų sąrašą ir viešus CVP IS pirkimus (kokius kodus pirkimų vykdytojai nurodė prie panašių pavadinimų; jų pasirinkimas ne visada tiksliausias) - nieko nesiunčiama ir nesaugoma, dirbtinis intelektas nenaudojamas. Siūlomi kodai tik padeda pasirinkti - galutinį kodą parenka pirkimo organizatorius."
   } };
   GProcureInfoPanel.mount({
     target: "#infoPanelMount",
