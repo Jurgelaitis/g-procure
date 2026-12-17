@@ -91,18 +91,20 @@ async function imkSerija(id) {
 }
 
 /* NY Fed CSV: pirma eilutė „Date,Jan-22,...,Oct-26“ - kiekvienas stulpelis yra atskiro mėnesio paskelbta versija (senesnės reikšmės
-   vėliau patikslinamos), todėl imam paskutinį stulpelį su reikšmėmis. Eilutė - „30-Sep-2026,...“, nesamas stebėjimas - „#N/A“ arba tuščia.
+   vėliau patikslinamos), todėl imam paskutinį stulpelį su reikšmėmis. Eilutė - „30-Sep-2026,...“, nuo 2026-12 - „30-Sep-26,...“ (ir antraštė
+   „Date,1/1/2022,...“), nesamas stebėjimas - „#N/A“ arba tuščia. Dviženklis metų skaičius: iki 69 - 20xx, kitaip 19xx (serija nuo 1997).
    Sandarai pasikeitus - klaida su priežastimi, ne tuščias ar svetimas rezultatas. */
 const MENESIAI = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+function metai(m) { return m.length === 4 ? m : (Number(m) < 70 ? '20' : '19') + m; }
 function skaitykGscpi(csv) {
   const eil = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.split(','));
   if (String(eil[0][0]).trim() !== 'Date') throw new Error('GSCPI: netikėta failo sandara');
   for (let st = eil[0].length - 1; st > 0; st--) {
     const rez = [];
     eil.slice(1).forEach(e => {
-      const d = /^(\d{1,2})-([A-Z][a-z]{2})-(\d{4})$/.exec(String(e[0] || '').trim());
+      const d = /^(\d{1,2})-([A-Z][a-z]{2})-(\d{4}|\d{2})$/.exec(String(e[0] || '').trim());
       const v = String(e[st] === undefined ? '' : e[st]).trim();
-      if (d && MENESIAI[d[2]] && v !== '' && isFinite(Number(v))) rez.push({ laikotarpis: d[3] + '-' + MENESIAI[d[2]] + '-01', reiksme: Number(v) });
+      if (d && MENESIAI[d[2]] && v !== '' && isFinite(Number(v))) rez.push({ laikotarpis: metai(d[3]) + '-' + MENESIAI[d[2]] + '-01', reiksme: Number(v) });
     });
     if (rez.length) {
       if (rez.length < 12) throw new Error('GSCPI: per mažai stebėjimų');
