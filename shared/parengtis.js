@@ -156,7 +156,7 @@
       sutVpiPerziura: "Sutarties projekte nerasta: {e}. Sutarčiai, trunkančiai ilgiau kaip 6 mėnesius (su pratęsimais), VPĮ kainos peržiūrą numato privalomai, išskyrus kintamo įkainio ir išlaidų atlyginimo kainodarą - patikrinkite.",
       sutKur: "sutarties specialiosiose ir bendrosiose sąlygose", sutKurSs: "sutarties specialiosiose sąlygose (bendrųjų sąlygų pakete nėra)",
       sutKurBs: "sutarties bendrosiose sąlygose (specialiųjų sąlygų pakete nėra)",
-      sutBeDok: "pakete nėra sutarties projekto", sutNeikeltas: "sutarties elementų katalogas neįkeltas",
+      sutBeDok: "pakete nėra sutarties projekto", sutEsmines: "pakete tik esminės sutarties sąlygos, ne visas sutarties projektas", sutNeikeltas: "sutarties elementų katalogas neįkeltas",
       sutTurinys: "tikrinama tik, ar sutartyje yra kiekvienas elementas; ar jo turinys atitinka įstatymą (pvz., kainodaros taisyklės, mokėjimo terminai), nevertinama",
       sutTipines: "VPĮ: pirkimo sutartys sudaromos taikant VPT patvirtintas tipines sąlygas, išskyrus kai jos netaikytinos ar nepritaikomos ({t}) - ar taikytos, nevertinama",
       laukuPav: { pavadinimas: "pavadinimas", verte: "vertė", budas: "būdas", bvpz: "BVPŽ kodas", dalys: "dalys", trukmeMen: "sutarties trukmė",
@@ -291,7 +291,7 @@
       sutVpiPerziura: "Not found in the draft contract: {e}. For a contract lasting more than 6 months (including extensions) the Public Procurement Law requires price review, except for variable rate and cost reimbursement pricing - check.",
       sutKur: "in the special and general conditions of the contract", sutKurSs: "in the special conditions of the contract (no general conditions in the package)",
       sutKurBs: "in the general conditions of the contract (no special conditions in the package)",
-      sutBeDok: "no draft contract in the package", sutNeikeltas: "the catalogue of contract elements is not loaded",
+      sutBeDok: "no draft contract in the package", sutEsmines: "only the essential contract terms are in the package, not the full draft contract", sutNeikeltas: "the catalogue of contract elements is not loaded",
       sutTurinys: "only whether each element is present in the contract is checked; whether its content complies with the law (e.g. pricing rules, payment periods) is not assessed",
       sutTipines: "Public Procurement Law: contracts are concluded using the standard terms approved by the Public Procurement Office, unless they are not applicable or cannot be adapted ({t}) - whether they were used is not assessed",
       laukuPav: { pavadinimas: "title", verte: "value", budas: "procedure", bvpz: "CPV code", dalys: "lots", trukmeMen: "contract duration",
@@ -389,7 +389,9 @@
      paketuose „1.1 Bendrosios pirkimo sąlygos (SPS)“ jai yra SPS, o „... draudimo bendrovėms“ - BPS). */
   function vaidmuo(doc) {
     // G-Procure failų vardai žodžius jungia „_“ („26PP-999_Pasiūlymo_forma_...“) - vaidmuo atpažįstamas ir juose (pilotas 2026-11-10)
-    var n = be(trumpas(doc.name)).replace(/_/g, " "), kel = be(kelias(doc.name)).replace(/_/g, " ");
+    // Failų vardai iš „Mac“ ZIP - raidė ir diakritinis ženklas atskirai („ą“ iš dviejų ženklų): suvedama į vieną (2026-12-19)
+    var nfc = function (s) { return s && s.normalize ? s.normalize("NFC") : s; };
+    var n = be(nfc(trumpas(doc.name))).replace(/_/g, " "), kel = be(nfc(kelias(doc.name))).replace(/_/g, " ");
     var pradzia = be((doc.blocks || []).slice(0, 6).map(function (b) { return b.text; }).join(" ").slice(0, 600));
     if (/ebvpd|espd/.test(kel)) return "ebvpd";
     if (doc.rusis === "Skelbimas" || /contract\s+notice|contest\s+notice|skelbimas\s+apie\s+pirkim/.test(n)) return "skelbimas";
@@ -401,6 +403,9 @@
     if (/^ss\s*\d/.test(n)) return "priedas";                                   // sutarties priedai
     if (/pasiulymo\s+forma|pirminio_galutinio|tender\s+form/.test(n)) return "pasiulymas";
     if (/paraiskos\s+forma|application\s+form/.test(n)) return "paraiska";
+    // Sutarties projektas kitu vardu (2026-12-19, 7 iš 21 tikro paketo buvo „Kitas priedas“, todėl sutarties patikros nevyko): „3 priedas. Sutarties
+    // projektas“, „Sutarties spec. sąlygos“, „Esminės sutarties sąlygos“. Trišalė sutartis dėl tiesioginio atsiskaitymo - sutarties priedas
+    if (!/trisal|tiesiogin|techni\w+\s+specifikacij/.test(n) && /sutarties\s+projekt|sutarties\s+spec\.?\s+salyg|esmines\s+(\(\w+\)\s+)?sutarties\s+salyg/.test(n)) return "sutartis";
     if (/bendrosios\s+pirkimo\s+salyg|\bbps\b/.test(n)) return "bps";
     if (/specialiosios\s+pirkimo\s+salyg/.test(n) || (/\bsps\b/.test(n) && !/\bsps\s*\d/.test(n))) return "sps";
     if (/^\s*(sps\s*)?\d{1,2}(\s*priedas|\.)?\s*(\.|\s)\s*techni\w+\s+specifikacij|^\s*(sps\s*)?\d{1,2}\s*priedas\.?\s+techni\w+\s+(specifikacij|uzduot)|^techni\w+\s+(specifikacij|uzduot)|\stu\.pdf$/.test(n)) return "ts";
@@ -1484,6 +1489,8 @@
     var sutDocs = docs.filter(function (d) { return vaid[d.id] === "sutartis"; }).concat(docs.filter(function (d) { return vaid[d.id] === "sutartis_bendrosios"; }));
     if (!SE || !global.GP_PRIVALOMI) patikra("sut_elementai", "sutarties_elementai", "nepatikrinta", X.sutNeikeltas);
     else if (!P.sutartis && !P.sutartis_bendrosios) patikra("sut_elementai", "sutarties_elementai", "nepatikrinta", X.sutBeDok);
+    // Tik „Esminės sutarties sąlygos“ (2026-12-19): viso projekto nėra, todėl nerastų elementų sąrašas būtų klaidingas
+    else if (!P.sutartis_bendrosios && sutDocs.every(function (d) { return /esmines\s+(\(\w+\)\s+)?sutarties/.test(be(trumpas(d.name)).replace(/_/g, " ")); })) patikra("sut_elementai", "sutarties_elementai", "nepatikrinta", X.sutEsmines);
     else {
       var laukS = function (f) { return k && k[f] != null && k[f] !== "" ? k[f] : sk && sk.laukai[f] ? sk.laukai[f].reiksme : null; };
       var sutKur = P.sutartis && P.sutartis_bendrosios ? X.sutKur : P.sutartis ? X.sutKurSs : X.sutKurBs;
@@ -1512,6 +1519,24 @@
         var tt = teise(["sut_tipines"]);
         patikra("sut_tipines", "sutarties_elementai", "nepatikrinta", sub(X.sutTipines, { t: tt[0] ? tt[0].cit : "" }));
       }
+    }
+
+    /* ---- V. Patikros pagal VPT prevencinės peržiūros klausimyną (2026-12-19, shared/vpt-klausimai.js): neskaidymo pagrindimas (VPĮ), tiesioginis
+       atsiskaitymas su subtiekėjais ir sąskaitų apmokėjimo laikotarpis. Vertė ir objektas - iš kortelės, o be jos - iš skelbimo. */
+    var VK = global.GP_VPT_KLAUSIMAI, pirkimoRusis = null;
+    if (VK && PRV) {
+      var vl = function (f) { return k && k[f] != null && k[f] !== "" ? k[f] : sk && sk.laukai[f] ? sk.laukai[f].reiksme : null; };
+      var vkat = global.GP_TAISYKLES && global.GP_TAISYKLES.kategorija ? global.GP_TAISYKLES.kategorija({ verte: vl("verte"), rezimas: rezimas, objektas: vl("objektas"), vykdytojas: vl("vykdytojas"), budas: budas, paskelbimas: vl("paskelbimas") }) : null;
+      var vkodas = vkat && vkat.kodas || mBudas && mBudas.rezimas || null;
+      pirkimoRusis = vkodas ? { kodas: vkodas, pagalVerte: !!(vkat && vkat.kodas) } : null;
+      var vr = VK.tikrink({ sps: P.sps, skelbimas: P.skelbimas, rezimas: rezimas, skaidomas: sps && sps.dalys ? sps.dalys.n > 1 : null,
+        // DPS sąlygose sutarties projekto nėra; pirkimo būdas gali pasakyti, kad pirkimas tarptautinis, ir be vertės
+        kategorija: vkodas, objektas: vl("objektas"), mazosVertes: procedura === "mv_apklausa" || !!(vkat && vkat.kodas === "mazos_vertes"), kalba: l,
+        sutartis: sutDocs, prieduSutartis: (P.priedasVisi || []).filter(function (d) { return /sutart|trisal|atsiskait/.test(be(trumpas(d.name))); }) });
+      vr.patikros.forEach(function (x) { patikra(x.id, x.grupe, x.busena, x.vieta ? vietaSuCitata([trumpas(x.vieta.doc.name) + (x.vieta.b && x.vieta.b.loc ? ", " + vieta(x.vieta.b.loc, l) : "")], x.vieta, l) : x.pastaba, x.pav); });
+      vr.radiniai.forEach(function (r) {
+        radinys({ id: r.id, grupe: r.grupe, lygis: r.lygis, tekstas: r.tekstas, teise: teise(r.teise), vietos: r.vietos.map(function (v) { return docVieta(v.doc, { loc: v.b && v.b.loc, t: v.citata }, l); }) });
+      });
     }
 
     /* ---- N. NZIA 25 straipsnio sąlygos ir kibernetinio saugumo reikalavimai (2026-11-19). Sąrašą paduoda modulis (o.privalomos:
@@ -1564,7 +1589,7 @@
                              dalys: sps.dalys ? sps.dalys.n : null, kalbos: sps.kalbos.map(function (x) { return { pasiulymui: x.pasiulymui, kalbos: x.kalbos }; }),
                              grafikas: sps.grafikas.map(function (g) { return { etapas: g.etapas, data: g.data }; }), priedai: sps.priedai.map(function (p) { return { n: p.n, pav: p.pav }; }) } : null,
                 trukmes: trukmes.map(function (t) { return { men: t.men, tekstas: t.tekstas }; }) },
-      radiniai: radiniai,
+      radiniai: radiniai, pirkimoRusis: pirkimoRusis,
       patikros: patikros,
       taisykles: taisykles,
       rezimas: rezimas,

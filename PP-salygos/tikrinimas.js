@@ -61,7 +61,7 @@
     "Užpildytos vietos, pasirinktos alternatyvos ir sąlyginės formos dalys čia nerodomos - jos skiltyje „Palyginimas su forma“.",
     rekomendacija: "Kvalifikacijos reikalavimai, kurie viršija VPT Metodikos įprastas ribas (patirties laikotarpis, patirties vertė, pajamos). " +
     "Metodikos skaičiai taikomi „paprastai“: griežtesnis reikalavimas gali būti pagrįstas - tada turėkite pagrindimą." };
-  var VAIZDAI = ["svarbiausia", "dokumentai", "palyginimas", "patikros"];
+  var VAIZDAI = ["svarbiausia", "dokumentai", "palyginimas", "patikros", "vpt"];
 
   var cfg = null, indeksas = null, indeksoKlaida = null, sablonai = {};
   var B = nauja();
@@ -738,10 +738,10 @@
                  vietos: [{ dok: d.id, failas: bazinis(d.name), vieta: "", citata: x.citata }], teise: [], kilme: "nuorodos" });
     });
     if (rz) {
-      rz.radiniai.forEach(function (r) { out.push({ raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: GP_PARENGTIS.grupesPav(r.grupe, "lt"), tekstas: r.tekstas, pastaba: r.pastaba, vietos: r.vietos || [], teise: r.teise || [], kilme: "parengtis" }); });
+      rz.radiniai.forEach(function (r) { out.push({ id: r.id, raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: GP_PARENGTIS.grupesPav(r.grupe, "lt"), tekstas: r.tekstas, pastaba: r.pastaba, vietos: r.vietos || [], teise: r.teise || [], kilme: "parengtis" }); });
       if (rz.taisykles) rz.taisykles.radiniai.forEach(function (r) {
         if (r.lygis === "gerai") return;
-        out.push({ raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: "Taisyklės", tekstas: r.tekstas, pastaba: r.pastaba, vietos: [], teise: r.teise || [], kilme: "taisykles" });
+        out.push({ id: "t:" + r.id, raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: "Taisyklės", tekstas: r.tekstas, pastaba: r.pastaba, vietos: [], teise: r.teise || [], kilme: "taisykles" });
       });
     }
     B.docs.forEach(function (d) {
@@ -750,7 +750,7 @@
       x.rez.pakeitimai.forEach(function (p, k) {
         if (p.rusis !== "nukrypimas") return;
         var cit = p.dok || p.forma;
-        out.push({ raktas: P().raktas(p, x.forma), lygis: "nukrypimas", grupe: (x.pagalPasa ? "Po generavimo" : "Palyginimas su forma") + (p.skyrius ? " · " + p.skyrius : ""),
+        out.push({ id: "palyginimas", raktas: P().raktas(p, x.forma), lygis: "nukrypimas", grupe: (x.pagalPasa ? "Po generavimo" : "Palyginimas su forma") + (p.skyrius ? " · " + p.skyrius : ""),
                    tekstas: (x.pagalPasa ? OP_PASAS : OP)[p.op], vietos: [{ dok: d.id, failas: bazinis(d.name), vieta: "", citata: "" }],
                    teise: [], kilme: "palyginimas", docId: d.id, k: k, p: p, svarbus: p.svarbus, citata: cit });
       });
@@ -1062,6 +1062,40 @@
       }).join("") + "</tbody></table></div>";
     return h;
   }
+  /* VPT prevencinės peržiūros klausimynas (2026-12-19, shared/vpt-klausimai.js): prie kiekvieno klausimo - ką parodė šios patikros ir ką dar
+     įvertina žmogus. Atsakymo „taip“ ar „ne“ įrankis nerašo. */
+  var VPT_RODOMA = 4;
+  function vptKlausimai() {
+    var VK = global.GP_VPT_KLAUSIMAI, rz = B.rez;
+    if (!VK || !rz) return [];
+    var pt = rz.patikros.map(function (p) { return { id: p.id, pav: p.pav, busena: p.busena, pastaba: p.pastaba }; });
+    if (rz.taisykles) rz.taisykles.patikros.forEach(function (p) { pt.push({ id: "t:" + p.id, pav: GP_TAISYKLES.patikrosPav(p.id, "lt"), busena: p.busena === "truksta" ? "nepatikrinta" : p.busena, pastaba: "" }); });
+    var bim = VK.bim(B.docs);
+    return VK.suvestine(pt, B.radiniai, "lt").map(function (k) {
+      k.faktai = [];
+      if (k.gerai) k.faktai.push("Patikrų be pastabų: " + k.gerai);
+      if (k.nepatikrinta) k.faktai.push("Nepatikrinta: " + k.patikros.filter(function (p) { return p.busena === "nepatikrinta"; }).map(function (p) { return p.pav; }).join("; "));
+      if (k.nr === 11) k.faktai.push(bim ? "BIM dokumentuose minimas (" + bazinis(bim.doc.name) + ")" : "BIM perskaitytuose dokumentuose neminimas");
+      if (k.nr === 15 && rz.pirkimoRusis) k.faktai.push("Pirkimas - " + ({ tarptautinis: "tarptautinis", supaprastintas: "supaprastintas", mazos_vertes: "mažos vertės" }[rz.pirkimoRusis.kodas] || rz.pirkimoRusis.kodas) + (rz.pirkimoRusis.pagalVerte ? " (pagal vertę)" : " (pagal pirkimo būdą)"));
+      if (!k.faktai.length && !k.radiniai.length) k.faktai.push(k.netaikoma ? "Netaikoma: " + k.patikros.filter(function (p) { return p.busena === "netaikoma"; }).map(function (p) { return p.pastaba || p.pav; }).join("; ") : "Automatiškai netikrinama");
+      return k;
+    });
+  }
+  function vptKlausimaiHtml() {
+    var kl = vptKlausimai();
+    if (!kl.length) return '<p class="cite">VPT klausimų sąrašo įkelti nepavyko. Įkelkite puslapį iš naujo.</p>';
+    var n = "vpt_prevencijos_klausimynas";
+    return '<h3 class="tk-gr-h">VPT klausimai prieš skelbiant pirkimą (' + kl.length + ')</h3><p class="cite">Tokių klausimų sąrašą naudoja Viešųjų pirkimų tarnyba, iš anksto peržiūrėdama pirkimo dokumentus (<a href="' + esc(GP_TEISE.url(n)) + '" target="_blank" rel="noopener">' + esc(GP_TEISE.cit(n)) +
+      "</a>). Klausimai perteikti trumpai. Patikros juos apima tik iš dalies, todėl atsakymo čia nėra - paskutiniame stulpelyje nurodyta, ką įvertinti pačiam.</p>" +
+      '<div class="tk-lent-r"><table class="tk-lent" id="tkVptKlausimai"><thead><tr><th scope="col">Klausimas</th><th scope="col">Ką parodė patikros</th><th scope="col">Ką įvertinti pačiam</th></tr></thead><tbody>' +
+      kl.map(function (k) {
+        return '<tr><td data-et="Klausimas">' + k.nr + ". " + esc(k.pav) + '</td><td data-et="Ką parodė patikros"><div>' +
+          k.faktai.map(function (f) { return "<p>" + esc(f) + "</p>"; }).join("") +
+          (k.radiniai.length ? "<p>Radinių: " + k.radiniai.length + "</p><ul>" + k.radiniai.slice(0, VPT_RODOMA).map(function (r) { return "<li><b>" + esc(LYG[r.lygis] || r.lygis) + ":</b> " + esc(r.tekstas) + ' <button type="button" class="sec tk-maz" data-tk-eiti="' + esc(r.raktas) + '">Rodyti</button></li>'; }).join("") + "</ul>" +
+            (k.radiniai.length > VPT_RODOMA ? "<p>Kiti " + (k.radiniai.length - VPT_RODOMA) + " - skiltyje „Svarbiausia“.</p>" : "") : "") +
+          '</div></td><td data-et="Ką įvertinti pačiam">' + esc(k.zmogui) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
   function piesk() {
     if (!B.docs) return;
     $("tkSantrauka").innerHTML = santraukaHtml();
@@ -1080,6 +1114,7 @@
     $("tkp-dokumentai").innerHTML = dokumentaiHtml();
     $("tkp-palyginimas").innerHTML = palyginimasHtml();
     $("tkp-patikros").innerHTML = patikrosHtml();
+    $("tkp-vpt").innerHTML = vptKlausimaiHtml();
     $("tkLaikas").textContent = "Patikrinta " + laikoTekstas(B.laikas) + " šioje naršyklėje, failų: " + B.docs.length + ". Rezultatas galioja tik šiai paketo versijai; „Patikrinta“ - šios įrankio patikros pastabų nerado; tai ne teisinė išvada.";
   }
   function perpieskRadini(raktas, fokusas) {
@@ -1275,6 +1310,14 @@
     body += wp(wr("Kas patikrinta"), { st: "Heading2", keep: true });
     var BUS = { gerai: "patikrinta - be pastabų", radinys: "yra radinių", nepatikrinta: "nepatikrinta", netaikoma: "netaikoma" };
     body += wlent([3500, 1800, 1700, 2638], [["Patikra", "Grupė", "Būsena", "Pastaba"]].concat(pt.map(function (p) { return [p.pav, p.grupe, BUS[p.busena] || p.busena, p.pastaba || ""]; })));
+    var kl = vptKlausimai();
+    if (kl.length) {
+      body += wp(wr("VPT klausimai prieš skelbiant pirkimą"), { st: "Heading2", keep: true });
+      body += wp(wr("Šaltinis: " + GP_TEISE.cit("vpt_prevencijos_klausimynas") + ". Klausimai perteikti trumpai. Patikros juos apima tik iš dalies, todėl atsakymo čia nėra.", { sz: 18 }));
+      body += wlent([3000, 3638, 3000], [["Klausimas", "Ką parodė patikros", "Ką įvertinti pačiam"]].concat(kl.map(function (k) {
+        return [k.nr + ". " + k.pav, k.faktai.concat(k.radiniai.length ? ["Radinių: " + k.radiniai.length + " - " + k.radiniai.slice(0, VPT_RODOMA).map(function (r) { return r.tekstas; }).join(" ") + (k.radiniai.length > VPT_RODOMA ? " Kiti - skyriuje „Radiniai ir sprendimai“" : "")] : []).join(". ").replace(/\.\. /g, ". "), k.zmogui];
+      })));
+    }
     body += wp(wr("Ataskaita galioja tik šiai paketo versijai (žr. kontrolines sumas). „Patikrinta“ reiškia, kad šios įrankio patikros pastabų nerado - tai ne teisinė išvada. Šiame faile įrašyti ir kompiuterio skaitomi sprendimai: įkėlus jį kartu su nauja paketo versija, sprendimai parodomi prie tų pačių radinių, o dokumentų pakeitimai nuo šios patikros suskaičiuojami.", { i: true, sz: 18 }), { pr: 240 });
     return wordPaketas(body, "Pirkimo dokumentų patikros ataskaita", { ns: NS_ATASKAITA, xml: '<ataskaita xmlns="' + NS_ATASKAITA + '" versija="1"><duomenys>' + esc(JSON.stringify(ataskaitosDuomenys())) + "</duomenys></ataskaita>" });
   }

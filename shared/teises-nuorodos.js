@@ -126,6 +126,20 @@
       redakcija: "suvestinė redakcija nuo 2024-05-01 (pakeista 2023-12-21 Nr. 1S-176 ir 2024-04-26 Nr. 1S-56)",
       url: "https://www.e-tar.lt/portal/lt/legalAct/b73b69f05bd711e79198ffdb108a3753/asr"
     },
+    // Mokėjimo laikotarpiai sutartyse (perskaityta e-tar 2026-12-19): „viešasis subjektas“ šiame įstatyme - perkančioji organizacija pagal VPĮ (2 str. 7 d.)
+    MVPI: {
+      trumpai: "Mokėjimų vėlavimo prevencijos įstatymas",
+      pavadinimas: "Lietuvos Respublikos mokėjimų, atliekamų pagal komercines sutartis, vėlavimo prevencijos įstatymas",
+      redakcija: "suvestinė redakcija nuo 2017-07-01",
+      url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.3DCC460F8996/asr"
+    },
+    // VPT prevencinė pirkimo dokumentų peržiūra (perskaityta e-tar 2026-12-19; taikoma nuo 2026-12-04)
+    VPTP: {
+      trumpai: "VPT prevencijos tvarkos aprašas",
+      pavadinimas: "Pirkimų ir koncesijų vykdymą reglamentuojančių teisės aktų pažeidimų prevencijos atlikimo tvarkos aprašas",
+      patvirtinta: "VPT direktoriaus 2026-12-03 įsakymas Nr. 1S-151",
+      url: "https://www.e-tar.lt/portal/lt/legalAct/fe59abf1ef1411f1a00ce3714d8fe201/asr"
+    },
     /* ES aktai, tiesiogiai taikomi ir perkančiosioms organizacijoms, ir perkantiesiems subjektams (2026-11-19, NZIA 25 str. ir kibernetinio
        saugumo reikalavimai - shared/nzia.js, shared/kibernetinis-saugumas.js). Perskaityta lietuviškai ES leidinių biuro saugykloje
        (publications.europa.eu/resource/celex/<CELEX>), konsoliduota redakcija, kur ji yra. `es` - nuorodos forma „Reglamento (ES) ... N str.“. */
@@ -802,6 +816,12 @@
       PI: { a: "PI", s: 95, d: 1, p: 12 }, VPI: { a: "VPI", s: 87, d: 2, p: 12 } },
     sut_nacsaugumas: { tikrinta: "2026-10-09", apie: "perkantysis subjektas (perkančioji organizacija), veikiantis nacionaliniam saugumui užtikrinti strategiškai svarbių ūkio sektorių srityse ar laikomas esminiu subjektu, nustato sutarties nutraukimo atvejį, kai Vyriausybė priima sprendimą, kad sutartis neatitinka nacionalinio saugumo interesų",
       PI: { a: "PI", s: 95, d: 3 }, VPI: { a: "VPI", s: 87, d: 4 } },
+    // Perskaityta e-tar 2026-12-19: 5 str. - kai pirkėjas yra viešasis subjektas (30 d., iki 60 d. - aiškiai susitarus ir objektyviai pagrindus),
+    // 4 str. - tarp ūkio subjektų (iki 60 d., nebent aiškiai susitarta kitaip ir tai nėra nesąžininga kreditoriui).
+    mokejimo_laikotarpis: { tikrinta: "2026-12-19", apie: "sutartyje tarp ūkio subjektų mokėjimo laikotarpis - ne ilgesnis kaip 60 kalendorinių dienų, nebent aiškiai susitarta kitaip ir tai nėra nesąžininga kreditoriui",
+      PI: { a: "MVPI", s: 4, d: 1 }, VPI: { a: "MVPI", s: 5, d: 3, apie: "kai pirkėjas yra perkančioji organizacija, mokama per 30 kalendorinių dienų nuo sąskaitos gavimo; ilgesnis, bet ne ilgesnis kaip 60 dienų, laikotarpis galimas, tik jeigu dėl to aiškiai susitarta ir tai objektyviai pagrįsta" } },
+    vpt_prevencijos_klausimynas: { tikrinta: "2026-12-19", apie: "VPT prevencinės pirkimo dokumentų peržiūros klausimynas: 15 klausimų apie skelbimą, terminą, techninę specifikaciją, kvalifikaciją, vertinimą ir sutarties sąlygas",
+      bendra: { a: "VPTP", priedas: true } },
     sut_isimtis: { tikrinta: "2026-10-09", apie: "sutarties turinio reikalavimai gali būti netaikomi raštu sudaromai sutarčiai, kai numatoma vertė mažesnė kaip 15 000 Eur be PVM arba sutarties turinys vienodas visiems tokių prekių, paslaugų ar darbų gavėjams",
       PI: { a: "PI", s: 95, d: 4 }, VPI: { a: "VPI", s: 87, d: 5 } },
     sut_tipines: { tikrinta: "2026-10-09", apie: "pirkimo sutartys sudaromos taikant VPT patvirtintas tipines pirkimo sutarčių sąlygas, išskyrus kai jos netaikytinos ar nepritaikomos (pagrindimas - ataskaitoje)",
@@ -1080,6 +1100,9 @@
       : (en ? "Green Procurement Rules (Order No D1-508)" : "Žaliųjų pirkimų tvarkos aprašas (įsakymas Nr. D1-508)");
     if (n.a === "CVA") return en ? "List of central government authorities (Order No 4-72)"
       : "Centrinės valdžios institucijų sąrašas (įsakymas Nr. 4-72)";
+    if (n.a === "MVPI") return en ? "Law on the Prevention of Late Payment in Commercial Transactions, Art. " + n.s + (n.d ? "(" + n.d + ")" : "")
+      : "Mokėjimų vėlavimo prevencijos įstatymo " + n.s + " str." + (n.d ? " " + n.d + " d." : "");
+    if (n.a === "VPTP") return en ? "Annex to the PPO Infringement Prevention Procedure (Order No 1S-151)" : "VPT prevencijos tvarkos aprašo (įsakymas Nr. 1S-151) priedas";
     if (n.a === "NSOAI") return (en ? "Law on the Protection of Objects of Importance to Ensuring National Security, Art. " + n.s
       + (n.d ? "(" + n.d + ")" : "") + (n.p ? "(" + n.p + ")" : "")
       : "Nacionaliniam saugumui užtikrinti svarbių objektų apsaugos įstatymo " + n.s + " str." + (n.d ? " " + n.d + " d." : "") + (n.p ? " " + n.p + " p." : ""));

@@ -28,10 +28,10 @@
      tik tam tikriems subjektams. */
   var KATALOGAS = [
     { id: "salys", raktas: "sut_salys", lt: "Sutarties šalių teisės ir pareigos", en: "Rights and obligations of the parties",
-      reikia: [["(pirkejas|uzsakovas) isipareigoja", "(pirkejas|uzsakovas) (turi teise|privalo)", "the (buyer|customer) (shall|undertakes|has the right)"],
-               ["(tiekejas|rangovas|vykdytojas|projektuotojas) isipareigoja", "(tiekejas|rangovas|vykdytojas|projektuotojas) (turi teise|privalo)", "the (supplier|contractor) (shall|undertakes|has the right)"]] },
+      reikia: [["(pirkejas|uzsakovas)(, [^.;]{0,120},)? isipareigoja", "(pirkejas|uzsakovas) (turi teise|privalo)", "the (buyer|customer) (shall|undertakes|has the right)"],
+               ["(tiekejas|rangovas|vykdytojas|projektuotojas|pardavejas) isipareigoja", "(tiekejas|rangovas|vykdytojas|projektuotojas|pardavejas) (turi teise|privalo)", "the (supplier|contractor) (shall|undertakes|has the right)"]] },
     { id: "objektas", raktas: "sut_objektas", lt: "Perkamos prekės, paslaugos ar darbai ir jų kiekis", en: "Goods, services or works purchased and their quantity",
-      reikia: [["sutarties (dalykas|objektas)", "sutarties (dalyk|objekt)", "(tiekejas|rangovas|projektuotojas) isipareigoja.{0,200}(pristatyti|tiekti|suteikti|teikti|atlikti|parduoti|perduoti)", "subject matter of the contract"],
+      reikia: [["sutarties (dalykas|objektas)", "sutarties (dalyk|objekt)", "(tiekejas|rangovas|projektuotojas|pardavejas) isipareigoja.{0,200}(pristatyti|tiekti|suteikti|teikti|atlikti|parduoti|perduoti)", "subject matter of the contract"],
                ["kiek(io|is|iai|iu) \\(apimt", "(kiek\\w*|apimt\\w*|aprasym\\w*).{0,150}pried\\w* nr\\.? ?\\d+ .{0,3}technine specifikacija", "(prekiu|paslaugu|darbu) (kiek|apimt)", "kiek(is|io|iu|iai|ius|iui|iams|yb)", "apimt(is|ies|i|imi|yje|ys|ims)", "quantit"]] },
     // rangos sutartys (2026-10-10): „Sutarties kaina yra fiksuota ir galutinė“ (fiksuotos kainos kainodara), „Subrangovų pasitelkimas ir keitimas“
     // darbų pirkimo-pardavimo sutartis (2026-10-12): SS 4.1 p. „Sutarties kainos apskaičiavimo būdas: fiksuota kaina / fiksuotas įkainis / kintamas įkainis“
@@ -40,7 +40,9 @@
     { id: "mokejimas", raktas: "sut_mokejimas", lt: "Mokėjimo tvarka", en: "Payment procedure",
       reikia: [["atsiskaitymo (su tiekeju )?(tvarka|terminas)", "mokejimu tvarka", "apmokejimo salygos", "apmokejim\\w*", "mokejimo (tvark|salyg|termin)", "atsiskait\\w*", "payment"]] },
     { id: "terminai", raktas: "sut_terminai", lt: "Prievolių įvykdymo terminai", en: "Time limits for performance of obligations",
-      reikia: [["(pristatymo|suteikimo|atlikimo) terminas", "(pristatymo|tiekimo|teikimo|atlikimo|ivykdymo|suteikimo|vykdymo) termin", "time limit"]] },
+      reikia: [["(pristatymo|suteikimo|atlikimo) terminas", "(pristatymo|tiekimo|teikimo|atlikimo|ivykdymo|suteikimo|vykdymo) termin",
+                // trumpa EPSO-G ir Energy cells sutartis (2026-12-19): „Pardavėjas Paslaugas suteikia: ... per 1 mėn.“, „... nurodytais terminais“
+                "(paslaugas|prekes|darbus) (suteikia|pristato|atlieka).{0,160}(per \\d|terminais)", "time limit"]] },
     { id: "uztikrinimas", raktas: "sut_uztikrinimas", lt: "Sutarties įvykdymo užtikrinimas", en: "Contract performance security",
       reikia: [["sutarties ivykdymo uztikrinim", "prievoliu pagal sutarti ivykdym\\w* uztikrin", "performance security"]] },
     { id: "perziura", raktas: "sut_perziura", lt: "Sutarties peržiūros sąlygos ar pasirinkimo galimybės", en: "Contract review clauses or options", jeiTaikytina: true,
@@ -53,8 +55,8 @@
       reikia: [["sutartis galioja", "sutarties galiojimas", "sutartis (laikoma sudaryta|isigalioja)", "sutarties galiojim", "(enter|entry) into force"]] },
     { id: "subtiekejai", raktas: "sut_subtiekejai", lt: "Subtiekėjai ir jų keitimo tvarka", en: "Subcontractors and the procedure for replacing them", jeiTaikytina: true,
       reikia: [["(subtiekeju|subrangovu) (bei specialistu )?pasitelkimas", "subtiekej", "subrangov", "subcontract"],
-               ["(subtiekeju|subrangovu) (bei specialistu )?pasitelkimas ir keitimas", "(subtiekeju|subrangovu) .{0,40}keitim", "(subtiekej|subrangov)\\w*.{0,200}keit",
-                "keit\\w*.{0,100}(subtiekej|subrangov)", "(replac|chang)\\w*.{0,100}subcontract"]] },
+               ["(subtiekeju|subrangovu) (bei specialistu )?pasitelkimas ir keitimas", "(subtiekeju|subrangovu) .{0,40}keitim", "(subtiekej|subrangov)\\w*.{0,200}kei(t|s)",
+                "kei(t|s)\\w*.{0,100}(subtiekej|subrangov)", "(replac|chang)\\w*.{0,100}subcontract"]] },
     { id: "atsakingas", raktas: "sut_atsakingas", lt: "Asmuo, atsakingas už sutarties vykdymą", en: "Person responsible for performance of the contract",
       reikia: [["atsaking\\w* asmen", "atsaking\\w*.{0,60}(uz )?sutarties vykdym", "sutarties vykdym\\w*.{0,60}atsaking", "pirkejo atstov\\w*", "sutarties vykdymui salys paskiria", "uzsakovo atstov\\w*", "responsible for (the )?performance"]] },
     { id: "nacsaugumas", raktas: "sut_nacsaugumas", lt: "Nutraukimo atvejis, kai Vyriausybė nusprendžia, kad sutartis neatitinka nacionalinio saugumo interesų",
