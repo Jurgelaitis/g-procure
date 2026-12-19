@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iRTQnEdt9KZWvEPWyUHK7nsdxPkFTbHudqp5o7aKGU4=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-1xBboYemG/BXhnelouEOnS2lqBvqOdPHr/7PiMbQNyk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SbUIRqpgKrH2lefzTqWQ2t4gsq6eiLZqP9SWQRtSDmU=' 'sha256-37gUdCowDMhnPZZJ8gPIkpQpLVqgZbtHc2E730mjl7o=' 'sha256-1xBboYemG/BXhnelouEOnS2lqBvqOdPHr/7PiMbQNyk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3154,6 +3154,11 @@ function buildNdKviestiCard(){
 }
 
 // ── PROTOCOL 2: Klausimai ──
+/* Atsakymus skelbti visiems (2026-12-19): LVAT 2026-12-02 nutartis Nr. eA-682-815/2026 (byla pagal VPĮ), 65 p. - atsakymas, išsiųstas tik prisijungusiems
+   DPS tiekėjams, bet nepaskelbtas CVP IS prie skelbimo, pažeidė skaidrumą ir lygiateisiškumą. Neskelbiamose derybose ir konkrečiame pirkime
+   pagal DPS skelbimo nėra - dokumentus gauna pakviesti tiekėjai, todėl priminimo nėra. */
+function atsakymaiSkelbiami(pk){ const t = String((pk && pk.type) || ''); return !!t && !t.startsWith('neskelbiamos') && t !== 'dps_konkretus'; }
+const ATSAKYMU_SKELBIMAS = 'Atsakymus paskelbkite CVP IS prie pirkimo skelbimo, kad juos matytų visi tiekėjai, ne tik prisijungusieji prie pirkimo. Atsakymas, išsiųstas tik prisijungusiems tiekėjams, laikytas skaidrumo ir lygiateisiškumo pažeidimu (LVAT 2026-12-02 nutartis Nr. eA-682-815/2026, byla pagal VPĮ).';
 // T5 (2026-10-25, PĮ 49 str. 5 d. - e-tar): iki tol „4“ siūlyta visiems pirkimams; tarptautiniam - 6, supaprastintam ir konkrečiam pagal DPS - 4
 function papildomosInfoDienos(pk){ return pk && (pk.type === 'dps_konkretus' || !String(pk.type || '').includes('tarptautinis') && pk.type !== 'dps_steigimas') ? '4' : '6'; }
 function buildForm_Proto2(pk) {
@@ -3165,6 +3170,7 @@ function buildForm_Proto2(pk) {
         ${buildKlausRow(1)}
       </div>
       <button class="btn-add" data-veiksmas="addKlaus">+ Pridėti klausimą / prašymą</button>
+      ${atsakymaiSkelbiami(pk) ? `<div class="hint" id="pf-skelbti-uz" style="font-size:13px;color:var(--color-graphite-50-strong);margin-top:10px">${hx(ATSAKYMU_SKELBIMAS)}</div>` : ''}
     </div>
   </div>
   <div class="card">
@@ -6550,6 +6556,8 @@ function analyzeRisks(pk, tiekejai, templateId, data){
       risks.push({level:'info', icon:'ℹ️', title:'Lygiaverčiai kvalifikacijos dokumentai',
         detail:'Jei tiekėjas pateikė kitą dokumentą kaip lygiavertį, motyvuose nurodykite, kodėl jo turinys nepatvirtina reikalaujamos kompetencijos ar kvalifikacijos - vien kita forma ar pavadinimas nėra pagrindas atmesti (LAT 2026-10-28 nutartis Nr. e3K-3-125-933/2026).'});
   }
+  if(templateId==='0_atsakymai' && atsakymaiSkelbiami(pk))
+    risks.push({level:'info', icon:'ℹ️', title:'Atsakymų paskelbimas CVP IS', detail:ATSAKYMU_SKELBIMAS});
   if(templateId==='9_laimetojui_kaina'||templateId==='13_kvietimas_sutarti'){
     risks.push({level:'info', icon:'ℹ️', title:'Konfidencialios informacijos atskleidimas',
       detail:'VPT: NMK pagrindimas pats savaime nelaikomas konfidencialia informacija.'});

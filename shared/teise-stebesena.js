@@ -117,6 +117,7 @@
     "PP-protocol":     { pav: "Pirkimo komisijos protokolai ir pranešimai", trumpai: "Komisijos sprendimai",            kelias: "PP-protocol/LITGRID_Generatorius_v3.html" },
     "PP-negotiation":  { pav: "Pasiūlymų analizė ir derybos", trumpai: "Derybos",             kelias: "PP-negotiation/EPSO-G_Derybu_Pasirengimo_Irankis.html" },
     "PP-report":       { pav: "Mažos vertės pirkimo apklausa ir pažyma", trumpai: "Pažymos",            kelias: "PP-report/PP-report.html" },
+    "PP-sutartys":     { pav: "Sutarties pakeitimai", trumpai: "Sutarties pakeitimai",          kelias: "PP-sutartys/index.html" },
     "PP-esg":          { pav: "ESG ir atitiktis", trumpai: "ESG",                kelias: "PP-esg/index.html" },
     "PP-carbon":       { pav: "Anglies pėdsakas ir ESRS duomenys", trumpai: "Anglies pėdsakas",                kelias: "PP-carbon/index.html" },
     "PP-tiekejams":    { pav: "Tiekėjams", trumpai: "Tiekėjams",                       kelias: "PP-tiekejams/index.html" }

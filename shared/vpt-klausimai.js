@@ -4,11 +4,14 @@
  * 1. KLAUSIMAI - VPT prevencinės pirkimo dokumentų peržiūros klausimyno (registro „vpt_prevencijos_klausimynas“, perskaityta e-tar
  *    2026-12-19) 15 klausimų: kurios paketo patikros (shared/parengtis.js, shared/taisykles.js) su klausimu susijusios ir ką dar turi
  *    įvertinti žmogus. Klausimai perteikti trumpai savais žodžiais; atsakymo („taip“, „ne“) įrankis nerašo - tik ką patikra parodė.
- * 2. tikrink(o) - trys patikros, kurių iki tol nebuvo (rezultatus rodo shared/parengtis.js):
+ * 2. tikrink(o) - penkios patikros, kurių iki tol nebuvo (rezultatus rodo shared/parengtis.js):
  *    dalys_pagrindimas - VPĮ: objektas neskaidomas, o pagrindimo pirkimo sąlygose nerasta (PĮ to nereikalauja);
  *    tiesioginis_atsiskaitymas - ar sutarties projekte yra tiesioginio atsiskaitymo su subtiekėjais nuostata (SPS į ją nurodo);
- *    mokejimo_laikotarpis - sąskaitos apmokėjimo laikotarpis sutarties projekte ir įstatymo laikotarpis.
- * Išmatuota su 21 tikru CVP IS paketu (docs/istorija/shared.md). Tekstas - mažosiomis be diakritikų (GP_PRIVALOMI.tekstas.be).
+ *    mokejimo_laikotarpis - sąskaitos apmokėjimo laikotarpis sutarties projekte ir įstatymo laikotarpis;
+ *    kokybes_kontrole, zaliuju_kontrole - 9 klausimas: ar sutarties projekte numatyta, kas taikoma nevykdant pasiūlytų kokybės kriterijų ir
+ *    žaliųjų reikalavimų. Tik „nerasta, patikrinkite“: tvarka gali būti pirkimo sąlygose, kurios dažnai yra sutarties dalis. Netaikoma, kai
+ *    vertinama tik kaina ar sąnaudos arba perkama tik nematerialaus pobūdžio paslauga (Žaliųjų pirkimų aprašo 4.4.3 p.).
+ * Išmatuota su 21-23 tikru CVP IS paketu (docs/istorija/shared.md). Tekstas - mažosiomis be diakritikų (GP_PRIVALOMI.tekstas.be).
  * Nieko nesaugo ir nesiunčia.
  * ========================================================================== */
 (function (global) {
@@ -53,7 +56,7 @@
       zmogui: "Ar pasirinktas tinkamas žaliojo pirkimo būdas ir ar nurodyta, kaip tiekėjas įrodys atitiktį?",
       zmoguiEn: "Is the right green procurement option chosen and is it stated how the supplier proves compliance?" },
     { nr: 9, lt: "Tiekėjo įsipareigojimų patikra, priežiūra ir sankcijos sutartyje", en: "Verification, supervision and sanctions for the supplier's commitments in the contract",
-      patikros: [],
+      patikros: ["kokybes_kontrole", "zaliuju_kontrole"],
       zmogui: "Ar sutartyje nurodyta, kaip tikrinami žalieji reikalavimai ir pasiūlyti kokybės kriterijai ir kas taikoma jų nevykdant?",
       zmoguiEn: "Does the contract state how the green requirements and the offered quality criteria are verified and what applies if they are not met?" },
     { nr: 10, lt: "Pasiūlymų vertinimo kriterijai ir tvarka", en: "Evaluation criteria and procedure",
@@ -83,7 +86,8 @@
 
   var TXT = {
     lt: {
-      patikra: { dalys_pagrindimas: "Neskaidymo į dalis pagrindimas", tiesioginis_atsiskaitymas: "Tiesioginis atsiskaitymas su subtiekėjais sutartyje", mokejimo_laikotarpis: "Sąskaitų apmokėjimo laikotarpis sutartyje" },
+      patikra: { dalys_pagrindimas: "Neskaidymo į dalis pagrindimas", tiesioginis_atsiskaitymas: "Tiesioginis atsiskaitymas su subtiekėjais sutartyje", mokejimo_laikotarpis: "Sąskaitų apmokėjimo laikotarpis sutartyje",
+        kokybes_kontrole: "Kokybės kriterijų nevykdymo pasekmės sutartyje", zaliuju_kontrole: "Žaliųjų reikalavimų nevykdymo pasekmės sutartyje" },
       dalysPI: "Pirkimų įstatymas (PĮ) neskaidymo pagrindimo pirkimo dokumentuose nereikalauja", dalysRezimas: "taikomas įstatymas nežinomas", dalysSkaidomas: "pirkimo objektas skaidomas į dalis",
       dalysNeaisku: "SPS sakinio, ar objektas skaidomas, atpažinti nepavyko", beSps: "nėra SPS",
       dalysKita: "pagrindimas privalomas neskaidant tarptautinio pirkimo arba statybos darbų ir projektavimo paslaugų - patikrinkite, ar tai ne toks pirkimas",
@@ -98,10 +102,17 @@
       mokNerasta: "apmokėjimo laikotarpio dienomis nuo sąskaitos gavimo sutarties projekte atpažinti nepavyko", mokGerai: "{n} d. ({v})",
       mokVPI: "Sutarties projekte sąskaitos apmokėjimo laikotarpis - {n} d. Perkančiosios organizacijos sutartyje įprastas laikotarpis - ne ilgesnis kaip {m} kalendorinių dienų nuo sąskaitos gavimo; ilgesnis galimas, tik jeigu dėl to aiškiai susitarta ir tai objektyviai pagrįsta.",
       mokIlgas: "Sutarties projekte sąskaitos apmokėjimo laikotarpis - {n} d., ilgesnis kaip {d} kalendorinių dienų. Perkančiosios organizacijos sutartyje tokia sąlyga negaliotų, kitų subjektų sutartyje - galima tik aiškiai susitarus ir jeigu tai nėra nesąžininga tiekėjui.",
-      mokInfo: "Sutarties projekte sąskaitos apmokėjimo laikotarpis - {n} d. Jeigu pirkėjas yra perkančioji organizacija pagal VPĮ, įprastas laikotarpis - ne ilgesnis kaip {m} kalendorinių dienų nuo sąskaitos gavimo."
+      mokInfo: "Sutarties projekte sąskaitos apmokėjimo laikotarpis - {n} d. Jeigu pirkėjas yra perkančioji organizacija pagal VPĮ, įprastas laikotarpis - ne ilgesnis kaip {m} kalendorinių dienų nuo sąskaitos gavimo.",
+      kokKaina: "vertinama tik kaina ar sąnaudos, kokybės kriterijų nėra", kokNeaisku: "SPS sakinio, kaip vertinami pasiūlymai, atpažinti nepavyko",
+      kokNera: "Pasiūlymai vertinami pagal kainos ir kokybės santykį, o sutarties projekte nerasta, kas taikoma tiekėjui, kuris nevykdo pasiūlytų kokybės kriterijų (pvz., bauda). Patikrinkite: formuluotė gali būti kita arba tvarka nustatyta pirkimo sąlygose.",
+      kokNetaikoma: "Pasiūlymai vertinami pagal kainos ir kokybės santykį, o sutarties projekto punkte dėl kokybės kriterijų nevykdymo parašyta, kad jis netaikomas.",
+      zalNematerialu: "perkama nematerialaus pobūdžio paslauga (Žaliųjų pirkimų aprašo 4.4.3 p.), atskirų žaliųjų reikalavimų nėra", zalNeaisku: "SPS nuostatos dėl žaliųjų reikalavimų atpažinti nepavyko",
+      zalNera: "Pagal SPS pirkime taikomi žalieji reikalavimai, o sutarties projekte nerasta nei jų, nei kas taikoma jų nevykdant. Patikrinkite: formuluotė gali būti kita arba tvarka nustatyta pirkimo sąlygose ar techninėje specifikacijoje, kuri yra sutarties dalis.",
+      zalBeSankcijos: "Žalieji reikalavimai sutarties projekte yra, bet šalia jų nerasta, kas taikoma jų nevykdant (pvz., bauda). Gali būti taikomos bendros sutarties nuostatos dėl pažeidimų."
     },
     en: {
-      patikra: { dalys_pagrindimas: "Reasons for not dividing into lots", tiesioginis_atsiskaitymas: "Direct payment to subcontractors in the contract", mokejimo_laikotarpis: "Invoice payment period in the contract" },
+      patikra: { dalys_pagrindimas: "Reasons for not dividing into lots", tiesioginis_atsiskaitymas: "Direct payment to subcontractors in the contract", mokejimo_laikotarpis: "Invoice payment period in the contract",
+        kokybes_kontrole: "Consequences in the contract for not meeting the quality criteria", zaliuju_kontrole: "Consequences in the contract for not meeting the green requirements" },
       dalysPI: "the Law on Procurement by Contracting Entities does not require reasons for not dividing into lots in the documents", dalysRezimas: "the applicable law is unknown", dalysSkaidomas: "the object is divided into lots",
       dalysNeaisku: "the SPS sentence on division into lots was not recognised", beSps: "no SPS",
       dalysKita: "reasons are mandatory when an international procurement or construction works and design services are not divided - check whether this is such a procurement",
@@ -116,7 +127,13 @@
       mokNerasta: "the payment period in days from receipt of the invoice was not recognised in the draft contract", mokGerai: "{n} days ({v})",
       mokVPI: "The invoice payment period in the draft contract is {n} days. In contracts of a contracting authority the usual period is up to {m} calendar days from receipt of the invoice; a longer one is possible only if expressly agreed and objectively justified.",
       mokIlgas: "The invoice payment period in the draft contract is {n} days, longer than {d} calendar days. In a contract of a contracting authority such a term would be invalid; in contracts of other entities it is possible only if expressly agreed and not unfair to the supplier.",
-      mokInfo: "The invoice payment period in the draft contract is {n} days. If the buyer is a contracting authority under the Law on Public Procurement, the usual period is up to {m} calendar days from receipt of the invoice."
+      mokInfo: "The invoice payment period in the draft contract is {n} days. If the buyer is a contracting authority under the Law on Public Procurement, the usual period is up to {m} calendar days from receipt of the invoice.",
+      kokKaina: "only the price or cost is evaluated, there are no quality criteria", kokNeaisku: "the SPS sentence on how tenders are evaluated was not recognised",
+      kokNera: "Tenders are evaluated by the price-quality ratio, but the draft contract was not found to say what applies to a supplier who does not meet the offered quality criteria (e.g. a penalty). Please check: the wording may differ or the procedure may be set out in the procurement conditions.",
+      kokNetaikoma: "Tenders are evaluated by the price-quality ratio, but the clause of the draft contract on not meeting the quality criteria is marked as not applicable.",
+      zalNematerialu: "an intangible service is purchased (point 4.4.3 of the Green Procurement Rules), there are no separate green requirements", zalNeaisku: "the SPS provision on green requirements was not recognised",
+      zalNera: "According to the SPS green requirements apply, but neither the requirements nor what applies if they are not met were found in the draft contract. Please check: the wording may differ or the procedure may be in the procurement conditions or the technical specification, which is part of the contract.",
+      zalBeSankcijos: "The green requirements are in the draft contract, but what applies if they are not met (e.g. a penalty) was not found next to them. General provisions on breach of contract may apply."
     }
   };
   function tx(l) { return TXT[l === "en" ? "en" : "lt"]; }
@@ -165,6 +182,46 @@
     return out;
   }
 
+  /* 9 klausimas. Vertinimo būdas - iš SPS sakinio „pasiūlymai bus vertinami pagal ekonomiškai naudingiausio pasiūlymų vertinimo kriterijų - ...“ */
+  var VERTINIMAS = /ekonomiskai naudingiaus\w* pasiulym\w* vertinimo kriterij\w*[ :\u2013\u2014-]{1,5}(?:pagal )?((?:kainos|sanaudu)[^.]{0,25} ir kokybes santyk\w*|kain\w*|sanaud\w*)/;
+  var SANKCIJA = "(?:baud[aąou]\\w*|netesyb\\w*|delspinig\\w*|nutrauk\\w*)";
+  var KOK_KRIT = "(?:kokybini\\w* kriterij\\w*|kokybes (?:vertinimo )?(?:kriterij|parametr)\\w*|pasiulyme (?:nurodyt|deklaruot|pasiulyt)\\w* [^.;]{0,60}(?:kriterij|parametr|bal)\\w*)";
+  var KOK_RE = new RegExp(SANKCIJA + SAK + "{0,200}?" + KOK_KRIT + SAK + "{0,90}|" + KOK_KRIT + SAK + "{0,240}?" + SANKCIJA, "g");
+  /* Kas sutartyje numatyta nevykdant kokybės kriterijų: { yra, netaikoma } - pirmos vietos. BS nuoroda į SS nustatytą baudą pati jos nenustato. */
+  function kokybesPasekmes(docs) {
+    var t = T(), out = { yra: null, netaikoma: null };
+    (docs || []).forEach(function (d) {
+      var dt = t.dokTekstas(d), m;
+      KOK_RE.lastIndex = 0;
+      while (!out.yra && (m = KOK_RE.exec(dt.t))) {
+        if (/specialiosiose (sutarties )?salygose nustatyt/.test(m[0])) continue;
+        var c = t.citata(dt, m.index, m[0].length), x = { doc: d, b: c.b, citata: c.t };
+        if (/(punktas |nera )?netaikom/.test(dt.t.slice(m.index, m.index + m[0].length + 60))) out.netaikoma = out.netaikoma || x;
+        else out.yra = x;
+      }
+    });
+    return out;
+  }
+  var ZALI_TAIKOMI = /taikomi zalieji reikalavimai|zaliuosius pirkimus, tvarkos apras\w*[^;]{0,60} 4\.[1-4]/;
+  var ZALI_NEMATERIALU = /apras\w* 4\.4\.3(?!\.?\d)/;
+  var ZALI_SUT = /aplinkos apsaugos vadybos|d1-508|(?:aplinkosaug\w*|aplinkos apsaugos|zali\w*) (?:ir \(arba\) socialini\w* )?kriterij\w*|zali\w* reikalavim\w*|(?:baud|netesyb)\w* del aplinkosaug\w*/g;
+  /* „Aplinkosaugos reikalavimai“ apskritai (darbų vietoje, projekte) - ne žaliojo pirkimo reikalavimas (matavimas 2026-12-19: trys klaidingi iš 23) */
+  /* Žalieji reikalavimai sutartyje: pirma vieta ir pirma vieta su pasekme šalia (tas pats ar gretimas sakinys) */
+  function zaliejiSutartyje(docs) {
+    var t = T(), out = { yra: null, pasekme: null };
+    (docs || []).forEach(function (d) {
+      var dt = t.dokTekstas(d), m;
+      ZALI_SUT.lastIndex = 0;
+      while (!out.pasekme && (m = ZALI_SUT.exec(dt.t))) {
+        var c = t.citata(dt, m.index, m[0].length), x = { doc: d, b: c.b, citata: c.t };
+        if (!out.yra) out.yra = x;
+        var pries = dt.t.slice(Math.max(0, m.index - 100), m.index).split(/[;]|\. (?=\D)/).pop(), po = dt.t.slice(m.index, m.index + m[0].length + 420);
+        if (new RegExp(SANKCIJA).test(pries + po) && !/netaikom/.test(po.slice(0, 200))) out.pasekme = x;
+      }
+    });
+    return out;
+  }
+
   /* o: { sps, salygos (SPS, BPS, skelbimas), sutartis (sutarties SS ir BS), prieduSutartis (sutarties priedai), rezimas, skaidomas (true / false / null),
           kategorija ("tarptautinis" ir kt. ar null), objektas, mazosVertes, kalba }
      Grąžina { patikros: [{ id, grupe, pav, busena, pastaba | vieta }], radiniai: [{ id, grupe, lygis, tekstas, vietos, teise }] }. */
@@ -195,9 +252,35 @@
       }
     }
 
-    /* Tiesioginis atsiskaitymas su subtiekėjais */
     var sg = "sutarties_elementai", sut = o.sutartis || [], su = sut.concat(o.prieduSutartis || []);
-    if (!sut.length) { p("tiesioginis_atsiskaitymas", sg, "nepatikrinta", X.beSutarties); p("mokejimo_laikotarpis", sg, "nepatikrinta", X.beSutarties); return { patikros: patikros, radiniai: radiniai }; }
+    /* 9 klausimas: kokybės kriterijų ir žaliųjų reikalavimų nevykdymo pasekmės sutartyje (2026-12-19) */
+    function devintas() {
+      var kid = "kokybes_kontrole", zid = "zaliuju_kontrole", klt = ["vpt_prevencijos_klausimynas"];
+      var vb = o.sps ? rask([o.sps], VERTINIMAS) : null;
+      if (!o.sps) p(kid, sg, "nepatikrinta", X.beSps);
+      else if (!vb) p(kid, sg, "nepatikrinta", X.kokNeaisku);
+      else if (!/kokyb/.test(vb.m[1])) p(kid, sg, "netaikoma", X.kokKaina);
+      else if (!sut.length) p(kid, sg, "nepatikrinta", X.beSutarties);
+      else {
+        var kk = kokybesPasekmes(su);
+        if (kk.yra) p(kid, sg, "gerai", "", kk.yra);
+        else r(kid, sg, "tikrinti", kk.netaikoma ? X.kokNetaikoma : X.kokNera, kk.netaikoma ? [kk.netaikoma, vb] : [vb], klt);
+      }
+      var zt = o.sps ? rask([o.sps], ZALI_TAIKOMI) : null, zn = o.sps ? rask([o.sps], ZALI_NEMATERIALU) : null;
+      if (!o.sps) p(zid, sg, "nepatikrinta", X.beSps);
+      else if (zn) p(zid, sg, "netaikoma", X.zalNematerialu);
+      else if (!zt) p(zid, sg, "nepatikrinta", X.zalNeaisku);
+      else if (!sut.length) p(zid, sg, "nepatikrinta", X.beSutarties);
+      else {
+        var zz = zaliejiSutartyje(su);
+        if (zz.pasekme) p(zid, sg, "gerai", "", zz.pasekme);
+        else if (zz.yra) r(zid, sg, "info", X.zalBeSankcijos, [zz.yra], klt);
+        else r(zid, sg, "tikrinti", X.zalNera, [zt], klt);
+      }
+    }
+
+    /* Tiesioginis atsiskaitymas su subtiekėjais */
+    if (!sut.length) { p("tiesioginis_atsiskaitymas", sg, "nepatikrinta", X.beSutarties); p("mokejimo_laikotarpis", sg, "nepatikrinta", X.beSutarties); devintas(); return { patikros: patikros, radiniai: radiniai }; }
     var spsN = o.sps ? rask([o.sps], SPS_I_SUTARTI) : null, ne = rask(sut, TIES_NENUMATO), yra = ne ? null : rask(su, TIESIOGINIS), tt = ["tiesioginis_atsiskaitymas_subtiekejams"];
     if (ne) r("tiesioginis_atsiskaitymas", sg, "tikrinti", sub(X.tiesNenumato, { sps: spsN ? X.tiesSpsNumato : "" }), [ne].concat(spsN ? [spsN] : []), tt);
     else if (yra) p("tiesioginis_atsiskaitymas", sg, "gerai", "", yra);
@@ -212,6 +295,7 @@
       var v = { n: mk.n, m: MOKEJIMAS.viesasis, d: MOKEJIMAS.didziausias }, ilgas = mk.n > MOKEJIMAS.didziausias;
       r("mokejimo_laikotarpis", sg, ilgas || o.rezimas === "VPI" ? "tikrinti" : "info", sub(ilgas ? X.mokIlgas : o.rezimas === "VPI" ? X.mokVPI : X.mokInfo, v), [mk], [MOKEJIMAS.saltinis]);
     }
+    devintas();
     return { patikros: patikros, radiniai: radiniai };
   }
 

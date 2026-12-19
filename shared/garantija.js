@@ -20,7 +20,9 @@
  *     sutartį ir jame nebuvo sutartyje su delspinigiais susieto pagrindo - tai laikyta esminiu pirkimo sąlygų pakeitimu (23-24 p.);
  *   - LVAT 2026-09-30 nutartis Nr. eA-406-629/2026: laidavimo raštų suma neatitiko pirkimo sąlygų - pažeidimas (59-61, 67 p.);
  *   - LVAT 2026-10-21 nutartis Nr. eA-570-556/2026 (pagal VPĮ): sutartis ilgai vykdyta be galiojančio užtikrinimo - esminis pakeitimas (40-42 p.);
- *   - LVAT 2026-10-28 sprendimas Nr. eA-636-821/2026 (pagal VPĮ): pratęsus sutartį užtikrinimas nepratęstas - pažeidimas (40 p.).
+ *   - LVAT 2026-10-28 sprendimas Nr. eA-636-821/2026 (pagal VPĮ): pratęsus sutartį užtikrinimas nepratęstas - pažeidimas (40 p.);
+ *   - LVAT 2026-11-25 nutartis Nr. eA-661-815/2026 (pagal VPĮ): užtikrinimas nepateiktas per sutartyje nustatytą terminą, todėl sutartis
+ *     neįsigaliojo, bet buvo vykdoma - esminis pirkimo sąlygų pažeidimas (87, 95 p.).
  * ==========================================================================*/
 (function (root) {
   "use strict";
@@ -30,7 +32,8 @@
     sumazeja: "LVAT 2026-10-28 nutartis Nr. eA-382-968/2026, byla pagal VPĮ",
     suma: "LVAT 2026-09-30 nutartis Nr. eA-406-629/2026",
     galioja: "LVAT 2026-10-21 nutartis Nr. eA-570-556/2026, byla pagal VPĮ",
-    pratesimas: "LVAT 2026-10-28 sprendimas Nr. eA-636-821/2026, byla pagal VPĮ"
+    pratesimas: "LVAT 2026-10-28 sprendimas Nr. eA-636-821/2026, byla pagal VPĮ",
+    laiku: "LVAT 2026-11-25 nutartis Nr. eA-661-815/2026, byla pagal VPĮ"
   };
 
   var RUSYS = {
@@ -66,6 +69,9 @@
       neatitinka: "Nurodytas kitas pirkimas ar Sutartis." },
     { k: "salygos", q: "Ar išmokėjimo sąlygos tokios pat kaip dokumentuose (nėra papildomų sąlygų, pvz., teismo sprendimo ar tiekėjo sutikimo)?", trumpai: "išmokėjimo sąlygos", blogas: "ne",
       neatitinka: "Išmokėti keliamos sąlygos, kurių nėra dokumentuose." },
+    { k: "laiku", rusis: "sutarties", q: "Ar užtikrinimas pateiktas per Sutartyje nustatytą terminą?", trumpai: "ar pateiktas laiku", blogas: "ne",
+      neatitinka: "Užtikrinimas nepateiktas per Sutartyje nustatytą terminą.",
+      pasekme: "Patikrinkite, ar Sutartis įsigalioja tik pateikus užtikrinimą: jei taip, ji dar neįsigaliojo, o tokios Sutarties vykdymas laikytas esminiu pirkimo sąlygų pažeidimu (" + BYLOS.laiku + ")." },
     { k: "mazeja", rusis: "sutarties", q: "Ar suma mažėja vykdant Sutartį, nors Sutartis to nenumato?", trumpai: "ar suma mažėja", blogas: "taip",
       neatitinka: "Suma mažėja vykdant Sutartį, nors Sutartis to nenumato.", byla: "sumazeja" },
     { k: "tiesioginiai", rusis: "sutarties", q: "Ar atlyginami tik tiesioginiai nuostoliai, nors dokumentai to neriboja?", trumpai: "kokie nuostoliai atlyginami", blogas: "taip",
@@ -140,7 +146,7 @@
     klausimai(d).forEach(function (q) {
       var v = d[q.k];
       if (!v) add("truksta", "Atsakykite: " + q.q);
-      else if (v === q.blogas) add("klaida", q.neatitinka + (q.byla ? " Tai laikyta esminiu pirkimo sąlygų pakeitimu (" + BYLOS[q.byla] + ")." : ""), q.neatitinka.replace(/\.$/, "").replace(/^\p{Lu}/u, function (c) { return c.toLocaleLowerCase("lt"); }));
+      else if (v === q.blogas) add("klaida", q.neatitinka + (q.byla ? " Tai laikyta esminiu pirkimo sąlygų pakeitimu (" + BYLOS[q.byla] + ")." : "") + (q.pasekme ? " " + q.pasekme : ""), q.neatitinka.replace(/\.$/, "").replace(/^\p{Lu}/u, function (c) { return c.toLocaleLowerCase("lt"); }));
       else if (v === "neaisku") add("tikrinti", "Neaišku: " + q.trumpai + ". Paklauskite tiekėjo ar išdavėjo.");
     });
 

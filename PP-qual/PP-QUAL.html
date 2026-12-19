@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-X17tYw1/Jl48hJN7v+PTceeSCKqWyEY6oKhkqdPM1AI=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6s9OriYBnwNk16JWwM3iogYbgHU1cQH8dT7gHVVLTxI=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2700,7 +2700,29 @@ function rulesEngine0(r){
       ref:'LAT 2026-10-28 nutartis Nr. e3K-3-125-933/2026',
       fix:'Pridėti „arba lygiavertis dokumentas“ ir nurodyti, kokią kompetenciją ar kvalifikaciją dokumentas turi patvirtinti - tada lygiavertį dokumentą galima įvertinti pagal turinį.'});
   }
+  // R18: ribojama, kiek sutarčių patirčiai įrodyti (2026-12-19). LVAT 2026-11-11 nutartis Nr. eA-1239-624/2026 (byla pagal VPĮ), 57-58 p.: „ne daugiau
+  // kaip 3 sutartys“ ir „bent viena sutartis“ su verte - be pagrindimo riboja konkurenciją; 0,7 ribos laikymasis to nepateisina.
+  const rib=specialistoSakiniai(r.text).filter(x=>!x.specialistas).map(x=>sutarciuRibojimas(x.sak)).find(Boolean);
+  if(rib){
+    issues.push({sev:'med',rule:'R18',title:'Ribojama, kiek sutarčių galima nurodyti patirčiai įrodyti',
+      body:`Reikalavime - „${rib.citata}“. ${M('met_patirtis')} leidžia patirtį įrodyti viena ar keliomis sutartimis. LVAT 2026-11-11 nutartis Nr. eA-1239-624/2026 (byla pagal VPĮ): ${rib.tipas==='daugiausia'?'didžiausias sutarčių skaičius':'reikalavimas visą vertę pagrįsti viena sutartimi'} be pagrindimo nepagrįstai riboja konkurenciją; pagrįsti, kodėl tai būtina, turi pirkimo vykdytojas, o tai, kad vertė neviršija ${kbl(N.patirtiesRiba.reiksme)} numatomos vertės, ribojimo nepateisina.`,
+      ref:`${M('met_patirtis')}; LVAT 2026-11-11 nutartis Nr. eA-1239-624/2026`,
+      fix:'Leisti reikalaujamą vertę pagrįsti viena ar keliomis sutartimis (skaičiuojama bendra jų vertė) arba įrašyti, kodėl šiam pirkimui ribojimas būtinas.'});
+  }
   return issues;
+}
+/* Ar sakinyje ribojama, kiek sutarčių patirčiai įrodyti: {tipas:'daugiausia' | 'viena', citata} arba null. „Viena“ - tik kai sakinyje yra vertė ir
+   nepasakyta, kad tinka kelios sutartys ar bendra jų vertė: „bent viena sutartis“ be vertės sutarčių skaičiaus neriboja. */
+function sutarciuRibojimas(sak){
+  const s=String(sak||'').replace(/\s+/g,' ');
+  const SK='(?:\\d{1,2}|vien[\\p{L}]*|dv[\\p{L}]*|tri[\\p{L}]*|trys|ketur[\\p{L}]*|penk[\\p{L}]*)(?: ?\\([^)]*\\))?', VN='(?:1|vien(?:ą|a))(?: ?\\([^)]*\\))?', SUT='sutar(?:t|č)[\\p{L}]*';
+  const TARP='(?: (?!met|mėn|eur|proc|kart)[\\p{L}]+(?: ?\\([^)]*\\))?){0,5}';
+  const d=s.match(new RegExp('ne daugiau(?: kaip| nei| negu)? '+SK+'\\)?'+TARP+' '+SUT,'iu'));
+  if(d) return { tipas:'daugiausia', citata:d[0] };
+  if(!/€|(?:^|[^\p{L}])(?:eur|vert)/iu.test(s)) return null;
+  if(/(?:^|[^\p{L}])(?:ar|arba|ir ?\(ar\)|ir ?\/ ?ar) (?:kel|daugiau|visas)/iu.test(s) || /bendr[\p{L}]* (?:[\p{L}]+ ){0,2}(?:vert|sum)|(?:vert|sum)[\p{L}]* (?:bendrai|kartu)/iu.test(s)) return null;
+  const v=s.match(new RegExp('(?:bent|ne mažiau(?: kaip| nei)?|pagal|tik) '+VN+TARP+' '+SUT,'iu')) || s.match(new RegExp('(?:^|[^\\p{L}])(vienos(?: ?\\([^)]*\\))? sutarties (?:vert|sum)[\\p{L}]*)','iu'));
+  return v ? { tipas:'viena', citata:v[1]||v[0] } : null;
 }
 
 /* ---------- HIBRIDINĖ PATIKRA (taisyklės + AI) ---------- */
