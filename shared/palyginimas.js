@@ -349,17 +349,40 @@
     return String(s).replace(/(SPS\s*)\d+(?=\s*pried)/g, "$1#").replace(/(SPS\s+pried\S*\s+Nr\.\s*)\d+/g, "$1#")
       .replace(/(Annex\s+(?:No\.\s*)?)\d+(?=\s+(?:to|of)\s+(?:the\s+)?SPC)/g, "$1#");
   }
+  /* Pakeistas kiekis („per 5 darbo dienas“ -> „per 3 darbo dienas“, „10 proc.“ -> „5 proc.“) - ne numeracija (peržiūra 2026-12-19: iki tol bet
+     kurie pakeisti skaitmenys laikyti techniniu pakeitimu ir nerodyti). Datos diena („spalio 5 d.“) ir straipsnio dalis („96 str. 2 d.“) - ne kiekis. */
+  var KIEKIO_VNT = /^\s*(\([^)]{0,40}\)\s*)?(%|€|eur(?!\p{L})|proc|d\.|dien|darbo\s+d|kalendor|savai|mėn|met(?:ai|ų|us|ams)(?!\p{L})|val\.|valand|kart(?:ą|us|ų)(?!\p{L})|(?:working |calendar )?days?(?!\p{L})|months?(?!\p{L})|years?(?!\p{L})|hours?(?!\p{L})|percent|per cent)/iu;
+  var NE_KIEKIS = /(str\.|straips\p{L}*|dal\p{L}*|m\.\s+\p{L}+|punkt\p{L}*|pried\p{L}*|Nr\.)\s*$/iu;
+  function pakeistasKiekis(a, b) {
+    var re = /\d+/g, A = [], m, j = 0, yra = false;
+    while ((m = re.exec(a))) A.push({ t: m[0], i: m.index });
+    re.lastIndex = 0;
+    while ((m = re.exec(b))) {
+      var x = A[j++];
+      if (x && x.t !== m[0] && KIEKIO_VNT.test(a.slice(x.i + x.t.length).replace(/^[.,\s]?\d[\d.,\s]*/, "")) && !NE_KIEKIS.test(a.slice(0, x.i))) yra = true;
+    }
+    return yra;
+  }
+  // formos patvirtinimo eilutė („2026 m. spalio 5 d. įsakymu Nr. 26IS-147“) - formos redakcijos duomenys, ne nuostata
+  var FORMOS_PATVIRTINIMAS = /^(patvirtint\p{L}*\s.{0,120}?)?\d{4}\s*m\.\s+\p{L}+\s+(\d{1,2}\s*)?d\.\s+įsakymu\s+Nr\.?\s*\S{0,20}\s*$/iu;
+  // tekstas be skyrybos ir kabučių (skaičių viduje kablelis ir taškas lieka: „1,5“)
+  function beSkyrybos(t) { return String(t).replace(/(\D|^)[.,;:](?=\D|$)|(\d)[.,;:](?=\D|$)/g, "$1$2 ").replace(/[„“”"'’]/g, " ").replace(/\s+/g, " ").trim(); }
   function techninis(a, b) {
     if (TURINIO_EILUTE.test(a) || TURINIO_EILUTE.test(b)) return "turinys";
+    if (FORMOS_PATVIRTINIMAS.test(a.trim()) && FORMOS_PATVIRTINIMAS.test(b.trim())) return "formos_data";
     a = beNr(a); b = beNr(b);
     if (a !== b && beSpsPriedoNr(a) === beSpsPriedoNr(b)) return "priedo_numeris";
-    if (a.replace(/\d/g, "#") === b.replace(/\d/g, "#")) return "numeracija";
+    if (a.replace(/\d/g, "#") === b.replace(/\d/g, "#")) return pakeistasKiekis(a, b) ? null : "numeracija";
+    // ta pati nuoroda į punktą, tik kitaip numeruota („1 punkte“ -> „1.1. punkte“)
+    var bePunktoNr = function (t) { return t.replace(/\d+(?:\.\d+)*\.?(?=\s*punkt)/g, "#"); };
+    if (bePunktoNr(a) === bePunktoNr(b)) return "numeracija";
     var PRIED = /^(\d+ (priedas|priedėlis)|annex \d+|appendix \d+)/;
     if (PRIED.test(norm(a)) && PRIED.test(norm(b))) return "priedu_sarasas";
     // skiriasi tik tarpai („kainos / įkainių“ ir „kainos/ įkainių“; pilotas su tikru pirkimu 2026-11-10 - rodyta kaip nukrypimas jautrioje srityje)
     if (a.replace(/\s+/g, "") === b.replace(/\s+/g, "")) return "skyryba";
     var ops = zodziai(a, b).filter(function (s) { return s.o !== "="; });
     if (ops.every(function (s) { return !/[A-Za-zĄ-ž0-9]/.test(s.t); })) return "skyryba";
+    if (beSkyrybos(a) === beSkyrybos(b)) return "skyryba";   // skyrybos ženklas prie žodžio („parengimas;“ -> „parengimas,“)
     return null;
   }
   var beNr = function (t) { return String(t || "").replace(/^\s*\d+(\.\d+)*\.\s*/, ""); };
@@ -380,7 +403,40 @@
     // sutarties projekto nuoroda vietoj „X punkte/priede“ (EN „clause X / Annex“): rengėjo įrašyta bet kokia nuoroda („8.1 punkte“, „Sutarties
     // Specialiųjų sąlygų 16 p. ir Sutarties Bendrųjų sąlygų 8.7 p.“), kai tekstas prieš ir po vietos nepakitęs (2026-10-16, kaip generatorius)
     if (sutartiesVieta(a, b)) return true;
-    return false;
+    // pirkimo vykdytojo apibrėžimas („Perkantysis subjektas – ĮMONĖS PAVADINIMAS, į. k. ...“) - užpildomi įmonės duomenys
+    if (/^Perkan\p{L}+\s+\p{L}+\s*[\u2013-]\s*ĮMONĖS PAVADINIMAS/u.test(a) && /^Perkan\p{L}+\s+\p{L}+\s*[\u2013-]\s*\S/u.test(b)
+        && a.split(/\s+/).slice(0, 2).join(" ") === b.split(/\s+/).slice(0, 2).join(" ")) return true;
+    return uzpildytaDalimis(a, b);
+  }
+  /* Kelios vietos vienoje pastraipoje (peržiūra 2026-12-19): užpildyta tuščia vieta („SPS ___ priede“ -> „SPS 7 priede“, „Nr.__“ -> „Nr.11“, „X, X, X“ ->
+     „2“) ir kartu pasirinktas „/“ variantas. Kiekvienas skirtumas turi būti paaiškintas: pašalintas variantas (atkarpa su „/“ joje ar prie jos, nieko
+     nepridėta), užpildyta vieta arba skyryba - kitaip tai pakeista nuostata. */
+  var TUSCIA = /_{2,}|\[[^\]]*\]|…|\.{3,}/;
+  function uzpildytaDalimis(a, b) {
+    if (!TUSCIA.test(a) && a.indexOf("/") < 0 && !/(^|[\s.(])X(?=[\s,).]|$)/.test(a)) return false;
+    var ops = zodziai(a, b), i = 0, vietu = 0;
+    var raide = function (t) { return /[\p{L}\p{N}]/u.test(t); };
+    while (i < ops.length) {
+      if (ops[i].o === "=") { i++; continue; }
+      var k = i, del = "", ins = "";
+      // skirtumo grupė: tarpas tarp pakeistų žodžių jos neskaido
+      while (k < ops.length && (ops[k].o !== "=" || (/^\s+$/.test(ops[k].t) && k + 1 < ops.length))) { if (ops[k].o !== "+") del += ops[k].t; if (ops[k].o !== "-") ins += ops[k].t; k++; }
+      var pr = i ? ops[i - 1].t : "", po = k < ops.length ? ops[k].t : "", d = del.trim(), n = ins.trim();
+      i = k;
+      if (beSkyrybos(d) === beSkyrybos(n)) continue;
+      if (TUSCIA.test(d)) {
+        // tekstas prie vietos turi likti; vietoje - trumpas įrašas
+        var dalys = d.split(/_{2,}|\[[^\]]*\]|…|\.{3,}/), re = "^" + dalys.map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*"); }).join(".{1,80}?") + "$";
+        if (n.length <= 120 && raide(n) && new RegExp(re).test(n)) { vietu++; continue; }
+        return false;
+      }
+      if (/^X(\s*(,|ir|arba|and)\s*X)*[.,;)]*$/.test(d) && /^\d[\d\s.,-]*((ir|arba|and)\s*\d[\d\s.,-]*)*[.,;)]*$/.test(n)) { vietu++; continue; }
+      // paliktas vienas „/“ variantas („Tiekėjai/Tiekėjų grupės“ -> „Tiekėjai“)
+      if (raide(n) && ((d.indexOf(n) === 0 && /^\s*\//.test(d.slice(n.length))) || (d.length > n.length && d.slice(-n.length) === n && /\/\s*$/.test(d.slice(0, -n.length))))) { vietu++; continue; }
+      if (!raide(n) && (d.indexOf("/") >= 0 || /\/\s*$/.test(pr) || /^\s*\//.test(po))) { vietu++; continue; }
+      return false;
+    }
+    return vietu > 0;
   }
   var SUT_VIETA = /(?:Sutarties\s+projekto\s+)?X\s+punkte\s*\/\s*priede|clause\s+X\s*\/\s*Annex/;   // LITGRID SPS keičia ir „Sutarties projekto“
   function sutartiesVieta(a, b) {
@@ -606,7 +662,7 @@
     // Tikrinami tik pašalinimo pagrindai („Tiekėjų kvalifikacija nėra tikrinama šiame Pirkime“, 2026-10-23): kvalifikacijos reikalavimų atitikimo
     // taisyklės (SPS 3.4-3.6 p.) netaikomos - jų pašalinimas yra pasirinkimas (PP-salygos juos pašalina kartu su 2 lentele, kaip LITGRID paketuose)
     if (!sut && dok.some(function (y) { return KVAL_NETIKRINAMA.test(y.t); }))
-      forma.forEach(function (y) { if (KVAL_PUNKTAI.test(y.t)) nepriv["i" + y.i] = 1; });
+      forma.forEach(function (y) { if (KVAL_PUNKTAI.test(y.t) || (y.antraste && /\sIR KVALIFIKACIJOS REIKALAVIMAI\s*$/.test(y.t))) nepriv["i" + y.i] = 1; });
     var st = { vienodos: 0, nukrypimas: 0, neprivaloma: 0, uzpildyta: 0, techninis: 0 }, pak = [], ankst = null, liko = null;
     // sutartis: tarpe (gretimi pakeitimai tarp sutampančių pastraipų) pašalintų pasirenkamų dalių pastraipų skaičius - tiek pridėtų žymų
     // „Punktas netaikomas.“ tame tarpe yra pasirinkimas (pridėtos pastraipos tarpe rašomos po visų formos pastraipų, todėl kaimynė netinka)
@@ -645,7 +701,7 @@
       var f = x.a != null ? (x.fs || forma[x.a]) : null, d = x.b != null ? (x.ds || dok[x.b]) : null, r, pr = null;
       if (x.op === "perkelta") { r = "techninis"; pr = "perkelta"; }
       else if (x.sujungta) { r = "techninis"; pr = "sujungta"; }
-      else if (f && (f.toc || (d && d.toc))) { r = "techninis"; pr = "turinys"; }
+      else if (f && (f.toc || (d && d.toc) || (x.op === "-" && /^(turinys|(table of )?contents)$/.test(f.n)))) { r = "techninis"; pr = "turinys"; }
       else if (x.antraste) { r = "techninis"; pr = "antraste"; }
       else if (d && kitos && kitos[maisa(d.n)]) { r = "techninis"; pr = "kita_versija"; }
       else if (x.op === "-" && velesni[x.a]) { r = "techninis"; pr = "velesnis_punktas"; }

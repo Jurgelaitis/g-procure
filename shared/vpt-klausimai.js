@@ -104,10 +104,10 @@
       mokIlgas: "Sutarties projekte sąskaitos apmokėjimo laikotarpis - {n} d., ilgesnis kaip {d} kalendorinių dienų. Perkančiosios organizacijos sutartyje tokia sąlyga negaliotų, kitų subjektų sutartyje - galima tik aiškiai susitarus ir jeigu tai nėra nesąžininga tiekėjui.",
       mokInfo: "Sutarties projekte sąskaitos apmokėjimo laikotarpis - {n} d. Jeigu pirkėjas yra perkančioji organizacija pagal VPĮ, įprastas laikotarpis - ne ilgesnis kaip {m} kalendorinių dienų nuo sąskaitos gavimo.",
       kokKaina: "vertinama tik kaina ar sąnaudos, kokybės kriterijų nėra", kokNeaisku: "SPS sakinio, kaip vertinami pasiūlymai, atpažinti nepavyko",
-      kokNera: "Pasiūlymai vertinami pagal kainos ir kokybės santykį, o sutarties projekte nerasta, kas taikoma tiekėjui, kuris nevykdo pasiūlytų kokybės kriterijų (pvz., bauda). Patikrinkite: formuluotė gali būti kita arba tvarka nustatyta pirkimo sąlygose.",
+      kokNera: "Pasiūlymai vertinami pagal kainos ir kokybės santykį, o sutarties projekte nerasta, kas taikoma tiekėjui, kuris nevykdo pasiūlytų kokybės kriterijų (pvz., bauda). Formuluotė gali būti kita arba tvarka nustatyta pirkimo sąlygose.",
       kokNetaikoma: "Pasiūlymai vertinami pagal kainos ir kokybės santykį, o sutarties projekto punkte dėl kokybės kriterijų nevykdymo parašyta, kad jis netaikomas.",
       zalNematerialu: "perkama nematerialaus pobūdžio paslauga (Žaliųjų pirkimų aprašo 4.4.3 p.), atskirų žaliųjų reikalavimų nėra", zalNeaisku: "SPS nuostatos dėl žaliųjų reikalavimų atpažinti nepavyko",
-      zalNera: "Pagal SPS pirkime taikomi žalieji reikalavimai, o sutarties projekte nerasta nei jų, nei kas taikoma jų nevykdant. Patikrinkite: formuluotė gali būti kita arba tvarka nustatyta pirkimo sąlygose ar techninėje specifikacijoje, kuri yra sutarties dalis.",
+      zalNera: "Pagal SPS pirkime taikomi žalieji reikalavimai, o sutarties projekte nerasta nei jų, nei kas taikoma jų nevykdant. Formuluotė gali būti kita arba tvarka nustatyta pirkimo sąlygose ar techninėje specifikacijoje, kuri yra sutarties dalis.",
       zalBeSankcijos: "Žalieji reikalavimai sutarties projekte yra, bet šalia jų nerasta, kas taikoma jų nevykdant (pvz., bauda). Gali būti taikomos bendros sutarties nuostatos dėl pažeidimų."
     },
     en: {
@@ -129,10 +129,10 @@
       mokIlgas: "The invoice payment period in the draft contract is {n} days, longer than {d} calendar days. In a contract of a contracting authority such a term would be invalid; in contracts of other entities it is possible only if expressly agreed and not unfair to the supplier.",
       mokInfo: "The invoice payment period in the draft contract is {n} days. If the buyer is a contracting authority under the Law on Public Procurement, the usual period is up to {m} calendar days from receipt of the invoice.",
       kokKaina: "only the price or cost is evaluated, there are no quality criteria", kokNeaisku: "the SPS sentence on how tenders are evaluated was not recognised",
-      kokNera: "Tenders are evaluated by the price-quality ratio, but the draft contract was not found to say what applies to a supplier who does not meet the offered quality criteria (e.g. a penalty). Please check: the wording may differ or the procedure may be set out in the procurement conditions.",
+      kokNera: "Tenders are evaluated by the price-quality ratio, but the draft contract was not found to say what applies to a supplier who does not meet the offered quality criteria (e.g. a penalty). The wording may differ or the procedure may be set out in the procurement conditions.",
       kokNetaikoma: "Tenders are evaluated by the price-quality ratio, but the clause of the draft contract on not meeting the quality criteria is marked as not applicable.",
       zalNematerialu: "an intangible service is purchased (point 4.4.3 of the Green Procurement Rules), there are no separate green requirements", zalNeaisku: "the SPS provision on green requirements was not recognised",
-      zalNera: "According to the SPS green requirements apply, but neither the requirements nor what applies if they are not met were found in the draft contract. Please check: the wording may differ or the procedure may be in the procurement conditions or the technical specification, which is part of the contract.",
+      zalNera: "According to the SPS green requirements apply, but neither the requirements nor what applies if they are not met were found in the draft contract. The wording may differ or the procedure may be in the procurement conditions or the technical specification, which is part of the contract.",
       zalBeSankcijos: "The green requirements are in the draft contract, but what applies if they are not met (e.g. a penalty) was not found next to them. General provisions on breach of contract may apply."
     }
   };
@@ -310,7 +310,8 @@
     var priklauso = function (id) { return KLAUSIMAI.some(function (k) { return k.patikros.some(function (s) { return tinka(s, id); }); }); };
     return KLAUSIMAI.map(function (k) {
       var ar = k.kiti ? function (id) { return !priklauso(id); } : function (id) { return k.patikros.some(function (s) { return tinka(s, id); }); };
-      var pt = (patikros || []).filter(function (x) { return x.id && ar(x.id); }), rd = (radiniai || []).filter(function (x) { return x.id && ar(x.id); });
+      var pt = (patikros || []).filter(function (x) { return x.id && ar(x.id); }), rd = (radiniai || []).filter(function (x) {
+        return x.id && (x.id === "dokumentai" && x.dok === "ts" ? k.nr === 5 : ar(x.id)); });   // pakete nėra techninės specifikacijos - 5 klausimas
       var kiek = function (b) { return pt.filter(function (x) { return x.busena === b; }).length; };
       return { nr: k.nr, pav: en ? k.en : k.lt, zmogui: en ? k.zmoguiEn : k.zmogui, gerai: kiek("gerai"), nepatikrinta: kiek("nepatikrinta"), netaikoma: kiek("netaikoma"), patikros: pt, radiniai: rd };
     });

@@ -145,7 +145,9 @@
               pastaba: R.length ? sub(X.rasta, { s: R.map(function (r) { return r.rusis === "patirtis" ? sub(X.patirtis, { n: r.metai }) + (r.suma ? " (" + eurai(r.suma, l) + " " + X.eur + ")" : "")
                 : X.pajamosR + (r.suma ? " (" + eurai(r.suma, l) + " " + X.eur + ")" : ""); }).join("; ") }) : X.beReik });
     // 1. Patirties laikotarpis pagal objekto rūšį
-    if (!pat.length) pt.push({ id: "kval_laikotarpis", busena: "nepatikrinta", pastaba: X.beReik });
+    // Nėra nei patirties, nei pajamų reikalavimų - viena „nepatikrinta“ eilutė (kval_reikalavimai), kitos - netaikomos (peržiūra 2026-12-19)
+    var beVisu = R.length ? "nepatikrinta" : "netaikoma";
+    if (!pat.length) pt.push({ id: "kval_laikotarpis", busena: beVisu, pastaba: X.beReik });
     else if (!c || !objTipas) pt.push({ id: "kval_laikotarpis", busena: "nepatikrinta", pastaba: X.beObj });
     else if (c.laikotarpis.metai == null) pt.push({ id: "kval_laikotarpis", busena: "nepatikrinta", pastaba: X.misrus });
     else {
@@ -164,7 +166,7 @@
     }
     // 2. Patirties vertė - ne daugiau kaip 0,7 numatomos vertės (paprastai)
     var suSuma = pat.filter(function (r) { return r.suma > 0; });
-    if (!suSuma.length) pt.push({ id: "kval_patirties_verte", busena: "nepatikrinta", pastaba: pat.length ? X.beSumos : X.beReik });
+    if (!suSuma.length) pt.push({ id: "kval_patirties_verte", busena: beVisu, pastaba: pat.length ? X.beSumos : X.beReik });
     else if (!(o.verte > 0) || !c) pt.push({ id: "kval_patirties_verte", busena: "nepatikrinta", pastaba: X.beVert });
     else {
       var per = suSuma.filter(function (r) { return (r.po && r.kiekis ? r.suma * r.kiekis : r.suma) > c.patirtis.riba + 0.5; });
@@ -178,7 +180,7 @@
     // 3. Pajamos - ne daugiau kaip 2 kartus (ilgalaikei - didžiausios metinės) vertės; mažos vertės sutarčiai paprastai nenustatomos
     var pajS = paj.filter(function (r) { return r.suma > 0; });
     // patirtis rasta, pajamų - ne: taip ir sakoma (iki 2026-12-07 - „patirties ar pajamų reikalavimų nerasta“, nors patirtis rasta)
-    if (!pajS.length) pt.push({ id: "kval_pajamos", busena: "nepatikrinta", pastaba: pat.length ? X.bePajamu : X.beReik });
+    if (!pajS.length) pt.push({ id: "kval_pajamos", busena: beVisu, pastaba: pat.length ? X.bePajamu : X.beReik });
     else {
       var radPaj = [];
       pajS.forEach(function (r) {

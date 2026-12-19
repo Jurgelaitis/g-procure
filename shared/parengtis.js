@@ -61,6 +61,7 @@
       neperskaitytas: "Neperskaityti failai ({n}): {s}. Jų turinys netikrintas.",
       versijos: "Pakete {n} skelbimo versijos - naudotas naujausias ({f}).",
       spsVersijos: "Pakete {n} SPS failai - patikrai naudotas „{f}“ ({k}); kiti: {s}. Jei naudotas ne tas failas, pakeiskite kitų failų dokumento rūšį sąraše.",
+      tsVersijos: "Pakete {n} techninės specifikacijos failai - patikrai naudotas „{f}“ ({k}); kiti: {s}. Jei naudotas ne tas failas, pakeiskite kitų failų dokumento rūšį sąraše.",
       spsKodel: { aktuali: "pažymėtas kaip aktuali redakcija", keista: "pažymėtas kaip pakeistas ar patikslintas", data: "naujausia data failo pavadinime", ilgis: "pradžioje - SPS antraštė, ilgiausias" },
       kalba: "SPS leidžia pasiūlymą teikti {x} kalba, o skelbime pasiūlymų kalba nurodyta tik {y}. Jei informacija nesutampa, teisinga laikoma skelbimo - suderinkite SPS ir skelbimą.",
       kalbaSkelb: "Skelbime pasiūlymus leidžiama teikti {x} kalba, o SPS šios kalbos pasiūlymui nenumato. Teisinga laikoma skelbimo informacija - suderinkite.",
@@ -128,7 +129,7 @@
       skaiciaiKitur: " Kitur ta pati nuostata parašyta vienodai - patikrinkite, kuri redakcija galioja.",
       grafikas: "SPS grafiko datos ne iš eilės: „{a}“ ({ad}) po „{b}“ ({bd}).",
       netaikoma: "netaikoma", nepatikrinta: "nepatikrinta", beSkelbimo: "nėra skelbimo", beSps: "nėra SPS", beSutarties: "nėra sutarties",
-      beKorteles: "kortelė nepasirinkta", beDuomenu: "dokumente nerasta", punktaiPdf: "PDF dokumentuose netikrinta (PDF faile Word punktų numeracija neatpažįstama) - patikrinkite Word failą", beGrafiko: "SPS grafiko nerasta",
+      beKorteles: "kortelė nepasirinkta", beDuomenu: "dokumente nerasta", punktaiPdf: "PDF dokumentuose netikrinta (PDF faile Word punktų numeracija neatpažįstama) - patikrinkite Word failą", beGrafiko: "SPS grafiko nerasta", grafikasBeDatu: "SPS grafiko skyrius yra, bet datų jo tekste nerasta (grafikas gali būti įdėtas paveikslėliu) - patikrinkite patys",
       grafikasPavyzdys: "sugeneruotame SPS grafiko datos - šablono pavyzdžiai; įrašykite tikras datas Word programoje", bePriedu: "SPS priedų sąrašo nerasta",
       pakeitimoData: "įkeltas skelbimo pakeitimas - pirminio paskelbimo datos jame nėra",
       privNerasta: "Nerasta: {e}. Ieškota: {kur}. Jei tai parašyta kitais žodžiais ar kitame dokumente, tai nėra klaida - nurodykite vietą sprendimo pagrindime.",
@@ -196,6 +197,7 @@
       neperskaitytas: "Files not read ({n}): {s}. Their content was not checked.",
       versijos: "The package has {n} notice versions - the latest was used ({f}).",
       spsVersijos: "The package has {n} SPC files - the check used “{f}” ({k}); others: {s}. If the wrong file was used, change the document type of the other files in the list.",
+      tsVersijos: "The package has {n} technical specification files - the check used “{f}” ({k}); others: {s}. If the wrong file was used, change the document type of the other files in the list.",
       spsKodel: { aktuali: "marked as the current version", keista: "marked as amended or clarified", data: "latest date in the file name", ilgis: "starts with the SPC heading, the longest" },
       kalba: "The SPS allows tenders in {x}, while the notice states only {y}. Where they differ, the notice prevails - align the SPS and the notice.",
       kalbaSkelb: "The notice allows tenders in {x}, but the SPS does not provide for this language for the tender. The notice prevails - align them.",
@@ -263,7 +265,7 @@
       skaiciaiKitur: " Elsewhere the same provision is written consistently - check which version applies.",
       grafikas: "SPS schedule dates are out of order: “{a}” ({ad}) after “{b}” ({bd}).",
       netaikoma: "not applicable", nepatikrinta: "not checked", beSkelbimo: "no notice", beSps: "no SPS", beSutarties: "no contract",
-      beKorteles: "no card selected", beDuomenu: "not found in the document", punktaiPdf: "not checked in PDF documents (numbers break with the columns) - check the Word file", beGrafiko: "no SPS schedule found",
+      beKorteles: "no card selected", beDuomenu: "not found in the document", punktaiPdf: "not checked in PDF documents (numbers break with the columns) - check the Word file", beGrafiko: "no SPS schedule found", grafikasBeDatu: "the SPS has a schedule section, but no dates were found in its text (the schedule may be an image) - please check it yourself",
       grafikasPavyzdys: "in the generated SPS the schedule dates are template examples; enter the real dates in Word", bePriedu: "no SPS list of annexes found",
       pakeitimoData: "a change notice was loaded - it does not contain the original publication date",
       privNerasta: "Not found: {e}. Searched: {kur}. If it is worded differently or is in another document, that is fine - give the location in the decision note.",
@@ -409,6 +411,8 @@
     if (/bendrosios\s+pirkimo\s+salyg|\bbps\b/.test(n)) return "bps";
     if (/specialiosios\s+pirkimo\s+salyg/.test(n) || (/\bsps\b/.test(n) && !/\bsps\s*\d/.test(n))) return "sps";
     if (/^\s*(sps\s*)?\d{1,2}(\s*priedas|\.)?\s*(\.|\s)\s*techni\w+\s+specifikacij|^\s*(sps\s*)?\d{1,2}\s*priedas\.?\s+techni\w+\s+(specifikacij|uzduot)|^techni\w+\s+(specifikacij|uzduot)|\stu\.pdf$/.test(n)) return "ts";
+    // „5_SPS 3 priedas. TS (aktuali redakcija 2026-08-26).docx“ (peržiūra 2026-12-19: buvo „Kitas priedas“, tikrinta senoji); „TS 1 priedas“ - ne
+    if (/pried(as|o)\.?\s+ts(?![a-z])(?!\W*(\d|pried))/.test(n)) return "ts";
     if (/techni\w+\s+specifikacij/.test(n) && !/pried(as|o)\s+nr|\d\s+priedo\s+\d/.test(n)) return "ts";
     if (/specialiosios\s+pirkimo\s+salygos/.test(pradzia)) return "sps";
     if (/bendrosios\s+pirkimo\s+salygos/.test(pradzia)) return "bps";
@@ -449,15 +453,16 @@
         };
         g.sort(function (a, b) {
           var x = red(a), y = red(b);
-          if (r === "sps" && x.pilnas && y.pilnas) {
-            var v = y.aktuali - x.aktuali || y.keista - x.keista || y.data.localeCompare(x.data);
+          // Techninė specifikacija (peržiūra 2026-12-19) - tik pagal žymą varde: vien data gali skirti atskirų dalių specifikacijas
+          if ((r === "sps" || r === "ts") && x.pilnas && y.pilnas) {
+            var v = y.aktuali - x.aktuali || y.keista - x.keista || (r === "sps" ? y.data.localeCompare(x.data) : 0);
             if (v) return v;
           }
           return antr(b) - antr(a) || b.blocks.length - a.blocks.length;
         });
-        if (r === "sps" && g.length > 1) {
+        if ((r === "sps" || r === "ts") && g.length > 1) {
           var p0 = red(g[0]), p1 = red(g[1]);
-          P[r + "Kodel"] = !p0.pilnas || !p1.pilnas ? "ilgis" : p0.aktuali > p1.aktuali ? "aktuali" : p0.keista > p1.keista ? "keista" : p0.data > p1.data ? "data" : "ilgis";
+          P[r + "Kodel"] = !p0.pilnas || !p1.pilnas ? "ilgis" : p0.aktuali > p1.aktuali ? "aktuali" : p0.keista > p1.keista ? "keista" : r === "sps" && p0.data > p1.data ? "data" : "ilgis";
         }
       }
       P[r] = g[0];
@@ -559,6 +564,8 @@
       f.grafikas.push({ etapas: et.trim(), data: m[2] || m[1], nuo: m[1], e: e });
     });
     if (!f.grafikas.length) f.grafikas = pdfGrafikas(E);
+    // Grafiko skyriaus įvadinis sakinys (ne turinio eilutė): be datų - grafikas greičiausiai įdėtas paveikslėliu (peržiūra 2026-12-19)
+    f.grafikoSkyrius = E.some(function (e) { return /pateikiamas preliminarus[^.]{0,60}grafik/.test(be(lt(e.t))); });
     // Priedų sąrašas: „N priedas – Pavadinimas“ (ir be brūkšnio, kai pavadinimas didžiąja raide: LITGRID ND ir SSD SPS - „10 priedas Ekonomiškai ...“)
     f.priedai = [];
     E.forEach(function (e) {
@@ -706,6 +713,8 @@
   }
   /* „... forma (SPS 3 priedas)“: forma, įvardyta iškart prieš skliaustus (iki 60 ženklų, tame pačiame sakinyje), turi būti to numerio priedo
      pavadinime. Kai priedo pavadinime atpažįstamos formos nėra, - netikrinama (nespėjama). */
+  function tekstuRinkinys(doc) { var z = {}; pastraipos(doc).forEach(function (e) { var t = be(e.t).trim(); if (t.length >= 25) z[t] = 1; }); return z; }
+  function tosPaciosDalis(a, b) { var k = Object.keys(b); return k.length ? k.filter(function (t) { return a[t]; }).length / k.length : 0; }
   function prieduTurinys(doc, sps, l) {
     var out = [], tikrinta = 0, buvo = {};
     if (!sps || !sps.priedai.length) return { radiniai: out, tikrinta: 0 };
@@ -717,6 +726,9 @@
         var x = pagal[+m[1]];
         if (!x || !x.f.length) continue;
         var pries = e.t.slice(Math.max(0, m.index - 110), m.index), sak = pries.split(/[.;:]\s/).pop();
+        // „... dokumentą (toliau – EBVPD) Pirminį pasiūlymą su priedais (SPS 1 priedas)“: apibrėžimas skliaustuose baigia ankstesnį objektą, o po jo
+        // įvardytas kitas (peržiūra 2026-12-19: PDF išnaša ar kito stulpelio eilutė prilimpa prie sakinio)
+        sak = sak.replace(/^.*\(\s*toliau[^()]*\)(?=[^(]*\p{L})/u, "");
         var rasta = formosTekste(sak), pask = rasta[rasta.length - 1];
         if (!pask || sak.length - pask.iki > 60) continue;
         tikrinta++;
@@ -958,7 +970,7 @@
     truksta.forEach(function (d) {
       var re = PRIEDO_RE[d.id], dub = re && trukstaPriedai.filter(function (x) { return re.test(be(x.pav)); })[0];
       if (dub) { dub.teise = teise(d.teise ? [d.teise] : []); return; }
-      radinys({ id: "dokumentai", grupe: "paketas", lygis: "tikrinti", tekstas: sub(o.sugeneruotas ? X.trukstaDokPaketas : X.trukstaDok, { d: d.pav }), vietos: [], teise: teise(d.teise ? [d.teise] : []) });
+      radinys({ id: "dokumentai", dok: d.id, grupe: "paketas", lygis: "tikrinti", tekstas: sub(o.sugeneruotas ? X.trukstaDokPaketas : X.trukstaDok, { d: d.pav }), vietos: [], teise: teise(d.teise ? [d.teise] : []) });
     });
     patikra("dokumentai", "paketas", truksta.length ? "radinys" : "gerai");
 
@@ -974,7 +986,17 @@
       radinys({ id: "versijos_sps", grupe: "paketas", lygis: "info", tekstas: sub(X.spsVersijos, { n: P.spsVisi.length, f: trumpas(P.sps.name), k: X.spsKodel[P.spsKodel] || "",
         s: P.spsVisi.slice(1).map(function (d) { return kab(trumpas(d.name), l); }).join(", ") }), vietos: [docVieta(P.sps, null, l)], teise: [] });
 
+    // Kelios techninės specifikacijos redakcijos: sakoma tik tada, kai pasirinkta pagal žymą varde (kitaip tai gali būti atskirų dalių failai)
+    if (P.tsVisi && P.tsVisi.length > 1 && P.tsKodel && P.tsKodel !== "ilgis")
+      radinys({ id: "versijos_ts", grupe: "paketas", lygis: "info", tekstas: sub(X.tsVersijos, { n: P.tsVisi.length, f: trumpas(P.ts.name), k: X.spsKodel[P.tsKodel],
+        s: P.tsVisi.slice(1).map(function (d) { return kab(trumpas(d.name), l); }).join(", ") }), vietos: [docVieta(P.ts, null, l)], teise: [] });
+
     /* ---- S. Skelbimas ir SPS (teisinga laikoma skelbimo informacija) */
+    // Sugeneruotame SPS grafikas tikrai neįdėtas (jį prideda naudotojas) - lieka „nerasta“ (PP-salygos ppGrafikasPridedamas)
+    var beGraf = sps && sps.grafikoSkyrius && !sps.grafikas.length && !o.sugeneruotas ? X.grafikasBeDatu : X.beGrafiko;
+    // Pirminis skelbimas, kai naudojamas pakeitimo skelbimas (jame pirminio paskelbimo datos nėra): data - ir grafiko, ir termino patikrai
+    var pirminis = sk && sk.pakeitimas && global.GP_SKELBIMAS ? (P.skelbimasVisi || []).filter(function (d) { return !global.GP_SKELBIMAS.pakeitimas(skelbimoInfo(d).tekstas); })
+      .map(function (d) { var x = skelbimoInfo(d); x.doc = d; return x; }).filter(function (x) { return x.issiusta; }).sort(function (a, b) { return a.issiusta.localeCompare(b.issiusta); })[0] : null;
     var VIRS = ["skelbimo_virsenybe"];
     function nera(id, pr) { patikra(id, "skelbimas", "nepatikrinta", pr); }
     if (!sk || !sps) {
@@ -1016,7 +1038,7 @@
       // Terminas ir paskelbimo data prieš SPS grafiką
       var skT = sk.laukai.pasiulymuTerminas;
       var pirmas = sps.grafikas.filter(function (g) { return arGavimas(g.etapas); })[0];
-      if (!skT || !pirmas) nera("terminas", !skT ? X.beDuomenu : X.beGrafiko);
+      if (!skT || !pirmas) nera("terminas", !skT ? X.beDuomenu : beGraf);
       else {
         var skir = skT.reiksme.slice(0, 10) !== pirmas.data;
         if (skir) radinys({ id: "terminas", grupe: "skelbimas", lygis: "tikrinti", tekstas: sub(X.terminas, { s: skT.reiksme.replace("T", " "), p: pirmas.data + " (" + kab(pirmas.etapas, l) + ")" }),
@@ -1027,12 +1049,10 @@
       // „..._0.pdf“ ir „..._1.pdf“ - iki tol sakyta „pirminio paskelbimo datos nėra“)
       // Citata - to skelbimo, iš kurio data paimta, ir jo tekstas (ketvirtas pilotas 2026-12-07: pirminio skelbimo data rodyta su pakeitimo skelbimo
       // failo vardu, kuriame tokios datos nėra)
-      var pirminis = sk.pakeitimas && global.GP_SKELBIMAS ? (P.skelbimasVisi || []).filter(function (d) { return !global.GP_SKELBIMAS.pakeitimas(skelbimoInfo(d).tekstas); })
-        .map(function (d) { var x = skelbimoInfo(d); x.doc = d; return x; }).filter(function (x) { return x.issiusta; }).sort(function (a, b) { return a.issiusta.localeCompare(b.issiusta); })[0] : null;
       var skData = sk.pakeitimas ? (pirminis ? pirminis.issiusta.slice(0, 10) : null) : (sk.issiusta || "").slice(0, 10);
       var skDataSaltinis = sk.pakeitimas ? pirminis : (function () { var x = skelbimoInfo(sk.doc); x.doc = sk.doc; return x; })();
       var gSkelb = sps.grafikas.filter(function (g) { return arSkelbimas(g.etapas); })[0];
-      if (!skData || !gSkelb) nera("skelbimo_data", sk.pakeitimas && !pirminis ? X.pakeitimoData : !skData ? X.beDuomenu : X.beGrafiko);
+      if (!skData || !gSkelb) nera("skelbimo_data", sk.pakeitimas && !pirminis ? X.pakeitimoData : !skData ? X.beDuomenu : beGraf);
       else {
         var sk2 = skData !== gSkelb.nuo;
         if (sk2) radinys({ id: "skelbimo_data", grupe: "skelbimas", lygis: "tikrinti", tekstas: sub(X.skelbimoData, { s: skData, p: gSkelb.nuo }),
@@ -1195,7 +1215,10 @@
     var NS = global.GP_NUOSEKLUMAS, NID = ["terminai", "zalieji", "kvalifikacija", "standartai"];
     if (!NS || !global.GP_KALBU_SUTIKRINIMAS) NID.forEach(function (k) { patikra("nuos_" + k, "nuoseklumas", "nepatikrinta", X.nuosBe.neikelta); });
     else {
-      var NR = NS.tikrink({ docs: docs, vaidmenys: vaid });
+      // Ankstesnė tos pačios techninės specifikacijos redakcija (dauguma pastraipų tos pačios) netikrinama; kitos dalies specifikacija - tikrinama
+      var tsZ = P.tsKodel && P.tsKodel !== "ilgis" ? tekstuRinkinys(P.ts) : null;
+      var nsDocs = tsZ ? docs.filter(function (d) { return d === P.ts || vaid[d.id] !== "ts" || tosPaciosDalis(tsZ, tekstuRinkinys(d)) < 0.5; }) : docs;
+      var NR = NS.tikrink({ docs: nsDocs, vaidmenys: vaid });
       var nDok = function (id) { return docs.filter(function (d) { return d.id === id; })[0]; };
       var nVieta = function (x) { var d = nDok(x.docId); return d ? docVieta(d, { loc: x.loc, t: x.citata }, l) : null; };
       var nv = function (sar) { return sar.map(nVieta).filter(Boolean); };
@@ -1222,7 +1245,7 @@
     }
 
     // SPS grafiko datų tvarka
-    if (!sps || sps.grafikas.length < 2) patikra("grafikas", "aiskumas", "nepatikrinta", !sps ? X.beSps : X.beGrafiko);
+    if (!sps || sps.grafikas.length < 2) patikra("grafikas", "aiskumas", "nepatikrinta", !sps ? X.beSps : beGraf);
     // PP-salygos sugeneruotame pakete grafiko datos - šablono pavyzdžiai (raudonos, įrašomos Word programoje) - jų tvarka nieko nepasako (T6-M6)
     else if (o.sugeneruotas) patikra("grafikas", "aiskumas", "nepatikrinta", X.grafikasPavyzdys);
     else {
@@ -1475,7 +1498,9 @@
     else {
       var kld = [P.sps].concat((P.priedasVisi || []).filter(function (d) { return /kvalifikac/.test(be(trumpas(d.name))); }));
       var kl = KV.lentele({ docs: kld, procedura: procedura, budoPav: mBudas ? budoPav(mBudas.id, l) : "", kalba: l });
-      kl.patikros.forEach(function (x) { klp(x.id, x.busena, x.pastaba); });
+      // Word SPS be patirties ir pajamų reikalavimų ir be reikalavimų lentelės - kvalifikacija netikrinama: viena „nepatikrinta“ eilutė (kval_reikalavimai)
+      var beKval = patikros.some(function (x) { return x.id === "kval_reikalavimai" && x.busena === "nepatikrinta"; }) && /^(docx|odt)$/i.test(P.sps.ext || "");
+      kl.patikros.forEach(function (x) { klp(x.id, beKval && x.busena === "nepatikrinta" ? "netaikoma" : x.busena, x.pastaba); });
       kl.radiniai.forEach(function (r) {
         radinys({ id: r.id, grupe: "kval_lentele", lygis: r.lygis, tekstas: r.tekstas, teise: teiseMet(r.teise),
           vietos: r.vietos.map(function (v) { return docVieta(v.doc, { loc: v.b && v.b.loc, t: v.citata }, l); }) });
@@ -1575,6 +1600,7 @@
     else if (sk) {
       tk = {};
       Object.keys(sk.laukai).forEach(function (f) { tk[f] = sk.laukai[f].reiksme; });
+      if (!tk.paskelbimas && pirminis) tk.paskelbimas = pirminis.issiusta.slice(0, 10);   // pakeitimo skelbimas: data - iš pirminio skelbimo pakete
     }
     var taisykles = tk && global.GP_TAISYKLES ? global.GP_TAISYKLES.tikrink(tk, l) : null;
 

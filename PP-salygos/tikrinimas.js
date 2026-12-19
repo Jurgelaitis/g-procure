@@ -32,7 +32,8 @@
   var NS_ATASKAITA = "https://g-procure.com/patikra/1";
   var LYG = { kliutis: "Kliūtis", nukrypimas: "Nukrypimas nuo formos", tikrinti: "Patikrinkite", rekomendacija: "Rekomendacija", info: "Informacija" };
   var LYG_DGS = { kliutis: "Kliūtys", nukrypimas: "Nukrypimai nuo formos", tikrinti: "Patikrinkite", rekomendacija: "Rekomendacijos", info: "Informacija" };
-  var TVARKA = ["kliutis", "nukrypimas", "tikrinti", "rekomendacija", "info"];
+  // Nukrypimai nuo formos - po klaidų ir abejotinų vietų (peržiūra su tikrais paketais 2026-12-19: 4 esminės pastabos buvo po 103 nukrypimų)
+  var TVARKA = ["kliutis", "tikrinti", "rekomendacija", "nukrypimas", "info"];
   var SPR = { istaisyta: "Ištaisyta", priimta: "Priimta sąmoningai", netaikoma: "Netaikoma" };
   var OP = { pakeista: "Pakeista formos nuostata", pasalinta: "Pašalinta formos nuostata", prideta: "Pridėta nuostata, kurios formoje nėra", perkelta: "Perkelta formos nuostata" };
   var OP_PASAS = { pakeista: "Pakeista po generavimo", pasalinta: "Pašalinta po generavimo", prideta: "Pridėta po generavimo", perkelta: "Perkelta po generavimo" };
@@ -45,7 +46,7 @@
     nauja_redakcija: "formos taisymas, kurio dokumento redakcijoje nebuvo", pasirinkimas: "pasirinktas formos sąrašo variantas",
     ne_is_saraso: "pasirinkimo vietoje - tekstas, kurio formos sąraše nėra", salinama: "pašalintas šablono nurodymas ar pildymo vieta",
     sujungta: "tas pats tekstas kitaip suskaidytas į pastraipas (pvz., etiketė ir reikšmė vienoje eilutėje)", parasai: "parašų bloko duomenys",
-    velesnis_punktas: "formos punktas, kurio dokumento redakcijoje nebuvo (tolesni punktai sunumeruoti be jo)" };
+    formos_data: "formos patvirtinimo data ir numeris", velesnis_punktas: "formos punktas, kurio dokumento redakcijoje nebuvo (tolesni punktai sunumeruoti be jo)" };
   var SEIMOS = { AK: "Atviras konkursas", AKV: "Atviras konkursas VPĮ", SSD: "Skelbiamos derybos (supaprastintas)", TSD: "Skelbiamos derybos (tarptautinis)",
     ND: "Neskelbiamos derybos", MVP: "Mažos vertės pirkimas", DPSK: "DPS sukūrimas", DPSP: "Konkretus pirkimas pagal DPS",
     PREKES: "Prekių pirkimo-pardavimo sutartis", PASLAUGOS: "Paslaugų pirkimo-pardavimo sutartis", PSR: "Projektavimo ir statybos rangos sutartis",
@@ -55,6 +56,9 @@
   var ATPAZINIMO_RIBA = 0.5, ATPAZINIMO_SKIRTUMAS = 0.05;   // išmatuota 2026-10-06: tikri SPS 0,57-0,76, BPS 1,0; antra forma - bent 0,08 mažiau
   // sutarties dokumentui (pagal failo vardą ar pradžią) panašiausia sutarties forma rodoma nuo šio panašumo - žemiau jo sutapimas atsitiktinis
   var NEATPAZINTOS_NUO = 0.12;
+  // Kitos įmonės dokumentas su LITGRID forma lyginamas be klausimo tik tada, kai beveik sutampa (BPS ir bendrosios sąlygos - 0,97-0,99); specialiosios
+  // sąlygos (0,52-0,63) - jos formos variantas, todėl nukrypimų būtų dešimtys: pirma klausiama
+  var KITOS_IMONES_NUO = 0.9;
   var MAX_RODOMA = 10;
   var PAAISKINIMAS = { nukrypimas: "Standartinės LITGRID formos nekintamos nuostatos, kurias rengėjas pakeitė, pašalino ar pridėjo: komisija sprendžia, ar pakeitimas pagrįstas. " +
     "„Jautri sritis“ - pašalinimo pagrindai, kvalifikacija, vertinimas, užtikrinimas, sutartis, nacionalinis saugumas ar sankcijos: tokius peržiūrėkite pirmiausia. " +
@@ -67,7 +71,7 @@
   var B = nauja();
   function nauja() {
     return { docs: null, vaidmenys: {}, laikas: null, rez: null, ankstesne: null, palyg: {}, formos: {}, sprendimai: {},
-             vaizdas: "svarbiausia", palygDok: null, laukiami: false, radiniai: [], rodytiVisus: {}, atsisiusta: "{}", eiga: 0, vpt: null, vptNr: "", vptPriezastis: "",
+             vaizdas: "svarbiausia", palygDok: null, laukiami: false, radiniai: [], rodytiVisus: {}, nukAtverti: {}, atsisiusta: "{}", eiga: 0, vpt: null, vptNr: "", vptPriezastis: "",
              nk: { irt: null, skaitmeniniai: null, kritinis: null, nzia: null, kat: [], s3: [], bat: null } };
   }
   function $(id) { return document.getElementById(id); }
@@ -516,14 +520,24 @@
       if (!indeksas) return;
       var idf = P().identifikuok(x.ps, indeksas.formos);
       x.idf = idf.slice(0, 3);
-      if (idf[0] && idf[0].balas >= ATPAZINIMO_RIBA && (!idf[1] || idf[0].balas - idf[1].balas >= ATPAZINIMO_SKIRTUMAS)) { x.siuloma = idf[0].id; x.pagal = "atpazinta"; }
+      if (idf[0] && idf[0].balas >= ATPAZINIMO_RIBA && (!idf[1] || idf[0].balas - idf[1].balas >= ATPAZINIMO_SKIRTUMAS)) { x.siuloma = idf[0].id; x.pagal = "atpazinta"; x.klausti = kitosImonesDokumentas(x, idf[0]); }
     });
+  }
+  /* Dokumente - kitos įmonės (AB „Amber Grid“) duomenys, LITGRID AB kodo nėra (bendrame pirkime yra abu), o atpažinta forma - LITGRID AB */
+  function kitosImonesDokumentas(x, forma) {
+    var ir = formosIrasas(forma.id) || {};
+    if (!x.psOrg || ir.imone || forma.balas >= KITOS_IMONES_NUO) return "";
+    var t = x.psOrg.map(function (p) { return p.t; }).join(" ");
+    if (t.indexOf(GP_ORG.pagalId("litgrid").jarKodas) >= 0) return "";
+    return GP_ORG.pagalId(GP_ORG_SABLONAI.atpazink(t)).pavadinimas;
   }
   function pasirinktaForma(d) {
     var x = B.palyg[d.id];
     if (!x || !x.ps) return "";
-    return B.formos[d.id] !== undefined ? B.formos[d.id] : (x.siuloma || "");
+    return B.formos[d.id] !== undefined ? B.formos[d.id] : x.klausti ? "" : (x.siuloma || "");
   }
+  // dar neatsakyta, ar kitos įmonės dokumentą lyginti su LITGRID forma
+  function laukiaKlausimo(d) { var x = B.palyg[d.id]; return !!(x && x.klausti && B.formos[d.id] === undefined); }
   async function lyginkVisus() {
     for (var i = 0; i < B.docs.length; i++) await lygink(B.docs[i]);
     surinkRadinius();
@@ -566,7 +580,7 @@
   function vaidmenysSuFormomis() {
     var v = {};
     (B.docs || []).forEach(function (d) {
-      var f = pasirinktaForma(d), x = B.palyg[d.id];
+      var x = B.palyg[d.id], f = laukiaKlausimo(d) ? x.siuloma : pasirinktaForma(d);
       // sutarties specialiųjų sąlygų priedas atskirame gulsčiame faile (rangos SS etapų priedas) - priedas, ne sutarties sąlygos
       if (x && x.gulscias && B.formos[d.id] === undefined && /_(SS|BS)$/.test(f)) v[d.id] = "priedas";
       else if (/_SS$/.test(f)) v[d.id] = "sutartis"; else if (/_BS$/.test(f)) v[d.id] = "sutartis_bendrosios";
@@ -738,7 +752,7 @@
                  vietos: [{ dok: d.id, failas: bazinis(d.name), vieta: "", citata: x.citata }], teise: [], kilme: "nuorodos" });
     });
     if (rz) {
-      rz.radiniai.forEach(function (r) { out.push({ id: r.id, raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: GP_PARENGTIS.grupesPav(r.grupe, "lt"), tekstas: r.tekstas, pastaba: r.pastaba, vietos: r.vietos || [], teise: r.teise || [], kilme: "parengtis" }); });
+      rz.radiniai.forEach(function (r) { out.push({ id: r.id, dok: r.dok, raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: GP_PARENGTIS.grupesPav(r.grupe, "lt"), tekstas: r.tekstas, pastaba: r.pastaba, vietos: r.vietos || [], teise: r.teise || [], kilme: "parengtis" }); });
       if (rz.taisykles) rz.taisykles.radiniai.forEach(function (r) {
         if (r.lygis === "gerai") return;
         out.push({ id: "t:" + r.id, raktas: parengtiesRaktas(r), lygis: r.lygis, grupe: "Taisyklės", tekstas: r.tekstas, pastaba: r.pastaba, vietos: [], teise: r.teise || [], kilme: "taisykles" });
@@ -761,7 +775,9 @@
       if (pagal[r.raktas]) { pagal[r.raktas].vietos = pagal[r.raktas].vietos.concat(r.vietos); return; }
       pagal[r.raktas] = r; sujungta.push(r);
     });
-    sujungta.sort(function (a, b) { return TVARKA.indexOf(a.lygis) - TVARKA.indexOf(b.lygis) || (b.svarbus ? 1 : 0) - (a.svarbus ? 1 : 0); });
+    // nukrypimai - pagal dokumentą (rodomi grupėmis), dokumente - jautrios sritys pirmiau
+    var eil = {}; B.docs.forEach(function (d, i) { eil[d.id] = VAIDMENU_TVARKA.indexOf(vaidmuo(d)) * 1000 + i; });
+    sujungta.sort(function (a, b) { return TVARKA.indexOf(a.lygis) - TVARKA.indexOf(b.lygis) || (a.docId && b.docId ? eil[a.docId] - eil[b.docId] : 0) || (b.svarbus ? 1 : 0) - (a.svarbus ? 1 : 0); });
     B.radiniai = sujungta;
   }
   /* Rekomendacija (kvalifikacijos reikalavimas virš Metodikos įprastos ribos) - irgi su pagrindimu: Metodikos 7.3 p. pirkimo vykdytojas
@@ -785,7 +801,8 @@
       if (!x) { out.push({ pav: pav, grupe: "Palyginimas su forma", busena: "nepatikrinta", pastaba: d.ext === "pdf" ? "PDF - su forma lyginamas tik Word (DOCX) failas" : "ne Word (DOCX) failas - su forma nelyginama" }); return; }
       if (x.klaida) { out.push({ pav: pav, grupe: "Palyginimas su forma", busena: "nepatikrinta", pastaba: "Word failo perskaityti nepavyko: " + x.klaida }); return; }
       if (!indeksas && !x.pasas) { out.push({ pav: pav, grupe: "Palyginimas su forma", busena: "nepatikrinta", pastaba: "formų rodyklė neįkelta (" + (indeksoKlaida || "nežinoma priežastis") + ")" }); return; }
-      if (!x.forma) { out.push({ pav: pav, grupe: "Palyginimas su forma", busena: "nepatikrinta", pastaba: B.formos[d.id] === "" ? "pasirinkta nelyginti"
+      if (!x.forma) { out.push({ pav: pav, grupe: "Palyginimas su forma", busena: "nepatikrinta", pastaba: laukiaKlausimo(d) ? kitosImonesTekstas(x) + " - palyginti galite skiltyje „Svarbiausia“"
+        : B.formos[d.id] === "" ? "pasirinkta nelyginti"
         : sut && sutarciuKlaida ? "sutarčių šablonų sąrašas neįkeltas (" + sutarciuKlaida + ")"
         : sut ? "sutarties forma neatpažinta - įrankyje yra sutarčių šablonai (prekių, paslaugų, projektavimo paslaugų, darbų pirkimo-pardavimo, statybos rangos, projektavimo ir statybos rangos, eksploatavimo darbų); jei tai viena iš jų (gal ankstesnė redakcija), pasirinkite ją „Pagal dokumentą“"
         : "forma neatpažinta - jei tai LITGRID forma, pasirinkite ją „Pagal dokumentą“" }); return; }
@@ -796,16 +813,19 @@
     });
     return out;
   }
+  function kitosImonesTekstas(x) {
+    return "dokumente nurodyta " + x.klausti + ", o panašiausia forma - LITGRID AB „" + formosPav(x.siuloma) + "“ (panašumas " + Math.round(x.idf[0].balas * 100) + " %)";
+  }
+  var TRUKSTA = { verte: "vertės", rezimas: "taikomo įstatymo", objektas: "objekto", budas: "būdo", paskelbimas: "paskelbimo datos", pasiulymuTerminas: "termino" };
+  function trukstaTekstas(p) { var tr = (p.truksta || []).map(function (f) { return TRUKSTA[f] || f; }); return tr.length ? "trūksta: " + tr.join(", ") : ""; }
   function visosPatikros() {
     var rz = B.rez, out = [];
     if (rz) {
       rz.patikros.forEach(function (p) { out.push({ pav: p.pav, grupe: GP_PARENGTIS.grupesPav(p.grupe, "lt"), busena: p.busena, pastaba: p.pastaba || "" }); });
-      var LAUK = { verte: "vertės", rezimas: "taikomo įstatymo", objektas: "objekto", budas: "būdo", paskelbimas: "paskelbimo datos", pasiulymuTerminas: "termino" };
       if (rz.taisykles) rz.taisykles.patikros.forEach(function (p) {
-        var tr = (p.truksta || []).map(function (f) { return LAUK[f] || f; });
         out.push({ pav: GP_TAISYKLES.patikrosPav(p.id, "lt"), grupe: "Taisyklės",
                    busena: p.busena === "radinys" || p.busena === "gerai" ? p.busena : p.busena === "truksta" ? "nepatikrinta" : p.busena,
-                   pastaba: tr.length ? "trūksta: " + tr.join(", ") : "" });
+                   pastaba: trukstaTekstas(p) });
       });
     }
     var sn = B.sutNuorodos;
@@ -928,6 +948,30 @@
     if (sar.length > rod.length) h += '<button type="button" class="sec tk-dar" data-tk-dar="' + lygis + '">Rodyti dar ' + (sar.length - rod.length) + "</button>";
     return h;
   }
+  /* Nukrypimai nuo formos - po vieną suskleistą grupę dokumentui; kai jų nedaug (iki MAX_RODOMA), grupės atvertos */
+  function nukrypimaiHtml() {
+    var sar = B.radiniai.filter(function (r) { return r.lygis === "nukrypimas"; });
+    if (!sar.length) return "";
+    var gr = [], m = {};
+    sar.forEach(function (r) { if (!m[r.docId]) { m[r.docId] = { id: r.docId, r: [] }; gr.push(m[r.docId]); } m[r.docId].r.push(r); });
+    return '<h3 class="tk-gr-h">Nukrypimai nuo standartinės formos (' + sar.length + ')</h3><p class="tk-gr-p">' + PAAISKINIMAS.nukrypimas + "</p>" + gr.map(function (g) {
+      var d = B.docs.find(function (q) { return q.id === g.id; }), j = g.r.filter(function (r) { return r.svarbus; }).length;
+      var atv = B.nukAtverti[g.id] !== undefined ? B.nukAtverti[g.id] : sar.length <= MAX_RODOMA;
+      var rod = B.rodytiVisus[g.id] ? g.r : g.r.slice(0, MAX_RODOMA);
+      return '<details class="tk-info tk-nuk" data-tk-nuk="' + esc(g.id) + '"' + (atv ? " open" : "") + "><summary>" + esc(bazinis(d.name)) + " - " + g.r.length + (j ? " (jautriose srityse - " + j + ")" : "") + "</summary>" + rod.map(radinioHtml).join("") +
+        (g.r.length > rod.length ? '<button type="button" class="sec tk-dar" data-tk-dar="' + esc(g.id) + '">Rodyti dar ' + (g.r.length - rod.length) + "</button>" : "") + "</details>";
+    }).join("");
+  }
+  /* Kitos įmonės dokumentai, su LITGRID forma dar nepalyginti: klausimas su mygtuku prie kiekvieno */
+  function kitosImonesJuosta() {
+    var dok = B.docs.filter(laukiaKlausimo);
+    if (!dok.length) return "";
+    return '<div class="tk-ankst-j tk-kita-imone" role="note"><b>Ar lyginti su LITGRID AB forma?</b> Šiuose dokumentuose nurodyta kita įmonė - ' + esc(B.palyg[dok[0].id].klausti) +
+      ", todėl su forma jie dar nepalyginti: jos nuostatos gali skirtis sąmoningai. Kitos patikros atliktos.<ul>" + dok.map(function (d) {
+        var x = B.palyg[d.id];
+        return "<li>" + esc(bazinis(d.name)) + " - " + esc(formosPav(x.siuloma)) + " (panašumas " + Math.round(x.idf[0].balas * 100) + ' %) <button type="button" class="sec tk-maz" data-tk-lygink="' + esc(d.id) + '" aria-label="Palyginti su forma: ' + esc(bazinis(d.name)) + '">Palyginti</button></li>';
+      }).join("") + "</ul></div>";
+  }
   function ankstesnesJuosta() {
     var A = B.ankstesne;
     if (!A) return "";
@@ -939,9 +983,9 @@
       " radinių (patvirtinkite juos mygtuku „Palikti šį sprendimą“); naujų radinių - " + nauji + "; ankstesnių radinių, kurių nebėra, - " + nebera + ".</div>";
   }
   function svarbiausiaHtml() {
-    var h = ankstesnesJuosta();
-    var g = grupeHtml("kliutis", "Kliūtys - taisykite prieš tvirtindami ir skelbdami") + grupeHtml("nukrypimas", "Nukrypimai nuo standartinės formos") +
-            grupeHtml("tikrinti", "Patikrinkite") + grupeHtml("rekomendacija", "Rekomendacijos");
+    var h = ankstesnesJuosta() + kitosImonesJuosta();
+    var g = grupeHtml("kliutis", "Kliūtys - taisykite prieš tvirtindami ir skelbdami") + grupeHtml("tikrinti", "Patikrinkite") +
+            grupeHtml("rekomendacija", "Rekomendacijos") + nukrypimaiHtml();
     h += g || '<p class="tk-tuscia">Kliūčių, nukrypimų nuo formos ir abejotinų vietų nerasta - atliktose patikrose pastabų nerasta (žr. „Visos patikros“, ko nepatikrinta).</p>';
     var info = B.radiniai.filter(function (r) { return r.lygis === "info"; });
     if (info.length) h += '<details class="tk-info"><summary>Informacija (' + info.length + ")</summary>" + info.map(radinioHtml).join("") + "</details>";
@@ -962,6 +1006,7 @@
     if (x.klaida) return "Word failo perskaityti nepavyko: " + x.klaida;
     if (!x.forma) {
       var v = vaidmuo(d), art = x.idf && x.idf[0];
+      if (laukiaKlausimo(d)) return "Su forma nelyginta: " + kitosImonesTekstas(x) + ". Norėdami palyginti, pasirinkite formą sąraše.";
       if (B.formos[d.id] === "") return "Pasirinkta nelyginti su forma.";
       // Neatpažinta forma (2026-10-13, patikra su paskelbtais projektais: 8 iš 18 sutarčių projektų parengti pagal ankstesnes redakcijas ir
       // patys neatpažinti): atpažinimo riba nekeičiama, bet prie dokumento rodoma panašiausia forma ir pasakoma, kad tai gali būti
@@ -1064,20 +1109,35 @@
   }
   /* VPT prevencinės peržiūros klausimynas (2026-12-19, shared/vpt-klausimai.js): prie kiekvieno klausimo - ką parodė šios patikros ir ką dar
      įvertina žmogus. Atsakymo „taip“ ar „ne“ įrankis nerašo. */
-  var VPT_RODOMA = 4;
+  var VPT_RODOMA = 4, VPT_PRIEZASTIS = 220;
+  /* „Nepatikrinta“ su priežastimi: patikros su ta pačia priežastimi - vienoje eilutėje; ilga priežastis (netikrinamų elementų sąrašas) - „Visos patikros“ */
+  function nepatikrintaTekstai(patikros) {
+    var gr = [], m = {};
+    patikros.forEach(function (p) {
+      if (p.busena !== "nepatikrinta") return;
+      var pr = !p.pastaba ? "" : p.pastaba.length > VPT_PRIEZASTIS ? "paaiškinta skiltyje „Visos patikros“" : p.pastaba;
+      if (!m[pr]) { m[pr] = { pr: pr, p: [] }; gr.push(m[pr]); }
+      m[pr].p.push(p.pav);
+    });
+    return gr.map(function (g) { return "Nepatikrinta: " + g.p.join("; ") + (g.pr ? " - " + g.pr : ""); });
+  }
+  function nukrypimuTekstas(n) { var j = n.filter(function (r) { return r.svarbus; }).length; return "Nukrypimai nuo standartinės formos: " + n.length + (j ? " (jautriose srityse - " + j + ")" : ""); }
   function vptKlausimai() {
     var VK = global.GP_VPT_KLAUSIMAI, rz = B.rez;
     if (!VK || !rz) return [];
     var pt = rz.patikros.map(function (p) { return { id: p.id, pav: p.pav, busena: p.busena, pastaba: p.pastaba }; });
-    if (rz.taisykles) rz.taisykles.patikros.forEach(function (p) { pt.push({ id: "t:" + p.id, pav: GP_TAISYKLES.patikrosPav(p.id, "lt"), busena: p.busena === "truksta" ? "nepatikrinta" : p.busena, pastaba: "" }); });
+    if (rz.taisykles) rz.taisykles.patikros.forEach(function (p) { pt.push({ id: "t:" + p.id, pav: GP_TAISYKLES.patikrosPav(p.id, "lt"), busena: p.busena === "truksta" ? "nepatikrinta" : p.busena, pastaba: trukstaTekstas(p) }); });
     var bim = VK.bim(B.docs);
     return VK.suvestine(pt, B.radiniai, "lt").map(function (k) {
       k.faktai = [];
       if (k.gerai) k.faktai.push("Patikrų be pastabų: " + k.gerai);
-      if (k.nepatikrinta) k.faktai.push("Nepatikrinta: " + k.patikros.filter(function (p) { return p.busena === "nepatikrinta"; }).map(function (p) { return p.pav; }).join("; "));
+      if (k.nepatikrinta) k.faktai = k.faktai.concat(nepatikrintaTekstai(k.patikros));
+      // nukrypimai nuo formos - viena eilutė (iki 2026-12-19 - kelios vienodos „Pakeista formos nuostata“ be turinio)
+      k.nukrypimai = k.radiniai.filter(function (r) { return r.lygis === "nukrypimas"; });
+      k.radiniai = k.radiniai.filter(function (r) { return r.lygis !== "nukrypimas"; });
       if (k.nr === 11) k.faktai.push(bim ? "BIM dokumentuose minimas (" + bazinis(bim.doc.name) + ")" : "BIM perskaitytuose dokumentuose neminimas");
       if (k.nr === 15 && rz.pirkimoRusis) k.faktai.push("Pirkimas - " + ({ tarptautinis: "tarptautinis", supaprastintas: "supaprastintas", mazos_vertes: "mažos vertės" }[rz.pirkimoRusis.kodas] || rz.pirkimoRusis.kodas) + (rz.pirkimoRusis.pagalVerte ? " (pagal vertę)" : " (pagal pirkimo būdą)"));
-      if (!k.faktai.length && !k.radiniai.length) k.faktai.push(k.netaikoma ? "Netaikoma: " + k.patikros.filter(function (p) { return p.busena === "netaikoma"; }).map(function (p) { return p.pastaba || p.pav; }).join("; ") : "Automatiškai netikrinama");
+      if (!k.faktai.length && !k.radiniai.length && !k.nukrypimai.length) k.faktai.push(k.netaikoma ? "Netaikoma: " + k.patikros.filter(function (p) { return p.busena === "netaikoma"; }).map(function (p) { return p.pastaba || p.pav; }).join("; ") : "Automatiškai netikrinama");
       return k;
     });
   }
@@ -1093,6 +1153,7 @@
           k.faktai.map(function (f) { return "<p>" + esc(f) + "</p>"; }).join("") +
           (k.radiniai.length ? "<p>Radinių: " + k.radiniai.length + "</p><ul>" + k.radiniai.slice(0, VPT_RODOMA).map(function (r) { return "<li><b>" + esc(LYG[r.lygis] || r.lygis) + ":</b> " + esc(r.tekstas) + ' <button type="button" class="sec tk-maz" data-tk-eiti="' + esc(r.raktas) + '">Rodyti</button></li>'; }).join("") + "</ul>" +
             (k.radiniai.length > VPT_RODOMA ? "<p>Kiti " + (k.radiniai.length - VPT_RODOMA) + " - skiltyje „Svarbiausia“.</p>" : "") : "") +
+          (k.nukrypimai.length ? "<p>" + esc(nukrypimuTekstas(k.nukrypimai)) + ' <button type="button" class="sec tk-maz" data-tk-eiti="' + esc(k.nukrypimai[0].raktas) + '" aria-label="Rodyti nukrypimus nuo formos">Rodyti</button></p>' : "") +
           '</div></td><td data-et="Ką įvertinti pačiam">' + esc(k.zmogui) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
@@ -1174,9 +1235,17 @@
       } else if (ds.tkEiti) {
         rodykVaizda("svarbiausia");
         var rr = B.radiniai.find(function (x) { return x.raktas === ds.tkEiti; });
-        if (rr && !$("tkr-" + ds.tkEiti)) { B.rodytiVisus[rr.lygis] = true; $("tkp-svarbiausia").innerHTML = svarbiausiaHtml(); }
-        var info = document.querySelector("#tkp-svarbiausia details.tk-info"); if (info && rr && rr.lygis === "info") info.open = true;
+        if (rr && rr.lygis === "nukrypimas") B.nukAtverti[rr.docId] = true;
+        if (rr && (rr.lygis === "nukrypimas" || !$("tkr-" + ds.tkEiti))) { if (!$("tkr-" + ds.tkEiti)) B.rodytiVisus[rr.lygis === "nukrypimas" ? rr.docId : rr.lygis] = true; $("tkp-svarbiausia").innerHTML = svarbiausiaHtml(); }
+        var info = document.querySelector("#tkp-svarbiausia details.tk-info:not(.tk-nuk)"); if (info && rr && rr.lygis === "info") info.open = true;
         var el = $("tkr-" + ds.tkEiti); if (el) { el.scrollIntoView({ block: "start" }); el.focus(); }
+      } else if (ds.tkLygink) {
+        var dl = B.docs.find(function (q) { return q.id === ds.tkLygink; });
+        B.formos[dl.id] = B.palyg[dl.id].siuloma;
+        lygink(dl).then(function () {
+          tikrinkParengti(); surinkRadinius(); piesk();
+          var t = document.querySelector('#tkp-svarbiausia [data-tk-nuk="' + dl.id + '"] summary') || document.querySelector("#tkp-svarbiausia [data-tk-lygink]") || $("tkv-svarbiausia"); t.focus();
+        });
       } else if (ds.tkRodyti) {
         var q = ds.tkRodyti.split(":"), x = B.palyg[q[0]];
         B.palygDok = q[0];
@@ -1203,7 +1272,8 @@
         $("tkSantrauka").innerHTML = santraukaHtml();
       }
     });
-    rez.addEventListener("toggle", function (e) { if (e.target && e.target.id === "tkNk") B.nkAtverta = e.target.open; }, true);
+    rez.addEventListener("toggle", function (e) { if (e.target && e.target.id === "tkNk") B.nkAtverta = e.target.open;
+      else if (e.target && e.target.dataset && e.target.dataset.tkNuk) B.nukAtverti[e.target.dataset.tkNuk] = e.target.open; }, true);
     rez.addEventListener("change", async function (e) {
       var t = e.target, ds = t.dataset || {};
       if (ds.tkNk) {
@@ -1225,7 +1295,12 @@
       else if (t.id === "tkPlDok") { B.palygDok = t.value; $("tkp-palyginimas").innerHTML = palyginimasHtml(); $("tkPlDok").focus(); }
     });
     $("tkAtaskaita").addEventListener("click", atsisiuskAtaskaita);
-    $("tkSpausdinti").addEventListener("click", function () { window.print(); });
+    $("tkSpausdinti").addEventListener("click", function () {
+      var uz = [].slice.call(document.querySelectorAll("#tkp-svarbiausia details.tk-nuk:not([open])"));   // suskleistos grupės spausdinant atveriamos
+      uz.forEach(function (x) { x.open = true; });
+      window.print();
+      uz.forEach(function (x) { x.open = false; });
+    });
     $("tkKitas").addEventListener("click", function () {
       var e = B.eiga; B = nauja(); B.eiga = e + 1;
       $("tkRezultatai").hidden = true; GP_BUSENA.slepk("#tkBusena"); GP_BUSENA.slepk("#tkVptBusena"); $("tkRinktis").focus();
@@ -1292,10 +1367,18 @@
     })));
     body += wp(wr("Radiniai ir sprendimai"), { st: "Heading2", keep: true });
     if (!B.radiniai.length) body += wp(wr("Radinių nėra - atliktose patikrose pastabų nerasta."));
+    var nukDok = null;
     B.radiniai.forEach(function (r, i) {
-      var s = B.sprendimai[r.raktas];
-      body += wp([wr((i + 1) + ". " + (LYG[r.lygis] || r.lygis) + " · " + r.grupe, { b: true })], { pr: 120, keep: true });
-      body += wp(wr(r.tekstas), { keep: true });
+      var s = B.sprendimai[r.raktas], nuk = r.lygis === "nukrypimas";
+      // nukrypimai - po esminių pastabų, sugrupuoti pagal dokumentą; failas - grupės antraštėje, „nespręsta“ prie kiekvieno nekartojama
+      if (nuk && nukDok !== r.docId) {
+        if (nukDok === null) body += wp(wr("Nukrypimai nuo standartinės formos"), { st: "Heading2", keep: true }) + wp(wr("Prie nukrypimo be sprendimo eilutės sprendimas nepriimtas.", { i: true, sz: 18 }), { keep: true });
+        nukDok = r.docId;
+        body += wp([wr(bazinis(B.docs.find(function (q) { return q.id === r.docId; }).name) + " - " + B.radiniai.filter(function (q) { return q.lygis === "nukrypimas" && q.docId === r.docId; }).length, { b: true })], { pr: 160, keep: true });
+      }
+      if (r.lygis === "info" && nukDok) { body += wp(wr("Informacija"), { st: "Heading2", keep: true }); nukDok = null; }
+      body += wp([wr((i + 1) + ". " + (nuk ? r.tekstas + (r.p.skyrius ? " · " + r.p.skyrius : "") + (r.svarbus ? " (jautri sritis)" : "") : (LYG[r.lygis] || r.lygis) + " · " + r.grupe), { b: true })], { pr: 120, keep: true });
+      if (!nuk) body += wp(wr(r.tekstas), { keep: true });
       if (r.kilme === "palyginimas") {
         var p = r.p;
         if (p.op === "pakeista" && p.forma) body += wp(P().zodziai(p.forma, p.dok).map(function (q) { return wr(q.o === "-" ? "[-" + q.t + "-]" : q.o === "+" ? "[+" + q.t + "+]" : q.t, { strike: q.o === "-", u: q.o === "+", b: q.o === "+" }); }), { ind: 360 });
@@ -1303,9 +1386,9 @@
         else if (p.dok) body += wp([wr("Dokumente: ", { i: true }), wr(p.dok)], { ind: 360 });
       }
       if (r.pastaba) body += wp(wr(r.pastaba, { i: true }), { ind: 360 });
-      (r.vietos || []).forEach(function (v) { if (v.failas || v.citata) body += wp(wr("Kur: " + [v.failas, v.vieta].filter(Boolean).join(" · ") + (v.citata ? ": „" + v.citata + "“" : ""), { sz: 18 }), { ind: 360 }); });
+      if (!nuk || r.vietos.length > 1) (r.vietos || []).forEach(function (v) { if (v.failas || v.citata) body += wp(wr("Kur: " + [v.failas, v.vieta].filter(Boolean).join(" · ") + (v.citata ? ": „" + v.citata + "“" : ""), { sz: 18 }), { ind: 360 }); });
       if (r.teise && r.teise.length) body += wp(wr("Teisinis pagrindas: " + r.teise.map(function (t) { return t.cit; }).join("; "), { sz: 18 }), { ind: 360 });
-      body += wp([wr("Sprendimas: ", { b: true }), wr(!s ? "nespręsta" : (SPR[s.s] || s.s) + (s.pagrindimas ? " - " + s.pagrindimas : (s.s === "priimta" && reikiaPagrindimo(r) ? " - pagrindimas neįrašytas" : "")) + (s.is ? " (iš ankstesnės patikros " + s.is + ")" : ""))], { ind: 360 });
+      if (s || (!nuk && r.lygis !== "info")) body += wp([wr("Sprendimas: ", { b: true }), wr(!s ? "nespręsta" : (SPR[s.s] || s.s) + (s.pagrindimas ? " - " + s.pagrindimas : (s.s === "priimta" && reikiaPagrindimo(r) ? " - pagrindimas neįrašytas" : "")) + (s.is ? " (iš ankstesnės patikros " + s.is + ")" : ""))], { ind: 360 });
     });
     body += wp(wr("Kas patikrinta"), { st: "Heading2", keep: true });
     var BUS = { gerai: "patikrinta - be pastabų", radinys: "yra radinių", nepatikrinta: "nepatikrinta", netaikoma: "netaikoma" };
@@ -1315,7 +1398,7 @@
       body += wp(wr("VPT klausimai prieš skelbiant pirkimą"), { st: "Heading2", keep: true });
       body += wp(wr("Šaltinis: " + GP_TEISE.cit("vpt_prevencijos_klausimynas") + ". Klausimai perteikti trumpai. Patikros juos apima tik iš dalies, todėl atsakymo čia nėra.", { sz: 18 }));
       body += wlent([3000, 3638, 3000], [["Klausimas", "Ką parodė patikros", "Ką įvertinti pačiam"]].concat(kl.map(function (k) {
-        return [k.nr + ". " + k.pav, k.faktai.concat(k.radiniai.length ? ["Radinių: " + k.radiniai.length + " - " + k.radiniai.slice(0, VPT_RODOMA).map(function (r) { return r.tekstas; }).join(" ") + (k.radiniai.length > VPT_RODOMA ? " Kiti - skyriuje „Radiniai ir sprendimai“" : "")] : []).join(". ").replace(/\.\. /g, ". "), k.zmogui];
+        return [k.nr + ". " + k.pav, k.faktai.concat(k.radiniai.length ? ["Radinių: " + k.radiniai.length + " - " + k.radiniai.slice(0, VPT_RODOMA).map(function (r) { return r.tekstas; }).join(" ") + (k.radiniai.length > VPT_RODOMA ? " Kiti - skyriuje „Radiniai ir sprendimai“" : "")] : [], k.nukrypimai.length ? [nukrypimuTekstas(k.nukrypimai)] : []).join(". ").replace(/\.\. /g, ". "), k.zmogui];
       })));
     }
     body += wp(wr("Ataskaita galioja tik šiai paketo versijai (žr. kontrolines sumas). „Patikrinta“ reiškia, kad šios įrankio patikros pastabų nerado - tai ne teisinė išvada. Šiame faile įrašyti ir kompiuterio skaitomi sprendimai: įkėlus jį kartu su nauja paketo versija, sprendimai parodomi prie tų pačių radinių, o dokumentų pakeitimai nuo šios patikros suskaičiuojami.", { i: true, sz: 18 }), { pr: 240 });
