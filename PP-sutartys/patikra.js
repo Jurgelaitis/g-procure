@@ -99,6 +99,9 @@
   var MENESIAI = { sausio: 1, vasario: 2, kovo: 3, balandzio: 4, geguzes: 5, birzelio: 6, liepos: 7, rugpjucio: 8, rugsejo: 9, spalio: 10, lapkricio: 11, gruodzio: 12 };
   function dataIs(n, poz) {
     var m = /(\d{4})\s*m\.\s*([a-z]+)\s+(\d{1,2})\s*d\./.exec(n.slice(poz, poz + 60));
+    /* ir skaičiais: „2024-06-07“, „2024.06.07“ (pilotas: „... PRIE 2024-06-07 ... SUTARTIES NR. ...“, 2026-12-19) */
+    var s = /^\s*(\d{4})([-.])(\d{2})\2(\d{2})(?!\d)/.exec(n.slice(poz, poz + 20));
+    if (s) return +s[3] >= 1 && +s[3] <= 12 && +s[4] >= 1 && +s[4] <= 31 ? s[1] + "-" + s[3] + "-" + s[4] : "";
     if (!m || !MENESIAI[m[2]]) return "";
     return m[1] + "-" + String(MENESIAI[m[2]]).padStart(2, "0") + "-" + String(+m[3]).padStart(2, "0");
   }
@@ -634,9 +637,11 @@
     var mReg = /\d{4}\s*m\.\s*[a-z]+\s+(?:\d{1,2}\s*)?d\.\s*nr\.?[ \t]*([a-z0-9][a-z0-9\-\/]{3,30}[a-z0-9])/.exec(h);
     if (mReg && !/\d/.test(mReg[1])) mReg = null;
     a.susitarimoReg = mReg ? P.t.substr(mReg.index + mReg[0].length - mReg[1].length, mReg[1].length).toUpperCase() : "";
-    var mDel = /del\s+(\d{4}\s*m\.)/.exec(h);
-    a.sutartiesData = mDel ? dataIs(n, mDel.index + 4) : "";
-    var mSud = /salys\s+(\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\.)\s+sudare/.exec(n);
+    /* „dėl 2024 m. rugpjūčio 2 d. ... SUTARTIES“, „prie 2024-06-07 ... SUTARTIES“; skaičiais - tik kai toliau eina „sutarties“ (kitaip tai gali būti
+       kito dokumento data, pvz. „dėl 2026-08-17 prašymo“) */
+    var mDel = /del\s+(\d{4}\s*m\.)/.exec(h) || /(?:prie|del)\s+(\d{4}\s*m\.(?=\s*[a-z]+\s+\d{1,2}\s*d\.[^.;]{0,250}?\bsutarties\b)|\d{4}([-.])\d{2}\2\d{2}(?=[^\d.;](?!\s*(?:prasym|rast))[^.;]{0,250}?\bsutarties\b))/.exec(h);
+    a.sutartiesData = mDel ? dataIs(n, mDel.index + mDel[0].indexOf(mDel[1])) : "";
+    var mSud = /salys\s+(\d{4}\s*m\.\s*[a-z]+\s+\d{1,2}\s*d\.|\d{4}([-.])\d{2}\2\d{2})\s+sudare/.exec(n);
     a.sudareData = mSud ? dataIs(n, mSud.index + 6) : "";
     /* ketvirtas pilotas 2026-12-07: susitarimo data (antraštėje prieš „Nr.“), tiekėjo prašymo data, įstatymų paminėjimai, statistikos šaltinis ir
        perskaičiuotų kainų taikymo pradžia - patikroms (a)-(d) ir 30 dienų terminui */
@@ -647,7 +652,7 @@
     var mStat = /statistikos\s+departament\w*/.exec(n);
     a.statDep = mStat ? { poz: mStat.index, ilgis: mStat[0].length } : null;
     a.taikymasPo = taikymasPoSusitarimo(n);
-    var mPav = /d\.\s+(.+?)\s+sutarties\s+nr\./.exec(h.replace(/\n/g, " "));
+    var mPav = /(?:d\.|(?:prie|del)\s+\d{4}[-.]\d{2}[-.]\d{2})\s+(.+?)\s+sutarties\s+nr\./.exec(h.replace(/\n/g, " "));
     a.pavadinimas = mPav ? mPav[1] : "";
     a.tipai = tipai(n);
     /* Šalys: „(toliau - „Užsakovas“)“ ir juridinio asmens kodai - formai pasiūlyti ir pirkimo vykdytojui atpažinti */
@@ -1620,6 +1625,6 @@
     return { radiniai: R, patikros: PT };
   }
 
-  global.GP_SUSITARIMO_PATIKRA = { version: "1.11.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
+  global.GP_SUSITARIMO_PATIKRA = { version: "1.12.0", analizuok: analizuok, tikrink: tikrink, norm: norm, tekstas: tekstas, trejetai: trejetai, pagrindai: pagrindai,
     koeficientai: koeficientai, indeksai: indeksai, indeksuVietos: indeksuVietos, vkiTeiginiai: vkiTeiginiai, laukuKlaidos: laukuKlaidos, menesiai: menesiai, metinesVietos: metinesVietos, ospUzklausa: ospUzklausa, hicpSerija: hicpSerija, OSP_ID: OSP_ID, ziniarastis: ziniarastis, ikainiuEilutes: ikainiuEilutes, tipai: tipai, sumosSuValiuta: sumosSuValiuta, citata: citata, eur: eur, KAT_PAV: KAT_PAV, TIPO_PAGRINDAI: TIPO_PAGRINDAI };
 })(typeof window !== "undefined" ? window : this);
