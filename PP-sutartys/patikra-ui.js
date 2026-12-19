@@ -270,7 +270,7 @@
   function dabar() { var W = global.GP_WORKDAYS, d = W && W.siandien ? W.siandien() : null; if (!d) { var x = new Date(); d = x.getFullYear() + "-" + (x.getMonth() < 9 ? "0" : "") + (x.getMonth() + 1); } return d.slice(0, 7); }
   /* Kurie šaltiniai: Oficialiosios statistikos portalas (statybos sąnaudų ir vartotojų kainų indeksai) ir (ar) Eurostat (ES suderintas indeksas) */
   function saltiniai(uz) {
-    var es = uz.ids.indexOf("hicp") >= 0, osp0 = uz.ids.some(function (id) { return id !== "hicp"; });
+    var esId = function (id) { return id === "hicp" || id === "hicp_m"; }, es = uz.ids.some(esId), osp0 = !uz.ids.every(esId);
     return { es: es, osp: osp0,
       pav: osp0 && es ? "Oficialiosios statistikos portalo ir Eurostat" : es ? "Eurostat" : "Oficialiosios statistikos portalo",
       mygt: osp0 && es ? "Palyginti su Oficialiosios statistikos portalu ir Eurostat" : es ? "Palyginti su Eurostat duomenimis" : "Palyginti su Oficialiosios statistikos portalu" };

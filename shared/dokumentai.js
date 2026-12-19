@@ -59,6 +59,7 @@
   // ---------------------------------------------------------------------------
   var PRAN = {
     lt: { skenuotas: "PDF be teksto sluoksnio (skenuotas) - tekstas neperskaitytas; reikia teksto atpažinimo (OCR).", beTeksto: "{n} psl. be teksto sluoksnio.",
+          neiskaitomas: "PDF tekstas neįskaitomas (faile nėra ženklų lentelės) - jis neperskaitytas, kaip ir skenuotas; reikia teksto atpažinimo (OCR) arba Word failo.", neiskaitomiPsl: "{n} psl. tekstas neįskaitomas (faile nėra ženklų lentelės) - neperskaityta.",
           docxStrukt: "DOCX lentelių ir pastraipų perskaityti nepavyko ({e}) - skaitomas tik tekstas.", xml: "XML struktūros perskaityti nepavyko - skaitomas kaip paprastas tekstas.",
           vykdomasis: "Vykdomasis / scenarijaus failas neatidaromas saugumo sumetimais.", formatas: "Formatas .{e} nepalaikomas (palaikoma: PDF, DOCX, ODT, XLSX, XML, HTML, TXT, ZIP ir el. parašo konteineriai ADOC, ASiC). Atidarykite jį atskira programa.",
           archyvasKitas: "Archyvas .{e} naršyklėje neišskleidžiamas. Išskleiskite jį kompiuteryje ir įkelkite failus (arba ZIP archyvą).",
@@ -68,6 +69,7 @@
           dydis: "Išskleistas failas per didelis - praleistas (apsauga nuo kenkėjiškų archyvų).", gilus: "Archyvas įdėtas per giliai (per daug archyvų vienas kitame) - neišskleistas.", perDidelis: "Failas per didelis (riba {mb} MB).",
           bendrasLimitas: "Viršytas leistinas viso paketo dydis - failas praleistas." },
     en: { skenuotas: "PDF without a text layer (scanned) - OCR required; text not extracted.", beTeksto: "{n} page(s) without a text layer.",
+          neiskaitomas: "The PDF text is unreadable (the file has no character map) - not read, same as scanned; OCR or a Word file required.", neiskaitomiPsl: "Text on {n} page(s) is unreadable (the file has no character map) - not read.",
           docxStrukt: "DOCX structure not read ({e}), plain text used.", xml: "XML not parsed, taken as text.",
           vykdomasis: "Executable / script file is not opened for security reasons.", formatas: "Format .{e} is not supported (supported: PDF, DOCX, ODT, XLSX, XML, HTML, TXT, ZIP and e-signature containers ADOC, ASiC). Open it with a separate application.",
           archyvasKitas: "Archive .{e} cannot be extracted in the browser. Extract it on your computer and upload the files (or a ZIP archive).",
@@ -546,20 +548,30 @@
     return blocks.concat(antra);
   }
 
+  /* Šriftas be ženklų lentelės (ToUnicode): pdf.js grąžina ženklų numerius - valdymo ir privačios srities ženklus vietoj raidžių. Toks tekstas - ne tekstas
+     (2026-12-18: paskelbtas pasirašytas susitarimas). Tikrame tekste tokių ženklų beveik nebūna - riba 5 %, ne mažiau kaip 10. */
+  function neiskaitomas(t) {
+    var v = String(t || "").replace(/\s/g, ""), bl = (v.match(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ue000-\uf8ff\ufffd]/g) || []).length;
+    return bl >= 10 && bl / v.length > 0.05;
+  }
   async function isPdf(buf, lang) {
     // pdf.js - tik per shared/pdf-darbininkas.js: biblioteka įkeliama prireikus, darbininkas - iš svetainės, perduodama
     // buferio kopija (pdf.js nuo 4.x duomenis perkelia darbininkui)
     reikia("GP_PDF_DARBININKAS", "pdf.js (PDF)");
     var pdf = await global.GP_PDF_DARBININKAS.atidaryk(buf);
-    var puslapiai = [], warnings = [], tuscių = 0;
+    var puslapiai = [], warnings = [], tuscių = 0, neisk = 0;
     for (var pn = 1; pn <= pdf.numPages; pn++) {
       var page = await pdf.getPage(pn);
       var tc = await page.getTextContent();
-      if (!norm(pdfTekstas(tc.items))) tuscių++;
+      var pt = norm(pdfTekstas(tc.items));
+      if (!pt) tuscių++;
+      if (pt && neiskaitomas(pt)) { neisk++; puslapiai.push([]); continue; }
       puslapiai.push(tc.items);
     }
     var blocks = pdfBlokai(puslapiai);
     if (pdf.numPages && tuscių === pdf.numPages) warnings.push(pran(lang, "skenuotas"));
+    else if (neisk && neisk + tuscių === pdf.numPages) warnings.push(pran(lang, "neiskaitomas"));
+    else if (neisk) warnings.push(pran(lang, "neiskaitomiPsl", { n: neisk }));
     else if (tuscių > 0) warnings.push(pran(lang, "beTeksto", { n: tuscių }));
     return { blocks: blocks, warnings: warnings, pages: pdf.numPages };
   }
@@ -1045,7 +1057,7 @@
 
   global.GP_DOK = {
     version: "0.2.0",
-    apdorok: apdorok,
+    apdorok: apdorok, neiskaitomas: neiskaitomas,
     fragmentai: fragmentai,
     vieta: vieta,
     versijosPozymiai: versijosPozymiai,
