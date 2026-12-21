@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6pyuJ7CxN12JH3hq26td2Mg+On80ZhxL3012QJ1lgVM=' 'sha256-Qn1KDujW35YElsKeK2nAPkl3CxrP3ivbrzkG7itiFTM=' 'sha256-CphJdj5LakcxpUGRm0gdhFQG6ccUDDvU1KdDA9tf6aY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDXLH+ehxINse0TLg7iY6ssrNmpgFz/f84NiNSEQcik=' 'sha256-Qn1KDujW35YElsKeK2nAPkl3CxrP3ivbrzkG7itiFTM=' 'sha256-CphJdj5LakcxpUGRm0gdhFQG6ccUDDvU1KdDA9tf6aY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kaštų ir naudos analizė · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -827,9 +827,10 @@ function renderQualitative(){
   state.qualitativeCriteria.forEach(c=>{
     html+=`<tr><td><strong>${c.label}</strong></td>`;
     state.alternatives.forEach(a=>{
-      const v = a.qualitative[c.key]||3;
-      html+=`<td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-veiksmas-change="kokybe">
-        ${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==v?'selected':''}>${n} - ${qualLabel(n)}</option>`).join('')}
+      // neįvertinta - „–“ (2026-12-21: iki tol rodyta 3, ir ją patvirtinti buvo neįmanoma - pasirinkimas nesikeitė)
+      const v = a.qualitative[c.key];
+      html+=`<td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-veiksmas-change="kokybe" aria-label="${escape(c.label)} - ${escape(a.name)}">
+        ${v === undefined ? '<option value="" selected>– neįvertinta (skaičiuojama 3)</option>' : ''}${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==v?'selected':''}>${n} - ${qualLabel(n)}</option>`).join('')}
       </select></td>`;
     });
     html+=`</tr>`;
@@ -842,7 +843,10 @@ function qualLabel(n){return ["","Labai žemas","Žemas","Vidutinis","Aukštas",
 
 function updateQual(altId,key,val){
   const a = state.alternatives.find(x=>x.id===altId);
+  if(val === '') return;
+  const buvo = a.qualitative[key] === undefined;
   a.qualitative[key] = parseInt(val);
+  if(buvo){ renderQualitative(); grazinkFokusa('#qualitative_wrap select[data-alt="' + altId + '"][data-k="' + key + '"]'); }
   recalcAll();
 }
 
@@ -857,12 +861,12 @@ function renderRisks(){
   state.riskCategories.forEach(c=>{
     html+=`<tr><td><strong>${c.label}</strong></td><td></td>`;
     state.alternatives.forEach(a=>{
-      const r = a.risks[c.key]||{prob:3,impact:3};
-      html+=`<td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-r="prob" data-veiksmas-change="rizika">
-        ${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==r.prob?'selected':''}>${n}</option>`).join('')}
+      const r = a.risks[c.key], tuscia = r ? '' : '<option value="" selected>–</option>';   // neįvertinta - „–“, skaičiuojama 3 × 3
+      html+=`<td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-r="prob" data-veiksmas-change="rizika" aria-label="${escape(c.label)} - tikimybė - ${escape(a.name)}">
+        ${tuscia}${[1,2,3,4,5].map(n=>`<option value="${n}" ${r && n==r.prob?'selected':''}>${n}</option>`).join('')}
       </select></td>
-      <td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-r="impact" data-veiksmas-change="rizika">
-        ${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==r.impact?'selected':''}>${n}</option>`).join('')}
+      <td><select data-alt="${escape(a.id)}" data-k="${escape(c.key)}" data-r="impact" data-veiksmas-change="rizika" aria-label="${escape(c.label)} - poveikis - ${escape(a.name)}">
+        ${tuscia}${[1,2,3,4,5].map(n=>`<option value="${n}" ${r && n==r.impact?'selected':''}>${n}</option>`).join('')}
       </select></td>`;
     });
     html+=`</tr>`;
@@ -871,10 +875,14 @@ function renderRisks(){
   wrap.innerHTML=html;
 }
 
+function grazinkFokusa(sel){ const el = document.querySelector(sel); if(el) el.focus(); }
 function updateRisk(altId,key,field,val){
   const a = state.alternatives.find(x=>x.id===altId);
-  if(!a.risks[key])a.risks[key]={prob:3,impact:3};
+  if(val === '') return;
+  const naujas = !a.risks[key];
+  if(naujas)a.risks[key]={prob:3,impact:3};
   a.risks[key][field]=parseInt(val);
+  if(naujas){ renderRisks(); grazinkFokusa('#risk_wrap select[data-alt="' + altId + '"][data-k="' + key + '"][data-r="' + field + '"]'); }      // kitas tos rizikos laukas - nebe „–“, o 3
   recalcAll();
 }
 
@@ -956,7 +964,7 @@ function calculateAlt(a, sens){
   // K6 (2026-10-26): likutinė vertė - tik rengėjo įrašyta suma (iki tol - nepagrįsti 10 % CAPEX, įjungti pagal numatymą)
   const residual = includeResidual ? (a.costs.residual || 0) : 0;
   costFlow[horizon] += residual;
-  const costNPV = -npv(costFlow.map(x=>-x), rate); // negative number
+  const costNPV = npv(costFlow, rate); // grynųjų kaštų dabartinė vertė (paprastai neigiama; likutinė vertė ją mažina)
 
   // Benefit cashflow
   const annualBenefit = Object.values(a.benefits||{}).reduce((s,v)=>s+v,0)*(1+sens.benefit/100);
@@ -964,9 +972,11 @@ function calculateAlt(a, sens){
   for(let t=1;t<=horizon;t++)benFlow[t]=annualBenefit;
   const benNPV = npv(benFlow, rate);
 
-  const npvNet = benNPV - Math.abs(costNPV);
-  const lcc = Math.abs(costNPV); // for LCC comparison
-  const bcr = lcc>0 ? benNPV/lcc : 0;
+  /* 2026-12-21: iki tol LCC = |kaštų NPV|, todėl likutinė vertė, didesnė už kaštus, vėl virsdavo kaštais (1 000 EUR kaštų ir 5 000 EUR
+     likutinė vertė - LCC 1 282 EUR vietoj -1 282 EUR). Dabar LCC gali būti neigiami, o BCR, kai grynųjų kaštų nėra, neapibrėžtas (null). */
+  const npvNet = benNPV + costNPV;
+  const lcc = -costNPV;
+  const bcr = lcc>0 ? benNPV/lcc : null;
 
   // Kokybinis balas: per VISUS kriterijus su numatytu 3 (kaip rodo UI),
   // kad dalinis pildymas neiskraipytu vidurkio (anksciau vienas 5 duodavo vidurki 5)
@@ -1076,8 +1086,14 @@ function recalcAll(){
 
 // Ar alternatyva turi realiu kastu/naudos duomenu (tuscia negali buti reitinguojama)
 const COST_DATA_KEYS = ['capex','opex','maint','decom'];
+// 2026-12-21: be kaštų alternatyva nereitinguojama - iki tol pakako naudos, ir alternatyva be kaštų laimėdavo su klaidinga išvada „nauda nepadengia kaštų“
 function altHasData(a){
-  return COST_DATA_KEYS.some(k=>(((a.costs||{})[k])||0)>0) || Object.values(a.benefits||{}).some(v=>(v||0)>0);
+  return COST_DATA_KEYS.some(k=>(((a.costs||{})[k])||0)>0);
+}
+function bcrTekstas(c){ return c.bcr === null ? '-' : c.bcr.toFixed(2); }
+// Visos rizikos ir visi kokybiniai kriterijai įvertinti (2026-12-21: iki tol pakako vieno įrašo, kiti tyliai buvo 3)
+function viskasIvertinta(a){
+  return state.riskCategories.every(c=>(a.risks||{})[c.key]) && state.qualitativeCriteria.every(c=>(a.qualitative||{})[c.key] !== undefined);
 }
 
 // VIENA MCDA balu skaiciavimo vieta (naudoja renderMCDA, renderSummary ir drawTornado -
@@ -1129,7 +1145,7 @@ function renderMCDA(calcs){
   const matrix = document.getElementById('mcda_matrix');
   matrix.innerHTML = `<table><thead><tr><th>Alternatyva</th><th>NPV (norm.)</th><th>LCC (norm.)</th><th>Kokybė</th><th>Rizikos (mažiau=geriau)</th><th>Strateginė</th><th style="background:var(--color-emerald-strong);color:#fff">BENDRAS BALAS</th></tr></thead><tbody>
     ${scores.map(s=>`<tr>
-      <td><strong>${escape(s.alt.name)}</strong>${!s.hasData?'<br><span class="badge amber" style="font-size:12px">nevertinta - nėra kaštų ir naudos duomenų</span>':''}</td>
+      <td><strong>${escape(s.alt.name)}</strong>${!s.hasData?'<br><span class="badge amber" style="font-size:12px">nevertinta - nėra kaštų duomenų</span>':''}</td>
       ${s.hasData ? `
       <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.npv}%"></div></div>${s.breakdown.npv.toFixed(0)}</td>
       <td><div class="score-bar"><div class="score-fill" style="width:${s.breakdown.lcc}%"></div></div>${s.breakdown.lcc.toFixed(0)}</td>
@@ -1171,7 +1187,7 @@ function renderSummary(calcs){
   // Blokas 2: reitinguojamos TIK alternatyvos su kastu/naudos duomenimis
   if(m.ranked.length===0){
     if(box) box.innerHTML = `<div class="recommend-box red"><div class="badge red">NĖRA VERTINTŲ ALTERNATYVŲ</div>
-      <div style="font-size:13px;margin-top:10px">Nė viena alternatyva neturi kaštų ar naudos duomenų. Užpildykite 3 ir 4 skyrius - tuščios alternatyvos į eilę neįtraukiamos.</div></div>`;
+      <div style="font-size:13px;margin-top:10px">Nė viena alternatyva neturi kaštų duomenų. Užpildykite 3 skyrių (ir naudą 4 skyriuje) - alternatyvos be kaštų į eilę neįtraukiamos.</div></div>`;
     if(skpis) skpis.innerHTML = '';
     if(rt) rt.innerHTML = '';
     return;
@@ -1187,9 +1203,9 @@ function renderSummary(calcs){
     : level==='green' ? 'AIŠKI REKOMENDACIJA' : level==='amber' ? 'REKOMENDACIJA SU SĄLYGOMIS' : 'NEPATIKIMA REKOMENDACIJA - REIKIA PAPILDOMOS ANALIZĖS';
   // K5 (2026-10-26): „aiški“ - tik kai nauda viršija kaštus ir rizikos bei kokybiniai kriterijai įvertinti (iki tol ir NPV < 0 ar numatytieji 3)
   const isvados = [];
-  if(winner.c.npvNet < 0 || winner.c.bcr < 1) isvados.push('pinigais įvertinta nauda nepadengia kaštų (NPV ' + fmtEUR(winner.c.npvNet) + ', BCR ' + winner.c.bcr.toFixed(2) + ') - pagrįskite sprendimą kitais motyvais arba peržiūrėkite alternatyvas');
-  const neivertinta = m.ranked.filter(r=>!Object.keys(r.alt.risks||{}).length || !Object.keys(r.alt.qualitative||{}).length).map(r=>r.alt.name);
-  if(neivertinta.length) isvados.push('neįvertintos rizikos ar kokybiniai kriterijai (' + neivertinta.join(', ') + ') - skaičiuojama numatytąja reikšme 3');
+  if(winner.c.npvNet < 0 || (winner.c.bcr !== null && winner.c.bcr < 1)) isvados.push('pinigais įvertinta nauda nepadengia kaštų (NPV ' + fmtEUR(winner.c.npvNet) + ', BCR ' + bcrTekstas(winner.c) + ') - pagrįskite sprendimą kitais motyvais arba peržiūrėkite alternatyvas');
+  const neivertinta = m.ranked.filter(r=>!viskasIvertinta(r.alt)).map(r=>r.alt.name);
+  if(neivertinta.length) isvados.push('įvertintos ne visos rizikos ar kokybiniai kriterijai (' + neivertinta.join(', ') + ') - neįvertinti skaičiuojami numatytąja reikšme 3');
   if(isvados.length && level==='green'){ level='amber'; levelText='REKOMENDACIJA SU SĄLYGOMIS'; }
 
   if(box){
@@ -1207,7 +1223,7 @@ function renderSummary(calcs){
               + (margin>=15 && !isvados.length ? ' - <span style="color:var(--ok);font-weight:600">Aiškus skirtumas.</span>':'')}
           ${isvados.length ? '<br><strong>Išlygos:</strong> ' + isvados.map(x=>escape(x)).join('; ') + '.' : ''}
           <br><strong>NPV:</strong> ${fmtEUR(winner.c.npvNet)} ·
-          <strong>BCR:</strong> ${winner.c.bcr.toFixed(2)} ·
+          <strong>BCR:</strong> ${bcrTekstas(winner.c)} ·
           <strong>Atsipirkimas:</strong> ${winner.c.payback!==null ? winner.c.payback+' m.' : 'neatsiperka per analizės laikotarpį'}
         </div>
       </div>
@@ -1218,7 +1234,7 @@ function renderSummary(calcs){
   if(skpis){
     skpis.innerHTML = `
       <div class="kpi"><div class="label">NPV (grynoji)</div><div class="value">${fmtEUR(winner.c.npvNet)}</div></div>
-      <div class="kpi ${winner.c.bcr<1?'warn':''}"><div class="label">BCR (Nauda/Kaštai)</div><div class="value">${winner.c.bcr.toFixed(2)}</div><div class="delta">${winner.c.bcr>=1 ? '✓ Nauda viršija kaštus':'⚠ Kaštai viršija naudą'}</div></div>
+      <div class="kpi ${winner.c.bcr!==null&&winner.c.bcr<1?'warn':''}"><div class="label">BCR (Nauda/Kaštai)</div><div class="value">${bcrTekstas(winner.c)}</div><div class="delta">${winner.c.bcr===null ? 'Grynųjų kaštų nėra (likutinė vertė juos viršija)' : winner.c.bcr>=1 ? '✓ Nauda viršija kaštus':'⚠ Kaštai viršija naudą'}</div></div>
       <div class="kpi"><div class="label">LCC (gyvavimo ciklo kaštai)</div><div class="value">${fmtEUR(winner.c.lcc)}</div></div>
       <div class="kpi"><div class="label">IRR (vidinė pelningumo norma)</div><div class="value">${winner.c.irr!==null?winner.c.irr.toFixed(1)+' %':'-'}</div></div>
       <div class="kpi"><div class="label">Atsipirkimas</div><div class="value">${winner.c.payback!==null?winner.c.payback+' m.':'>'+horizontas()+' m.'}</div></div>
@@ -1229,9 +1245,9 @@ function renderSummary(calcs){
   // Ranking table (vertintos) + nevertintu sarasas atskirai
   if(rt){
     rt.innerHTML = `<table><thead><tr><th>Vieta</th><th>Alternatyva</th><th>Balas</th><th>NPV</th><th>BCR</th></tr></thead><tbody>
-      ${m.ranked.map((r,i)=>`<tr style="${i===0?'background:#eaf3ee':''}"><td><strong>${i+1}</strong></td><td>${escape(r.alt.name)}</td><td><strong>${r.score.toFixed(1)}</strong></td><td>${fmtEUR(r.c.npvNet)}</td><td>${r.c.bcr.toFixed(2)}</td></tr>`).join('')}
+      ${m.ranked.map((r,i)=>`<tr style="${i===0?'background:#eaf3ee':''}"><td><strong>${i+1}</strong></td><td>${escape(r.alt.name)}</td><td><strong>${r.score.toFixed(1)}</strong></td><td>${fmtEUR(r.c.npvNet)}</td><td>${bcrTekstas(r.c)}</td></tr>`).join('')}
     </tbody></table>`
-    + (m.skipped.length ? `<div class="help" style="margin-top:10px">⚠ <strong>Nevertintos alternatyvos</strong> (nėra kaštų ir naudos duomenų, todėl į eilę neįtraukiamos): ${m.skipped.map(s=>escape(s.alt.name)).join(', ')}</div>` : '');
+    + (m.skipped.length ? `<div class="help" style="margin-top:10px">⚠ <strong>Nevertintos alternatyvos</strong> (nėra kaštų duomenų, todėl į eilę neįtraukiamos): ${m.skipped.map(s=>escape(s.alt.name)).join(', ')}</div>` : '');
   }
 }
 
@@ -1346,10 +1362,10 @@ function updateCompleteness(){
   const items = [
     {label:'Pirkimo aprašymas', done: !!document.getElementById('proc_name').value && !!document.getElementById('proc_value').value},
     {label:'Alternatyvos (≥3)', done: state.alternatives.length>=3},
-    {label:'Kaštų ir naudos duomenys visoms alternatyvoms', done: state.alternatives.length>0 && state.alternatives.every(a=>altHasData(a))},
+    {label:'Kaštų duomenys visoms alternatyvoms', done: state.alternatives.length>0 && state.alternatives.every(a=>altHasData(a))},
     {label:'Naudos duomenys', done: state.alternatives.some(a=>Object.values(a.benefits||{}).some(v=>v>0))},
-    {label:'Rizikų vertinimas (bent vienas įrašas kiekvienai)', done: state.alternatives.length>0 && state.alternatives.every(a=>Object.keys(a.risks||{}).length>0)},
-    {label:'Kokybiniai kriterijai (bent vienas įrašas kiekvienai)', done: state.alternatives.length>0 && state.alternatives.every(a=>Object.keys(a.qualitative||{}).length>0)},
+    {label:'Visos rizikos įvertintos kiekvienai alternatyvai', done: state.alternatives.length>0 && state.alternatives.every(a=>state.riskCategories.every(c=>(a.risks||{})[c.key]))},
+    {label:'Visi kokybiniai kriterijai įvertinti kiekvienai alternatyvai', done: state.alternatives.length>0 && state.alternatives.every(a=>state.qualitativeCriteria.every(c=>(a.qualitative||{})[c.key] !== undefined))},
     {label:'MCDA svoriai = 100%', done: Math.abs(Object.values(state.weights).reduce((s,v)=>s+v,0)-100)<0.1},
     {label:'Sprendimo pagrindimas', done: !!(document.getElementById('decision_rationale')&&document.getElementById('decision_rationale').value)}
   ];

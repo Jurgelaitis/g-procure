@@ -730,6 +730,7 @@
     if (s !== null && s > 0 && m !== null && m > 0 && m <= s) { k.skale = s; k.minBalas = m; }
     return k;
   }
+  var KAINOS_FORMULES = ["pmin", "maxmin", "telgen", "kok_kaina"];
   function vertinimoForma(v) {
     if (!v || typeof v !== "object" || !Array.isArray(v.kriterijai)) return null;
     var kr = v.kriterijai.slice(0, 20).filter(function (x) { return x && typeof x === "object" && tekstas(x.pavadinimas); }).map(function (x) {
@@ -743,6 +744,8 @@
     var out = { sudaryta: tekstas(v.sudaryta), saltinis: tekstas(v.saltinis).slice(0, 60),
       kriterijus: SPRENDIMAI.kriterijus.some(function (x) { return x.id === kod; }) ? kod : "",
       kriterijai: kr, minKokybe: min !== null && min > 0 ? min : null, priedas: pr };
+    // kainos balų formulė (2026-12-21): derybų įrankis kitaip skaičiuoja tik pagal mažiausios kainos formulę - kad galėtų įspėti
+    if (KAINOS_FORMULES.indexOf(tekstas(v.formule)) >= 0) out.formule = tekstas(v.formule);
     // Pirkimo objekto dalys (nuo 2026-11-13): kai dalims nustatyti atskiri kriterijų rinkiniai - kiekvienos dalies kriterijus ir kriterijai
     // (bent dvi tinkamos dalys, ne daugiau kaip 12; kitaip lauko nėra). Bendras `kriterijus` tada gali būti tuščias - dalių kriterijai skiriasi.
     if (Array.isArray(v.dalys) && v.dalys.length >= 2) {

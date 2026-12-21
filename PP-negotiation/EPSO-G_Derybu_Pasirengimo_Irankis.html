@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DA0qNovH80IU3IriCFFQlaBYYORUnFubbUPveCEkVPA=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-ttkK+R/X8QHUEWeDn39CR9IwhYD74Y6bGXTf/mchMWQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hTjZppnqpj2JTXJxOYaM3fGYGYW72Elbmkg3nY9lqGk=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-1PbCvzrwKnP1EtrC+xHlWxsPs/A9RJhB3W0deovS8b4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1068,6 +1068,7 @@ function defaultState() {
       priceWeight: 100,
       qualityWeight: 0,
       minQuality: null,   // mažiausias priimtinas kokybės balas (kokybės svorio skalėje; 2026-12-14) - žr. strategy.zemaKokybe
+      kainosFormule: null,   // pirkimo metodikos kainos balų formulė iš kortelės (2026-12-21); čia skaičiuojama pagal pmin, kitokia - įspėjimas
       contractTermMonths: null,   // nenurodyta (iki 2026-12-20 - tyliai 12 mėn., patekdavo į kortelę ir DI užklausą)
       derybos: null,   // derybų apimtis pagal pirkimo sąlygas (2026-12-05) - žr. derybuProjektui
       objective: '',
@@ -1193,6 +1194,7 @@ function normalizuokProjekta(st) {
     procedureType: PROCEDUROS.includes(P.procedureType) ? P.procedureType : D.project.procedureType, law: P.law === 'VPI' ? 'VPI' : 'PSI',
     plannedValue: sk(P.plannedValue, 0, 0), currency: /^[A-Z]{3}$/.test(P.currency) ? P.currency : 'EUR', vatIncluded: P.vatIncluded === true,
     criteriaModel: P.criteriaModel === 'meat' ? 'meat' : 'price', minQuality: sk(P.minQuality, null, 0, 100),
+    kainosFormule: ['pmin', 'maxmin', 'telgen'].indexOf(P.kainosFormule) >= 0 ? P.kainosFormule : null,
     // svoriai iš pirkimo kortelės nežinomi (kriterijus - kainos ir kokybės santykis, metodikos nėra) - null, o ne 100 / 0
     priceWeight: P.criteriaModel === 'meat' && P.priceWeight === null ? null : sk(P.priceWeight, 100, 0, 100), qualityWeight: P.criteriaModel === 'meat' && P.qualityWeight === null ? null : sk(P.qualityWeight, 0, 0, 100),
     contractTermMonths: sk(P.contractTermMonths, null, 0, 1200), derybos: derybuProjektui(P.derybos), objective: tx(P.objective), backgroundNotes: tx(P.backgroundNotes),
@@ -2774,6 +2776,7 @@ const render = {
     $('#meatModeBanner').innerHTML = (isMeat
       ? `<div class="card card--accent" style="margin-bottom: var(--space-2);"><strong>${L('Vertinama pagal kainos ir kokybės santykį (MEAT)', 'MEAT mode active')}</strong> · ${L('Kainos svoris', 'Price weight')}: ${fmtNum(pw, 1)}%, ${L('kokybės', 'quality')}: ${fmtNum(qw, 1)}%${min ? ' · ' + L('mažiausias kokybės balas', 'minimum quality score') + ': ' + fmtNum(min, 2) : ''}</div>`
       : `<div class="card card--warning" style="margin-bottom: var(--space-2);"><strong>${L('Mažiausios kainos kriterijus', 'Lowest price criterion')}</strong> · ${L('Šis pirkimas vykdomas pagal mažiausios kainos kriterijų. MEAT vertinimas nebus taikomas sprendimuose, bet galite jį naudoti vidaus analizei.', 'This procurement uses the lowest price criterion. The MEAT evaluation will not be applied in decisions, but you can use it for internal analysis.')} <button class="btn btn--ghost btn--sm" data-go="project">${L('Keisti', 'Change')}</button></div>`)
+      + (isMeat && s.project.kainosFormule && s.project.kainosFormule !== 'pmin' ? `<div class="card card--warning" style="margin-bottom: var(--space-2);" role="note" id="meatFormule"><strong>${L('Kita kainos balų formulė', 'A different price score formula')}</strong> · ${L('Pirkimo metodikoje kainos balai skaičiuojami pagal ' + (s.project.kainosFormule === 'telgen' ? 'Telgen formulę' : 'brangiausio ir pigiausio pasiūlymo formulę') + ', o šis įrankis skaičiuoja pagal mažiausios kainos formulę (C_min / C_p). Balai ir eilė čia gali skirtis - vertinkite ekonominio naudingumo skaičiuoklėje.', 'The procurement methodology calculates price scores using the ' + (s.project.kainosFormule === 'telgen' ? 'Telgen formula' : 'highest- and lowest-price tender formula') + ', while this tool uses the lowest-price formula (C_min / C_p). Scores and ranking here may differ - evaluate in the economic advantage calculator.')}</div>` : '')
       + (isMeat && s.project.priceWeight == null && s.project.qualityWeight == null ? `<div class="card card--warning" style="margin-bottom: var(--space-2);" role="note"><strong>${L('Kainos ir kokybės svoriai neįvesti', 'The price and quality weights are not entered')}</strong> · ${L('MEAT balai neskaičiuojami, kol neįrašysite jų pagal pirkimo sąlygas.', 'MEAT scores are not calculated until you enter them as in the procurement conditions.')} <button class="btn btn--ghost btn--sm" data-go="project">${L('Įvesti', 'Enter')}</button></div>`
         : svoriaiOk ? '' : `<div class="card card--warning" style="margin-bottom: var(--space-2);" role="alert"><strong>${L('Kainos ir kokybės svoriai turi sudaryti 100 %', 'The price and quality weights must add up to 100%')}</strong> · ${L(`dabar ${fmtNum(pw + qw, 1)} % - MEAT balai neskaičiuojami.`, `now ${fmtNum(pw + qw, 1)}% - MEAT scores are not calculated.`)} <button class="btn btn--ghost btn--sm" data-go="project">${L('Keisti', 'Change')}</button></div>`)
       + (nepilni.length ? `<p class="muted" style="font-size:13px;" role="note">${L('MEAT reitinge nevertinami nepilni pasiūlymai: ', 'Incomplete offers are not scored in the MEAT ranking: ')}${nepilni.map(x => escapeHtml(x.name)).join(', ')}.</p>` : '')
@@ -5584,18 +5587,19 @@ document.addEventListener('DOMContentLoaded', init);
     var C = v.kriterijai.filter(function (x) { return x.zymuo === 'C'; }), K = v.kriterijai.filter(function (x) { return x.zymuo !== 'C'; });
     if (C.length !== 1 || !K.length || v.kriterijai.some(function (x) { return typeof x.svoris !== 'number'; })) return null;
     var ap = function (x) { return Math.round(x * 100) / 100; }, kok = ap(K.reduce(function (a, x) { return a + x.svoris; }, 0));
-    return Math.abs(C[0].svoris + kok - 100) > 0.01 || !(kok > 0) ? null : { kaina: ap(C[0].svoris), kokybe: kok, min: v.minKokybe || null, kriterijai: K };
+    return Math.abs(C[0].svoris + kok - 100) > 0.01 || !(kok > 0) ? null : { kaina: ap(C[0].svoris), kokybe: kok, min: v.minKokybe || null, kriterijai: K,
+      formule: ['pmin', 'maxmin', 'telgen'].indexOf(v.formule) >= 0 ? v.formule : null };
   }
   function dekSvorius(x) {
     var p = P(), Q = APP.state.quality;
-    p.priceWeight = x ? x.kaina : null; p.qualityWeight = x ? x.kokybe : null; p.minQuality = x ? x.min : null;
+    p.priceWeight = x ? x.kaina : null; p.qualityWeight = x ? x.kokybe : null; p.minQuality = x ? x.min : null; p.kainosFormule = x ? x.formule : null;
     if (!x || Q.criteria.length) return;      // žmogaus įvesti kriterijai nekeičiami
     // svoriai - kaip metodikoje (suma lygi kokybės svoriui); skalė ir mažiausias priimtinas balas - jei nustatyti, kitaip balai - iki svorio
     Q.criteria = x.kriterijai.map(function (k) { return { id: uid(), name: k.pavadinimas, weight: k.svoris, scale: k.skale || k.svoris || 10, min: k.minBalas || null }; });
   }
   function perimkKriteriju(modelis, vertinimas) {
     var p = P(); p.criteriaModel = modelis;
-    if (modelis === 'meat') dekSvorius(svoriaiIsKorteles(vertinimas)); else { p.priceWeight = 100; p.qualityWeight = 0; p.minQuality = null; }
+    if (modelis === 'meat') dekSvorius(svoriaiIsKorteles(vertinimas)); else { p.priceWeight = 100; p.qualityWeight = 0; p.minQuality = null; p.kainosFormule = null; }
     p.updatedAt = new Date().toISOString(); storage.save(); render.all();
   }
   window.KORTELE = GP_KORTELE.mount({
@@ -5629,7 +5633,7 @@ document.addEventListener('DOMContentLoaded', init);
       { kortele: 'vertinimas', gauk: function () { var p = P(); return p.criteriaModel !== 'meat' ? undefined : p.priceWeight == null && p.qualityWeight == null ? '' :
           L('kaina ', 'price ') + laukoSkaicius(p.priceWeight) + L(', kokybė ', ', quality ') + laukoSkaicius(p.qualityWeight) + (p.minQuality ? L(', mažiausias kokybės balas ', ', minimum quality score ') + laukoSkaicius(p.minQuality) : ''); },
         i: function (v) { return svoriaiIsKorteles(v); }, is: function () { return undefined; }, numatyta: sviezias,
-        lygu: function (s, v) { var x = svoriaiIsKorteles(v), p = P(); return !!x && x.kaina === p.priceWeight && x.kokybe === p.qualityWeight && (x.min || null) === (p.minQuality || null); },
+        lygu: function (s, v) { var x = svoriaiIsKorteles(v), p = P(); return !!x && x.kaina === p.priceWeight && x.kokybe === p.qualityWeight && (x.min || null) === (p.minQuality || null) && (x.formule || null) === (p.kainosFormule || null); },
         dek: function (v) { dekSvorius(v); P().updatedAt = new Date().toISOString(); storage.save(); render.all(); },
         neimanoma: function (v) { return v && v.dalys ? L('dalims nustatyti atskiri kriterijai - svorius įrašykite pagal savo dalį', 'separate criteria are set for the lots - enter the weights for your lot') : L('metodikoje nėra kainos ir kokybės svorių', 'the methodology has no price and quality weights'); } },
       { kortele: 'pavadinimas', gauk: function () { return P().name || ''; }, dek: function (v) { dek('name', v); } },
