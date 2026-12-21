@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6s9OriYBnwNk16JWwM3iogYbgHU1cQH8dT7gHVVLTxI=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WvvEhVt7y7hKMqkXMB7o/4wbHdVomjZm066m7pqDyA0=' 'sha256-8NkKyYnln4yuBaRpBZF20s/SY3/rUI8zqeWu7oRiXNg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -23,6 +23,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- EPSO-G dizaino žetonai (spalvos + šriftas) - bendras failas, vienas tiesos šaltinis -->
 <link rel="stylesheet" href="../shared/epso-g.css">
+<link rel="stylesheet" href="../shared/zaliasis-vedlys.css">
 <!-- Modulio antraštė ir skirtukai - bendri visiems moduliams (shared/modulio-antraste.css) -->
 <link rel="stylesheet" href="../shared/modulio-antraste.css" />
 <!-- DOCX generavimas -->
@@ -59,6 +60,10 @@
 <script src="../shared/procurement-methods.js"></script>
 <script src="../shared/organizacijos.js"></script>
 <script src="../shared/pirkimo-kortele.js"></script>
+<!-- Žaliojo pirkimo sprendimas iš kortelės (2026-12-21): GP_ZALIASIS.iklotine - ką jis reiškia kvalifikacijai -->
+<script src="../shared/zalieji-kriterijai.js"></script>
+<script src="../shared/zalieji.js"></script>
+<script src="../shared/zaliasis-vedlys.js"></script>
 <!-- Modulis nieko nesaugo: uždarant su neatsisiųstais pakeitimais naršyklė paklausia - GP_DARBAS -->
 <script src="../shared/neissaugotas-darbas.js"></script>
 <style>
@@ -1220,7 +1225,7 @@ function jungiKortele(){
       if(tikKortelesDuomenys()){ naujasPirkimas(); return true; }   // tik ankstesnės kortelės duomenys - keičiama be klausimo
       return klauskDelKorteles(k);
     },
-    onPasirinkta:k=>{ PPQ.kortele=k ? k.id : null;
+    onPasirinkta:k=>{ PPQ.kortele=k ? k.id : null; if($('p-zaliasis-kort')) $('p-zaliasis-kort').innerHTML=zaliasisKortelesHtml(false);
       if($('view-calc') && $('view-calc').classList.contains('active')){ calcIsKorteles(k); runCalc(); } },   // skaičiuoklė - pagal kortelę (2026-12-07)
     poTaikymo:()=>{   // po „Pradėti naują“ formos tuščios - nupiešiamos iš būsenos
       const v=aktyviForma();
@@ -1320,6 +1325,7 @@ function renderStep1(){
       <select id="p-green"><option value="">- pasirinkite -</option><option value="taip"${PPQ.settings.green===true?' selected':''}>Taip</option><option value="ne"${PPQ.settings.green===false?' selected':''}>Ne</option></select>
     </div>
     <div class="hint" style="margin:-4px 0 10px 28px">Pagal ${esc(GP_TEISE.cit('zal_zaliasis'))} pirkimas žaliasis, kai tenkinamas bent vienas iš ten nurodytų būdų. Tai savaime nereiškia kvalifikacijos reikalavimų: produkto aplinkosaugos savybės yra techninės specifikacijos dalis (${esc(teise('ts_savoka'))}).</div>
+    <div id="p-zaliasis-kort">${zaliasisKortelesHtml(false)}</div>
     <p id="wiz-liko"></p>
     <div class="btn-row" style="margin-top:var(--space-2)">
       <button class="btn btn-secondary" data-view="home" data-veiksmas="vaizdas">Atgal</button>
@@ -1726,6 +1732,7 @@ function renderStep34(){
       : 'Redaguokite tekstą tiesiogiai, keiskite kategoriją ir būsenas, šalinkite ar pridėkite reikalavimus. Patvirtinimas (✓) galioja tai redakcijai, kurią patvirtinote: pakeitus tekstą, jį reikės patvirtinti iš naujo. Atlikus pakeitimus paleiskite audito patikrą.'}</p>
     ${nutruko}
     ${summary}
+    ${editable?zaliasisKortelesHtml(true):''}
     ${cats||'<p class="muted">Reikalavimų nėra.</p>'}
     <div class="divider"></div>
     <div class="btn-row">
@@ -1808,6 +1815,7 @@ GP_IVYKIAI.veiksmai({
   perziureti: el => setReqStatus(el.dataset.id, "review"),
   salinti: el => removeReq(el.dataset.id),
   prideti: el => addReq(el.dataset.k),
+  zaliasisVadyba: () => zaliasisVadyba(),
   pilnaPatikra: () => runFullAudit(),
   pradetiPatikra: () => startAudit(),
   taikytiPasiulymus: () => taikytiPasiulymus(),
@@ -1870,6 +1878,38 @@ function removeReq(id){
   PPQ.requirements=PPQ.requirements.filter(x=>x.id!==id);
   if(PPQ.ui.pagrindimasId===id) PPQ.ui.pagrindimasId=null;
   perpiesk();
+}
+/* Žaliojo pirkimo sprendimas iš kortelės (2026-12-21, žaliųjų reikalavimų įrankio 3 etapas): ką jis reiškia kvalifikacijai. Tik keliui su aplinkos
+   apsaugos vadybos sistema (4.3) siūlomas D kategorijos reikalavimas - įtraukia žmogus mygtuku, būsena „Reikia peržiūros“; ne DI tekstas. Kitiems keliams -
+   pasakoma, kad kvalifikacijos reikalavimo nereikia. Vien kvalifikacijoje šis reikalavimas netinka - turi galioti ir atliekamiems darbams ar paslaugoms. */
+function kortelesZaliasis(){
+  const k=PPQ.kortele && window.GP_KORTELE ? GP_KORTELE.gauk(PPQ.kortele) : null;
+  return k && window.GP_ZALIASIS ? GP_ZALIASIS.iklotine(k) : null;
+}
+const vadybosReikalavimas=()=>PPQ.requirements.find(r=>/14001|EMAS/.test(r.text||'')) || null;
+function zaliasisKortelesHtml(redaguojama){
+  const I=kortelesZaliasis(); if(!I) return '';
+  if(!I.galioja) return `<div class="zv-past" data-zaliasis-kort>${esc(GP_ZALIASIS.pasikeiteTekstas(I))}</div>`;
+  if(PPQ.settings.green===false && I.kelias) return '';   // žmogus čia atsakė kitaip - skirtumą rodo kortelės juosta
+  const vad=I.vadyba, yra=vad && vadybosReikalavimas();
+  const kas=I.isimtis ? 'Aplinkos apsaugos reikalavimų kvalifikacijai dėl žaliojo pirkimo nereikia.'
+    : !vad ? 'Kvalifikacijos reikalavimo dėl to nereikia: kriterijai taikomi pirkimo objektui ar sutarties vykdymui, ne tiekėjui.'
+    : 'Reikia, kad tiekėjas paslaugoms ar darbams taikytų aplinkos apsaugos vadybos sistemą. Įrašykite tai ir į techninę specifikaciją ar sutartį - vien kvalifikacijos reikalavimo nepakanka ('+GP_TEISE.cit('zal_vadyba')+').'
+      + (yra ? ' Toks reikalavimas sąraše jau yra.' : redaguojama ? '' : ' Reikalavimą galėsite įtraukti 4 žingsnyje.');
+  return `<div class="zv-past" data-zaliasis-kort><b>Pirkimo kortelėje:</b> ${esc(I.santrauka.lt)}<p>${esc(kas)}</p>${vad && !yra && redaguojama ? '<button class="btn btn-secondary btn-sm" data-veiksmas="zaliasisVadyba">+ Įtraukti vadybos sistemos reikalavimą</button>' : ''}</div>`;
+}
+function zaliasisVadyba(){
+  const I=kortelesZaliasis(); if(!I || !I.galioja || !I.vadyba || vadybosReikalavimas()) return;
+  const darbai=PPQ.procurement.objectType==='darbai';
+  const r=reikalavimas({ category:'D',
+    text:'Tiekėjas '+(darbai?'darbams, kuriuos atliks':'paslaugoms, kurias teiks')+' vykdydamas sutartį, taiko aplinkos apsaugos vadybos sistemą pagal LST EN ISO 14001, EMAS ar kitus Europos arba tarptautiniais standartais pagrįstus aplinkos apsaugos vadybos standartus.',
+    evidence:'Nepriklausomos įstaigos išduotas aplinkos apsaugos vadybos sistemos sertifikatas arba kitas lygiavertis dokumentas.'
+      +(I.lygiaverciai==='priimami' ? ' Priimami ir lygiaverčiai įrodymai - tiekėjo taikomų aplinkos apsaugos vadybos priemonių aprašymas ('+GP_TEISE.cit('zal_lygiaverciai')+').'
+        : ' Lygiaverčiai įrodymai priimami, kai tiekėjas dėl nuo jo nepriklausančių objektyvių priežasčių sertifikato laiku gauti negali.'),
+    rationale:'Pagal pirkimo kortelės žaliojo pirkimo sprendimą: '+I.santrauka.lt }, 'review');
+  r.zmogaus=true;   // ne DI turinys - įtraukė žmogus
+  PPQ.requirements.push(r); perpiesk();
+  setTimeout(()=>{ const el=document.querySelector('.view.active .req-item[data-id="'+r.id+'"] .req-text'); if(el) el.focus(); },50);
 }
 function addReq(cat){
   // „Reikia peržiūros“, ne „žmogus tvirtino“: tuščias tekstas eksportą stabdo, kol neįrašytas.

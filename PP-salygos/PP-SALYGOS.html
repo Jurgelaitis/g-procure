@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Jr+5WA7FE0xT+27/vPhf/AY9YK48nel2C7agtcq2fog=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YplEPbhYbjOyUmwVptIADIXfSvsqCAekrAyns3IiK6w=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimo sąlygos ir sutarties projektas · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -23,6 +23,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- EPSO-G bendri dizaino zetonai (spalvos, --font-base) - vienas tiesos saltinis -->
 <link rel="stylesheet" href="../shared/epso-g.css">
+<link rel="stylesheet" href="../shared/zaliasis-vedlys.css">
 <!-- Modulio antraštė - bendra visiems moduliams (shared/modulio-antraste.css) -->
 <link rel="stylesheet" href="../shared/modulio-antraste.css" />
 <style>
@@ -1438,6 +1439,10 @@
 <script src="../shared/nzia.js"></script>   <!-- Poveikio klimatui neutralizavimo pramonės akto 25 str. (2026-11-19) -->
 <script src="../shared/kibernetinis-saugumas.js"></script>   <!-- kibernetinio saugumo reikalavimų sąrašas (2026-11-19) -->
 <script src="../shared/taisykles.js"></script>
+<!-- Žaliojo pirkimo sprendimas iš kortelės (2026-12-21): GP_ZALIASIS.iklotine - ką jis reiškia SPS ir sutarčiai -->
+<script src="../shared/zalieji-kriterijai.js"></script>
+<script src="../shared/zalieji.js"></script>
+<script src="../shared/zaliasis-vedlys.js"></script>
 <script src="../shared/teise-stebesena.js"></script>
 <script src="../shared/ai-proxy.js"></script>
 <script src="../shared/nacsaug-di.js"></script>
@@ -2376,8 +2381,9 @@ function pasirinktaKortele(){
    (SPS 8.1 p., DPS „Ar vertinama tik pagal kainą?“) ir kas tikrinama (pašalinimo pagrindai ar ir kvalifikacija) - 2 žingsnyje tik
    „Siūloma (nepatvirtinta)“ su kilme „pagal pirkimo kortelę“, patvirtina žmogus; įkelta vertinimo metodika ir kvalifikacijos reikalavimų
    lentelė - pirmesnės, o kortelė, kuri skiriasi nuo jų ar nuo žmogaus atsakymo, - „Patikrinkite“ (kortelėje ir „Prieš generuojant“).
-   Organizatoriaus kontaktai - „Rengė:“ siūlymui. Žaliasis pirkimas - tik sutarties SS 13.1 p. klausimui (sutarties-forma.js), kai SPS žaliųjų
-   dalis jo nelemia; SPS „Kur nustatomi žalieji reikalavimai?“ - kitos prasmės, nejungiama. CPO nejungiama: SPS laukas - nenaudojimo
+   Organizatoriaus kontaktai - „Rengė:“ siūlymui. Žaliasis pirkimas (taip / ne) - tik sutarties SS 13.1 p. klausimui (sutarties-forma.js), kai SPS
+   žaliųjų dalis jo nelemia; SPS „Kur nustatomi žalieji reikalavimai?“ ir 13.1 p. papunktis siūlomi tik iš žaliojo pirkimo sprendimo su keliu
+   (zaliasisSprendimas, 2026-12-21, korteleZaliejiTaikyk) - vien „taip“ vietos nepasako. CPO nejungiama: SPS laukas - nenaudojimo
    pagrindimo tekstas, o sutarties bloko klausimas „Ar ši paslauga perkama per CPO LT ...?“ apima ir CPO LT dinaminę pirkimo sistemą
    (kortelės „kataloge nėra“ jo neatsako) ir užduodamas tik patikslinant sutartį - jo atsakymas sutartį patvirtina. */
 const KORT_KRITERIJUS = { kaina: 'kaina', kainos_kokybe: 'kks', sanaudos: 'sanaudos', sanaudu_kokybe: 'sks' };
@@ -2442,6 +2448,12 @@ function grafikoParasas(){
 function kortelesKriterijus(){
   const k = pasirinktaKortele();
   return k && KORT_KRITERIJUS[k.kriterijus] ? { kodas: KORT_KRITERIJUS[k.kriterijus], k } : null;
+}
+/* Žaliojo pirkimo sprendimas iš kortelės (2026-12-21, žaliųjų reikalavimų įrankio 3 etapas): GP_ZALIASIS.iklotine - kelias, SPS variantas (sps),
+   sutarčiai skirti kriterijai, ar sprendimas dar tinka dabartiniams pirkimo duomenims (galioja) */
+function kortelesZaliasis(){
+  const k = pasirinktaKortele(), I = k && window.GP_ZALIASIS ? GP_ZALIASIS.iklotine(k) : null;
+  return I ? Object.assign(I, { k }) : null;
 }
 function kortelesTikrinimas(){
   const k = pasirinktaKortele();
@@ -4044,6 +4056,51 @@ function korteleTikrinimoHTML(c, kas){
     return `<p class="lk-dal lk-dal--isp" id="${c.id}-kort" data-kort-skiriasi>Patikrinkite: pirkimo kortelėje tikrinama: ${pav}${kvl ? ' (atsakymą lemia įkelta kvalifikacijos reikalavimų lentelė)' : ''}.</p>`;
   return '';
 }
+/* „Kur nustatomi žalieji reikalavimai?“ - pagal kortelės žaliojo pirkimo sprendimą (2026-12-21): tik „Siūloma (nepatvirtinta)“, kaip „Kas tikrinama“.
+   Įkelta žaliųjų reikalavimų lentelė pirmesnė (lentele = true: siūlymas atšaukiamas prieš zalTaikyk, kad jis neliktų įsimintas kaip žmogaus
+   atsakymas). Žmogaus atsakymas (PATV ar kitoks) neliečiamas - skirtumas parodomas. */
+const KORT_ZAL = new Map();           // grupės id -> { sps, buvo, nustatyta }
+function zaliujuGrupes(){
+  const D0 = new Map(), G = new Map(), V0 = Object.fromEntries(Object.entries(ZAL_SPS).map(([v, t]) => [norm(t), v]));
+  DOK.forEach(d => (d.zemelapis.vienetai || []).forEach(v => {
+    const r = v.grupe ? salygosRaktas(v.tekstas) : null;
+    if (!r || !V0[r]) return;
+    const dg = d.trumpas + ':' + v.grupe;
+    if (!D0.has(dg)) D0.set(dg, []);
+    if (!D0.get(dg).some(n => n.raktas === r)) D0.get(dg).push({ raktas: r, sps: V0[r] });
+  }));
+  D0.forEach(V => G.set(V.map(n => n.raktas).sort().join('|'), V));
+  return G;
+}
+function korteleZaliejiTaikyk(lentele){
+  const I = lentele ? null : kortelesZaliasis(), sps = I && I.sps;
+  KORT_ZAL.forEach((a, gid) => {
+    const nepaliesta = a.nustatyta.every(([r, x]) => ATS[r] === x && !PATV.has(r));
+    if (nepaliesta && sps === a.sps) return;
+    if (nepaliesta) a.buvo.forEach(([r, x]) => { if (x === undefined) delete ATS[r]; else ATS[r] = x; });
+    KORT_ZAL.delete(gid);
+  });
+  if (!sps) return;
+  zaliujuGrupes().forEach((V, gid) => {
+    const c = V.find(v => v.sps === sps), pas = V.find(v => ATS[v.raktas] === true);
+    if (KORT_ZAL.has(gid) || !c || V.some(v => PATV.has(v.raktas)) || (pas && pas !== c)) return;
+    KORT_ZAL.set(gid, { sps, buvo: V.map(v => [v.raktas, pas ? undefined : ATS[v.raktas]]), nustatyta: V.map(v => [v.raktas, v === c]) });
+    V.forEach(v => { ATS[v.raktas] = v === c; });
+  });
+}
+function korteleZaliejiHTML(c){
+  const I = kortelesZaliasis();
+  if (!I) return '';
+  const santr = esc(I.santrauka.lt.replace(/\.$/, '')), kilme = esc(kortelesKilme(I.k)), pas = c.q.nariai.find(n => ATS[n.raktas] === true);
+  const eil = (t, isp) => `<p class="lk-dal${isp ? ' lk-dal--isp' : ''}" id="${c.id}-kort"${isp ? ' data-kort-skiriasi' : ''}>${t}</p>`;
+  if (!I.galioja) return eil(esc(GP_ZALIASIS.pasikeiteTekstas(I)), true);
+  if (KORT_ZAL.has(c.raktas)) return `<div class="lk-kilme" id="${c.id}-kort"><span class="lk-kilme-t">Siūloma ${kilme}: ${santr}.</span>
+    ${patvirtinimoMygtukas(c.q.nariai.map(n => n.raktas), 'Kur nustatomi žalieji reikalavimai?')}</div>`;
+  if (I.isimtis) return eil(`Pirkimo kortelėje: ${santr}. Šablone tokio varianto nėra - pasirinkite patys.`, true);
+  if (!I.sps || !c.q.nariai.some(n => n.raktas === norm(ZAL_SPS[I.sps]))) return eil(`Pirkimo kortelėje: ${santr}. Pagal šį kelią varianto pasiūlyti negalima - pasirinkite patys.`, true);
+  if (pas && pas.raktas !== norm(ZAL_SPS[I.sps])) return eil(`Patikrinkite: pirkimo kortelėje - ${santr}; pagal tai tiktų variantas „${esc(ZAL_SPS[I.sps])}“.`, true);
+  return '';
+}
 /* Pirkimo objekto dalys iš pirkimo kortelės ir dokumentų (tobulinimo planas D1, 2026-10-19; naudotojo sprendimai S3 ir S5). Naujų darbuotojų
    testavimas: „Ar pirkimo objektas skaidomas į dalis?“ ir dalių skaičius klausti visada, nors atsakymą rodo kortelė ar techninė specifikacija.
    Dabar (PP-salygos/dalys.js): kortelės dalys, dokumento sakinys („Pirkimo objektas skaidomas į 3 dalis“, „... neskaidomas“) ar techninė
@@ -4862,7 +4919,10 @@ function surinktiKlausimus(){
     if (v.grupe) grupiuRaktaiPre.add(salygosRaktas(v.tekstas));
   }));
   GRUPIU_RAKTAI = grupiuRaktaiPre;
+  const zalLentele = !!zalModelis() && DOK.some(d => !yraForma(d) && zalSritis(d.zemelapis));
+  if (zalLentele) korteleZaliejiTaikyk(true);
   const ZAL_NAUDOJAMA = zalTaikyk();
+  if (!zalLentele) korteleZaliejiTaikyk(false);   // pagal kortelės žaliojo pirkimo sprendimą (2026-12-21)
   const ZALM = ZAL_NAUDOJAMA ? zalModelis() : null;
   kvlTikrinimasTaikyk();             // kvalifikacijos klausimas pagal įkeltą lentelę - prieš kvalifikacijosLenteles() (0 etapas D2)
   korteleTikrinimasTaikyk();         // ir pagal pirkimo kortelę (2026-11-09) - lentelės atsakymo nekeičia
@@ -6541,6 +6601,14 @@ function kortelesSkirtumai(K){
     const kas = tikrinimoSkaidomas(g) ? tikrinimoDalis(gid, tikrinimoVariantai(g)).kas : grupesTikrinimas(g);
     if (kas && kas !== kt.kas) out.push({ id: lkId('grupe|' + gid), nuoroda: gk.klausimas, tekstas: `pasirinkta „${TIKR_KAS[kas]}“, pirkimo kortelėje - „${TIKR_KAS[kt.kas]}“` });
   });
+  // žaliojo pirkimo sprendimas (2026-12-21): kitas variantas nei pagal kortelės kelią (ir kai jį lemia įkelta žaliųjų lentelė)
+  const zi = kortelesZaliasis();
+  if (zi && zi.sps){
+    const raktai = Object.values(ZAL_SPS).map(norm), pas = Object.keys(ZAL_SPS).find(v => ATS[norm(ZAL_SPS[v])] === true);
+    const g = Object.entries(K.grupes || {}).find(([, x]) => x.nariai.some(n => raktai.includes(n.raktas)));
+    if (pas && pas !== zi.sps) out.push({ id: g && !zalModelis() ? lkId('grupe|' + g[0]) : null, nuoroda: 'Kur nustatomi žalieji reikalavimai?',
+      tekstas: `${zalModelis() ? 'pagal įkeltą žaliųjų reikalavimų lentelę' : 'pasirinkta'} „${ZAL_SPS[pas]}“, pirkimo kortelėje - ${zi.santrauka.lt.replace(/\.$/, '')}` });
+  }
   // lentelė atsakė be klausimo (šablone vienas variantas - skiltis „Išspręsta automatiškai“)
   if (kt && kt.kas !== 'abu' && KVL_TIKR.pilnai.size) out.push({ id: null, nuoroda: 'Ar tikrinate tik pašalinimo pagrindus ar ir kvalifikaciją?',
     tekstas: `${kvlTikrKodel()} (skiltis „Išspręsta automatiškai“), pirkimo kortelėje - „${TIKR_KAS[kt.kas]}“` });
@@ -6943,7 +7011,7 @@ function kortelesHTML(K, c){
         const tekst = blokoTekstas({ dok: n.dok, i: n.bi }, n.blokas);
         return `<label class="opt lk-opt"><input type="radio" id="${c.id}-o${k}" name="G_${esc(c.raktas)}" ${ATS[n.raktas] === true ? 'checked' : ''}
           data-gid="${esc(c.raktas)}" data-raktas="${esc(n.raktas)}" data-veiksmas-change="grupe"><span><span class="lk-opt-t">${esc(esminiuRodyti(n.tekstas))}</span>${tekst ? `<span class="lk-opt-p">Dokumente lieka: ${ilgasTekstas(esminiuRodyti(tekst), 200)}</span>` : ''}</span></label>`;
-      }).join('')}</div>${gk && gk.id === 'dalys' ? daliuBlokasHTML(c) : ''}${gk && gk.id === 'tikrinimas' ? korteleTikrinimoHTML(c, grupesTikrinimas(q)) : ''}${aiBlokas('G|' + c.raktas)}</section>`;
+      }).join('')}</div>${gk && gk.id === 'dalys' ? daliuBlokasHTML(c) : ''}${gk && gk.id === 'tikrinimas' ? korteleTikrinimoHTML(c, grupesTikrinimas(q)) : ''}${gk && gk.id === 'zalieji' ? korteleZaliejiHTML(c) : ''}${aiBlokas('G|' + c.raktas)}</section>`;
   }
   if (c.rusis === 'pavienis' || c.rusis === 'lentele'){
     const key = c.rusis === 'lentele' ? 'T_' + c.raktas : c.raktas;
@@ -13639,6 +13707,12 @@ function spsTiesioginis(){
   return k ? (ATS[k] === true ? true : ATS[k] === false ? false : null) : null;
 }
 function sutartiesKriterijus(){ const k = window.__K ? kriterijus(window.__K) : null; return k ? (GP_LAUKAI.UZT_PAGAL_KRITERIJU[k] || null) : null; }
+function sutartiesZaliasis(){
+  const I = kortelesZaliasis();
+  if (!I || !I.galioja) return null;
+  const pr = I.kelias === '4.4.4' && I.z.principai.length === 1 ? I.z.principai[0] : I.kelias;   // vienas principas - tikslus papunktis
+  return { p: pr, kelias: I.kelias, isimtis: I.isimtis, sps: I.sps, santrauka: I.santrauka.lt.replace(/\.$/, ''), kriterijai: I.sutarciai, kilme: kortelesKilme(I.k) };
+}
 function sutartiesKontekstas(){
   const SB = window.SUTARTIES_BLOKAS && window.SUTARTIES_BLOKAS.busena();
   if (!SB || !SB.rodoma || SB.laukia || !SB.pasirinkta) return null;
@@ -13652,6 +13726,7 @@ function sutartiesKontekstas(){
            socialiniaiSPS: spsSocialiniai(), di: sutartiesDiAts(),
            // pirkimo kortelės sprendimas „Žaliasis pirkimas“ (2026-11-09) - SS 13.1 p. siūlymui, kai SPS žaliųjų dalis jo nelemia
            zaliasisKortele: k.zaliasis === 'taip' || k.zaliasis === 'ne' ? k.zaliasis : null, korteleKilme: k.id ? kortelesKilme(k) : '',
+           zaliasisSprendimas: sutartiesZaliasis(),   // kelias ir sutarčiai skirti kriterijai (2026-12-21)
            esLesosKortele: k.esLesos === 'taip' || k.esLesos === 'ne' ? k.esLesos : null };
 }
 /* Šuoliai iš sutarties pastabų „Patikrinkite“ ir „Dėmesio“ (2026-10-16, naudotojo pastebėjimas: sunku suprasti, kurioje vietoje kas ne taip):

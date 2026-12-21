@@ -890,7 +890,8 @@
       kriterijai: (Array.isArray(z.kriterijai) ? z.kriterijai : []).map(function (x) { return tekstas(x).replace(/\s+/g, " ").slice(0, 500); }).filter(Boolean).slice(0, 30),
       pagrindimas: tekstas(z.pagrindimas).slice(0, 1000), dalis: dl > 0 && dl <= 100 ? dl : null,
       energija: (Array.isArray(z.energija) ? z.energija : []).map(Number).filter(function (x, i, a) { return x > 0 && x < 1000 && x % 1 === 0 && a.indexOf(x) === i; }).slice(0, 40),
-      budas: tekstas(z.budas).slice(0, 20), bvpz: tekstas(z.bvpz).slice(0, 60), santrauka: { lt: lt, en: en || lt } };
+      budas: tekstas(z.budas).slice(0, 20), bvpz: tekstas(z.bvpz).slice(0, 60), tipas: /^(prekes|paslaugos|darbai)$/.test(z.tipas) ? z.tipas : "",
+      kuroPriezastis: /^[a-z_]{1,20}$/.test(z.kuroPriezastis) ? z.kuroPriezastis : "", santrauka: { lt: lt, en: en || lt } };
   }
   /* Kartu nustatomas ir kortelės atsakymas „Žaliasis pirkimas“: kelias - „taip“, pareigos išimtis - „ne“. Tas pats sprendimas dar kartą
      (be įrašymo laiko) - neįrašoma (`nepakeista`). */

@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1uQBSvwrYF5Y7/tQMJeuyJoCm0+TfNCWktuzD+prMBA=' 'sha256-m6QJqHh/Kh/zMtrfIzMG0eVmIuc3F8GvI1NRL1Un2RI=' 'sha256-8ULJk6oebLKV4M741kdLpr7zx3YfxNZSFJzSVngBIho='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SPvRuPEaETmtkHpMzEG/Vh+H/e59ZbjMKtGhE4j3nrA=' 'sha256-m6QJqHh/Kh/zMtrfIzMG0eVmIuc3F8GvI1NRL1Un2RI=' 'sha256-T/dONvcGMw1+gaYo9izrQtCIyaScO3jmMiUcmseZQNI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ekonominio naudingumo skaičiuoklė · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -26,6 +26,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- EPSO-G dizaino žetonai (spalvos + šriftas) - bendras failas, vienas tiesos šaltinis -->
 <link rel="stylesheet" href="../shared/epso-g.css">
+<link rel="stylesheet" href="../shared/zaliasis-vedlys.css">
 <!-- Modulio antraštė ir skirtukai - bendri visiems moduliams (shared/modulio-antraste.css) -->
 <link rel="stylesheet" href="../shared/modulio-antraste.css" />
 <!-- Pinigų sumų skaitymas (JAV ir EU formatai) - bendras failas -->
@@ -47,6 +48,10 @@
 <script src="../shared/organizacijos.js"></script>
 <script src="../shared/pavyzdys.js"></script>
 <script src="../shared/pirkimo-kortele.js"></script>
+<!-- Žaliojo pirkimo sprendimas iš kortelės (2026-12-21) - pastabai 2 žingsnyje -->
+<script src="../shared/zalieji-kriterijai.js"></script>
+<script src="../shared/zalieji.js"></script>
+<script src="../shared/zaliasis-vedlys.js"></script>
 <!-- Chart.js - iš pačios svetainės (shared/vendor/), tas pats failas kaip kituose moduliuose -->
 <script src="../shared/vendor/chartjs-4.4.1/chart.umd.js"></script>
 <script src="../shared/bibliotekos.js"></script>
@@ -522,6 +527,7 @@ footer{padding:24px 0 40px;font-size:12px;color:var(--muted)}
       <p><span data-en="Criteria must be linked to the subject of the procurement, not to the supplier, published in advance, verifiable and must not give unlimited freedom of choice (">Kriterijai turi būti susiję su pirkimo objektu, o ne su tiekėju, iš anksto paskelbti, patikrinami ir nesuteikiantys neribotos pasirinkimo laisvės (</span><span data-teise="en_susije_su_objektu"></span>, <span data-teise="en_kriteriju_laisve"></span> <span data-en="and ">ir</span> <span data-teise="en_svoriai"></span><span data-en="). You can change an added criterion: its name, evaluation rule, limits and weight.">). Pridėtą kriterijų galite keisti: pavadinimą, vertinimo taisyklę, ribas ir svorį.</span></p>
     </div>
     <div class="daliu-vieta" data-daliu-vieta="s2"></div>
+    <div id="kortelesZaliasis"></div>
     <div id="rekomendacijos"></div>
     <div class="svoriai" id="svoriuJuosta"></div>
     <p class="bendras-testas" id="bendrasTestas" hidden></p>
@@ -2418,7 +2424,29 @@ function renderPirkimas(){
 }
 
 /* Rekomenduojami kriterijai pagal pavadinimą ir objektą (rekomendacijos() - gryna funkcija) */
+/* Žaliojo pirkimo sprendimas iš kortelės (2026-12-21, žaliųjų reikalavimų įrankio 3 etapas): minimalūs kriterijai privalomi visiems pasiūlymams, todėl
+   balų už juos neskiriama - balai tik už tai, kas viršija. Aplinkos kriterijai tik siūlomi mygtukais (kaip rekomendacijos), prideda žmogus. */
+const ZALIEJI_KRITERIJAI = { prekes: ["sesd_epd", "perdirbtos"], darbai: ["sesd_epd", "perdirbtos"], paslaugos: [] };
+function zaliasisPastaba(st, I){
+  if(!I) return null;
+  if(!I.galioja) return { tekstas: GP_ZALIASIS.pasikeiteTekstas(I, KALBA === "en"), siulo: [] };
+  const privalomi = I.ts > 0 || I.sutarciai.length > 0;
+  const siulo = I.isimtis || I.kelias === "4.3" || !privalomi ? [] : (ZALIEJI_KRITERIJAI[st.pirkimas.objektas] || []);
+  return { santrauka: I.santrauka[KALBA === "en" ? "en" : "lt"], siulo,
+    tekstas: I.kelias === "4.3" ? L("Aplinkos apsaugos vadybos sistema yra reikalavimas tiekėjui, todėl balų už jos sertifikatą neskirkite.", "An environmental management system is a requirement for the supplier, so do not award points for its certificate.")
+      : privalomi ? L("Techninės specifikacijos ir sutarties aplinkos kriterijai privalomi visiems pasiūlymams, todėl balų už juos neskirkite. Balus galima skirti už tai, kas juos viršija.", "The environmental criteria of the technical specification and the contract are mandatory for all tenders, so do not award points for meeting them. Points may be awarded for exceeding them.")
+      : L("Dėl žaliojo pirkimo aplinkos kriterijų vertinimui nereikia; juos galite pasirinkti patys.", "Green procurement does not require environmental award criteria; you may still choose them.") };
+}
+function renderKortelesZaliasis(){
+  const el = document.getElementById("kortelesZaliasis"); if(!el) return;
+  const k = pasirinktaKortele(), p = k && window.GP_ZALIASIS ? zaliasisPastaba(state, GP_ZALIASIS.iklotine(k)) : null;
+  if(!p){ el.innerHTML = ""; return; }
+  const myg = p.siulo.map(kodas=>{ const idx = bibliotekosIndeksas(kodas), b = BIBLIOTEKA[idx]; if(!b || state.kriterijai.some(x=>x.sablonas === idx)) return "";
+    return `<li>${esc(b.pav)} <button class="btn maza" type="button" data-rek="k:${esc(kodas)}" aria-label="${L("Pridėti", "Add")}: ${esc(b.pav)}">${L("+ Pridėti", "+ Add")}</button></li>`; }).join("");
+  el.innerHTML = `<div class="zv-past">${p.santrauka ? `<b>${L("Pirkimo kortelėje:", "On the procurement card:")}</b> ${esc(p.santrauka)}` : ""}<p>${esc(p.tekstas)}</p>${myg ? `<ul>${myg}</ul>` : ""}</div>`;
+}
 function renderRekomendacijos(){
+  renderKortelesZaliasis();
   const el = document.getElementById("rekomendacijos"), R = rekomendacijos(state), P = state.pirkimas;
   if(!R.sarasas.length){ el.innerHTML = ""; return; }
   const kam = R.pagalObjekta
@@ -3533,7 +3561,7 @@ renderAll();
   window.KORTELE = GP_KORTELE.mount({
     modulis: 'PP-cost-benefit',
     klaustiKitoPirkimo: true,
-    onPasirinkta: function () { setTimeout(function () { renderKortelesVertinimas(); renderDalys(); renderDerybos(); }, 0); },   // 3 žingsnio būsena „kortelėje įrašyta / dar nėra“ (2026-11-13)
+    onPasirinkta: function () { setTimeout(function () { renderKortelesVertinimas(); renderKortelesZaliasis(); renderDalys(); renderDerybos(); }, 0); },   // 3 žingsnio būsena „kortelėje įrašyta / dar nėra“ (2026-11-13)
     laukai: [
       { kortele: 'vykdytojas', gauk: function () { return ORG[P().subjektas] || ''; },
         i: function (v) { return SUBJ[v] ? v : null; },

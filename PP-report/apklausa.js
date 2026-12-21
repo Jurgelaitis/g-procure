@@ -410,6 +410,9 @@
         return z;
       }).filter(function (e) { return e.laikas && e.ivykis; })
     };
+    // Žaliojo pirkimo sprendimas (2026-12-21): tik kai yra - ankstesnių apklausų įrašai nesikeičia; tiekėjams nesiunčiamas (kvietime jo nėra)
+    var zal = global.GP_KORTELE && global.GP_KORTELE.zaliojoForma ? global.GP_KORTELE.zaliojoForma(vd.zaliasis) : null;
+    if (zal) a.vidaus.zaliasis = zal;
     var matyta = {};
     (Array.isArray(x.pasiulymai) ? x.pasiulymai : []).slice(0, RIBOS.tiekejai * 2).forEach(function (p) {
       p = objektas(p);

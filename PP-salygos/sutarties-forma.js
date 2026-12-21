@@ -174,8 +174,10 @@
      pasiūlyme); papildomi priedai: trišalė sutartis - 3 iš 4 (SPS taikomas tiesioginis atsiskaitymas), bankų sąrašas - kai reikalauta banko
      garantijos. Visa tai - tik siūloma reikšmė su kilme: patvirtina žmogus. */
   function zalSiulymas(c){
-    var z = c && c.zaliejiSPS;
-    if (!z || !z.length) return null;
+    var z = c && c.zaliejiSPS, S = c && c.zaliasisSprendimas, kk = S ? (S.kilme || "pagal pirkimo kortelę") + ": " + S.santrauka : "";
+    // Kortelės žaliojo pirkimo sprendimas (2026-12-21): be SPS atsakymo - iš jo ir atsakymas, ir papunktis; su SPS „TS ir (ar) sutartis“ - papunktis
+    if (!z || !z.length) return !S ? null : S.isimtis ? { ne: true, p: "", kodel: kk } : { p: S.p, kodel: kk };
+    if (S && S.p && S.sps === "ts_sutartis" && z.length === 1 && z[0] === "ts_sutartis") return { p: S.p, kodel: kk };
     var tik = function (k) { return z.length === 1 && z[0] === k; };
     if (tik("savaime")) return { p: "4.4.3", kodel: "SPS: pirkimas laikomas žaliuoju savaime (nematerialios paslaugos) - Tvarkos aprašo 4.4.3 papunktis" };
     if (tik("salygose")) return { p: "4.3", kodel: "SPS 3 lentelė: aplinkos apsaugos vadybos sistema (LST EN ISO 14001, EMAS) - Tvarkos aprašo 4.3 papunktis" };
@@ -476,7 +478,7 @@
       uzuomina: "„Taip“ - įrašykite Aplinkos apsaugos kriterijų taikymo, vykdant žaliuosius pirkimus, tvarkos aprašo 4 punkto papunktį: 4.1 - produktas yra produktų sąraše ir atitinka minimalius kriterijus, 4.2 - I tipo ekologinis ženklas, 4.3 - tiekėjas paslaugai ar darbui taiko aplinkos apsaugos vadybos sistemą (LST EN ISO 14001, EMAS), 4.4.3 - nematerialios (intelektinės) paslaugos, 4.4.4 - aplinkos apsaugos kriterijus nustatote savarankiškai (4.4.4.1-4.4.4.5 - principas). Kai SPS žaliųjų reikalavimų dalis tai lemia, papunktis siūlomas.",
       // SPS žaliųjų dalis pirmesnė; be jos - pirkimo kortelės sprendimas „Žaliasis pirkimas“ (2026-11-09: tas pats sprendimas - pirkimas žaliasis
       // pagal Tvarkos aprašo 4 punktą, o 13.1 p. papunktis - kuris jo būdas; papunktį įrašo žmogus)
-      siuloma: function (c) { var z = zalSiulymas(c); return z ? { reiksme: "taip", kilme: z.kodel }
+      siuloma: function (c) { var z = zalSiulymas(c); return z ? { reiksme: z.ne ? "ne" : "taip", kilme: z.kodel }
         : c && (c.zaliasisKortele === "taip" || c.zaliasisKortele === "ne") ? { reiksme: c.zaliasisKortele, kilme: (c.korteleKilme || "pagal pirkimo kortelę") + ": žaliasis pirkimas - „" + (c.zaliasisKortele === "taip" ? "Taip" : "Ne") + "“" } : null; },
       laukai: [{ id: "zalieji_p", tipas: "tekstas", uzrasas: "Tvarkos aprašo papunktis (pvz., 4.4.4)", kada: "taip",
                  siuloma: function (c) { var z = zalSiulymas(c); return z && z.p ? { reiksme: z.p, kilme: z.kodel } : null; } }],
@@ -1311,6 +1313,13 @@
       if (R.zalieji === "ne")
         pastaba(out, "SPS žaliųjų reikalavimų dalyje pasirinkta " + z.map(function (k) { return "„" + ZAL_SPS[k] + "“"; }).join(", ") + ", o SS 13.1 punktas netaikomas. Patikrinkite, ar SPS ir sutartis sutampa" +
           (tsSut ? " (ar žalieji reikalavimai nurodyti Techninėje specifikacijoje)." : "."), [{ q: "zalieji" }, { sps: "zalieji" }]);
+    }
+    // Kortelės žaliojo pirkimo sprendimas (2026-12-21): kitas papunktis ar priešingas atsakymas - kai to nepasakė SPS pastaba
+    var S = ctx.zaliasisSprendimas, kp = String(R.zalieji_p || "").trim().replace(/[.\s]+$/, "");
+    if (S && !out.length) {
+      var sav = function (a, b) { return a === b || a.indexOf(b + ".") === 0 || b.indexOf(a + ".") === 0; };   // 4.4.4 ir 4.4.4.1 - tas pats kelias
+      if (R.zalieji === "taip" && S.isimtis || R.zalieji === "ne" && S.kelias || R.zalieji === "taip" && S.kelias && kp && !sav(kp, S.kelias))
+        pastaba(out, "Pirkimo kortelėje įrašyta: " + S.santrauka + ", o SS 13.1 punkte - " + (R.zalieji === "ne" ? "netaikoma" : kp ? kp + " papunktis" : "taikoma") + ". Patikrinkite, ar sutartis ir sprendimas sutampa.", [{ q: "zalieji" }]);
     }
     // socialiniai - nepriklausomai nuo žaliųjų dalies (SPS gali turėti vieną be kitos)
     if (R.socialiniai === "ne" && ctx.socialiniaiSPS === true)
@@ -2445,6 +2454,13 @@
         (l.klaida ? '<p class="lk-klaida lk-sf-klaida" id="' + id + '-klaida">' + esc(l.klaida) + ".</p>" : "") +
         (l.siuloma && !(A[l.id] && A[l.id].reiksme) ? '<div class="lk-kilme"' + (l.siuloma.di ? ' data-di="sugeneruota"' : "") + ">Siūloma - " + esc(l.siuloma.kilme) + ". Patikrinkite ir, jei reikia, pakeiskite.</div>" : "") + "</div>";
     }
+    /* Kortelės žaliojo pirkimo sprendimo kriterijai, kurių vieta - sutartis (2026-12-21): šablono tekstas nekeičiamas, sąrašą į sutartį perkelia žmogus */
+    function zaliejiSutarciai(){
+      var S = ctx.zaliasisSprendimas;
+      if (!S || !S.kriterijai || !S.kriterijai.length) return "";
+      return '<div class="zv-past" id="sf-zalieji-kriterijai"><b>Kriterijai, kurie turi būti sutartyje (' + S.kriterijai.length + ')</b> - ' + esc(S.kilme) + ". Šablone jiems skirtos vietos nėra: nukopijuokite ir įrašykite sutarties projekte ar jo priede.<ul>" +
+        S.kriterijai.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><button type="button" class="sec" data-sf-zal-kopija>Kopijuoti sąrašą</button></div>';
+    }
     function korteleHtml(q){
       var id = "sf-" + q.id, uz = q.uzuomina ? '<p class="lk-uz" id="' + id + '-uz">' + esc(q.uzuomina) + "</p>" : "";
       var h = '<div class="lk lk--' + q.busena + '" id="' + id + '"><div class="lk-gal"><h5 class="lk-kl" id="' + id + '-kl">' + esc(q.klausimas) + "</h5>" +
@@ -2452,6 +2468,7 @@
           "</p><p>Sutarties šablono tekstas nekeičiamas - parenkamas jo variantas arba įrašoma reikšmė į pildomą vietą.</p>" }) : "") +
         '<span class="lk-b lk-b--' + q.busena + '">' + BUSENOS[q.busena] + "</span></div>" + uz +
         (q.pastaba ? '<p class="lk-uz lk-uz--sps" id="' + id + '-ps">' + esc(q.pastaba) + "</p>" : "") +
+        (q.id === "zalieji" ? zaliejiSutarciai() : "") +
         (q.vidausRiba && global.GP_VIDAUS_RIBA ? global.GP_VIDAUS_RIBA.html(ctx.verte, { id: id + "-vr" }) : "");
       var aria = ' aria-labelledby="' + id + '-kl"' + (q.uzuomina || q.pastaba ? ' aria-describedby="' + [q.uzuomina ? id + "-uz" : "", q.pastaba ? id + "-ps" : ""].filter(Boolean).join(" ") + '"' : "");
       if (q.tipas === "priedai"){
@@ -2589,6 +2606,10 @@
       return e;
     }
     vieta.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-sf-zal-kopija]")) {
+        if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(ctx.zaliasisSprendimas.kriterijai.map(function (x) { return "- " + x; }).join("\n"), { sekme: "Nukopijuota - įklijuokite į sutartį." });
+        return;
+      }
       var ei = e.target && e.target.closest && e.target.closest("[data-sf-eiti],[data-sf-eiti-kitur]");
       if (ei) {
         if (ei.hasAttribute("data-sf-eiti")) pazymek(doc.getElementById("sf-" + ei.getAttribute("data-sf-eiti")));

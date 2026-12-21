@@ -283,7 +283,7 @@
       kvietimas: { pirkejas: { pav: org ? org.pavadinimas || "LITGRID AB" : "LITGRID AB", kodas: rekv ? rekv.kodas : "" }, pavadinimas: is ? is.kvietimas.pavadinimas : "", aprasymas: is ? is.kvietimas.aprasymas : "",
         pozicijos: is ? is.kvietimas.pozicijos : [], terminas: "", pristatymoVieta: is ? is.kvietimas.pristatymoVieta : "", pristatymoTerminas: is ? is.kvietimas.pristatymoTerminas : "",
         apmokejimas: is ? is.kvietimas.apmokejimas : "", kontaktas: kt, pavadinimasEn: is ? is.kvietimas.pavadinimasEn || "" : "", galiojaMin: is ? is.kvietimas.galiojaMin : undefined },
-      vidaus: { verte: is ? is.vidaus.verte : null, lesos: null, bvpz: is ? is.vidaus.bvpz : "", padalinys: vd.padalinys || "", pareigos: vd.pareigos || "", mazaiTiekeju: "" },
+      vidaus: { verte: is ? is.vidaus.verte : null, lesos: null, bvpz: is ? is.vidaus.bvpz : "", padalinys: vd.padalinys || "", pareigos: vd.pareigos || "", mazaiTiekeju: "", zaliasis: is ? is.vidaus.zaliasis : null },
       tiekejai: is ? is.tiekejai.map(function (t) { return { t: A.zetonas(), pav: t.pav, pastas: t.pastas, kalba: t.kalba }; }) : [], pasiulymai: [], zurnalas: [] });
   }
   function ankstesniTiekejai() {
@@ -329,7 +329,7 @@
       '<div class="ea-eile"><button type="button" class="ea-btn" data-veiksmas="eaISarasa">&larr; Apklausų sąrašas</button></div></div>';
     s += '<div id="ea-klaidos" tabindex="-1">' + klaiduHtml() + '</div>';
     s += '<section class="ea-card" aria-labelledby="ea-h1"><h3 id="ea-h1">1. Ką perkate</h3><p class="ea-sub">Šią dalį matys tiekėjai.</p><div class="ea-laukai">' +
-      lauk("ea-pav", "Pirkimo pavadinimas", k.pavadinimas, { privaloma: true, visas: true, max: 200, pvz: "pvz., Biuro kėdžių pirkimas" }) +
+      lauk("ea-pav", "Pirkimo pavadinimas", k.pavadinimas, { privaloma: true, pakeitus: "eaZalKontekstas", visas: true, max: 200, pvz: "pvz., Biuro kėdžių pirkimas" }) +
       (en ? lauk("ea-pav-en", "Pirkimo pavadinimas anglų kalba (neprivaloma)", k.pavadinimasEn || "", { visas: true, max: 200, pvz: "pvz., Purchase of office chairs",
         uzuomina: "Jį ir pozicijų pavadinimus anglų kalba matys tiekėjai, kuriems kvietimas siunčiamas angliškai. Neįrašius - lietuviški, ir tiekėjui tai pasakoma." }) : '') +
       lauk("ea-apr", "Aprašymas ir reikalavimai", k.aprasymas, { textarea: true, visas: true, pvz: "pvz., techniniai reikalavimai, garantija, ką tiekėjas turi pateikti kartu su pasiūlymu" }) + '</div>' +
@@ -343,6 +343,8 @@
       lauk("ea-verte", "Numatoma pirkimo vertė be PVM, Eur", typeof vd._verte === "string" ? vd._verte : vd.verte === null ? "" : fmt(vd.verte, 0, 2).replace(/\u00a0/g, " "), { privaloma: true, rezimas: "decimal", pvz: "pvz., 8 500", veiksmas: "eaVerte", pakeitus: "eaVertePranesk",
         uzuomina: "Ji laikoma ir pirkimui skirtomis lėšomis: pasiūlymai, viršijantys šią sumą, bus pažymėti, o pažymoje ji įrašoma kaip skirtos lėšos." }) +
       lauk("ea-bvpz", "BVPŽ kodas", vd.bvpz, { max: 40, pvz: "pvz., 39112000-0", veiksmas: "eaBvpz", pakeitus: "eaVertePranesk", uzuomina: 'Būtinas, kai vertė viršija 5 000 Eur be PVM. <a href="../PP-plan/bvpz-kodai.html" target="_blank" rel="noopener">Rasti BVPŽ kodą</a>' }) + '</div><div id="ea-vertes-pastaba"></div><div class="ea-sr" role="status" id="ea-vertes-sr"></div></section>';
+    if (zaliasisYra()) s += '<section class="ea-card" aria-labelledby="ea-hz"><h3 id="ea-hz">Žaliasis pirkimas</h3><p class="ea-sub">Atsakymai tiekėjams nerodomi. Reikalavimai į 1 dalies aprašymą įrašomi tik paspaudus mygtuką.</p>' +
+      '<p id="ea-zal-busena" role="status" style="font-size:14px;margin:8px 0 12px"></p><details id="ea-zal-d"' + (S.zalAtverta ? " open" : "") + '><summary>Nustatyti žaliojo pirkimo reikalavimus</summary><div id="ea-zal" class="zv zv--savas"></div></details></section>';
     s += '<section class="ea-card" aria-labelledby="ea-h3"><h3 id="ea-h3">3. Sąlygos tiekėjams</h3><p class="ea-sub">Šią dalį matys tiekėjai.</p><div class="ea-laukai">' +
       lauk("ea-terminas", "Pasiūlymų terminas (Lietuvos laiku)", typeof k._terminas === "string" ? k._terminas : k.terminas ? A.utcIVilniaus(k.terminas) : "", { privaloma: true, tipas: "datetime-local", veiksmas: "eaTerminas", uzuomina: '<span id="ea-termino-pastaba"></span>' }) +
       lauk("ea-vieta-l", "Pristatymo ar atlikimo vieta", k.pristatymoVieta, { max: 300, pvz: "pvz., Vilnius" }) +
@@ -376,7 +378,49 @@
     return '<div class="ea-pastaba ea-pastaba--klaida" role="alert"><strong>Apklausos paskelbti dar negalima</strong><ul>' +
       S.klaidos.map(function (k) { return '<li><a href="#' + esc(k.fokusas || k.id) + '" data-veiksmas="eaEik" data-id="' + esc(k.fokusas || k.id) + '">' + esc(k.tekstas) + '</a></li>'; }).join("") + '</ul></div>';
   }
-  function kurimoPapildymai() { vertesPastaba(); terminoPastaba(); mazaiTiekejuLaukas(); }
+  function kurimoPapildymai() { vertesPastaba(); terminoPastaba(); mazaiTiekejuLaukas(); zaliasisVedlys(); }
+  /* ---------- Žaliasis pirkimas (2026-12-21, žaliųjų reikalavimų įrankio 3 etapas) ----------
+     Tas pats vedlys kaip techninės specifikacijos įrankyje (shared/zaliasis-vedlys.js, be DI). Apklausa su pirkimo kortele nesiejama, todėl sprendimas
+     laikomas apklausos vidaus duomenyse (vidaus.zaliasis), tiekėjams nesiunčiamas; į kvietimo aprašymą reikalavimus įrašo žmogus mygtuku. */
+  function zaliasisYra() { return !!(global.GP_ZALIASIS && global.GP_ZALIEJI && global.GP_ZALIEJI_DUOMENYS); }
+  function zalKontekstas() {
+    var v = function (id) { var e = $(id); return e ? e.value.trim() : ""; };
+    return { pavadinimas: v("ea-pav"), bvpz: v("ea-bvpz"), tipas: "", budas: "MV-NR", budoKilme: "Ši apklausa - neskelbiama, raštu.", data: "" };
+  }
+  function zaliasisVedlys() {
+    var el = $("ea-zal"), a = S.darbinis; if (!el || !a) return;
+    var buvo = S.zv && S.zv.id === a.id ? S.zv : null;
+    S.zv = { id: a.id, pakeista: !!(buvo && buvo.pakeista) };
+    S.zv.api = global.GP_ZALIASIS.mount(el, { kontekstas: zalKontekstas, pradiniai: buvo && buvo.api ? buvo.api.atsakymai() : null, pradzia: a.vidaus.zaliasis || null, kvietimas: zalIrasyk,
+      pokytis: function () { S.zv.pakeista = true; zalBusena(); } });
+    S.zv.k = JSON.stringify(zalKontekstas());
+    $("ea-zal-d").addEventListener("toggle", function () { S.zalAtverta = this.open; });
+    zalBusena();
+  }
+  function zalBusena() {
+    var e = $("ea-zal-busena"), z = S.darbinis && S.darbinis.vidaus.zaliasis; if (!e) return;
+    e.textContent = !z ? "Dar nenustatyta." : (S.zv && S.zv.pakeista ? "Atsakymai pakeisti - įrašykite iš naujo. Dabar įrašyta: " : "Įrašyta " + String(z.sudaryta || "").slice(0, 10) + ": ") + z.santrauka.lt;
+  }
+  // Pakeitus pavadinimą ar BVPŽ kodą vedlio siūlymai atnaujinami; su uždelsimu, kad nedingtų elementas, kurį žmogus tuo metu spaudžia
+  function zalAtnaujink() {
+    setTimeout(function () { if (!S.zv || !$("ea-zal")) return; var k = JSON.stringify(zalKontekstas()); if (k !== S.zv.k) { S.zv.k = k; S.zv.api.piesk(); } }, 250);
+  }
+  /* Tekstas į „Aprašymas ir reikalavimai“: ankstesnis įrankio įrašytas skyrius pakeičiamas, žmogaus pataisytas - neliečiamas; nekerpama */
+  function zalIrasyk(tekstas, sprendimas) {
+    var a = skaitykKurima(), Z = global.GP_ZALIASIS, z0 = a.vidaus.zaliasis, apr = String($("ea-apr").value || ""), senas = "";
+    if (z0) { var A0 = Z.isSprendimo(z0), K0 = { pavadinimas: "", bvpz: z0.bvpz, tipas: z0.tipas, budas: z0.budas, data: "" }; senas = Z.kvietimui(Z.vertink(K0, A0), A0, K0); }
+    var liko = senas && apr.indexOf(senas) >= 0 ? apr.replace(senas, function () { return ""; }).replace(/\n{3,}/g, "\n\n").trim() : apr.trim();
+    if (liko.split("\n").some(function (x) { return x.trim() === Z.KVIETIMO_ANTRASTE; }))
+      return { ok: false, tekstas: "Neįrašyta: aprašyme jau yra skyrius „" + Z.KVIETIMO_ANTRASTE + "“, pataisytas ranka. Pašalinkite jį ir įrašykite iš naujo." };
+    var naujas = [liko, tekstas].filter(Boolean).join("\n\n");
+    if (naujas.length > A.RIBOS.tekstas)
+      return { ok: false, tekstas: "Neįrašyta: aprašymas būtų " + naujas.length + " ženklų, o telpa " + A.RIBOS.tekstas + ". Sutrumpinkite aprašymą arba pasirinkite mažiau produktų grupių." };
+    a.kvietimas.aprasymas = $("ea-apr").value = naujas;
+    a.vidaus.zaliasis = global.GP_KORTELE.zaliojoForma(Object.assign({}, sprendimas, { sudaryta: dabarIso() }));
+    if (S.zv) S.zv.pakeista = false;
+    zalBusena();
+    return { ok: true, tekstas: (tekstas ? "Įrašyta į 1 dalies „Aprašymas ir reikalavimai“." : "Sprendimas įrašytas; tiekėjams reikalavimų nėra.") + " Išsaugokite juodraštį arba paskelbkite apklausą." };
+  }
   function vertesPastaba() {
     var v = $("ea-vertes-pastaba"); if (!v) return;
     var x = suma($("ea-verte").value), t = $("ea-verte").value.trim();
@@ -1186,6 +1230,7 @@
       '<dt>Kontaktinis asmuo</dt><dd>' + esc([k.kontaktas.vardas, k.kontaktas.pastas, k.kontaktas.tel].filter(Boolean).join(", ")) + '</dd>' +
       '<dt>Numatoma vertė be PVM</dt><dd>' + esc(eur(vd.verte)) + ' <span class="ea-uzuomina">(tiekėjams nerodoma)</span></dd>' + (vd.lesos !== null ? '<dt>Skirtos lėšos be PVM</dt><dd>' + esc(eur(vd.lesos)) + ' <span class="ea-uzuomina">(tiekėjams nerodoma)</span></dd>' : '') +
       (vd.bvpz ? '<dt>BVPŽ kodas</dt><dd>' + esc(vd.bvpz) + '</dd>' : '') + (vd.mazaiTiekeju ? '<dt>Kodėl mažiau kaip 3 tiekėjai</dt><dd>' + esc(vd.mazaiTiekeju) + '</dd>' : '') +
+      (vd.zaliasis ? '<dt>Žaliasis pirkimas</dt><dd>' + esc(vd.zaliasis.santrauka.lt) + (vd.zaliasis.pagrindimas ? ' Pagrindimas: ' + esc(vd.zaliasis.pagrindimas) : '') + ' <span class="ea-uzuomina">(tiekėjams nerodoma)</span></dd>' : '') +
       (a.importuota ? '<dt>Įkelta iš failo</dt><dd>' + esc(a.importuota) + '</dd>' : '') + '</dl></details></section>';
   }
   var IVYKIAI = { paskelbta: "Apklausa paskelbta", issiusta: "Kvietimas pažymėtas išsiųstu", atzymeta: "Kvietimo išsiuntimo žyma nuimta", gauta: "Pasiūlymas įkeltas", pakeista: "Pasiūlymas pakeistas naujesniu", atverta: "Pasiūlymai atverti",
@@ -1416,7 +1461,8 @@
     eaVerte: function () { vertesPastaba(); },
     eaBvpz: function () { nacsaugPastaba(); },
     /* Ekrano skaitytuvui pastabos pranešamos baigus rašyti, ne kiekvienu klavišu */
-    eaVertePranesk: function () { var sr = $("ea-vertes-sr"); if (sr) sr.textContent = [$("ea-vertes-pastaba"), $("ea-nacsaug-pastaba")].map(function (e) { return e ? [].map.call(e.querySelectorAll("#ea-verte-suprasta, .ea-pastaba"), function (x) { return x.textContent; }).join(" ") : ""; }).join(" ").trim(); },
+    eaZalKontekstas: function () { zalAtnaujink(); },
+    eaVertePranesk: function () { zalAtnaujink(); var sr = $("ea-vertes-sr"); if (sr) sr.textContent = [$("ea-vertes-pastaba"), $("ea-nacsaug-pastaba")].map(function (e) { return e ? [].map.call(e.querySelectorAll("#ea-verte-suprasta, .ea-pastaba"), function (x) { return x.textContent; }).join(" ") : ""; }).join(" ").trim(); },
     eaPrieiga: function () { S.klaidos = S.klaidos.filter(function (k) { return k.id !== "ea-prieiga"; }); nacsaugPastaba(); },
     eaTerminas: function () { terminoPastaba(); },
     eaPozPridek: function () { skaitykKurima(); S.darbinis.kvietimas.pozicijos.push({ pav: "", mat: "", kiekis: null, pastaba: "" }); perpieskKurima('#ea-poz tbody tr:last-child [data-p="pav"]'); },

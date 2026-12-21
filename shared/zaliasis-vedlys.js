@@ -1,4 +1,5 @@
-/* Žaliojo pirkimo vedlys techninės specifikacijos įrankyje (2026-12-21, žaliųjų reikalavimų įrankio 2 etapas; window.GP_TS_ZALIASIS).
+/* Žaliojo pirkimo vedlys (2026-12-21, žaliųjų reikalavimų įrankio 2 ir 3 etapai; window.GP_ZALIASIS): techninės specifikacijos įrankyje ir
+   mažos vertės apklausoje. Kitiems įrankiams - iklotine(): ką kortelės sprendimas reiškia pirkimo sąlygoms, sutarčiai, kvalifikacijai, vertinimui.
    Klausimai, keliai ir kriterijai - iš variklio shared/zalieji.js (be DI, niekur nesiunčiama). Produktų grupę ir kelią įrankis tik siūlo,
    patvirtina žmogus: kol neatsakyta, į TS nieko nerašoma. Čia - vedlio langas, TS skyrius, atitikties lentelės eilutės, sutarčiai skirti
    reikalavimai ir sprendimas pirkimo kortelei (GP_KORTELE.irasykZaliaji). Teisės nuorodos - tik iš GP_TEISE (per variklį).
@@ -10,6 +11,7 @@
   var KILME = { bvpz: 'pagal BVPŽ kodą', bvpz_platus: 'pagal bendrą BVPŽ kodą', pavadinimas: 'pagal pavadinimą' };
   var SU_PAGRINDIMU = ['4.4.1', '4.4.2', '4.4.3'];
   var DALINIAI = ['4.2', '4.3', '4.4.4'];
+  var KVIETIMO_ANTRASTE = 'Aplinkos apsaugos reikalavimai';
   var KURAS = { iranga: 'turima įranga tokio kuro ar degalų naudoti negali', rinka: 'tokio kuro ar degalų rinkoje nėra', kaina: 'pirkimas būtų ekonomiškai neracionalus' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -123,7 +125,7 @@
   /* ---------- Sprendimas pirkimo kortelei ---------- */
   function sprendimas(r, A, K) {
     if (r.busena !== 'parinkta' && r.busena !== 'netaikoma') return null;
-    var z = { redakcija: r.redakcija.nuo, kelias: '', isimtis: '', sarase: '', rinkiniai: [], principai: [], kriterijai: [], pagrindimas: t(A.pagrindimas, 1000), dalis: null, energija: [],
+    var z = { tipas: A.tipas || '', kuroPriezastis: '', redakcija: r.redakcija.nuo, kelias: '', isimtis: '', sarase: '', rinkiniai: [], principai: [], kriterijai: [], pagrindimas: t(A.pagrindimas, 1000), dalis: null, energija: [],
       budas: A.budas || K.budas || '', bvpz: t(K.bvpz, 60), santrauka: { lt: '', en: '' } };
     if (r.busena === 'netaikoma') {
       var is = D().ISIMTYS[A.isimtis];
@@ -134,6 +136,7 @@
     var k = r.keliai.filter(function (x) { return x.id === r.kelias; })[0];
     z.kelias = r.kelias; z.sarase = A.sarase;
     z.rinkiniai = A.sarase === 'taip' ? A.rinkiniai.slice() : [];
+    if (z.sarase === 'taip' && KURAS[A.kuroPriezastis]) z.kuroPriezastis = A.kuroPriezastis;
     if (r.kelias === '4.4.4') { z.principai = A.principai.slice(); z.kriterijai = savi(A); }
     if (r.kelias === '4.2' && t(A.zenklas)) z.kriterijai = [t(A.zenklas, 200)];
     if (DALINIAI.indexOf(r.kelias) >= 0 && Number(A.dalis) > 0 && Number(A.dalis) < 100) z.dalis = Number(A.dalis);
@@ -158,13 +161,54 @@
     if (z.kelias === '4.2') A.zenklas = (z.kriterijai || [])[0] || ''; else A.kriterijai = (z.kriterijai || []).join('\n');
     A.nepritaikoma = z.sarase === 'taip' && z.kelias === '4.4.4'; A.dalis = z.dalis ? String(z.dalis) : '';
     A.energija = (z.energija || []).slice(); A.budas = z.budas || '';
+    A.tipas = z.tipas || ''; A.kuroPriezastis = z.kuroPriezastis || '';
     return A;
   }
 
+  /* ---------- Mažos vertės kvietimui: trumpas tekstas be numerių (tiekėjas mato „Aprašymas ir reikalavimai“) ---------- */
+  function kvietimui(r, A, K) {
+    var e = [], p = punktai(r, A, K);
+    (function eik(sar) { sar.forEach(function (x) {
+      if (x.req) e.push('- ' + (x.vaikai && x.vaikai.length ? beTasko(x.t) + ': ' + x.vaikai.map(function (y) { return beTasko(y.t); }).join('; ') + '.' : x.t));
+      else if (x.vaikai) { e.push(x.t); eik(x.vaikai); }
+      else e.push(x.t);
+    }); })(p);
+    var st = sutarciai(r);
+    if (st.length) e = e.concat(['Vykdant sutartį:'], st.map(function (x) { return '- ' + x; }));
+    return e.length ? KVIETIMO_ANTRASTE + '\n' + e.join('\n') : '';
+  }
+
+  /* ---------- Kortelės sprendimas kitiems įrankiams (3 etapas) ----------
+     null - sprendimo nėra. galioja - pagal dabartinius kortelės duomenis ir taisykles sprendimas vis dar užbaigtas; ne - reikšmių nesiūloma,
+     pasakoma, ką patikrinti. sps - pirkimo sąlygų klausimo „Kur nustatomi žalieji reikalavimai?“ variantas ('' - nė vienas neatitinka). */
+  function iklotine(kort) {
+    var z = kort && global.GP_KORTELE && global.GP_KORTELE.zaliojoForma ? global.GP_KORTELE.zaliojoForma(kort.zaliasisSprendimas) : kort && kort.zaliasisSprendimas;
+    if (!z) return null;
+    var A = isSprendimo(z), K = { pavadinimas: kort.pavadinimas || '', bvpz: kort.bvpz || '', tipas: { prekes: 'prekes', paslaugos: 'paslaugos', paslaugos_it: 'paslaugos', darbai: 'darbai' }[kort.objektas] || '',
+      budas: kort.budas || '', data: kort.paskelbimas || kort.pradzia || '' }, r;
+    if (kort.budas) A.budas = '';                                 // būdas kortelėje pakeistas - skaičiuojama pagal dabartinį
+    r = vertink(K, A);
+    var pak = [], ko = function (x) { return String(x || '').slice(0, 8); };
+    if (kort.zaliasis && kort.zaliasis !== (z.kelias ? 'taip' : 'ne')) pak.push({ lt: 'kortelės atsakymas „Žaliasis pirkimas“ po sprendimo pakeistas', en: 'the “Green procurement” answer on the card was changed after the decision' });
+    if (z.bvpz && kort.bvpz && ko(z.bvpz) !== ko(kort.bvpz)) pak.push({ lt: 'sprendimas priimtas kitam BVPŽ kodui (' + z.bvpz + ')', en: 'the decision was made for another CPV code (' + z.bvpz + ')' });
+    var gal = !pak.length && (r.busena === 'parinkta' || r.busena === 'netaikoma');
+    if (!gal && !pak.length) pak.push({ lt: 'pagal dabartinius pirkimo duomenis sprendimas neužbaigtas', en: 'under the current procurement data the decision is incomplete' });
+    var sk = gal ? skyrius(r, A, K, '1') : null;
+    return { z: z, galioja: gal, pasikeite: pak, kelias: z.kelias, isimtis: z.isimtis, santrauka: z.santrauka, sudaryta: String(z.sudaryta || '').slice(0, 10),
+      vadyba: z.kelias === '4.3' || r.kriterijai.some(function (k) { return k.vadyba; }), ts: sk ? sk.eilutes.length : 0, sutarciai: gal ? sutarciai(r) : [], lygiaverciai: r.lygiaverciai,
+      sps: !gal || !z.kelias ? '' : z.kelias === '4.4.3' ? 'savaime' : z.kelias === '4.3' ? 'salygose' : sk || sutarciai(r).length ? 'ts_sutartis' : '' };
+  }
+  function pasikeiteTekstas(I, en) {
+    return (en ? 'Check the green procurement decision on the card: ' : 'Patikrinkite kortelės žaliojo pirkimo sprendimą: ') + I.pasikeite.map(function (x) { return x[en ? 'en' : 'lt']; }).join('; ')
+      + (en ? '. Update it in the technical specification tool.' : '. Atnaujinkite jį techninės specifikacijos įrankyje.');
+  }
+
   /* ---------- Vedlio langas ----------
-     o: { kontekstas(): {pavadinimas, bvpz, tipas, budas, budoKilme, data}, kortele(): kortelė | null, pokytis(r, zmogus) } */
+     o: { kontekstas(): {pavadinimas, bvpz, tipas, budas, budoKilme, data}, kortele(): kortelė | null, pokytis(r, zmogus) }
+     o.kvietimas(tekstas, sprendimas) -> { ok, tekstas } - mažos vertės apklausa: vietoj TS skyriaus ir kortelės - tekstas kvietimui (kortelės ten nėra);
+     o.pradzia - ankstesnis sprendimas (juodraštyje), o.pradiniai - neįrašyti atsakymai (perpiešus formą). */
   function mount(el, o) {
-    var A = tuscia(), kilme = '', korteleUz = '', R = null, atverta = {};   // kilme: '' | 'zmogus' | 'kortele'
+    var A = o.pradiniai || (o.pradzia ? isSprendimo(o.pradzia) : tuscia()), kilme = o.pradzia || o.pradiniai ? 'zmogus' : '', korteleUz = '', R = null, atverta = {}, KV = !!o.kvietimas;   // kilme: '' | 'zmogus' | 'kortele'
     function K() { return o.kontekstas() || {}; }
 
     function pasirinkimas(id, vardas, reiksme, sar, uz) {
@@ -200,8 +244,8 @@
         if (A.sarase !== 'taip' || s.busena === 'nesutampa' || s.busena === 'platus' || s.busena === 'nera') h.push('<div data-zv-v="siulymas"><p class="form-help">' + esc(sTekstas) + '</p>' + (s.kandidatai.length && A.sarase !== 'taip' ? '<ul class="zv-sar">' + s.kandidatai.map(function (x) {
           return '<li>' + esc(x.pav.lt) + ' - ' + esc(x.kilme.map(function (y) { return KILME[y] || y; }).join(' ir ')) + siul() + '</li>'; }).join('') + '</ul>' : '') + '</div>');
         h.push('<div class="grid grid-2">' + pasirinkimas('sarase', 'Ar pirkimo objektas yra žaliųjų pirkimų produktų sąraše?', A.sarase, [['taip', 'Taip'], ['ne', 'Ne']], esc(cit('zal_produktu_sarasas')))
-          + pasirinkimas('budas', 'Pirkimo būdas', A.budas || k.budas || '', global.GP_METHODS.LIST.filter(function (m) { return ['AK', 'SD', 'ND', 'MV'].indexOf(m.id) < 0 || m.id === (A.budas || k.budas); }).map(function (m) { return [m.id, m.label]; }),
-            !A.budas && k.budas ? esc(k.budoKilme || 'Iš pirkimo duomenų.') : 'Nuo jo priklauso galimi keliai ir įrodymai.')
+          + (KV ? '' : pasirinkimas('budas', 'Pirkimo būdas', A.budas || k.budas || '', global.GP_METHODS.LIST.filter(function (m) { return ['AK', 'SD', 'ND', 'MV'].indexOf(m.id) < 0 || m.id === (A.budas || k.budas); }).map(function (m) { return [m.id, m.label]; }),
+            !A.budas && k.budas ? esc(k.budoKilme || 'Iš pirkimo duomenų.') : 'Nuo jo priklauso galimi keliai ir įrodymai.'))   // apklausos būdas aiškus - neklausiama
           + (k.tipas ? '' : pasirinkimas('tipas', 'Kas daugiausia perkama?', A.tipas, [['prekes', 'Prekės'], ['paslaugos', 'Paslaugos'], ['darbai', 'Darbai']])) + '</div>');
         if (A.sarase === 'taip') {
           var rod = s.kandidatai.map(function (x) { return x.id; }).concat(A.rinkiniai.filter(function (id) { return !s.kandidatai.some(function (x) { return x.id === id; }); }));
@@ -224,7 +268,7 @@
             + '<div class="form-group"><label class="form-label" for="zv-kriterijai">Jūsų kriterijai (kiekvienas - atskiroje eilutėje)</label><textarea id="zv-kriterijai" class="form-textarea" rows="3" data-zv="kriterijai" placeholder="pvz., Alyva biologiškai skaidi, ne mažiau kaip 60 proc. per 28 dienas (OECD 301 arba lygiavertis metodas)">' + esc(A.kriterijai) + '</textarea></div>');
           if (A.kelias === '4.2' && R.kelias) h.push('<div class="form-group"><label class="form-label" for="zv-zenklas">Ekologinis ženklas (neprivaloma)</label><input type="text" id="zv-zenklas" class="form-input" data-zv="zenklas" value="' + esc(A.zenklas) + '" placeholder="pvz., EU Ecolabel"><p class="form-help">Neįrašius tinka bet kuris I tipo ekologinis ženklas. Lygiaverčiai įrodymai priimami visada.</p></div>');
         }
-        if (A.nepritaikoma && A.sarase === 'taip' || R.kelias && SU_PAGRINDIMU.indexOf(R.kelias) >= 0) h.push('<div class="form-group"><label class="form-label" for="zv-pagrindimas">' + (A.nepritaikoma && A.sarase === 'taip' ? 'Kodėl minimalūs kriterijai netinka?' : 'Kodėl šis kelias tinka?') + '</label><textarea id="zv-pagrindimas" class="form-textarea" rows="2" data-zv="pagrindimas">' + esc(A.pagrindimas) + '</textarea><p class="form-help">Pagrindimas lieka pirkimo kortelėje, į TS nerašomas.</p></div>');
+        if (A.nepritaikoma && A.sarase === 'taip' || R.kelias && SU_PAGRINDIMU.indexOf(R.kelias) >= 0) h.push('<div class="form-group"><label class="form-label" for="zv-pagrindimas">' + (A.nepritaikoma && A.sarase === 'taip' ? 'Kodėl minimalūs kriterijai netinka?' : 'Kodėl šis kelias tinka?') + '</label><textarea id="zv-pagrindimas" class="form-textarea" rows="2" data-zv="pagrindimas">' + esc(A.pagrindimas) + '</textarea><p class="form-help">' + (KV ? 'Pagrindimas lieka jūsų apklausos duomenyse, tiekėjams nerodomas.' : 'Pagrindimas lieka pirkimo kortelėje, į TS nerašomas.') + '</p></div>');
       }
       // Retesni atvejai
       var kuras = A.sarase === 'taip' && A.rinkiniai.length && A.rinkiniai.every(function (id) { return Z().rinkinys(id).kuras; });
@@ -244,19 +288,25 @@
     function rezultatas(k) {
       var h = '', pd = pradeta(A), sk = skyrius(R, A, k, 'X'), st = sutarciai(R);
       if (R.klaidos.length) h += '<div class="zv-klaida"><b>Pataisykite:</b><ul>' + R.klaidos.map(function (x) { return '<li>' + esc(x.tekstas.lt) + '</li>'; }).join('') + '</ul></div>';
-      else if (pd && R.trukumai.length) h += '<p data-zv-v="truksta"><b>Dar neatsakyta:</b> ' + esc(R.trukumai.map(function (x) { return maz(x.tekstas.lt); }).join('; ')) + '. Kol neatsakyta, žaliojo pirkimo kriterijai į TS neįtraukiami.</p>';
+      else if (pd && R.trukumai.length) h += '<p data-zv-v="truksta"><b>Dar neatsakyta:</b> ' + esc(R.trukumai.map(function (x) { return maz(x.tekstas.lt); }).join('; ')) + '. Kol neatsakyta, žaliojo pirkimo kriterijai ' + (KV ? 'į kvietimą' : 'į TS') + ' neįtraukiami.</p>';
       else if (pd && R.busena === 'pasirinkti') h += '<p data-zv-v="truksta"><b>Pasirinkite, kuo pirkimas bus žaliasis.</b></p>';
       // Energijos vartojimo efektyvumas - atskira pareiga: prekes patvirtina žmogus
       if (!A.isimtis && R.energija && R.energija.prekes.length) h += '<fieldset class="zv-grupe" data-zv-v="energija"><legend class="form-label">Ar perkamos šios prekės? Joms ' + (R.energija.privaloma === false ? 'rekomenduojami' : 'taikomi') + ' energijos vartojimo efektyvumo reikalavimai</legend>'
         + R.energija.prekes.map(function (e) { var y = A.energija.indexOf(e.nr) >= 0; return zyma('checkbox', 'energija', e.nr, y, e.lt, y ? '' : siul()); }).join('')
         + issk('energija', 'Kaip taikyti energijos efektyvumo reikalavimus', '<ul>' + R.energija.pastabos.map(function (p) { return '<li>' + esc(p.lt) + '</li>'; }).join('') + '</ul>') + '</fieldset>';
-      if (sk) h += issk('ts', 'Į TS bus įtrauktas skyrius „Aplinkos apsaugos reikalavimai“ (reikalavimų: ' + sk.eilutes.length + ')', '<div class="zv-ts">' + sk.tekstas.split('\n').map(function (l) {
+      if (KV) {
+        var kt = kvietimui(R, A, k);
+        if (kt) h += issk('ts', 'Į kvietimą bus įrašyta', '<div class="zv-ts">' + kt.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div><p class="form-help">Kriterijai pateikti sutrumpintai, su nuoroda į aprašo punktą. Prieš skelbdami palyginkite su aprašu.</p>', true);
+        else if (R.busena === 'parinkta') h += '<p data-zv-v="be-ts">Šis kelias reikalavimų tiekėjams nesukuria - pakanka pagrindimo.</p>';
+      }
+      else if (sk) h += issk('ts', 'Į TS bus įtrauktas skyrius „Aplinkos apsaugos reikalavimai“ (reikalavimų: ' + sk.eilutes.length + ')', '<div class="zv-ts">' + sk.tekstas.split('\n').map(function (l) {
         var m = /^X\.([\d.]+)\.\s/.exec(l), g = m ? m[1].split('.').length : 1; return '<p style="padding-left:' + (g - 1) * 16 + 'px">' + esc(l.replace(/^X\.[\d.]+\s/, '')) + '</p>'; }).join('') + '</div>'
         + '<p class="form-help">Kriterijai pateikti sutrumpintai, su nuoroda į aprašo punktą. Prieš skelbdami palyginkite su aprašu.</p><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokTs">Kopijuoti skyrių</button>', true);
       else if (R.busena === 'parinkta') h += '<p data-zv-v="be-ts">Šis kelias TS reikalavimų nesukuria - pakanka pagrindimo pirkimo kortelėje.</p>';
-      if (st.length) h += issk('sutartis', 'Perkelkite į sutartį (' + st.length + ')', '<ul>' + st.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokSutarciai">Kopijuoti sąrašą</button>', true);
+      if (st.length && !KV) h += issk('sutartis', 'Perkelkite į sutartį (' + st.length + ')', '<ul>' + st.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokSutarciai">Kopijuoti sąrašą</button>', true);
       if (pd && R.pastabos.length) h += issk('pastabos', 'Pastabos (' + R.pastabos.length + ')', '<ul>' + R.pastabos.map(function (p) { return '<li>' + esc(p.lt) + '</li>'; }).join('') + '</ul>', R.busena === 'netaikoma' || R.busena === 'sena_redakcija');
-      if (sprendimas(R, A, k)) h += '<div class="zv-mygt"><button type="button" class="btn btn-primary btn-sm" data-zv-m="iKortele">Įrašyti sprendimą į pirkimo kortelę</button>'
+      if (KV) { if (sprendimas(R, A, k)) h += '<div class="zv-mygt"><button type="button" class="btn btn-primary btn-sm" data-zv-m="kvietimui">' + (kvietimui(R, A, k) ? 'Įrašyti į „Aprašymas ir reikalavimai“' : 'Išsaugoti sprendimą') + '</button> <span class="form-help" id="zvKorteleUz">' + esc(korteleUz) + '</span></div>'; }
+      else if (sprendimas(R, A, k)) h += '<div class="zv-mygt"><button type="button" class="btn btn-primary btn-sm" data-zv-m="iKortele">Įrašyti sprendimą į pirkimo kortelę</button>'
         + (o.yraTs && o.yraTs() ? ' <button type="button" class="btn btn-secondary btn-sm" data-zv-m="atnaujinkTs">Atnaujinti skyrių parengtoje TS</button>' : '') + ' <span class="form-help" id="zvKorteleUz">' + esc(korteleUz) + '</span></div>';
       return h;
     }
@@ -291,6 +341,7 @@
       if (m === 'kopijuokSutarciai' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(sutarciai(R).map(function (x) { return '- ' + x; }).join('\n'), { sekme: 'Nukopijuota - įklijuokite į sutartį.' });
       if (m === 'atnaujinkTs' && o.atnaujinkTs) { o.atnaujinkTs(); }
       if (m === 'iKortele') irasyk();
+      if (m === 'kvietimui') { korteleUz = o.kvietimas(kvietimui(R, A, K()), sprendimas(R, A, K())).tekstas; piesk(); }
     });
     function irasyk() {
       var k = o.kortele && o.kortele(), z = sprendimas(R, A, K());
@@ -322,5 +373,6 @@
       pradeta: function () { return pradeta(A); }, skyrius: function (nr) { return skyrius(vertink(K(), A), A, K(), nr); }, nustatyk: function (B) { A = Object.assign(tuscia(), B); keisk(); } };
   }
 
-  global.GP_TS_ZALIASIS = { mount: mount, tuscia: tuscia, vertink: vertink, punktai: punktai, skyrius: skyrius, sutarciai: sutarciai, sprendimas: sprendimas, isSprendimo: isSprendimo };
+  global.GP_ZALIASIS = { mount: mount, tuscia: tuscia, vertink: vertink, punktai: punktai, skyrius: skyrius, sutarciai: sutarciai, sprendimas: sprendimas, isSprendimo: isSprendimo,
+    kvietimui: kvietimui, KVIETIMO_ANTRASTE: KVIETIMO_ANTRASTE, iklotine: iklotine, pasikeiteTekstas: pasikeiteTekstas };
 })(window);
