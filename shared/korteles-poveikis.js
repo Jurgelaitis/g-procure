@@ -41,7 +41,7 @@
                "numeris", "dalys", "trukmeMen", "kriterijus", "kvalifikacija", "zaliasis", "esLesos", "organizatoriausKontaktai", "grafikas", "vertinimas", "nziaTaikymas",
                "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis"] },
     "pp-ts": { lt: "Techninė specifikacija ir rinkos konsultacija", en: "Technical specification and market consultation", kelias: "PP-ts/TS_Asistentas.html",
-      laukai: ["budas", "bvpz", "dalys", "kriterijus", "nacsaugumas", "objektas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "zaliasis",
+      laukai: ["budas", "bvpz", "dalys", "kriterijus", "nacsaugumas", "objektas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "zaliasis", "zaliasisSprendimas",
                "kiberIrt", "kiberSkaitmeniniai", "kiberKritinis"] },
     "pp-qual": { lt: "Kvalifikacijos reikalavimai", en: "Qualification requirements", kelias: "PP-qual/PP-QUAL.html",
       laukai: ["dalys", "nacsaugumas", "objektas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "zaliasis"] },

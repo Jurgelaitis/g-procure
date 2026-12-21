@@ -144,6 +144,7 @@
     grafikas: { lt: "Pirkimo grafikas", en: "Procurement schedule" },
     vertinimas: { lt: "Vertinimo metodika", en: "Evaluation methodology" },
     derybos: { lt: "Derybų apimtis", en: "Negotiation scope" },
+    zaliasisSprendimas: { lt: "Žaliojo pirkimo sprendimas", en: "Green procurement decision" },     // 2026-12-21 - žr. zaliojoForma
     derybuRezultatai: { lt: "Derybų rezultatai", en: "Negotiation results" },     // 2026-12-07 - žr. derybuRezultatuForma
     pasiulymuTerminas: { lt: "Pasiūlymų ar paraiškų terminas", en: "Tender deadline" },
     pirminiuTerminas: { lt: "Pirminių pasiūlymų terminas", en: "Initial tender deadline" },     // 2026-12-07 - žr. TERMINU_ETAPAI
@@ -220,6 +221,7 @@
       grafikas: null,                      // pirkimo grafikas iš PP-graphs (2026-11-09; rašo tik irasykGrafika) - žr. grafikoForma
       vertinimas: null,                    // pasiūlymų vertinimo metodika iš ekonominio naudingumo skaičiuoklės (2026-11-13; rašo tik irasykVertinima) - žr. vertinimoForma
       derybos: null,                       // derybų apimtis pagal pirkimo sąlygas (2026-12-05; rašo tik irasykDerybas) - žr. derybuForma
+      zaliasisSprendimas: null,            // žaliojo pirkimo sprendimas iš techninės specifikacijos įrankio (2026-12-21; rašo tik irasykZaliaji) - žr. zaliojoForma
       derybuRezultatai: null,              // derybų rezultatai iš derybų įrankio (2026-12-07; rašo tik irasykDerybas) - žr. derybuRezultatuForma
       pasiulymuTerminas: "",               // PIRMAS pasiūlymų ar paraiškų terminas „2026-10-02T15:00“ (Vilniaus laikas)
       pirminiuTerminas: "", galutiniuTerminas: "",   // 2026-12-07: kelių etapų būdų tolesni terminai (senos kortelės - "") - žr. TERMINU_ETAPAI
@@ -272,6 +274,7 @@
     o.grafikas = grafikoForma(o.grafikas);
     o.vertinimas = vertinimoForma(o.vertinimas);
     o.derybos = derybuForma(o.derybos);
+    o.zaliasisSprendimas = zaliojoForma(o.zaliasisSprendimas);         // senos kortelės be lauko - null
     o.derybuRezultatai = derybuRezultatuForma(o.derybuRezultatai);     // senos kortelės be lauko - null
     o.veiksmai = Array.isArray(o.veiksmai) ? o.veiksmai.filter(function (v) { return v && typeof v === "object" && tekstas(v.raktas); })
       .map(function (v) { return Object.assign({}, v, { raktas: tekstas(v.raktas), saltinis: tekstas(v.saltinis), tekstas: tekstas(v.tekstas),
@@ -403,6 +406,11 @@
       return dv ? { vykdomos: dv.vykdomos, apimtis: dv.apimtis, salygos: trumpink(dv.salygos, 200), punktai: trumpink(dv.punktai, 100),
         sudaryta: dataReiksme(dv.sudaryta) || irasoData(dv.sudaryta) } : null;
     }
+    if (f === "zaliasisSprendimas") {   // istorijoje - kelias ar išimtis ir santrauka, be kriterijų tekstų
+      var zf = zaliojoForma(v);
+      return zf ? { kelias: zf.kelias, isimtis: zf.isimtis, santrauka: { lt: trumpink(zf.santrauka.lt, 300), en: trumpink(zf.santrauka.en, 300) },
+        sudaryta: dataReiksme(zf.sudaryta) || irasoData(zf.sudaryta) } : null;
+    }
     if (f === "derybuRezultatai") {     // ir pilnas laukas, ir jau santrauka (ta pati sandara): pavadinimas ir suma, be datos ir raundo
       if (typeof v !== "object" || Array.isArray(v) || !Array.isArray(v.tiekejai)) return null;
       var rt = v.tiekejai.slice(0, 30).filter(function (x) { return x && typeof x === "object" && tekstas(x.pavadinimas); })
@@ -471,7 +479,7 @@
   }
   /* Naujas istorijos įrašas: to paties šaltinio pakeitimai per ISTORIJOS_JUNGIMAS - į ankstesnį įrašą (buvo - pirmoji, tapo - paskutinė
      reikšmė; vienareikšmis laukas, grįžęs į pradinę reikšmę, išbraukiamas). Per ilga istorija - seniausi pašalinami ir suskaičiuojami. */
-  var SUDETINIAI = ["dalys", "grafikas", "vertinimas", "derybuRezultatai", "veiksmai"];
+  var SUDETINIAI = ["dalys", "grafikas", "vertinimas", "derybuRezultatai", "zaliasisSprendimas", "veiksmai"];
   function pridekIstorija(n, e) {
     var ist = n.istorija, pask = ist[ist.length - 1];
     var jungti = pask && pask.veiksmas === "pakeista" && e.veiksmas === "pakeista" && pask.saltinis === e.saltinis &&
@@ -514,6 +522,9 @@
     }
     if (f === "derybos" && typeof v === "object" && !Array.isArray(v)) {
       return (reiksmesTekstas("derybos", v, l) || String(v)) + (v.sudaryta ? (en ? ", saved " : ", įrašyta ") + v.sudaryta : "");
+    }
+    if (f === "zaliasisSprendimas" && typeof v === "object" && !Array.isArray(v)) {
+      return (reiksmesTekstas("zaliasisSprendimas", v, l) || String(v)) + (v.sudaryta ? (en ? ", saved " : ", įrašyta ") + v.sudaryta : "");
     }
     if (f === "derybuRezultatai" && typeof v === "object" && !Array.isArray(v)) {
       return (reiksmesTekstas("derybuRezultatai", v, l) || String(v)) + (v.sudaryta ? (en ? ", saved " : ", įrašyta ") + v.sudaryta : "");
@@ -853,6 +864,48 @@
     if (!d.sudaryta) d.sudaryta = new Date().toISOString();
     k.derybos = d;
     return issaugok(k, su(o, { saltinis: "pp-salygos" }));
+  }
+
+  /* Žaliojo pirkimo sprendimas (2026-12-21, žaliųjų reikalavimų įrankio 2 etapas). Sudaro techninės specifikacijos įrankio vedlys pagal žmogaus
+     atsakymus (shared/zalieji.js), įrašo tik žmogui paspaudus. Audito pėdsakui išsaugomi atsakymai, aprašo redakcija ir santrauka tokia, kokia
+     buvo sprendžiant: vėliau pasikeitus taisyklėms ji neperskaičiuojama.
+       { sudaryta: ISO, redakcija: "YYYY-MM-DD" (kokia aprašo redakcija taikyta), kelias: "4.1" | ... | "" , isimtis: kodas | "",
+         sarase: "taip" | "ne" | "", rinkiniai: [produktų grupių kodai], principai: ["4.4.4.1", ...], kriterijai: [paties pirkėjo nustatyti],
+         pagrindimas: tekstas, dalis: procentai | null, energija: [prekių sąrašo numeriai], budas, bvpz (kam spręsta), santrauka: { lt, en } }
+     Galioja tik su keliu arba išimtimi (ne abiem) ir santrauka - kitaip null. */
+  function kodai(v, riba) {
+    return (Array.isArray(v) ? v : []).map(function (x) { return tekstas(x); })
+      .filter(function (x, i, a) { return /^[\p{L}\d_.¹²-]{1,40}$/u.test(x) && a.indexOf(x) === i; }).slice(0, riba);
+  }
+  function zaliojoForma(z) {
+    if (!z || typeof z !== "object" || Array.isArray(z)) return null;
+    var kelias = tekstas(z.kelias), isimtis = tekstas(z.isimtis), sn = z.santrauka && typeof z.santrauka === "object" ? z.santrauka : {};
+    if (!/^4\.\d(\.\d)?$/.test(kelias)) kelias = "";
+    if (!/^[a-z_]{1,40}$/.test(isimtis)) isimtis = "";
+    var lt = tekstas(sn.lt).replace(/\s+/g, " ").slice(0, 600), en = tekstas(sn.en).replace(/\s+/g, " ").slice(0, 600);
+    if (!kelias === !isimtis || !lt) return null;
+    var dl = z.dalis === null || z.dalis === undefined || z.dalis === "" ? null : Number(z.dalis);
+    return { sudaryta: tekstas(z.sudaryta).slice(0, 40), redakcija: dataReiksme(z.redakcija), kelias: kelias, isimtis: isimtis,
+      sarase: z.sarase === "taip" || z.sarase === "ne" ? z.sarase : "", rinkiniai: kodai(z.rinkiniai, 30), principai: kodai(z.principai, 10),
+      kriterijai: (Array.isArray(z.kriterijai) ? z.kriterijai : []).map(function (x) { return tekstas(x).replace(/\s+/g, " ").slice(0, 500); }).filter(Boolean).slice(0, 30),
+      pagrindimas: tekstas(z.pagrindimas).slice(0, 1000), dalis: dl > 0 && dl <= 100 ? dl : null,
+      energija: (Array.isArray(z.energija) ? z.energija : []).map(Number).filter(function (x, i, a) { return x > 0 && x < 1000 && x % 1 === 0 && a.indexOf(x) === i; }).slice(0, 40),
+      budas: tekstas(z.budas).slice(0, 20), bvpz: tekstas(z.bvpz).slice(0, 60), santrauka: { lt: lt, en: en || lt } };
+  }
+  /* Kartu nustatomas ir kortelės atsakymas „Žaliasis pirkimas“: kelias - „taip“, pareigos išimtis - „ne“. Tas pats sprendimas dar kartą
+     (be įrašymo laiko) - neįrašoma (`nepakeista`). */
+  function irasykZaliaji(id, sprendimas, o) {
+    if (pavyzdys()) return pavyzdzioAtsakymas();
+    var k = gauk(id, o);
+    if (!k) return { ok: false, r: { ok: false, kodas: "kita", klaida: "kortelė nerasta" } };
+    var z = zaliojoForma(sprendimas);
+    if (!z) return { ok: false, r: { ok: false, kodas: "kita", klaida: "žaliojo pirkimo sprendimas neužbaigtas" } };
+    var be = function (x) { return x ? JSON.stringify(Object.assign({}, x, { sudaryta: "" })) : ""; }, ats = z.kelias ? "taip" : "ne";
+    if (be(k.zaliasisSprendimas) === be(z) && k.zaliasis === ats) return { ok: true, kortele: k, nauja: false, pakeista: [], nepakeista: true };
+    if (!z.sudaryta) z.sudaryta = new Date().toISOString();
+    k.zaliasisSprendimas = z;
+    k.zaliasis = ats;
+    return issaugok(k, su(o, { saltinis: "pp-ts" }));
   }
 
   /* Numatoma vertė iš vertės pagrindimo lapo (2026-12-08, PP-plan/vertes-pagrindimas.html; naudotojo sprendimas „Kurti lapą be DI“). Įrašo tik
@@ -1220,6 +1273,10 @@
       return (v.apimtis ? pav(APIMTYS, v.apimtis, l) : (l === "en" ? "Negotiation, scope not stated" : "Derybos vykdomos, apimtis nenurodyta"))
         + (v.apimtis === "kita" && v.salygos ? ": " + v.salygos : "")
         + (v.punktai ? (l === "en" ? "; special contract conditions, clauses " : "; sutarties specialiųjų sąlygų punktai ") + v.punktai : "");
+    }
+    if (laukas === "zaliasisSprendimas") {
+      var zs = typeof v === "object" ? zaliojoForma(v) : null;
+      return zs ? zs.santrauka[l === "en" ? "en" : "lt"] : "";
     }
     if (laukas === "derybuRezultatai") {    // „Tiekėjas A - 418 765,43 EUR be PVM (2026-12-07, 2 raundas); ...“ (ir istorijos santrauka - be datos)
       if (typeof v !== "object" || !Array.isArray(v.tiekejai) || !v.tiekejai.length) return "";
@@ -2082,7 +2139,7 @@
     skaityk: skaityk, aktyvios: aktyvios, gauk: gauk, issaugok: issaugok, archyvuok: archyvuok, pridekVeiksmus: pridekVeiksmus,
     irasykGrafika: irasykGrafika, grafikoForma: grafikoForma, grafikasNekeicia: grafikasNekeicia,
     irasykVertinima: irasykVertinima, salinkVertinima: salinkVertinima, vertinimoForma: vertinimoForma, irasoData: irasoData,
-    irasykDerybas: irasykDerybas, irasykVerte: irasykVerte, derybuForma: derybuForma, derybuRezultatuForma: derybuRezultatuForma, APIMTYS: APIMTYS,
+    irasykDerybas: irasykDerybas, irasykVerte: irasykVerte, irasykZaliaji: irasykZaliaji, zaliojoForma: zaliojoForma, derybuForma: derybuForma, derybuRezultatuForma: derybuRezultatuForma, APIMTYS: APIMTYS,
     pradekIsNaujo: pradekIsNaujo, pazymekPerziureta: pazymekPerziureta, importuok: importuok,
     saugykla: function () { return saug({}); },
     SALTINIAI: SALTINIAI, ISTORIJOS_RIBA: ISTORIJOS_RIBA, ISTORIJOS_NUO: ISTORIJOS_NUO, ISTORIJOS_LAUKAI: ISTORIJOS_LAUKAI,

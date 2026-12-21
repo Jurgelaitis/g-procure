@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+UVTYxq7xUwh/6wh9B81eZ+KLFtGw0gufpJLimCGH4M=' 'sha256-nDnrdya1hFscNQ8vxx1i8IuCj3VIMr+NS15t5FAvqx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TSd6Ll+qc/F8tx19qAl11jtx1j/sMqDBioxGBTCzQTM=' 'sha256-nDnrdya1hFscNQ8vxx1i8IuCj3VIMr+NS15t5FAvqx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pirkimų kortelės · G-Procure</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
@@ -516,6 +516,13 @@
         <div class="laukas">
           <label for="k-esLesos" data-lt="Finansuojama ES lėšomis" data-en="Financed from EU funds">Finansuojama ES lėšomis</label>
           <select id="k-esLesos" name="esLesos"></select>
+        </div>
+      </div>
+      <!-- Žaliojo pirkimo sprendimas (2026-12-21) - tik rodomas; jį įrašo techninės specifikacijos įrankis -->
+      <div class="eil">
+        <div class="laukas">
+          <span class="grafiko-pav" id="k-zaliasisSprendimas-pav" data-lt="Žaliojo pirkimo sprendimas" data-en="Green procurement decision">Žaliojo pirkimo sprendimas</span>
+          <p class="pag" id="k-zaliasisSprendimas" aria-labelledby="k-zaliasisSprendimas-pav"></p>
         </div>
       </div>
       <!-- Derybų apimtis (2026-12-05) - tik rodoma; ją įrašo pirkimo sąlygų įrankis („Įrašyti į pirkimo kortelę“), naudoja derybų įrankis -->
@@ -1247,6 +1254,22 @@
       : (L === "en" ? "Not saved yet - create it in the schedule generator and save it to the card." : "Dar neįrašytas - sudarykite įrankyje „Pirkimo grafikas ir terminai“ ir įrašykite į kortelę.");
     rodykVertinima(k);
     rodykDerybas(k);
+    rodykZaliaji(k);
+  }
+  /* Žaliojo pirkimo sprendimas (2026-12-21) - tik rodomas; įrašo techninės specifikacijos įrankis. Pasakoma ir tai, kas po sprendimo pasikeitė:
+     kortelės atsakymas „Žaliasis pirkimas“ ar BVPŽ kodas - sprendimas pats neperskaičiuojamas. */
+  function rodykZaliaji(k) {
+    var z = k && k.zaliasisSprendimas, en = L === "en", t = "";
+    if (!z) t = en ? "Not saved yet - in the technical specification tool, answer the green procurement questions and press “Save the decision to the procurement card”."
+      : "Dar neįrašytas. Įrankyje „Techninė specifikacija ir rinkos konsultacija“ atsakykite į žaliojo pirkimo klausimus ir spauskite „Įrašyti sprendimą į pirkimo kortelę“.";
+    else {
+      t = K.reiksmesTekstas("zaliasisSprendimas", z, L) + (z.pagrindimas ? (en ? " Reasoning: " : " Pagrindimas: ") + z.pagrindimas.replace(/[.\s]+$/, "") + "." : "")
+        + (z.redakcija ? (en ? " Version of the rules: from " : " Taikyta aprašo redakcija: nuo ") + z.redakcija + "." : "")
+        + (z.sudaryta ? (en ? " Saved " : " Įrašyta ") + K.irasoData(z.sudaryta) + "." : "");
+      if (k.zaliasis && k.zaliasis !== (z.kelias ? "taip" : "ne")) t += en ? " The “Green procurement” answer on this card was changed after the decision - check which one is right." : " Kortelės atsakymas „Žaliasis pirkimas“ po sprendimo pakeistas - patikrinkite, kuris teisingas.";
+      if (z.bvpz && k.bvpz && String(z.bvpz).slice(0, 8) !== String(k.bvpz).slice(0, 8)) t += en ? " The decision was made for CPV code " + z.bvpz + "; the card now has another code - check the decision." : " Sprendimas priimtas BVPŽ kodui " + z.bvpz + ", kortelėje dabar kitas kodas - patikrinkite sprendimą.";
+    }
+    $("k-zaliasisSprendimas").textContent = t;
   }
   /* Derybų apimtis (2026-12-05) ir derybų rezultatai (2026-12-07) - tik rodomi; apimtį įrašo pirkimo sąlygų įrankis, naudoja derybų įrankis.
      Perrašoma ir pakeitus kalbą. */
@@ -2497,6 +2520,7 @@
       rodykPastabas();
       rodykVertinima(redaguojama);
       rodykDerybas(redaguojama);
+      rodykZaliaji(redaguojama);
       rodykPoveiki();
       rodykTeise();
       rodykIstorija();
