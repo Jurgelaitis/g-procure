@@ -78,9 +78,23 @@
     ZALIEJI: {
       trumpai: "Žaliųjų pirkimų tvarkos aprašas",
       pavadinimas: "Aplinkos apsaugos kriterijų taikymo, vykdant žaliuosius pirkimus, tvarkos aprašas",
-      patvirtinta: "aplinkos ministro 2011-06-28 įsakymas Nr. D1-508 (2022-12-13 įsakymo Nr. D1-401 redakcija, su 2024-01-16 Nr. D1-17 ir 2026-02-12 Nr. D1-20 pakeitimais)",
+      patvirtinta: "aplinkos ministro 2011-06-28 įsakymas Nr. D1-508 (2022-12-13 įsakymo Nr. D1-401 redakcija, su 2024-01-16 Nr. D1-17, 2024-10-29 Nr. D1-367, 2025-01-30 Nr. D1-11 ir 2026-02-12 Nr. D1-20 pakeitimais)",
       // Aprašo 1 p.: taiko ir VPĮ perkančiosios organizacijos, ir PĮ perkantieji subjektai.
       url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.4B60A8C9678B/asr"
+    },
+    // Žaliųjų pirkimų pareiga ir jos išimtys (2026-12-21, naudoja shared/zalieji.js)
+    ZALTIKSLAI: {
+      trumpai: "Vyriausybės nutarimas Nr. 1133",
+      pavadinimas: "Lietuvos Respublikos Vyriausybės 2010 m. liepos 21 d. nutarimas Nr. 1133 „Dėl žaliųjų pirkimų tikslų nustatymo ir įgyvendinimo“",
+      redakcija: "suvestinė redakcija nuo 2024-01-27",
+      url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.7BD90628EAE1/asr"
+    },
+    // Prekės, kurioms taikomi energijos vartojimo efektyvumo reikalavimai (2026-12-21, naudoja shared/zalieji.js)
+    ENEFEKT: {
+      trumpai: "Energijos efektyvumo reikalavimų tvarkos aprašas",
+      pavadinimas: "Prekėms, išskyrus kelių transporto priemones, paslaugoms, darbams ir pastatams, įsigyjamiems viešųjų pirkimų, perkančiųjų subjektų atliekamų pirkimų ir koncesijų suteikimo procedūrų metu, keliamų energijos vartojimo efektyvumo rodiklių ir (ar) taikytinų reikalavimų (kriterijų) ir jų taikymo tvarkos aprašas",
+      patvirtinta: "energetikos ministro 2015-06-18 įsakymas Nr. 1-154 (2026-05-08 įsakymo Nr. 1-117 redakcija, galioja nuo 2026-05-11)",
+      url: "https://www.e-tar.lt/portal/lt/legalAct/7a673940158f11e58569be21ff080a8c/asr"
     },
     // VPĮ „centrinės valdžios institucija“ - į šį sąrašą įrašyta perkančioji organizacija (N.centrines_valdzios).
     // Perskaityta e-tar 2026-09-27: ministerijos, įstaigos prie jų, Seimui ir Vyriausybei atskaitingos institucijos,
@@ -643,6 +657,41 @@
       bendra: { a: "ZALIEJI", p: "4.4.4" } },
     zal_lygiaverciai: { apie: "lygiaverčiai aplinkos apsaugos vadybos įrodymai - tiekėjo taikomų priemonių aprašymas, atitinkantis Aprašo 10.1-10.6 papunkčius (politika, reikšmingi aspektai, tikslai, stebėsena, avarijų planas, kontrolė)",
       bendra: { a: "ZALIEJI", p: "10" } },
+    /* Žaliųjų reikalavimų variklis (shared/zalieji.js): perskaityta e-tar 2026-12-21, Aprašo redakcija nuo 2026-05-11 */
+    zal_orientacinis: { tikrinta: "2026-12-21", apie: "produkto nėra produktų sąraše, bet jis patenka į orientacinį aplinkosauginių ir aplinkai palankių prekių bei paslaugų sąrašą pagal Komisijos įgyvendinimo reglamentą (ES) 2015/2174",
+      bendra: { a: "ZALIEJI", p: "4.4.1" } },
+    zal_inovacija: { tikrinta: "2026-12-21", apie: "produkto nėra produktų sąraše, bet perkama inovacija - naujas arba iš esmės pagerintas produktas, paslauga ar procesas, darantis kuo mažesnę neigiamą įtaką aplinkai, palyginti su rinkoje esančiais",
+      bendra: { a: "ZALIEJI", p: "4.4.2" } },
+    zal_neskelbiami: { tikrinta: "2026-12-21", apie: "vykdant neskelbiamas derybas ar neskelbiamą mažos vertės pirkimą minimalūs aplinkos apsaugos kriterijai taikomi pasirinktinai: žaliasis pirkimas vykdomas pagal bet kurį Aprašo 4 punkto papunktį, nesvarbu, ar produktas yra produktų sąraše",
+      bendra: { a: "ZALIEJI", p: "5" } },
+    zal_pakuote: { tikrinta: "2026-12-21", apie: "produktų sąraše esančios prekės antrinė pakuotė turi atitikti pakuotėms nustatytus minimalius aplinkos apsaugos kriterijus, nebent tai prieštarauja higienos normoms",
+      bendra: { a: "ZALIEJI", p: "6" } },
+    zal_didesne_dalis: { tikrinta: "2026-12-21", apie: "kai Aprašo 4.2, 4.3 ar 4.4.4 papunkčių reikalavimai taikomi tik daliai pirkimo objekto, pirkimas yra žaliasis, jeigu tos dalies vertė sudaro daugiau kaip 50 procentų visos pirkimo vertės",
+      bendra: { a: "ZALIEJI", p: "7" } },
+    zal_kuro_isimtis: { tikrinta: "2026-12-21", apie: "kai kuro ar degalų, atitinkančių minimalius kriterijus, negalima pritaikyti turimai įrangai ar technikai, jų nėra rinkoje arba pirkimas būtų ekonomiškai neracionalus, žaliasis pirkimas gali būti vykdomas pagal kitą Aprašo 4 punkto papunktį",
+      bendra: { a: "ZALIEJI", p: "7¹" } },
+    zal_maisto_dalis: { tikrinta: "2026-12-21", apie: "per kalendorinius metus ne mažiau kaip 30 procentų perkamų maisto produktų kiekio turi atitikti ekologinės gamybos kriterijų (Aprašo 2 priedo 8.1.1 papunktis)",
+      bendra: { a: "ZALIEJI", p: "7²" } },
+    zal_irodymai: { tikrinta: "2026-12-21", apie: "galimi atitiktį žaliojo pirkimo reikalavimams įrodantys dokumentai: techniniai dokumentai, deklaracijos, bandymų protokolai, aplinkosauginė produkto deklaracija, nepriklausomos šalies sertifikatas ar kitas lygiavertis dokumentas",
+      bendra: { a: "ZALIEJI", p: "9" } },
+    zal_statybos_irodymai: { tikrinta: "2026-12-21", apie: "perkant pastatų statybos darbus, medžiagų ir kitų produktų (Aprašo 2 priedo XIII-XVI skyriai) atitiktį pagrindžiančius dokumentus tiekėjas pateikia statybos darbų sutarties vykdymo metu",
+      bendra: { a: "ZALIEJI", p: "9¹" } },
+    zal_kriterijai: { tikrinta: "2026-12-21", apie: "minimalūs aplinkos apsaugos kriterijai pagal produktų grupes",
+      bendra: { a: "ZALIEJI", priedas: "2" } },
+    zal_pareiga: { tikrinta: "2026-12-21", apie: "pirkimuose taikomi aplinkos apsaugos kriterijai, išskyrus nutarime nurodytas išimtis: žodžiu sudaromas sutartis, užsienyje vykdomus vystomojo bendradarbiavimo projektus, tam tikrus krašto apsaugos maisto pirkimus ir valstybės rezervo atsargas",
+      bendra: { a: "ZALTIKSLAI", p: "1" } },
+    enefekt_prekes: { tikrinta: "2026-12-21", apie: "tvarkos aprašo priede nurodytos prekės (išskyrus padangas) turi atitikti vieną iš dviejų aukščiausių energijos vartojimo efektyvumo klasių, prieinamų Europos Sąjungos rinkoje; kai klasių nėra, - ekologinio projektavimo reglamentų kriterijus",
+      bendra: { a: "ENEFEKT", p: "4.2.1" } },
+    enefekt_padangos: { tikrinta: "2026-12-21", apie: "padangos turi atitikti aukščiausią degalų naudojimo efektyvumo klasę, prieinamą Europos Sąjungos rinkoje; išimtis - dėl saugos ar visuomenės sveikatos",
+      bendra: { a: "ENEFEKT", p: "4.2.2" } },
+    enefekt_paslaugos: { tikrinta: "2026-12-21", apie: "perkant paslaugas, darbus ar koncesijas reikalavimai taikomi tik naujoms sąraše nurodytoms prekėms, kurias tiekėjas įsigyja sutarčiai vykdyti",
+      bendra: { a: "ENEFEKT", p: "4.3" } },
+    enefekt_nukrypimas: { tikrinta: "2026-12-21", apie: "nuo energijos efektyvumo reikalavimų galima nukrypti nustatytais atvejais (viešasis saugumas, reikiamos klasės rinkoje nėra, techninis nesuderinamumas)",
+      bendra: { a: "ENEFEKT", p: "5" } },
+    enefekt_mazos_vertes: { tikrinta: "2026-12-21", apie: "mažos vertės pirkimuose energijos efektyvumo reikalavimai yra rekomendaciniai",
+      bendra: { a: "ENEFEKT", p: "11" } },
+    enefekt_analize: { tikrinta: "2026-12-21", apie: "nukrypimas nuo energijos efektyvumo reikalavimų pagrindžiamas rašytine analize",
+      bendra: { a: "ENEFEKT", p: "13" } },
     // Metodikos 22 p. - aplinkos apsaugos vadybos priemonės kaip TECHNINIO pajėgumo reikalavimas.
     met_aplinkos_vadyba: { apie: "aplinkos apsaugos vadybos priemonės, kurias tiekėjas galės taikyti vykdydamas sutartį: nurodomos konkrečios priemonės, ne reikalaujama sistema ar standartas; detalaus priemonių plano su pasiūlymu nereikalaujama",
       bendra: { a: "MET", p: "22" } },
@@ -1095,6 +1144,10 @@
     if (n.a === "MET") return en ? "Methodology, point " + n.p : "Metodikos " + n.p + " p.";
     if (n.a === "KTM") return en ? "Pricing Rules Methodology, point " + n.p : "Kainodaros taisyklių nustatymo metodikos " + n.p + " p.";
     if (n.a === "VVM") return en ? "Value Calculation Methodology, point " + n.p : "Vertės skaičiavimo metodikos " + n.p + " p.";
+    if (n.a === "ZALTIKSLAI") return en ? "Government Resolution No 1133, point " + n.p : "Vyriausybės nutarimo Nr. 1133 " + n.p + " p.";
+    if (n.a === "ENEFEKT") return en ? "Energy Efficiency Requirements Procedure (Order No 1-154), point " + n.p : "Energijos efektyvumo reikalavimų tvarkos aprašo (įsakymas Nr. 1-154) " + n.p + " p.";
+    if (n.a === "ZALIEJI" && n.priedas) return en ? "Green Procurement Rules, Annex " + n.priedas + (n.p ? ", point " + n.p : "")
+      : "Žaliųjų pirkimų tvarkos aprašo " + n.priedas + (n.p ? " priedo " + n.p + " p." : " priedas");
     if (n.a === "ZALIEJI") return n.p
       ? (en ? "Green Procurement Rules, point " + n.p : "Žaliųjų pirkimų tvarkos aprašo " + n.p + " p.")
       : (en ? "Green Procurement Rules (Order No D1-508)" : "Žaliųjų pirkimų tvarkos aprašas (įsakymas Nr. D1-508)");
