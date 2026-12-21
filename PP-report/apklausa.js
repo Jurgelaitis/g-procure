@@ -314,6 +314,16 @@
     tinkami.forEach(function (e) { e.nuoVidurines = vid > 0 ? procentas((e.viso - vid) / vid) : null; });
     return { n: n, maziausia: maz, didziausia: did, vidurine: vid, skirtumas: apvalink(did - maz), skirtumasProc: maz > 0 ? procentas((did - maz) / maz) : null };
   }
+  /* Neįprastai mažos kainos (registras „nmk_riba“): vidurkis - iš skirtų lėšų neviršijančių kainų, kai jų bent dvi; maža - 30 ir daugiau procentų
+     mažesnė. Vienoje vietoje apklausai ir pažymos patikrai. toPrecision: lygiai 30 % mažesnė kaina nepražiopsoma dėl dvejetainės paklaidos
+     (2026-12-21). Rezultatas: { vidurkis, mazos: [vietos kainų sąraše] }. */
+  function mazosKainos(kainos, lesos) {
+    var r = { vidurkis: null, mazos: [] }, lyg = kainos.filter(function (x) { return lesos === null || x <= lesos; });
+    if (lyg.length < 2) return r;
+    r.vidurkis = apvalink(lyg.reduce(function (s, x) { return s + x; }, 0) / lyg.length);
+    kainos.forEach(function (x, i) { if (r.vidurkis > 0 && Number(((r.vidurkis - x) / r.vidurkis).toPrecision(12)) >= NMK_DALIS) r.mazos.push(i); });
+    return r;
+  }
   function laiku(gauta, terminas) { return new Date(gauta).getTime() < new Date(terminas).getTime(); }
   function vertink(o) {
     var k = o.kvietimas, pagalT = {}, lesos = typeof o.lesos === "number" && o.lesos > 0 ? o.lesos : null;
@@ -338,12 +348,9 @@
        iniciatorius patikrintų gavimo laikus pagal savo el. paštą. */
     var lygios = [];
     tinkami.forEach(function (e, i) { if (i && tinkami[i - 1].viso === e.viso) { var g = lygios[lygios.length - 1]; if (g && g.indexOf(tinkami[i - 1].t) >= 0) g.push(e.t); else lygios.push([tinkami[i - 1].t, e.t]); } });
-    var virsLesu = [], nmk = [], lyginami = tinkami.filter(function (e) { return lesos === null || e.viso <= lesos; }), vidurkis = null;
+    var virsLesu = [], nmk = [], lyginami = tinkami.filter(function (e) { return lesos === null || e.viso <= lesos; }), mz = mazosKainos(tinkami.map(function (e) { return e.viso; }), lesos), vidurkis = mz.vidurkis;
     if (lesos !== null) tinkami.forEach(function (e) { if (e.viso > lesos) { e.virsLesu = true; virsLesu.push(e.t); } });
-    if (lyginami.length >= 2) {
-      vidurkis = apvalink(lyginami.reduce(function (s, e) { return s + e.viso; }, 0) / lyginami.length);
-      lyginami.forEach(function (e) { if (vidurkis > 0 && (vidurkis - e.viso) / vidurkis >= NMK_DALIS) { e.nmk = true; nmk.push(e.t); } });
-    }
+    mz.mazos.forEach(function (i) { tinkami[i].nmk = true; nmk.push(tinkami[i].t); });
     var sklaida = kainuSklaida(tinkami);
     var palyginami = eil.filter(function (e) { return e.sumos && e.busena !== "pavėluotas"; });
     var matrica = k.pozicijos.map(function (poz, i) {
@@ -691,7 +698,7 @@
     id: id, zetonas: zetonas, matEn: matEn, pavadinimas: pavadinimas, koduok: koduok, iskoduok: iskoduok, sarvas: sarvas, isSarvo: isSarvo, atkoduok: atkoduok,
     kvietimoForma: kvietimoForma, pasiulymoForma: pasiulymoForma, bendra: bendra, kanonas: kanonas, antspaudas: antspaudas, trumpas: trumpas,
     nuorodosTekstas: nuorodosTekstas,
-    apvalink: apvalink, sumos: sumos, laiku: laiku, vertink: vertink, zurnaloIrasas: zurnaloIrasas, tikrinkZurnala: tikrinkZurnala,
+    apvalink: apvalink, sumos: sumos, laiku: laiku, mazosKainos: mazosKainos, vertink: vertink, zurnaloIrasas: zurnaloIrasas, tikrinkZurnala: tikrinkZurnala,
     vilniausIUtc: vilniausIUtc, utcIVilniaus: utcIVilniaus, rodykLaika: rodykLaika, liko: liko, forma: forma,
     laiskas: laiskas, atsakymas: atsakymas, gavejai: gavejai, rezultatoLaiskas: rezultatoLaiskas, diena: diena, pastas: pastas, eilute: eilute, tekstas: tekstas,
     BUSENOS: BUSENOS, REZULTATAI: REZULTATAI, BYLOS_FORMATAS: BYLOS_FORMATAS, apklausosForma: apklausosForma, byla: byla, isBylos: isBylos, patikra: patikra

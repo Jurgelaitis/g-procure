@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CN19kzGUh+hCVfJY1cymqa6xTdMbMk3ODjGMzVsQjMQ=' 'sha256-FUbQeGn01T6AD0Ye9NsaP5zGtz8vnzSJ6XIMDjl0OmY=' 'sha256-lrC+nbhBZdnBEvadndaFDOUmFmdC7B979lOpLxBy8ho='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UgwjQMIR3hUdXv0Akx1PP01ZwNs8RQ263GRv1DtH3ls=' 'sha256-FUbQeGn01T6AD0Ye9NsaP5zGtz8vnzSJ6XIMDjl0OmY=' 'sha256-lrC+nbhBZdnBEvadndaFDOUmFmdC7B979lOpLxBy8ho='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mažos vertės pirkimo apklausa ir pažyma · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2223,9 +2223,7 @@ function pvmUzuomina() { const t = pvmTarifas(); return t ? 'Auto: ×' + (1 + t)
 function calcPvm(input, opts) {
   if (!(opts && opts.auto)) input.dataset.ranka = '1';
   const value = sumaIs(input.value), t = pvmTarifas();
-  if (isNaN(value) || !t) {
-    return;
-  }
+  if (!t) return;
 
   const fieldName = input.dataset.field || '';
   let targetFieldName = '';
@@ -2258,6 +2256,12 @@ function calcPvm(input, opts) {
     if (!target && allMatching.length > 0) target = allMatching[0];
   }
 
+  /* 2026-12-21: ištrynus ar neperskaičius sumos be PVM, automatiškai įrašyta suma su PVM išvaloma (iki tol likdavo sena). Atvirkščiai -
+     ne: suma be PVM yra pagrindinė. */
+  if (isNaN(value)) {
+    if (!isReverse && target && target.dataset.ranka !== '1') target.value = '';
+    return;
+  }
   if (target && target.dataset.ranka !== '1') {
     const result = isReverse ? value / (1 + t) : value * (1 + t);
     target.value = (Math.round(Number((result * 100).toPrecision(13))) / 100).toFixed(2);   // pusė cento - aukštyn, be dvejetainės paklaidos
@@ -2564,6 +2568,7 @@ function syncGalutiniaiFromPasiulymai() {
   const newGalRows = [];
 
   pasRows.forEach(pas => {
+    if (pas.vert === 'Nevertintas') return;   // gautas po termino - derybose nedalyvauja, galutinio pasiūlymo eilutės nėra (2026-12-21)
     let galTr = galByLinkedId[pas.id];
     // Jei galutinė eilutė egzistuoja, bet yra netinkamoje sub-lentelėje (dalis nesutampa) - perkelti
     if (galTr) {
@@ -2756,7 +2761,7 @@ const SCENARIJU_PARINKTYS = [
 
 /* Siūlomas dalies scenarijus pagal duomenis (rengėjas gali pakeisti). */
 function siulomasDaliesScenarijus(dalisName) {
-  const visi = _collectOffersForAuto(dalisName).filter(it => it.name);
+  const visi = _collectOffersForAuto(dalisName).filter(it => it.name && it.vert !== 'Nevertintas');   // vien pavėluoti - laiku negauta
   if (!visi.length) return 'negauta';
   if (kvalifikuotasLaimetojas(dalisName)) return 'sutartis';
   return 'atmesta';
@@ -4200,6 +4205,18 @@ function gatherFormData() {
   return data;
 }
 
+/* Įkėlus juodraštį (2026-12-21): kurios sumos įrašytos ranka, juodraštis nesaugo, todėl iki tol pataisius ne PVM mokėtojo kainą suma su PVM
+   būdavo perskaičiuojama su 21 %. Kai suma su PVM nelygi apskaičiuotajai, abi laikomos žmogaus įrašytomis. */
+function pazymekRankaPoIkelimo() {
+  const t = pvmTarifas();
+  document.querySelectorAll('#form-container [data-field*="SuPvm"]').forEach(su => {
+    const vardas = su.dataset.field.replace('SuPvm', 'BePvm'), tr = su.closest('tr');
+    const be = tr ? tr.querySelector(`[data-field="${vardas}"]`) : [...document.querySelectorAll(`#form-container [data-field="${vardas}"]`)].find(x => !x.closest('tbody'));
+    const b = sumaIs(be && be.value), v = sumaIs(su.value);
+    if (!isNaN(b) && !isNaN(v) && Math.abs(v - b * (1 + t)) > 0.02) be.dataset.ranka = su.dataset.ranka = '1';
+  });
+}
+
 /* Lauko „change“ veiksmas kodu: neburbuliuojantis įvykis vykdo tik to elemento data-veiksmas-change (shared/ivykiai.js) - kaip buvęs el.onchange(). */
 function pokytis(el) { if (el.hasAttribute('data-veiksmas-change')) el.dispatchEvent(new Event('change')); }
 
@@ -4313,6 +4330,7 @@ function loadFormData(data) {
   KVALIF_SEED = null;
   document.querySelectorAll('.nim-dalis select').forEach(rodykNimDetales);
   document.querySelectorAll('#form-container [data-suma]').forEach(el => sutvarkykSuma(el, true));   // ankstesnio juodraščio „12.500“ - sutvarkoma ir pasakoma
+  pazymekRankaPoIkelimo();
 
   // Galutinis perskaičiavimas po įkėlimo
   validateDalysVerte();
@@ -4428,9 +4446,12 @@ function loadDraft(id) {
   const drafts = getDrafts();
   const d = drafts[id];
   if (!d) return;
+  // 2026-12-21: neišsaugotas darbas iki tol dingdavo be klausimo (kito priedo juodraščiui klausiama visada)
+  const yraPakeitimu = !!(window.GP_DARBAS && GP_DARBAS.pakeista());
+  if (d.data.formNum === currentForm && yraPakeitimu && !confirm('Formoje yra neišsaugotų pakeitimų. Įkėlus juodraštį jie bus prarasti. Įkelti?')) return;
   // If different form - re-render
   if (d.data.formNum !== currentForm) {
-    if (!confirm(`Šis juodraštis yra ${d.data.formNum} priedo. Ar pakeisti formą?`)) return;
+    if (!confirm(`Šis juodraštis yra ${d.data.formNum} priedo. Ar pakeisti formą?${yraPakeitimu ? ' Neišsaugoti pakeitimai bus prarasti.' : ''}`)) return;
     currentForm = d.data.formNum;
     renderForm(currentForm);
   } else {
@@ -4441,6 +4462,7 @@ function loadDraft(id) {
   setTimeout(() => {
     loadFormData(d.data);
     currentDraftId = id;
+    if (window.GP_DARBAS) GP_DARBAS.atskaita();   // ką tik įkelta - dar nėra ko prarasti
     // Juodraštis - žmogaus darbas: kortelė jo nepildo, tik parodo skirtumus
     if (window.KORTELE) KORTELE.skirtumai(true);
     document.getElementById('draft-info').textContent = `Juodraštis: "${d.name}"`;
@@ -4822,7 +4844,10 @@ function generateSprendimai(data) {
     list.push('Atsižvelgiant į tai, kad pirkimas yra skaidomas į pirkimo objekto dalis, sprendimai priimami atskirai kiekvienai daliai:');
     (data.rows.dalys || []).forEach((d, idx) => {
       const dName = d.dalisPav || `${idx+1} dalis`;
-      const partRows = allSourceRows.filter(p => (p.dalis || '').trim() === dName);
+      const partRows = allSourceRows.filter(p => (p.dalis || '').trim() === dName && p[vertField] !== 'Nevertintas');
+      // Gauti po termino (2026-12-21): kaip neskaidomame pirkime - nevertinami ir neatmetami, bet įvardijami
+      const partVelai = pavelaveIsData(data, dName).map(p => p.tiekejas.trim());
+      const velaiSak = partVelai.length ? `\n  • Nevertinti pasiūlymai, gauti pasibaigus pasiūlymų pateikimo terminui (priežastys nurodytos šios pažymos 4 dalies 1 lentelėje): ${partVelai.join(', ')}.` : '';
       // Kvalifikacijos neatitikę tiekėjai NEtraukiami į atitinkančių sąrašą -
       // jie fiksuojami kaip neatitinkantys (žr. atskirą sakinį žemiau).
       const kritoDalVardai = kvalifKritusieji(data, dName);
@@ -4845,12 +4870,12 @@ function generateSprendimai(data) {
       // aprašoma trumpai - atitikties sąrašai jai neaktualūs.
       if (dScen === 'nutraukta') {
         block += `\n  • Nutraukti šios pirkimo objekto dalies procedūras (Aprašo 8 p.). Nutraukimo priežastys: ${String(f.nutraukimoPriezastis || '').trim().replace(/\.$/, '') || '____'}.`;
-        list.push(block);
+        list.push(block + velaiSak);
         return;
       }
       if (dScen === 'negauta' || partRows.length === 0) {
         block += `\n  • Pasiūlymų šiai pirkimo objekto daliai negauta, sutartis nesudaroma.`;
-        list.push(block);
+        list.push(block + velaiSak);
         return;
       }
       if (partAtit.length > 0) {
@@ -4895,7 +4920,7 @@ function generateSprendimai(data) {
       } else {
         block += `\n  • Pasiūlymų šiai pirkimo objekto daliai negauta, sutartis nesudaroma.`;
       }
-      list.push(block);
+      list.push(block + velaiSak);
     });
     { const nim = nimSakinys(f); if (nim) list.push(nim); }
     list.push('Sutarties sudarymo atidėjimo terminas nėra taikomas.');
@@ -5333,8 +5358,94 @@ function patikraPriesGeneruojant(data) {
     if (!r.apmokejimasTipas) pr('Nepasirinkta, ar apmokėjimas standartinis (po sąskaitos gavimo), ar išankstinis (7 skyrius).', 'input[name="apmokejimasTipas"]');
     if (!String(f.apmokTerminas || '').trim()) pr('Neįrašytas apmokėjimo terminas (7 skyrius).', '[data-field="apmokTerminas"]');
   }
+  patikraPasiulymu(data, pr, eilVieta);
   out.vietos = vietos;
   return out;
+}
+
+/* 2026-12-21 (naudotojo „taisykite visus“): atvejai, kai laimėtojas, sprendimas ar raštas gali būti neteisingas, o patikra iki tol tylėjo.
+   Tik pasakoma - sprendžia žmogus. pr(tekstas, vieta); eilVieta(eilutė, laukas) - nuoroda į lentelės eilutę. */
+function patikraPasiulymu(data, pr, eilVieta) {
+  const f = data.fields || {}, r = data.radios || {}, forma = data.formNum;
+  const isDeryb = r.derybos === 'Vykdomos';
+  const skaidoma = forma === 2 && r.skaidoma === 'taip' && (data.rows.dalys || []).length > 0;
+  const rows = ((isDeryb ? data.rows.galutiniai : data.rows.pasiulymai) || []).filter(p => String(p.tiekejas || '').trim());
+  const K = isDeryb ? { v: 'galVert', be: 'galKainaBePvm', su: 'galKainaSuPvm', bal: 'galBalai' } : { v: 'pasiulVert', be: 'kainaBePvm', su: 'kainaSuPvm', bal: 'balai' };
+  const vardas = p => p.tiekejas.trim();
+  const dalys = skaidoma ? data.rows.dalys.map((d, i) => d.dalisPav || `${i + 1} dalis`) : [''];
+  const sk = dn => dn ? `, dalis „${dn}“` : '';
+  const dalies = dn => dn ? rows.filter(p => (p.dalis || '').trim() === dn) : rows;
+  const atitinka = p => p[K.v] === 'Atitinka';
+  const laimetojai = laimetojaiIsData(data);
+
+  // Vienodi dalių pavadinimai: pasiūlymai, kainos ir sprendimai siejami pagal pavadinimą, todėl patektų į abi dalis
+  if (skaidoma) dalys.forEach((dn, i) => {
+    const j = dalys.findIndex(x => vardoRaktas(x) === vardoRaktas(dn));
+    if (j < i) pr(`${j + 1} ir ${i + 1} dalys pavadintos vienodai („${dn}“) - jų pasiūlymai ir sprendimai susimaišytų. Pavadinkite skirtingai (1 skyrius).`, `#dalys-tbody tr:nth-child(${i + 1}) [data-field="dalisPav"]`);
+  });
+  // Dalių verčių suma ir bendra vertė (formoje - validateDalysVerte)
+  if (skaidoma) {
+    const v = sumaIs(f.verteBePvm), s = data.rows.dalys.map(d => sumaIs(d.dalisBePvm)).filter(x => !isNaN(x)).reduce((a, b) => a + b, 0);
+    if (!isNaN(v) && Math.abs(s - v) > 0.02) pr(`Dalių verčių suma (${formatEurNum(s)} Eur be PVM) nesutampa su numatoma pirkimo verte (${formatEurNum(v)} Eur be PVM) (1 skyrius).`, '[data-field="verteBePvm"]');
+  }
+  // „Atitinka“ be kainos: į eilę nepatenka, todėl laimėtų kitas (neatpažinta suma jau pasakyta aukščiau)
+  rows.filter(p => atitinka(p) && !String(p[K.be] || '').trim()).forEach(p =>
+    pr(`Neįrašyta ${vardas(p)} kaina be PVM (4 skyrius${sk(skaidoma && p.dalis)}), nors pasiūlymas pažymėtas „Atitinka“ - be kainos jis neįtraukiamas į pasiūlymų eilę ir laimėti gali kitas tiekėjas.`, eilVieta(p, K.be)));
+  // „Atitinka“, bet kiti reikalavimai - „Neatitinka“ (1 priedas)
+  if (forma === 1) (data.rows.pasiulymai || []).forEach(p => {
+    if (String(p.tiekejas || '').trim() && p.pasiulVert === 'Atitinka' && p.kitiVert === 'Neatitinka')
+      pr(`${vardas(p)}: stulpelyje „Kiti reikalavimai“ pažymėta „Neatitinka“, bet pasiūlymas įvertintas „Atitinka“, todėl lieka pasiūlymų eilėje. Patikrinkite vertinimą (4 skyrius).`, eilVieta(p, 'pasiulVert'));
+  });
+  // Tas pats tiekėjas toje pačioje dalyje įrašytas kelis kartus - gautų kelis, gal ir prieštaraujančius, raštus
+  dalys.forEach(dn => {
+    const kiek = {};
+    (data.rows.pasiulymai || []).forEach(p => {
+      if (!String(p.tiekejas || '').trim() || (dn && (p.dalis || '').trim() !== dn)) return;
+      const k = vardoRaktas(p.tiekejas); kiek[k] = (kiek[k] || 0) + 1;
+      if (kiek[k] === 2) pr(`${vardas(p)} pasiūlymų lentelėje įrašytas kelis kartus (4 skyrius${sk(dn)}) - jam būtų parengti keli raštai, gal ir prieštaraujantys (laimėjo ir atmestas). Palikite vertinamą pasiūlymą.`, eilVieta(p, 'tiekejas'));
+    });
+  });
+  // Balai ar sąnaudos įrašyti ne visiems: be jų pasiūlymas atsiduria eilės gale
+  const rod = rodiklis(f.vertinimoKriterijus);
+  if (rod) dalys.forEach(dn => {
+    if (dn && sutartisNesudaroma(data, dn)) return;
+    const visi = dalies(dn).filter(atitinka), be = visi.filter(p => isNaN(balasIs(p[K.bal])));
+    if (be.length) pr(`${rod === 'sanaudos' ? 'Neįrašytos sąnaudos' : 'Neįrašyti balai'}: ${be.map(vardas).join(', ')} (4 skyrius${sk(dn)}). `
+      + (be.length === visi.length ? 'Eilė ir laimėtojas dabar nustatyti tik pagal kainą.' : 'Šie pasiūlymai atsiduria eilės gale, todėl laimėti gali kitas tiekėjas.'), eilVieta(be[0], K.bal));
+  });
+  // Neįprastai maža kaina: nepagrįsta, bet pasiūlymas „Atitinka“; neįvertinta, nors ne mažiau kaip 30 % mažesnė už vidurkį
+  dalys.forEach(dn => {
+    const o = dn ? ((data.perDalis || {})[dn] || {}) : f, vieta = l => dn ? `[data-field="${l}__${dalisRaktas(dn)}"]` : `[data-field="${l}"]`;
+    if (o.nimKaina === 'nepagrista') {
+      const p = dalies(dn).find(x => atitinka(x) && vardoRaktas(x.tiekejas) === vardoRaktas(o.nimTiekejas));
+      if (p) pr(`${vardas(p)}: pažymėta, kad neįprastai maža kaina nepagrįsta, bet pasiūlymas įvertintas „Atitinka“ ir lieka pasiūlymų eilėje. Pažymėkite „Neatitinka“ arba pakeiskite kainos vertinimą (4 skyrius${sk(dn)}).`, eilVieta(p, K.v));
+    }
+    const l = laimetojai.find(x => x.dalis === dn);
+    if (o.nimKaina || !l || !window.GP_APKLAUSA) return;
+    const eile = atitinkanciuEileIsData(data, dn || undefined), lesos = dn ? NaN : sumaIs(f.lesosBePvm);
+    const n = GP_APKLAUSA.mazosKainos(eile.map(e => e.price), isNaN(lesos) ? null : lesos);
+    const e = eile.find((x, i) => n.mazos.includes(i) && vardoRaktas(x.name) === vardoRaktas(l.tiekejas));
+    if (e) pr(`Neįvertinta, ar laimėtojo ${e.name} kaina (${formatEurNum(e.price)} Eur be PVM) nėra neįprastai maža (4 skyrius${sk(dn)}): ji 30 ar daugiau procentų mažesnė už pasiūlymų kainų vidurkį (${formatEurNum(n.vidurkis)} Eur) (${teise('nmk_riba')}).`, vieta('nimKaina'));
+  });
+  // „Lygi laimėjusio pasiūlymo kainai“, bet sutarties kaina kita ar neįrašyta
+  if (forma === 1 ? f.kainaLygiLaimejusio : r.kainosTipas === 'laimejusi') laimetojai.forEach(l => {
+    const o = l.dalis ? ((data.perDalis || {})[l.dalis] || {}) : f, be = sumaIs(o.sutartiesBePvm), su = sumaIs(o.sutartiesSuPvm);
+    const pas = dalies(l.dalis).filter(p => atitinka(p) && vardoRaktas(p.tiekejas) === vardoRaktas(l.tiekejas) && !isNaN(sumaIs(p[K.be])));
+    const skiriasi = (a, b) => !isNaN(b) && !(Math.abs(a - b) <= 0.01);
+    if (!pas.length || pas.some(p => !skiriasi(be, sumaIs(p[K.be])) && !skiriasi(su, sumaIs(p[K.su])))) return;
+    const eur = (b, s) => `${isNaN(b) ? 'neįrašyta' : formatEurNum(b) + ' Eur'} be PVM, ${isNaN(s) ? 'neįrašyta' : formatEurNum(s) + ' Eur'} su PVM`;
+    pr(`Pažymėta, kad sutarties kaina lygi laimėjusio pasiūlymo kainai, bet jos skiriasi (7 skyrius${sk(l.dalis)}): sutarties - ${eur(be, su)}; ${l.tiekejas} pasiūlymo - ${eur(sumaIs(pas[0][K.be]), sumaIs(pas[0][K.su]))}.`,
+      l.dalis ? `[data-field="sutartiesBePvm__${dalisRaktas(l.dalis)}"]` : '[data-field="sutartiesBePvm"]');
+  });
+  // Paties parašytas sprendimų tekstas ir duomenys
+  const tekstas = f.sprendimuRankinis ? String(f.sprendimuTekstas || '').trim() : '';
+  if (tekstas) {
+    const rk = t => vardoRaktas(String(t).replace(/["„“”«»'‘’]/g, '')), viskas = rk(tekstas), v = '[data-field="sprendimuTekstas"]';
+    const tekste = [...tekstas.matchAll(/pripažinti\s+(.+?)\s+pasiūlymą\s+laimėjusiu/gi)].map(m => m[1].trim());
+    const kiti = tekste.filter(t => !laimetojai.some(l => rk(t).includes(rk(l.tiekejas)))), nera = laimetojai.filter(l => !viskas.includes(rk(l.tiekejas)));
+    if (kiti.length) pr(`Jūsų parašytame sprendimų tekste laimėjusiu pripažįstamas ${kiti.join(', ')}, o pagal duomenis ${laimetojai.length ? 'laimėtojas - ' + laimetojai.map(l => l.tiekejas).join(', ') : 'laimėtojo nėra'} (6 skyrius). Pataisykite tekstą arba atkurkite automatinį.`, v);
+    else if (nera.length) pr(`Jūsų parašytame sprendimų tekste neminimas laimėtojas ${nera.map(l => l.tiekejas).join(', ')} (6 skyrius). Pataisykite tekstą arba atkurkite automatinį.`, v);
+  }
 }
 
 /* LITGRID AB mažos vertės apklausos taisyklės iš organizacijų sąrašo (pažyma - LITGRID AB forma). */
@@ -5395,7 +5506,8 @@ function scenarijausNesutapimas(data) {
   const atit = su.filter(p => p[vert] === 'Atitinka').length;
   const scen = f.sprendimoScenarijus;
   if (scen === 'atmesta' && atit > 0) return `Pasirinkta „Atmetami visi pasiūlymai“, bet ${atit} pasiūlymai lentelėje pažymėti „Atitinka“ - pakeiskite vertinimą arba scenarijų.`;
-  if (scen === 'negauta' && su.length > 0) return `Pasirinkta „Negauta pasiūlymų“, bet lentelėje yra ${su.length} pasiūlymai.`;
+  const laikuGauti = su.filter(p => p[vert] !== 'Nevertintas').length;   // vien po termino gauti - „Negauta“ yra teisinga
+  if (scen === 'negauta' && laikuGauti > 0) return `Pasirinkta „Negauta pasiūlymų“, bet lentelėje yra ${laikuGauti} pasiūlymai.`;
   if (scen === 'vienas-tiekejas' && atit > 1) return `Pasirinkta „vienas tiekėjas“, bet reikalavimus atitinka ${atit} pasiūlymai - rinkitės „Sudaroma sutartis (yra laimėtojas)“.`;
   if (scen === 'sutartis' && su.length > 0 && atit === 0) return 'Pasirinkta „Sudaroma sutartis“, bet nė vienas pasiūlymas nepažymėtas „Atitinka“.';
   return '';
@@ -5932,13 +6044,20 @@ function pranesimuPriezastis(data) {
   return '';
 }
 
+/* Pasiūlymai, gauti po termino („Nevertintas“): visi arba nurodytos dalies. */
+function pavelaveIsData(data, dalis) {
+  return (data.rows.pasiulymai || []).filter(p => p.pasiulVert === 'Nevertintas' && String(p.tiekejas || '').trim()
+    && (dalis === undefined || (p.dalis || '').trim() === dalis));
+}
 function generateNotificationList(data) {
   const f = data.fields;
   const r = data.radios || {};
   const scen = f.sprendimoScenarijus;
   const isDeryb = r.derybos === 'Vykdomos';
   const isSkaidoma = data.formNum === 2 && r.skaidoma === 'taip' && (data.rows.dalys || []).length > 0;
-  const sourceRows = isDeryb ? (data.rows.galutiniai || []) : (data.rows.pasiulymai || []);
+  // Po termino gauti pasiūlymai - atskirai (raštas „late“; nutraukus - „terminated“, kaip visiems)
+  const velai = pavelaveIsData(data);
+  const sourceRows = (isDeryb ? (data.rows.galutiniai || []) : (data.rows.pasiulymai || [])).filter(row => !velai.includes(row));
   const vertField = isDeryb ? 'galVert' : 'pasiulVert';
   const beField = isDeryb ? 'galKainaBePvm' : 'kainaBePvm';
 
@@ -6018,6 +6137,10 @@ function generateNotificationList(data) {
       } else return;
       pushNotif(name, type, dalisName, row);
     });
+    velai.forEach(row => {
+      const dalisName = (row.dalis || '').trim();
+      pushNotif(row.tiekejas.trim(), (daliesScenarijus(data, dalisName) || scen) === 'nutraukta' ? 'terminated' : 'late', dalisName, row);
+    });
   } else if (scen === 'sutartis' || scen === 'vienas-tiekejas') {
     sourceRows.forEach(row => {
       const name = (row.tiekejas || '').trim();
@@ -6054,7 +6177,7 @@ function generateNotificationList(data) {
   } else if (scen === 'nutraukta') {
     // Susiejimas tik pagal tiekėją - vienas pranešimas vienam tiekėjui per dalį
     const seen = new Set();
-    sourceRows.forEach(row => {
+    sourceRows.concat(velai).forEach(row => {
       const name = (row.tiekejas || '').trim();
       if (!name) return;
       const dalisName = isSkaidoma ? (row.dalis || '').trim() : '';
@@ -6067,10 +6190,7 @@ function generateNotificationList(data) {
 
   if (zodineSutartis(data)) return notifications.filter(n => n.type === 'winner');
   // Gautas po termino (2026-12-02, naudotojo sprendimas): pasiūlymas nevertintas, bet tiekėjas informuojamas
-  if (!isSkaidoma && scen && scen !== 'nutraukta') (data.rows.pasiulymai || []).forEach(row => {
-    const name = (row.tiekejas || '').trim();
-    if (name && row.pasiulVert === 'Nevertintas') pushNotif(name, 'late', '', row);
-  });
+  if (!isSkaidoma && scen && scen !== 'nutraukta') velai.forEach(row => pushNotif(row.tiekejas.trim(), 'late', '', row));
   // Nutrauktas pirkimas: informuojami ir kviesti tiekėjai, kurie pasiūlymo dar nepateikė (Aprašo 30.22 p.)
   if (!isSkaidoma && scen === 'nutraukta' && String(f.pirkimoBudas || '').toLowerCase().includes('neskelbiama')) {
     const yra = new Set(notifications.map(n => vardoRaktas(n.recipient)));
@@ -6160,7 +6280,7 @@ function buildNotificationParagraphs(data, notif) {
     paragraphs.push(par([txt(zodziu ? `${nr()}Jūsų pateiktas pasiūlymas pripažintas laimėjusiu. Su Jumis sudaroma žodinė pirkimo sutartis Jūsų pasiūlymo sąlygomis (Aprašo 32 punktas).`
       : `${nr()}Jūsų pateiktas pasiūlymas pripažintas laimėjusiu. Su Jumis bus sudaroma pirkimo sutartis${dalisName ? ' ' + dalisFrazaPrep : ''}.`)]));
     if (sutBePvm) {
-      paragraphs.push(par([txt(`${nr()}${zodziu ? 'Sutarties' : 'Numatoma sutarties'} kaina: ${formatEurNum(sutBePvm)} Eur be PVM (${formatEurNum(sutSuPvm)} Eur su PVM).`)]));
+      paragraphs.push(par([txt(`${nr()}${zodziu ? 'Sutarties' : 'Numatoma sutarties'} kaina: ${sumaIs(sutBePvm) === sumaIs(sutSuPvm) ? `${formatEurNum(sutBePvm)} Eur, PVM nepridedamas` : `${formatEurNum(sutBePvm)} Eur be PVM (${formatEurNum(sutSuPvm)} Eur su PVM)`}.`)]));
     }
     paragraphs.push(par([txt('Atkreipiame dėmesį, kad sutarties sudarymo atidėjimo terminas šiam pirkimui nėra taikomas.' + (zodziu ? '' : ' Su Jumis netrukus susisieksime dėl sutarties sudarymo sąlygų.'))]));
   } else if (notif.type === 'lost_atitinka') {
@@ -6169,10 +6289,12 @@ function buildNotificationParagraphs(data, notif) {
     paragraphs.push(laimetojoSakinys());
     paragraphs.push(par([txt('Dėkojame už dalyvavimą Pirkime.')]));
   } else if (notif.type === 'late') {
-    paragraphs.push(par([txt(`${nr()}Jūsų pasiūlymas gautas pasibaigus pasiūlymų pateikimo terminui, todėl nevertintas.`)]));
-    if (f.sprendimoScenarijus === 'sutartis' || f.sprendimoScenarijus === 'vienas-tiekejas') {
+    paragraphs.push(par([txt(`${nr()}Jūsų pasiūlymas${dalisName ? ' ' + dalisFrazaPrep : ''} gautas pasibaigus pasiūlymų pateikimo terminui, todėl nevertintas.`)]));
+    const scenL = dalisName ? daliesScenarijus(data, dalisName) : f.sprendimoScenarijus;
+    if (dalisName) winnerName = (laimetojaiIsData(data).find(l => l.dalis === dalisName) || {}).tiekejas || '';
+    if (scenL === 'sutartis' || scenL === 'vienas-tiekejas') {
       if (winnerName && winnerName !== '____') paragraphs.push(laimetojoSakinys());
-    } else paragraphs.push(par([txt(`${nr()}Pirkimas baigtas nesudarius sutarties (Pirkimų įstatymo ${teise(f.sprendimoScenarijus === 'negauta' ? 'pabaiga_negauta' : 'pabaiga_visi_atmesti', 'vard')}).`)]));
+    } else paragraphs.push(par([txt(`${nr()}${dalisName ? 'Pirkimo procedūros dėl šios pirkimo objekto dalies baigtos' : 'Pirkimas baigtas'} nesudarius sutarties (Pirkimų įstatymo ${teise(scenL === 'negauta' ? 'pabaiga_negauta' : 'pabaiga_visi_atmesti', 'vard')}).`)]));
     paragraphs.push(par([txt('Dėkojame, kad domėjotės Pirkimu.')]));
   } else if (notif.type === 'rejected') {
     paragraphs.push(par([txt(`${nr()}Jūsų pateiktas pasiūlymas${dalisName ? ' ' + dalisFrazaPrep : ''} pripažintas neatitinkančiu Pirkimo sąlygų reikalavimų. Pasiūlymo atmetimo priežastys:`)]));
