@@ -18,7 +18,7 @@
   function t(x, max) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, max || 600); }
   function beTasko(x) { return t(x).replace(/[.;,\s]+$/, ''); }
   function did(x) { return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
-  function maz(x) { return x && !/^\S*\p{Lu}\S*\p{Lu}/u.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x; }
+  function maz(x) { return x && !/^(?:\S*\p{Lu}\S*\p{Lu}|I\s)/u.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x; }
   function cit(r, k) { return global.GP_TEISE.cit(r, null, k); }
 
   function tuscia() {
@@ -203,13 +203,47 @@
       + (en ? '. Update it in the technical specification tool.' : '. Atnaujinkite jį techninės specifikacijos įrankyje.');
   }
 
+  /* Naudoja PP-ts: vedlio blokas „Rinka“ ir skirtuko „Rinkos konsultacija“ siūlymai (mount(...).klausimai()).
+     Klausimai rinkai pagal pasirinktą kelią (2026-12-22, 4 etapas): CVP IS duomenys nerodo, kiek tiekėjų turi ekologinį ženklą ar vadybos sistemą,
+     todėl klausiama rinkos konsultacijoje. Siūlo įrankis, įtraukia žmogus. -> [{ tema, tekstas, pagrindas }] */
+  function rinkosKlausimai(r, A) {
+    var out = [], q = function (tema, x, p) { out.push({ tema: tema, tekstas: x, pagrindas: 'Žaliojo pirkimo reikalavimai: ' + p + '.' }); };
+    if (!r || r.busena !== 'parinkta') return out;
+    if (r.kelias === '4.1' && r.kriterijai.length) q('objektas', 'Ar jūsų siūlomas objektas atitinka minimalius aplinkos apsaugos kriterijus, nustatytus šioms produktų grupėms: ' + A.rinkiniai.map(function (id) { return '„' + Z().rinkinys(id).pav.lt + '“'; }).join(', ')
+      + '? Kurių kriterijų neatitinka ir kokiais dokumentais pagrįstumėte atitiktį?', 'minimalūs kriterijai');
+    if (r.kelias === '4.2') q('objektas', 'Ar siūlomas objektas paženklintas ' + (t(A.zenklas) ? 'ekologiniu ženklu „' + t(A.zenklas) + '“ ar kitu I tipo ekologiniu ženklu' : 'I tipo ekologiniu ženklu (pvz., ES ekologiniu ženklu)') + '? Jei ne, kokiais lygiaverčiais įrodymais galėtumėte pagrįsti atitiktį ženklo reikalavimams?', 'ekologinis ženklas');
+    if (r.kelias === '4.3' || r.kriterijai.some(function (k) { return k.vadyba; })) q('kvalifikacija', 'Ar taikote aplinkos apsaugos vadybos sistemą pagal LST EN ISO 14001, EMAS ar lygiavertę? Jei sertifikato neturite, kokius lygiaverčius įrodymus galėtumėte pateikti?', 'aplinkos apsaugos vadybos sistema');
+    if (r.kelias === '4.4.4') savi(A).slice(0, 5).forEach(function (x) { q('objektas', 'Numatome aplinkos apsaugos reikalavimą „' + beTasko(x) + '“. Ar galite jį įvykdyti ir kokiais dokumentais tai pagrįstumėte?', 'pirkėjo nustatytas kriterijus'); });
+    var en = energijosPrekes(r, A);
+    if (en.length) q('objektas', 'Kokios energijos vartojimo efektyvumo klasės gaminius galite pasiūlyti (' + en.map(function (e) { return maz(e.lt); }).join(', ') + ') ir ar aukščiausios klasės gaminių yra rinkoje?', 'energijos vartojimo efektyvumas');
+    if (out.length) q('kainodara', 'Kokią įtaką aplinkos apsaugos reikalavimai turėtų kainai ir tiekimo ar vykdymo terminui?', 'poveikis kainai ir terminui');
+    return out;
+  }
+
   /* ---------- Vedlio langas ----------
      o: { kontekstas(): {pavadinimas, bvpz, tipas, budas, budoKilme, data}, kortele(): kortelė | null, pokytis(r, zmogus) }
      o.kvietimas(tekstas, sprendimas) -> { ok, tekstas } - mažos vertės apklausa: vietoj TS skyriaus ir kortelės - tekstas kvietimui (kortelės ten nėra);
+     o.rinka: true - blokas „Rinka“ (CVP IS faktai pagal BVPŽ, tik paspaudus; klausimai rinkai) - reikia vpt-duomenys.js, vpt-rinka.js, busena.js;
      o.pradzia - ankstesnis sprendimas (juodraštyje), o.pradiniai - neįrašyti atsakymai (perpiešus formą). */
   function mount(el, o) {
     var A = o.pradiniai || (o.pradzia ? isSprendimo(o.pradzia) : tuscia()), kilme = o.pradzia || o.pradiniai ? 'zmogus' : '', korteleUz = '', R = null, atverta = {}, KV = !!o.kvietimas;   // kilme: '' | 'zmogus' | 'kortele'
     function K() { return o.kontekstas() || {}; }
+    // Blokas „Rinka“ - atskirai nuo perpiešiamos dalies (gauti duomenys lieka); BVPŽ kodui ar objektui pasikeitus - išvalomi
+    var langas = el, rk = null, rkRaktas = '', CVP_TIPAI = { prekes: 'Supplies', paslaugos: 'Services', darbai: 'Works' };
+    function rkKontekstas() { var k = K(); return { bvpz: t(k.bvpz), tipas: CVP_TIPAI[A.tipas || k.tipas] || '' }; }
+    if (o.rinka && global.GP_VPT_RINKA) {
+      el.innerHTML = '<div class="zv-langas"></div><details class="kiber-perkelkite zv-rinka" data-zv-d="rinka"><summary>Rinka: panašūs pirkimai ir klausimai tiekėjams</summary><div class="zv-cvp"></div><div class="zv-kl"></div></details>';
+      langas = el.firstChild;
+      rk = global.GP_VPT_RINKA.mount(el.querySelector('.zv-cvp'), { glausta: true, gauk: rkKontekstas, kalba: function () { return 'lt'; } });
+    }
+    function pieskRinka() {
+      if (!rk) return;
+      var g = rkKontekstas(), rr = g.bvpz + '|' + g.tipas, kl = rinkosKlausimai(R, A);
+      if (rr !== rkRaktas) { rkRaktas = rr; rk.isvalyk(); }
+      el.querySelector('.zv-kl').innerHTML = '<p class="form-help">Kiek tiekėjų turi ekologinį ženklą ar aplinkos apsaugos vadybos sistemą, viešuose CVP IS duomenyse nėra - to klauskite rinkos.</p>'
+        + (kl.length ? '<p><b>Siūlomi klausimai</b> (jie bus pasiūlyti ir skirtuke „Rinkos konsultacija“):</p><ul>' + kl.map(function (x) { return '<li>' + esc(x.tekstas) + '</li>'; }).join('') + '</ul><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokKlausimus">Kopijuoti klausimus</button>'
+          : R.busena === 'parinkta' ? '' : '<p class="form-help">Klausimai bus pasiūlyti, kai pasirinksite, kuo pirkimas bus žaliasis.</p>');
+    }
 
     function pasirinkimas(id, vardas, reiksme, sar, uz) {
       return '<div class="form-group"><label class="form-label" for="zv-' + id + '">' + esc(vardas) + '</label><select id="zv-' + id + '" class="form-select" data-zv="' + id + '"' + (uz ? ' aria-describedby="zv-' + id + '-uz"' : '') + '>'
@@ -280,7 +314,8 @@
 
       // 3. Rezultatas
       h.push('<div class="zv-rez" id="zvRez" role="status">' + rezultatas(k) + '</div>');
-      el.innerHTML = h.join('');
+      langas.innerHTML = h.join('');
+      pieskRinka();
       if (fid) { var f = document.getElementById(fid); if (f) f.focus(); }
       return R;
     }
@@ -329,7 +364,7 @@
     // Rašant tekstą langas neperpiešiamas (nedingtų žymeklis) - tik įsimenama
     el.addEventListener('input', function (e) {
       var x = e.target, id = x.getAttribute && x.getAttribute('data-zv');
-      if (id && /^(kriterijai|zenklas|pagrindimas|dalis)$/.test(id)) { A[id] = x.value; kilme = 'zmogus'; R = vertink(K(), A); }
+      if (id && /^(kriterijai|zenklas|pagrindimas|dalis)$/.test(id)) { A[id] = x.value; kilme = 'zmogus'; R = vertink(K(), A); pieskRinka(); }
     });
     el.addEventListener('toggle', function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-zv-d'); if (d) atverta[d] = e.target.open; }, true);
     el.addEventListener('click', function (e) {
@@ -339,6 +374,7 @@
       if (m === 'isKorteles') { isKorteles(); var p = document.getElementById('zv-sarase') || document.getElementById('zv-isimtis'); if (p) p.focus(); }
       if (m === 'kopijuokTs') { var sk = skyrius(R, A, K(), '1'); if (sk && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok('Aplinkos apsaugos reikalavimai\n' + sk.tekstas, { sekme: 'Skyrius nukopijuotas.' }); }
       if (m === 'kopijuokSutarciai' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(sutarciai(R).map(function (x) { return '- ' + x; }).join('\n'), { sekme: 'Nukopijuota - įklijuokite į sutartį.' });
+      if (m === 'kopijuokKlausimus' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(rinkosKlausimai(R, A).map(function (x) { return '- ' + x.tekstas; }).join('\n'), { sekme: 'Klausimai nukopijuoti.' });
       if (m === 'atnaujinkTs' && o.atnaujinkTs) { o.atnaujinkTs(); }
       if (m === 'iKortele') irasyk();
       if (m === 'kvietimui') { korteleUz = o.kvietimas(kvietimui(R, A, K()), sprendimas(R, A, K())).tekstas; piesk(); }
@@ -370,9 +406,9 @@
     function isvalyk() { A = tuscia(); kilme = ''; korteleUz = ''; atverta = {}; piesk(); }
     piesk();
     return { piesk: piesk, isvalyk: isvalyk, kortelePasikeite: kortelePasikeite, rezultatas: function () { return R = vertink(K(), A); }, atsakymai: function () { return A; },
-      pradeta: function () { return pradeta(A); }, skyrius: function (nr) { return skyrius(vertink(K(), A), A, K(), nr); }, nustatyk: function (B) { A = Object.assign(tuscia(), B); keisk(); } };
+      pradeta: function () { return pradeta(A); }, klausimai: function () { return rinkosKlausimai(vertink(K(), A), A); }, skyrius: function (nr) { return skyrius(vertink(K(), A), A, K(), nr); }, nustatyk: function (B) { A = Object.assign(tuscia(), B); keisk(); } };
   }
 
   global.GP_ZALIASIS = { mount: mount, tuscia: tuscia, vertink: vertink, punktai: punktai, skyrius: skyrius, sutarciai: sutarciai, sprendimas: sprendimas, isSprendimo: isSprendimo,
-    kvietimui: kvietimui, KVIETIMO_ANTRASTE: KVIETIMO_ANTRASTE, iklotine: iklotine, pasikeiteTekstas: pasikeiteTekstas };
+    kvietimui: kvietimui, KVIETIMO_ANTRASTE: KVIETIMO_ANTRASTE, iklotine: iklotine, rinkosKlausimai: rinkosKlausimai, pasikeiteTekstas: pasikeiteTekstas };
 })(window);

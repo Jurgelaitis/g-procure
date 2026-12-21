@@ -35,7 +35,7 @@
     "pp-kna": { lt: "Kaštų ir naudos analizė", en: "Cost-benefit analysis", kelias: "PP-cost-benefit/kastu_naudos_analize.html",
       laukai: ["budas", "numeris", "objektas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas"] },
     "pp-market-kpi": { lt: "Rinkos rodikliai ir kainų indeksavimas", en: "Market indicators and price indexation", kelias: "PP-market-KPI/EPSO-G_Rinkos_KPI_skydelis.html",
-      laukai: ["bvpz", "objektas", "pavadinimas", "rezimas", "trukmeMen", "vykdytojas"] },
+      laukai: ["bvpz", "objektas", "pavadinimas", "rezimas", "trukmeMen", "vykdytojas", "zaliasisSprendimas"] },
     "pp-salygos": { lt: "Pirkimo sąlygos ir sutarties projektas", en: "Procurement conditions and draft contract", kelias: "PP-salygos/PP-SALYGOS.html",
       laukai: ["budas", "bvpz", "nacsaugumas", "objektas", "paskelbimas", "pavadinimas", "rezimas", "verte", "vykdytojas",
                "numeris", "dalys", "trukmeMen", "kriterijus", "kvalifikacija", "zaliasis", "zaliasisSprendimas", "esLesos", "organizatoriausKontaktai", "grafikas", "vertinimas", "nziaTaikymas",

@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-21KPyprp6B8mtjInCXUCIcXbgFmadEWsbhbLNjilO1I=' 'sha256-dBFhn35pTDKqZmLeN6hNZfe1um/ULs+zC8sy6k/ILdw=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-llK2XCgMWST6mGKL5SArObs2lTEaox9Dz5O763E02jM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-6oPACfVTZzMxniP+s10sTyDUzUj6/clx/h9bm1Blg+Y=' 'sha256-dBFhn35pTDKqZmLeN6hNZfe1um/ULs+zC8sy6k/ILdw=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-llK2XCgMWST6mGKL5SArObs2lTEaox9Dz5O763E02jM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2061,7 +2061,7 @@ details[open] summary {
                Įrankis siūlo produktų grupę ir kelius, žmogus patvirtina; kriterijai - į TS skyrių, sprendimas - į pirkimo kortelę -->
           <fieldset class="kiber-ts zv" id="genZaliasis" aria-describedby="genZaliasisUz">
             <legend class="form-label">Žaliojo pirkimo reikalavimai</legend>
-            <p class="form-help" id="genZaliasisUz">Įrankis pasiūlo produktų grupę ir parodo, kuo pirkimas gali būti žaliasis. Jums pasirinkus, kriterijai su nuorodomis įrašomi į TS, o sprendimas - į pirkimo kortelę. Be DI, niekur nesiunčiama.</p>
+            <p class="form-help" id="genZaliasisUz">Įrankis pasiūlo produktų grupę ir parodo, kuo pirkimas gali būti žaliasis. Jums pasirinkus, kriterijai su nuorodomis įrašomi į TS, o sprendimas - į pirkimo kortelę. Be DI. Į G-Procure serverį duomenys siunčiami tik paspaudus „Rodyti rinkos duomenis (CVP IS)“.</p>
             <div id="genZalVedlys"></div>
           </fieldset>
 
@@ -3180,6 +3180,8 @@ details[open] summary {
 <script src="../shared/nacsaug-di.js"></script>
 <script src="../shared/busena.js"></script>
 <script src="../shared/viesos-sutartys.js"></script>
+<script src="../shared/vpt-duomenys.js"></script>   <!-- žaliojo pirkimo vedlio „Rinka“: panašūs CVP IS pirkimai pagal BVPŽ, tik paspaudus (2026-12-22) -->
+<script src="../shared/vpt-rinka.js"></script>
 <script src="../shared/saugykla.js"></script>
 <script src="../shared/pdf-darbininkas.js"></script>
 <!-- Biblioteka neįsikėlė (nėra ryšio, o ji dar neišsaugota darbui be interneto) - priežastis žmogui (GP_BIBLIOTEKOS) -->
@@ -4991,6 +4993,7 @@ const App = (() => {
           data: (k && (k.paskelbimas || k.pradzia)) || '' };
       },
       kortele: () => { const k = kort(); return k ? GP_KORTELE.gauk(k.id) || k : null; },
+      rinka: true,
       yraTs: () => !!gen.ts,
       atnaujinkTs: () => {
         if (!gen.ts) return;
@@ -5879,12 +5882,20 @@ const App = (() => {
       rk.katalogas = d.tipas || '';
     }
     if (rk.tekstas.trim() && rk.taisyklesTaikytos !== rk.tekstas) rkSiulykTaisykles(true);
+    rkZaliujuKlausimai();
     if (!tylus) rkZingsnis(2);
+  }
+  // Klausimai pagal žaliojo pirkimo vedlio atsakymus (2026-12-22): siūlomi, neįtraukti; pasikeitus atsakymams neįtraukti pakeičiami
+  function rkZaliujuKlausimai() {
+    rk.klausimai = rk.klausimai.filter(k => !(k.zaliasis && !k.itraukta));
+    const kl = zaliasis && zaliasis.pradeta() ? zaliasis.klausimai() : [];
+    return rkPridekPasiulymus(kl.map(k => Object.assign({ zaliasis: true }, k)), 'taisykle');
   }
   function rkSiulykTaisykles(tylus) {
     if (!rk.tekstas.trim()) { if (!tylus) toast('Įkelkite TS tekstą 1 žingsnyje - taisyklės ieško klausimų tekste.', 'error'); return; }
     rk.klausimai = rk.klausimai.filter(k => !(k.saltinis === 'taisykle' && !k.itraukta));   // neįtraukti perskaičiuojami, įtraukti lieka
     const n = rkPridekPasiulymus(RK().taisykliuKlausimai(rk.tekstas, specBusena(), rkLaukas('rkTipas')), 'taisykle');
+    rkZaliujuKlausimai();
     rk.taisyklesTaikytos = rk.tekstas;
     if (!tylus) { rkPiesk(); toast(n ? 'Taisyklės pasiūlė ' + n + ' ' + RK().klausimu(n) + '.' : 'Taisyklės naujų klausimų nerado - tekste nėra joms atpažįstamų vietų.', n ? 'success' : 'info'); }
   }

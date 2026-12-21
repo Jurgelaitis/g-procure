@@ -7,6 +7,7 @@
  * termino iki sprendimo ir sutarties, numatoma vertė, sutarties trukmė, nutraukimai, dažniausi vykdytojai.
  *
  *   GP_VPT_RINKA.mount(vieta, { gauk: () => ({ bvpz, budas, tipas, rezimas }), kalba: () => "lt" | "en",   // rezimas "PI" | "VPI" - jūsų būdo eilutei
+ *                               glausta: true,     // tik kiek panašių pirkimų, kaip vertinti ir kas pirko (žaliojo pirkimo vedlys, 2026-12-22)
  *                               mano: () => ({ pavadinimas, dd, kd }) | null })   // mano - modulio grafiko etapas palyginimui
  *     -> { rodyk(), isvalyk(), perpiesk(), vieta }   // užklausa - tik paspaudus mygtuką (ar rodyk()); perpiesk() - be užklausos
  *   GP_VPT_RINKA.pradzia(bvpz) - reikšminga BVPŽ kodo pradžia („45231000-5“ -> „45231“, „45000000-7“ -> „45“)
@@ -24,6 +25,7 @@
   var SISTEMOS = { "Dynamic Purchasing System": 1, "Qualification System": 1 };
   var T = {
     lt: {
+      glaustaPastaba: "Faktai iš viešų VPT CVP IS duomenų. Kokie aplinkos apsaugos reikalavimai buvo taikyti, šie duomenys nerodo.",
       mygtukas: "Rodyti rinkos duomenis (CVP IS)", siauriau: "Siauresnė BVPŽ grupė", placiau: "Platesnė BVPŽ grupė",
       pag: "Pagal BVPŽ kodą - panašūs CVP IS pirkimai per {m} mėn. iš viešų VPT duomenų (atnaujinami kas 6 val.). Į G-Procure serverį siunčiama tik BVPŽ kodo pradžia, objektas (jei nurodytas) ir laikotarpio pradžios data.",
       beBvpz: "Įrašykite BVPŽ kodą (pvz., 45231000-5) - pagal jį bus ieškoma panašių pirkimų.", kraunama: "Gaunami rinkos duomenys iš VPT CVP IS...",
@@ -48,6 +50,7 @@
       pastaba: "Faktai iš viešų VPT CVP IS duomenų, ne teisės normos: trumpiausius terminus nustato įstatymas. Mediana ir „pusė pirkimų“ rodomos, kai yra bent 5 pirkimai; „pusė pirkimų“ - tarp 25 ir 75 procentilio. Kelių etapų pirkimuose (derybos, ribotas konkursas, dialogas) CVP IS terminas gali būti ir vėlesnio etapo. Laikotarpis skaičiuojamas nuo paskelbimo CVP IS; tarptautinio pirkimo įstatymo terminai skaičiuojami nuo skelbimo išsiuntimo iš VPT, kuris būna iki 5 d. anksčiau, todėl tokių pirkimų laikotarpis čia gali būti trumpesnis už įstatymo minimumą."
     },
     en: {
+      glaustaPastaba: "Facts from public VPT CVP IS data. The data do not show which environmental requirements were applied.",
       mygtukas: "Show market data (CVP IS)", siauriau: "Narrower CPV group", placiau: "Wider CPV group",
       pag: "By CPV code - similar CVP IS procurements over {m} months from public VPT data (refreshed every 6 hours). Only the start of the CPV code, the subject (if given) and the start date of the period are sent to the G-Procure server.",
       beBvpz: "Enter a CPV code (e.g. 45231000-5) - we will look for similar procurements by it.", kraunama: "Fetching market data from VPT CVP IS...",
@@ -193,14 +196,14 @@
        [t.rinkos, s.rinkosKonsultacijos], [t.tarpt, s.tarptautiniai], [t.es, s.esLesos]].forEach(function (x) {
         var d = el("div"); d.appendChild(el("dt", null, x[0])); d.appendChild(el("dd", null, String(x[1]))); dl.appendChild(d);
       });
-      rez.appendChild(dl);
+      if (o.glausta) rez.appendChild(el("p", "gpvr-maz", t.paskelbta + ": " + s.viso)); else rez.appendChild(dl);
       // Pasiūlymų teikimo laikotarpis pagal būdą
       // Būdas - dabartinis formos (perpiešiant be užklausos jis galėjo pasikeisti); BVPŽ ir objektas - užklausos
       var gDabar = (o.gauk && o.gauk()) || dabar.g || {};
       var mano = gDabar.budas && V.vptBudas ? V.vptBudas(gDabar.budas, gDabar.rezimas) : null, manoMed = null;
       var ist = function (p) { return V.procedurosIstatymas ? V.procedurosIstatymas(p) : null; }, suIstatymu = false, praleista = false, neisversti = [];
       var manoSistema = !!(mano && mano.proceduros.every(function (p) { return SISTEMOS[p]; }));
-      var eil = (s.terminai || []).filter(function (x) {
+      var eil = (o.glausta ? [] : s.terminai || []).filter(function (x) {
         if (x.budas === "Preliminary Market Consultation") return false;
         if (SISTEMOS[x.budas]) { praleista = true; return false; }
         return true;
@@ -215,7 +218,7 @@
       });
       var rastas = eil.some(function (x) { return x.jusu; });
       // Modulio grafiko etapas (pvz., pirkimų grafikai) - greta CVP IS medianos, prieš lentelę
-      var mg = o.mano ? o.mano() : null;
+      var mg = o.mano && !o.glausta ? o.mano() : null;
       if (mg && mg.pavadinimas && mg.dd > 0) {
         var mt = mg.kd > 0 ? fmt(t.mano, { p: mg.pavadinimas, kd: mg.kd, dd: mg.dd }) : fmt(t.manoDd, { p: mg.pavadinimas, dd: mg.dd });
         if (manoMed) mt += fmt(t.manoMed, { m: skaicius(manoMed.mediana, l) });
@@ -242,8 +245,8 @@
         tb.appendChild(tbo); lw.appendChild(tb); rez.appendChild(lw);
       }
       if (retos.length) rez.appendChild(el("p", "gpvr-maz", fmt(t.retos, { s: retos.map(function (x) { return x.pav + " (" + x.x.n + ")"; }).join("; ") })));
-      if (mano && !rastas && !manoSistema) rez.appendChild(el("p", "gpvr-maz", t.kitiBudai));
-      if (praleista || manoSistema) rez.appendChild(el("p", "gpvr-maz", t.sistemos));
+      if (!o.glausta && mano && !rastas && !manoSistema) rez.appendChild(el("p", "gpvr-maz", t.kitiBudai));
+      if (!o.glausta && (praleista || manoSistema)) rez.appendChild(el("p", "gpvr-maz", t.sistemos));
       if (suIstatymu) rez.appendChild(el("p", "gpvr-maz", t.istatymas));
       if (neisversti.length) rez.appendChild(el("p", "gpvr-maz", fmt(t.neisversti, { s: neisversti.map(function (x) { return t.kab[0] + x + t.kab[1]; }).join(", ") })));
       // Kiti rodikliai
@@ -251,7 +254,7 @@
       var vk = s.vertinimas || {}, kaina = vk["Lowest Price"] || 0, ekon = vk["MEAT"] || 0;
       if (kaina + ekon) ul.appendChild(el("li", null, t.vertinimasH + ": " + t.kaina + " " + Math.round(100 * kaina / (kaina + ekon)) + " %, " + t.ekon + " " + Math.round(100 * ekon / (kaina + ekon)) + " %"));
       var kv = function (pav, q, f) {
-        if (!q || !q.n) return;
+        if (o.glausta || !q || !q.n) return;
         ul.appendChild(el("li", null, pav + ": " + (q.mediana === undefined ? fmt(t.maziau, { n: q.n }) : f(q.mediana) + fmt(t.ribos, { a: f(q.p25), b: f(q.p75), n: q.n }))));
       };
       kv(t.sprendimasH, s.sprendimoDienos, function (v) { return fmt(t.dienos, { v: skaicius(v, l) }); });
@@ -265,7 +268,7 @@
         s.vykdytojai.slice(0, 5).forEach(function (v) { u2.appendChild(el("li", null, v.pavadinimas + " - " + v.kiekis)); });
         rez.appendChild(u2);
       }
-      rez.appendChild(el("p", "gpvr-maz", t.pastaba));
+      rez.appendChild(el("p", "gpvr-maz", o.glausta ? t.glaustaPastaba : t.pastaba));
     }
     function siauriau() {
       var g = (o.gauk && o.gauk()) || {}, pilnas = pradzia(g.bvpz) || dabar.prefiksas;

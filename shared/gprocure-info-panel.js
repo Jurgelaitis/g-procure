@@ -139,7 +139,7 @@
     "pp-plan": ["vda_sutartys"],
     "pp-plan-verte": ["osp"],
     "pp-qual": ["vda_sutartys", "ted", "rc"],
-    "pp-ts": ["vda_sutartys", "ted"],
+    "pp-ts": ["vpt", "vda_sutartys", "ted"],     // vpt - 2026-12-22, žaliojo pirkimo vedlio „Rinka“
     "pp-sutartys": ["vda_sutartys", "osp", "eurostat_hicp", "rc_statusas"],
     "pp-report": ["rc_statusas"],
     "pp-esg": ["sank_es", "sank_jt", "sank_ofac", "sank_jk", "vda_pirkimai"]
