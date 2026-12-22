@@ -26,7 +26,7 @@
   "use strict";
   var doc = global.document;
   var T = {
-    lt: { juosta: "Vediklio žingsniai", atliktas: " (atliktas)", dabartinis: " (dabartinis)", antraste: "Prieš tęsiant užpildykite",
+    lt: { juosta: "Vedlio žingsniai", atliktas: " (atliktas)", dabartinis: " (dabartinis)", antraste: "Prieš tęsiant užpildykite",
           liko1: "Liko užpildyti 1 privalomą lauką", likoN: "Liko užpildyti {n} privalomus laukus", likoNN: "Liko užpildyti {n} privalomų laukų",
           visi: "Visi privalomi laukai užpildyti", ispejimas: "Patikrinkite" },
     en: { juosta: "Wizard steps", atliktas: " (completed)", dabartinis: " (current)", antraste: "Before continuing, complete",
