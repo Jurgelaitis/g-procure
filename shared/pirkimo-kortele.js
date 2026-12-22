@@ -686,15 +686,17 @@
      tik atspausdinti, todėl jo datos nepateko nei į kortelę, nei į SPS). Sudaro PP-graphs, įrašo tik žmogaus veiksmu (irasykGrafika),
      PP-salygos įterpia vykdymo etapus į SPS skyrių „Preliminarus pirkimo procedūrų vykdymo grafikas“.
        { sudaryta: ISO, budas: GP_METHODS id, metai: standartinių trukmių metai | null, pradzia: "YYYY-MM-DD",
-         etapai: [{ kodas, pavadinimas, stadija: "pasirengimas" | "vykdymas", nuo: "YYYY-MM-DD" | "", iki: "YYYY-MM-DD" | "" }] }
+         etapai: [{ kodas, pavadinimas, stadija: "pasirengimas" | "vykdymas", nuo: "YYYY-MM-DD" | "", iki: "YYYY-MM-DD" | "", vidinis: true (tik vidiniam) }] }
      Netinkama sandara - null (nenurodyta); etapas be pavadinimo ar su netikra data - be tos datos. */
   var GRAFIKO_STADIJOS = ["pasirengimas", "vykdymas"];
   function grafikoForma(g) {
     if (!g || typeof g !== "object" || !Array.isArray(g.etapai)) return null;
     var data = function (v) { v = tekstas(v); return /^\d{4}-\d{2}-\d{2}$/.test(v) && arData(v) ? v : ""; };
     var etapai = g.etapai.slice(0, 60).filter(function (e) { return e && typeof e === "object" && tekstas(e.pavadinimas); }).map(function (e) {
-      return { kodas: tekstas(e.kodas).slice(0, 20), pavadinimas: tekstas(e.pavadinimas).slice(0, 200),
+      var x = { kodas: tekstas(e.kodas).slice(0, 20), pavadinimas: tekstas(e.pavadinimas).slice(0, 200),
         stadija: GRAFIKO_STADIJOS.indexOf(e.stadija) >= 0 ? e.stadija : "", nuo: data(e.nuo), iki: data(e.iki) };
+      if (e.vidinis === true) x.vidinis = true;      // tiekėjams nerodomas (2026-12-22): PP-salygos į SPS neįterpia
+      return x;
     });
     if (!etapai.length) return null;
     var m = sveikas(g.metai);
