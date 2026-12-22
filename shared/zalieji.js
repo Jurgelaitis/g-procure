@@ -38,8 +38,14 @@
   // Kai reikalavimai taikomi tik daliai objekto, 7 punkto taisyklė (daugiau kaip 50 proc. vertės) galioja tik šiems keliams
   var DALINIAI = ["4.2", "4.3", "4.4.4"];
   // Nematerialių paslaugų ir programinės įrangos BVPŽ - užuomina 4.4.3 keliui (siūlymas, ne aprašo nuostata)
-  var NEMATERIALU = ["48", "72", "66", "791", "792", "793", "794", "795", "80", "73", "7131", "71241", "7135", "92312"];
+  var NEMATERIALU = ["48", "72", "66", "791", "792", "793", "794", "795", "7995", "703", "80", "73", "7131", "71241", "7135", "92312"];
   var NEMATERIALU_NE = ["7253", "7992", "7131811"];
+  // Pavadinimas rodo materialų objektą (įrangos aptarnavimas, ryšių sistemos), nors kodas - IT ar konsultavimo paslaugų (2026-12-22)
+  var MATERIALU = /irang|irengin|aparatur|rysi\S* (sistem|tinkl)|montav|remont/;
+  // Projektavimas ir statinio statybos techninė priežiūra: ne nematerialios paslaugos (4.4.3), tinka 4.3 ir (ar) 4.4.4
+  // (VPT mokymų medžiaga 2026-03-11, III-IV dalys). 71241 (galimybių studijos, konsultacijos) - ne projektavimas.
+  var PROJEKT_KODAI = ["7122", "7132", "7124", "7152"], PROJEKT_NE = ["71241"];
+  var PROJEKT_PAV = /projektavim|projektini\S* pasiulym|technini\S* (darbo )?projekt|statyb\S* technin\S* prieziur|technin\S* prieziur\S* .{0,30}statyb/;
 
   function D() { return global.GP_ZALIEJI_DUOMENYS; }
   function T() { return global.GP_TEISE; }
@@ -67,12 +73,25 @@
     });
     return out;
   }
+  // Tik paslaugoms: "taip" - rodo pavadinimas, "kodas" - tik BVPŽ kodas (dar gali būti ir konsultacija), "" - nerodo
+  function projektavimas(ctx) {
+    if (ctx.projektavimas === true) return "taip";
+    if (ctx.projektavimas === false || ctx.tipas !== "paslaugos") return "";
+    if (PROJEKT_PAV.test(be(ctx.pavadinimas))) return "taip";
+    return kodai(ctx.bvpz).some(function (k) { return pradzia(k, PROJEKT_KODAI) && !pradzia(k, PROJEKT_NE); }) ? "kodas" : "";
+  }
+  // Sprendžia pagrindinis (pirmas) kodas: papildomas IT ar konsultavimo kodas paslaugos nematerialia nepaverčia
+  function nematerialusKodas(ctx) {
+    var k = kodai(ctx.bvpz)[0];
+    return !!k && pradzia(k, NEMATERIALU) && !pradzia(k, NEMATERIALU_NE) && !MATERIALU.test(be(ctx.pavadinimas).replace(/programin\S* irang\S*/g, " "));
+  }
   function saknis(k) { return k.slice(0, 2) + k.slice(2).replace(/0+$/, ""); }
   function pradzia(k, sar) { return (sar || []).some(function (p) { return k.indexOf(p) === 0; }); }
   // "tikslus" - kodas grupės viduje; "platus" - kodas apima grupę kaip dalį; "" - nesusijęs
   function kodasTinka(k, irasas) {
     var s = saknis(k);
     if (pradzia(k, irasas.bvpz)) return pradzia(k, irasas.isskyrus) ? "" : "tikslus";
+    if ((irasas.platus || []).indexOf(s) >= 0) return "platus";
     return (irasas.bvpz || []).some(function (p) { return p.length > s.length && p.indexOf(s) === 0; }) ? "platus" : "";
   }
   function zodziai(pav, irasas) {
@@ -91,9 +110,12 @@
     D().RINKINIAI.forEach(function (r) {
       if (ctx.tipas && r.tipai.indexOf(ctx.tipas) < 0) return;
       var kilme = [], tk = kg.map(function (k) { return kodasTinka(k, r); });
-      if (tk.indexOf("tikslus") >= 0) kilme.push("bvpz");
-      else if (tk.indexOf("platus") >= 0) kilme.push("bvpz_platus");
-      if (zodziai(pav, r)) kilme.push("pavadinimas");
+      var pagalPav = zodziai(pav, r);
+      // pavadinimas aiškiai rodo kitą objektą (tvora, elektros tinklas): vien BVPŽ kodas tada grupės nerodo
+      var kitas = !pagalPav && r.kitas && new RegExp(r.kitas).test(pav);
+      if (tk.indexOf("tikslus") >= 0 && !kitas) kilme.push("bvpz");
+      else if (tk.indexOf("platus") >= 0 && !kitas) kilme.push("bvpz_platus");
+      if (pagalPav) kilme.push("pavadinimas");
       if (!kilme.length) return;
       var ir = { id: r.id, gr: r.gr, pav: r.pav, kilme: kilme };
       if (kilme.length === 1 && kilme[0] === "bvpz_platus") platus.push(ir); else rasta.push(ir);
@@ -230,7 +252,7 @@
     if (tipas) rinkiniai.forEach(function (x) {
       if (x.tipai.indexOf(tipas) < 0) klaida("tipas_" + x.id, "Grupė „" + x.pav.lt + "“ neskirta pasirinktai pirkimo rūšiai.", "The group “" + x.pav.en + "” does not fit the selected type of procurement.");
     });
-    var projekt = ctx.projektavimas === true || rinkiniai.some(function (x) { return x.projektavimas; });
+    var projekt = rinkiniai.some(function (x) { return x.projektavimas; }) ? "taip" : projektavimas(ctx);
     var nepritaikoma = String(ctx.nepritaikoma || "").trim();
     var kuras = rinkiniai.length > 0 && rinkiniai.every(function (x) { return x.kuras; });
     var kuroP = { iranga: 1, rinka: 1, kaina: 1 }[ctx.kuroPriezastis] ? ctx.kuroPriezastis : "";
@@ -238,7 +260,7 @@
 
     // 4. Keliai. tinka: true | false | "salyga" (sprendžia žmogus)
     var laisvi = r.laisvas === true || (kuras && !!kuroP);
-    var nemat = kodai(ctx.bvpz).some(function (k) { return pradzia(k, NEMATERIALU) && !pradzia(k, NEMATERIALU_NE); });
+    var nemat = nematerialusKodas(ctx);
     var programine = tipas === "prekes" && kodai(ctx.bvpz).some(function (k) { return k.indexOf("48") === 0 && k.indexOf("488") !== 0; });
     function kelias(id) {
       var ne = sarase === true && !laisvi;     // sąraše: 4.3 ir 4.4 skirti tik ne sąrašo produktams
@@ -252,8 +274,8 @@
       if (ne) return [false, L("Objektas yra produktų sąraše, o šis kelias skirtas tik sąraše nesantiems.", "The object is on the product list; this path is only for objects not on it.")];
       if (id === "4.3") {
         if (tipas === "prekes") return [false, L("Netaikoma prekėms - tik paslaugoms ir darbams.", "Not for goods, only for services and works.")];
-        if (projekt) return [false, L("Netaikoma projektavimo paslaugoms (VPT išaiškinimas).", "Not for design services (guidance of the Public Procurement Office).")];
-        return [true, L("Tiekėjas paslaugai ar darbams taiko aplinkos apsaugos vadybos sistemą.", "The supplier applies an environmental management system to the services or works.")];
+        return [true, L("Tiekėjas paslaugai ar darbams taiko aplinkos apsaugos vadybos sistemą. Reikalavimas turi būti būtinas ir proporcingas objektui - įvertinkite, ar jis neriboja konkurencijos.",
+          "The supplier applies an environmental management system to the services or works. The requirement must be necessary and proportionate to the object; assess whether it restricts competition.")];
       }
       if (id === "4.4.1") return ["salyga", L("Tinka, jei objektas yra orientaciniame sąraše (Reglamentas (ES) 2015/2174) - patikrinkite.", "Suitable if the object is on the indicative list (Regulation (EU) 2015/2174); please check.")];
       if (id === "4.4.2") return ["salyga", L("Tinka tik naujam ar iš esmės pagerintam sprendimui; pagrįskite palyginimu su rinkoje esančiais.", "Suitable only for a new or substantially improved solution; justify by comparison with those on the market.")];
@@ -263,7 +285,8 @@
           : ctx.nematerialu === "ne" ? [false, L("Prekėms - tik programinė įranga, licencijos, elektroniniai leidiniai.", "For goods, only software, licences and electronic publications.")]
           : ["salyga", L("Prekėms - tik programinė įranga, licencijos, elektroniniai leidiniai.", "For goods, only software, licences and electronic publications.")];
         if (ctx.nematerialu === "ne") return [false, L("Nurodyta, kad paslauga susijusi su materialiu objektu, tarša ar atliekomis.", "The service is marked as linked to a material object, pollution or waste.")];
-        if (projekt && ctx.nematerialu !== "taip") return ["salyga", L("Projektavimas paprastai susijęs su materialaus objekto sukūrimu - įvertinkite.", "Design is usually linked to creating a material object; please assess.")];
+        if (projekt === "taip") return [false, L("Netinka projektavimui ir statinio statybos techninei priežiūrai: jie susiję su materialaus objekto sukūrimu.", "Not for design or technical supervision of construction: they are linked to creating a material object.")];
+        if (projekt && ctx.nematerialu !== "taip") return ["salyga", L("Pagal BVPŽ kodą tai gali būti projektavimas - jam šis kelias netinka. Tinka tik nematerialioms paslaugoms (pvz., konsultacijai ar studijai).", "The CPV code may mean design, for which this path is not suitable. It is suitable only for intangible services (e.g. advice or a study).")];
         return ctx.nematerialu === "taip" ? [true, L("Nematerialaus pobūdžio paslauga be reikšmingo poveikio aplinkai.", "Intangible service with no significant environmental impact.")]
           : ["salyga", L("Tinka, jei paslauga nesusijusi su materialaus objekto sukūrimu, nekelia taršos ir atliekų.", "Suitable if the service is not linked to creating a material object and causes no pollution or waste.")];
       }
@@ -274,8 +297,10 @@
         var x = kelias(k.id);
         return { id: k.id, pav: L(k.lt, k.en), raktas: k.raktas, cit: cit(k.raktas), tinka: x[0], kodel: x[1], siuloma: false };
       });
-      var siulomas = sarase && !nepritaikoma && !(kuras && kuroP) ? "4.1"
-        : !sarase && (programine || ctx.nematerialu === "taip" || (nemat && tipas === "paslaugos" && ctx.nematerialu !== "ne" && !projekt)) ? "4.4.3" : "4.4.4";
+      // Paslaugoms be BVPŽ kodo kelias nesiūlomas - ar paslauga nemateriali, iš pavadinimo nespėjama
+      var siulomas = sarase ? (!nepritaikoma && !(kuras && kuroP) ? "4.1" : "4.4.4")
+        : programine || (ctx.nematerialu === "taip" && projekt !== "taip") || (nemat && tipas === "paslaugos" && ctx.nematerialu !== "ne" && !projekt) ? "4.4.3"
+        : tipas === "prekes" ? "4.4.4" : tipas === "darbai" || kodai(ctx.bvpz).length || projekt || ctx.nematerialu === "ne" ? "4.3" : "";
       r.keliai.forEach(function (k) { k.siuloma = k.id === siulomas && k.tinka !== false; });
     }
 

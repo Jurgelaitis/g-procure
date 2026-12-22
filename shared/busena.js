@@ -42,11 +42,13 @@
     lt: { atsaukti: "Atšaukti", kartoti: "Bandyti dar kartą", atsaukta: "Atšaukta - niekas nepakeista.",
           klaida: "Nepavyko", sek: "s", nezinoma: "Nepavyko įkelti - duomenų būsena nežinoma.",
           rysys: "Nėra ryšio su serveriu. Patikrinkite interneto ryšį ir bandykite dar kartą.",
-          issaugota: "Išsaugota šioje naršyklėje", eiga: "Eiga" },
+          issaugota: "Išsaugota šioje naršyklėje", eiga: "Eiga",
+          laukia: "Laukiama jūsų atsakymo - į DI dar nieko neišsiųsta" },
     en: { atsaukti: "Cancel", kartoti: "Try again", atsaukta: "Cancelled - nothing was changed.",
           klaida: "Failed", sek: "s", nezinoma: "Could not load - data status unknown.",
           rysys: "No connection to the server. Check your internet connection and try again.",
-          issaugota: "Saved in this browser", eiga: "Progress" }
+          issaugota: "Saved in this browser", eiga: "Progress",
+          laukia: "Waiting for your answer - nothing has been sent to AI yet" }
   };
   function kalba() {
     var l = (document.documentElement.getAttribute("lang") || "lt").slice(0, 2).toLowerCase();
@@ -180,8 +182,8 @@
       if (mb) mb.addEventListener("click", function () { m.veiksmas(); });
     });
     var laikas = el.querySelector("[data-gpb-laikas]");
+    var pradzia = Date.now();
     if (laikas) {
-      var pradzia = Date.now();
       var tik = function () { laikas.textContent = Math.round((Date.now() - pradzia) / 1000) + " " + ui().sek; };
       tik();
       var id = setInterval(function () { if (!el.isConnected) { clearInterval(id); return; } tik(); }, 1000);
@@ -189,7 +191,7 @@
     }
     /* Valdiklis galioja, kol vietoje ta pati būsena: pavėlavęs senojo veiksmo etapas
        neperrašo „Atšaukta“ ar naujesnio veiksmo teksto. */
-    var mano = kartas(el), galioja = function () { return kartas(el) === mano; };
+    var laukiaBuvo = null, mano = kartas(el), galioja = function () { return kartas(el) === mano; };
     var atnaujink = function (t) { if (!galioja()) return; var x = el.querySelector(".gpb-tx"); if (x) x.textContent = t; };
     return {
       el: el,
@@ -202,6 +204,12 @@
         j.setAttribute("aria-valuenow", String(n));
         j.firstChild.style.width = n + "%";
         if (t != null) atnaujink(t);
+      },
+      // Laukiama žmogaus atsakymo lange (shared/nacsaug-di.js): tekstas - kas iš tiesų vyksta, laikas neskaičiuojamas
+      laukia: function (taip) {
+        var x = el.querySelector(".gpb-tx"); if (!galioja() || !x) return;
+        if (taip) { if (laukiaBuvo === null) { laukiaBuvo = x.textContent; x.textContent = ui().laukia; if (laikas) laikas.hidden = true; } }
+        else if (laukiaBuvo !== null) { if (x.textContent === ui().laukia) x.textContent = laukiaBuvo; laukiaBuvo = null; pradzia = Date.now(); if (laikas) { laikas.hidden = false; laikas.textContent = "0 " + ui().sek; } }
       },
       slepk: function () { slepk(el); }
     };
@@ -239,7 +247,13 @@
     var zyma = el && h ? { kartas: manoKartas, h: h } : null;
     if (zyma && vykdomi) vykdomi.set(el, zyma);
     // Baigus - vieta nebežymima kaip vykdoma (tik jei ji vis dar šio veiksmo: naujesnis vykdyk jau įrašė savo)
-    var baik = function () { if (zyma && vykdomi && vykdomi.get(el) === zyma) vykdomi.delete(el); };
+    var baik = function () { document.removeEventListener("gp-ns-laukia", nsLaukia); if (zyma && vykdomi && vykdomi.get(el) === zyma) vykdomi.delete(el); };
+    // Šio veiksmo siuntimas laukia atsakymo dėl nacionalinio saugumo (tas pats signal; be jo - DI veiksmas)
+    function nsLaukia(e) {
+      var d = e.detail || {};
+      if (h && (d.signal ? d.signal === signal : o.tipas === "ai")) h.laukia(!!d.laukia);
+    }
+    document.addEventListener("gp-ns-laukia", nsLaukia);
     /* „Bandyti dar kartą“: modulio funkcija (visas jo srautas su rezultato taikymu) arba
        true - pakartoti tą patį veiksmą, kai jis pats viską pritaiko. Be jo mygtuko nėra:
        pakartojus tik veiksmą, rezultatas niekur nepatektų. */

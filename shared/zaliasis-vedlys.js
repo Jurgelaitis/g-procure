@@ -23,9 +23,22 @@
 
   function tuscia() {
     return { sarase: '', rinkiniai: [], kelias: '', principai: [], kriterijai: '', zenklas: '', pagrindimas: '', isimtis: '', nepritaikoma: false, kuroPriezastis: '', dalis: '',
-      energija: [], budas: '', tipas: '' };
+      energija: [], budas: '', tipas: '', sutarties: '', vadybaTs: false };
   }
-  function savi(A) { return String(A.kriterijai || '').split('\n').map(function (x) { return t(x, 500); }).filter(Boolean).slice(0, 30); }
+  function eilutes(x) { return String(x || '').split('\n').map(function (y) { return t(y, 500); }).filter(Boolean).slice(0, 30); }
+  function savi(A) { return eilutes(A.kriterijai); }                 // pirkėjo kriterijai pirkimo objektui - į TS
+  function saviSutarciai(A) { return eilutes(A.sutarties); }         // vykdomi teikiant (pakavimo lapas, pristatymas) - į sutartį, ne į TS (2026-12-22)
+  /* Kriterijų pavyzdžiai iš viešai paskelbtų prekių sutarčių: įrašomi tik paspaudus, principą žmogus pasirenka pats */
+  var PAVYZDZIAI = [
+    { tipai: ['prekes'], pav: 'pakavimo lapas', t: 'Tiekėjas kartu su prekėmis pateikia pakavimo lapą, kuriame nurodo pakuočių kategoriją, medžiagą, kiekį ir svorį, ar pakuotė vienkartinė ar daugkartinė ir ar ją galima perdirbti' },
+    { tipai: ['prekes'], pav: 'pristatymas', t: 'Prekės pristatomos ne kelių eismo piko valandomis ir trumpiausiu galimu maršrutu' }
+  ];
+  // Aplinkos apsaugos vadybos sistemos reikalavimas ir įrodymai (4.3)
+  function vadybosTekstas(r, darbai) {
+    var vt = (darbai ? 'Darbai atliekami' : 'Paslaugos teikiamos') + ' taikant aplinkos apsaugos vadybos sistemą pagal LST EN ISO 14001, EMAS ar kitus Europos arba tarptautiniais standartais pagrįstus aplinkos apsaugos vadybos standartus';
+    return { req: vt, t: vt + '.' + (r.lygiaverciai === 'priimami' ? ' Priimami ir lygiaverčiai įrodymai - taikomų priemonių aprašymas (' + cit('zal_lygiaverciai') + ').'
+      : ' Lygiaverčiai įrodymai priimami, kai sertifikato laiku gauti negalima dėl nuo tiekėjo nepriklausančių objektyvių priežasčių.') };
+  }
   function pradeta(A) { return JSON.stringify(A) !== JSON.stringify(tuscia()); }
 
   /* Pirkimo duomenys (K: pavadinimas, bvpz, tipas, budas, data) ir atsakymai (A) -> variklio rezultatas su papildomais trūkumais:
@@ -37,7 +50,7 @@
       kuroPriezastis: A.kuroPriezastis, dalisProc: DALINIAI.indexOf(A.kelias) >= 0 ? A.dalis : '' });
     var pap = [];
     if (r.busena !== 'netaikoma' && r.busena !== 'sena_redakcija') {
-      if (r.kelias === '4.4.4' && !savi(A).length) pap.push(['kriterijai', 'Bent vienas jūsų nustatytas kriterijus']);
+      if (r.kelias === '4.4.4' && !savi(A).length && !saviSutarciai(A).length) pap.push(['kriterijai', 'Bent vienas jūsų nustatytas kriterijus']);
       if ((A.sarase === 'taip' && A.nepritaikoma) && !pg) pap.push(['pagrindimas', 'Kodėl minimalūs kriterijai netinka']);
       else if (r.kelias && SU_PAGRINDIMU.indexOf(r.kelias) >= 0 && !pg) pap.push(['pagrindimas', 'Kodėl šis kelias tinka']);
       pap.forEach(function (x) { r.trukumai.push({ id: x[0], tekstas: { lt: x[1], en: x[1] } }); });
@@ -73,16 +86,14 @@
         var zn = beTasko(A.zenklas), zt = 'Pirkimo objektas atitinka I tipo ekologinio ženklo' + (zn ? ' „' + zn + '“' : '') + ' reikalavimus (LST EN ISO 14024 arba lygiavertis standartas)';
         out.push({ t: 'Pirkimas vykdomas kaip žaliasis (' + kc + ').' });
         out.push({ t: zt + '. Atitiktis įrodoma šiuo ženklu' + (zn ? ', kitu lygiaverčiu ženklu' : '') + ' arba kitu lygiaverčiu įrodymu.', req: zt });
-      } else if (r.kelias === '4.3') {
-        var vt = (darbai ? 'Darbai atliekami' : 'Paslaugos teikiamos') + ' taikant aplinkos apsaugos vadybos sistemą pagal LST EN ISO 14001, EMAS ar kitus Europos arba tarptautiniais standartais pagrįstus aplinkos apsaugos vadybos standartus';
+      } else if (r.kelias === '4.3' && A.vadybaTs) {                 // numatyta vieta - pirkimo sąlygos ir sutartis (2026-12-22); į TS - tik pažymėjus
         out.push({ t: 'Pirkimas vykdomas kaip žaliasis (' + kc + ').' });
-        out.push({ t: vt + '.' + (r.lygiaverciai === 'priimami' ? ' Priimami ir lygiaverčiai įrodymai - taikomų priemonių aprašymas (' + cit('zal_lygiaverciai') + ').'
-          : ' Lygiaverčiai įrodymai priimami, kai sertifikato laiku gauti negalima dėl nuo tiekėjo nepriklausančių objektyvių priežasčių.'), req: vt });
-      } else if (r.kelias === '4.4.4') {
+        out.push(vadybosTekstas(r, darbai));
+      } else if (r.kelias === '4.4.4' && savi(A).length) {
         out.push({ t: 'Pirkimas vykdomas kaip žaliasis (' + kc + '). Pirkimo objektas turi atitikti šiuos aplinkos apsaugos kriterijus:',
           vaikai: savi(A).map(function (x) { return { t: did(beTasko(x)) + '.', req: did(beTasko(x)) }; }) });
       }
-      if (DALINIAI.indexOf(r.kelias) >= 0 && Number(A.dalis) > 0 && Number(A.dalis) < 100) out.push({ t: 'Reikalavimai taikomi šiai pirkimo objekto daliai: [įrašyti, kuriai daliai].' });
+      if (out.length && DALINIAI.indexOf(r.kelias) >= 0 && Number(A.dalis) > 0 && Number(A.dalis) < 100) out.push({ t: 'Reikalavimai taikomi šiai pirkimo objekto daliai: [įrašyti, kuriai daliai].' });
       if (out.length && r.kelias !== '4.3') {
         var ir = [];
         r.kriterijai.forEach(function (k) { if (k.vieta === 'ts' && k.irodymai && ir.indexOf(beTasko(k.irodymai.lt)) < 0) ir.push(beTasko(k.irodymai.lt)); });
@@ -116,16 +127,22 @@
     return eil.length ? { tekstas: eil.join('\n'), eilutes: at } : null;
   }
   // Reikalavimai, kurių vieta - sutartis (ne TS)
-  function sutarciai(r) {
+  function sutarciai(r, A) {
     if (r.busena !== 'parinkta') return [];
-    if (r.kelias === '4.3') return ['Tiekėjas visą sutarties vykdymo laikotarpį taiko aplinkos apsaugos vadybos sistemą, nurodytą techninėje specifikacijoje, ir pirkėjo prašymu tai pagrindžia (' + cit('zal_vadyba') + ').'];
+    if (r.kelias === '4.3') return ['Tiekėjas visą sutarties vykdymo laikotarpį taiko aplinkos apsaugos vadybos sistemą pagal LST EN ISO 14001, EMAS ar kitus lygiaverčius standartus ir pirkėjo prašymu tai pagrindžia (' + cit('zal_vadyba') + ').'];
+    if (r.kelias === '4.4.4') return saviSutarciai(A).map(function (x) { return did(beTasko(x)) + '.'; });
     return r.kriterijai.filter(function (k) { return k.vieta === 'sutartis'; }).map(suNuoroda);
+  }
+
+  // Reikalavimas, kurio vieta - pirkimo sąlygos (kartu su tiekėjų kvalifikacijos ir vadybos standartų reikalavimais)
+  function salygoms(r, A, K) {
+    return r.busena === 'parinkta' && r.kelias === '4.3' ? [vadybosTekstas(r, (A.tipas || K.tipas) === 'darbai').t] : [];
   }
 
   /* ---------- Sprendimas pirkimo kortelei ---------- */
   function sprendimas(r, A, K) {
     if (r.busena !== 'parinkta' && r.busena !== 'netaikoma') return null;
-    var z = { tipas: A.tipas || '', kuroPriezastis: '', redakcija: r.redakcija.nuo, kelias: '', isimtis: '', sarase: '', rinkiniai: [], principai: [], kriterijai: [], pagrindimas: t(A.pagrindimas, 1000), dalis: null, energija: [],
+    var z = { tipas: A.tipas || '', kuroPriezastis: '', redakcija: r.redakcija.nuo, kelias: '', isimtis: '', sarase: '', rinkiniai: [], principai: [], kriterijai: [], sutarties: [], vadybaTs: false, pagrindimas: t(A.pagrindimas, 1000), dalis: null, energija: [],
       budas: A.budas || K.budas || '', bvpz: t(K.bvpz, 60), santrauka: { lt: '', en: '' } };
     if (r.busena === 'netaikoma') {
       var is = D().ISIMTYS[A.isimtis];
@@ -137,7 +154,8 @@
     z.kelias = r.kelias; z.sarase = A.sarase;
     z.rinkiniai = A.sarase === 'taip' ? A.rinkiniai.slice() : [];
     if (z.sarase === 'taip' && KURAS[A.kuroPriezastis]) z.kuroPriezastis = A.kuroPriezastis;
-    if (r.kelias === '4.4.4') { z.principai = A.principai.slice(); z.kriterijai = savi(A); }
+    if (r.kelias === '4.4.4') { z.principai = A.principai.slice(); z.kriterijai = savi(A); z.sutarties = saviSutarciai(A); }
+    if (r.kelias === '4.3') z.vadybaTs = A.vadybaTs === true;
     if (r.kelias === '4.2' && t(A.zenklas)) z.kriterijai = [t(A.zenklas, 200)];
     if (DALINIAI.indexOf(r.kelias) >= 0 && Number(A.dalis) > 0 && Number(A.dalis) < 100) z.dalis = Number(A.dalis);
     z.energija = energijosPrekes(r, A).map(function (e) { return e.nr; });
@@ -159,6 +177,7 @@
     A.sarase = z.sarase || ''; A.kelias = z.kelias || ''; A.principai = (z.principai || []).slice(); A.pagrindimas = z.pagrindimas || '';
     A.rinkiniai = (z.rinkiniai || []).filter(function (id) { return !!Z().rinkinys(id); });
     if (z.kelias === '4.2') A.zenklas = (z.kriterijai || [])[0] || ''; else A.kriterijai = (z.kriterijai || []).join('\n');
+    A.sutarties = (z.sutarties || []).join('\n'); A.vadybaTs = z.vadybaTs === true;
     A.nepritaikoma = z.sarase === 'taip' && z.kelias === '4.4.4'; A.dalis = z.dalis ? String(z.dalis) : '';
     A.energija = (z.energija || []).slice(); A.budas = z.budas || '';
     A.tipas = z.tipas || ''; A.kuroPriezastis = z.kuroPriezastis || '';
@@ -167,13 +186,14 @@
 
   /* ---------- Mažos vertės kvietimui: trumpas tekstas be numerių (tiekėjas mato „Aprašymas ir reikalavimai“) ---------- */
   function kvietimui(r, A, K) {
+    A = Object.assign({}, A, { vadybaTs: true });                 // kvietime atskirų pirkimo sąlygų nėra
     var e = [], p = punktai(r, A, K);
     (function eik(sar) { sar.forEach(function (x) {
       if (x.req) e.push('- ' + (x.vaikai && x.vaikai.length ? beTasko(x.t) + ': ' + x.vaikai.map(function (y) { return beTasko(y.t); }).join('; ') + '.' : x.t));
       else if (x.vaikai) { e.push(x.t); eik(x.vaikai); }
       else e.push(x.t);
     }); })(p);
-    var st = sutarciai(r);
+    var st = sutarciai(r, A);
     if (st.length) e = e.concat(['Vykdant sutartį:'], st.map(function (x) { return '- ' + x; }));
     return e.length ? KVIETIMO_ANTRASTE + '\n' + e.join('\n') : '';
   }
@@ -195,8 +215,8 @@
     if (!gal && !pak.length) pak.push({ lt: 'pagal dabartinius pirkimo duomenis sprendimas neužbaigtas', en: 'under the current procurement data the decision is incomplete' });
     var sk = gal ? skyrius(r, A, K, '1') : null;
     return { z: z, galioja: gal, pasikeite: pak, kelias: z.kelias, isimtis: z.isimtis, santrauka: z.santrauka, sudaryta: String(z.sudaryta || '').slice(0, 10),
-      vadyba: z.kelias === '4.3' || r.kriterijai.some(function (k) { return k.vadyba; }), ts: sk ? sk.eilutes.length : 0, sutarciai: gal ? sutarciai(r) : [], lygiaverciai: r.lygiaverciai,
-      sps: !gal || !z.kelias ? '' : z.kelias === '4.4.3' ? 'savaime' : z.kelias === '4.3' ? 'salygose' : sk || sutarciai(r).length ? 'ts_sutartis' : '' };
+      vadyba: z.kelias === '4.3' || r.kriterijai.some(function (k) { return k.vadyba; }), ts: sk ? sk.eilutes.length : 0, sutarciai: gal ? sutarciai(r, A) : [], lygiaverciai: r.lygiaverciai,
+      sps: !gal || !z.kelias ? '' : z.kelias === '4.4.3' ? 'savaime' : z.kelias === '4.3' ? 'salygose' : sk || sutarciai(r, A).length ? 'ts_sutartis' : '' };
   }
   function pasikeiteTekstas(I, en) {
     return (en ? 'Check the green procurement decision on the card: ' : 'Patikrinkite kortelės žaliojo pirkimo sprendimą: ') + I.pasikeite.map(function (x) { return x[en ? 'en' : 'lt']; }).join('; ')
@@ -213,7 +233,7 @@
       + '? Kurių kriterijų neatitinka ir kokiais dokumentais pagrįstumėte atitiktį?', 'minimalūs kriterijai');
     if (r.kelias === '4.2') q('objektas', 'Ar siūlomas objektas paženklintas ' + (t(A.zenklas) ? 'ekologiniu ženklu „' + t(A.zenklas) + '“ ar kitu I tipo ekologiniu ženklu' : 'I tipo ekologiniu ženklu (pvz., ES ekologiniu ženklu)') + '? Jei ne, kokiais lygiaverčiais įrodymais galėtumėte pagrįsti atitiktį ženklo reikalavimams?', 'ekologinis ženklas');
     if (r.kelias === '4.3' || r.kriterijai.some(function (k) { return k.vadyba; })) q('kvalifikacija', 'Ar taikote aplinkos apsaugos vadybos sistemą pagal LST EN ISO 14001, EMAS ar lygiavertę? Jei sertifikato neturite, kokius lygiaverčius įrodymus galėtumėte pateikti?', 'aplinkos apsaugos vadybos sistema');
-    if (r.kelias === '4.4.4') savi(A).slice(0, 5).forEach(function (x) { q('objektas', 'Numatome aplinkos apsaugos reikalavimą „' + beTasko(x) + '“. Ar galite jį įvykdyti ir kokiais dokumentais tai pagrįstumėte?', 'pirkėjo nustatytas kriterijus'); });
+    if (r.kelias === '4.4.4') savi(A).concat(saviSutarciai(A)).slice(0, 5).forEach(function (x) { q('objektas', 'Numatome aplinkos apsaugos reikalavimą „' + beTasko(x) + '“. Ar galite jį įvykdyti ir kokiais dokumentais tai pagrįstumėte?', 'pirkėjo nustatytas kriterijus'); });
     var en = energijosPrekes(r, A);
     if (en.length) q('objektas', 'Kokios energijos vartojimo efektyvumo klasės gaminius galite pasiūlyti (' + en.map(function (e) { return maz(e.lt); }).join(', ') + ') ir ar aukščiausios klasės gaminių yra rinkoje?', 'energijos vartojimo efektyvumas');
     if (out.length) q('kainodara', 'Kokią įtaką aplinkos apsaugos reikalavimai turėtų kainai ir tiekimo ar vykdymo terminui?', 'poveikis kainai ir terminui');
@@ -299,7 +319,10 @@
             return zyma('radio', 'kelias', x.id, A.kelias === x.id, x.pav.lt, (x.siuloma && A.kelias !== x.id ? siul() : '') + '<small>' + esc(x.kodel.lt) + ' ' + esc(x.cit) + '</small>', 'zv-kelias');
           }).join('') + (ne.length ? issk('netinka', 'Netinkami keliai (' + ne.length + ')', '<ul>' + ne.map(function (x) { return '<li><b>' + esc(x.pav.lt) + '.</b> ' + esc(x.kodel.lt) + ' <span class="form-help">' + esc(x.cit) + '</span></li>'; }).join('') + '</ul>') : '') + '</fieldset>');
           if (A.kelias === '4.4.4' && R.kelias) h.push('<fieldset class="zv-grupe"><legend class="form-label">Pagal kurį principą nustatote kriterijus? (bent vienas)</legend>' + D().PRINCIPAI.map(function (p) { return zyma('checkbox', 'principai', p.p, A.principai.indexOf(p.p) >= 0, p.lt); }).join('') + '</fieldset>'
-            + '<div class="form-group"><label class="form-label" for="zv-kriterijai">Jūsų kriterijai (kiekvienas - atskiroje eilutėje)</label><textarea id="zv-kriterijai" class="form-textarea" rows="3" data-zv="kriterijai" placeholder="pvz., Alyva biologiškai skaidi, ne mažiau kaip 60 proc. per 28 dienas (OECD 301 arba lygiavertis metodas)">' + esc(A.kriterijai) + '</textarea></div>');
+            + '<div class="form-group"><label class="form-label" for="zv-kriterijai">Kriterijai pirkimo objektui - ' + (KV ? 'į kvietimą' : 'į techninę specifikaciją') + ' (kiekvienas - atskiroje eilutėje)</label><textarea id="zv-kriterijai" class="form-textarea" rows="3" data-zv="kriterijai" placeholder="pvz., Alyva biologiškai skaidi, ne mažiau kaip 60 proc. per 28 dienas (OECD 301 arba lygiavertis metodas)">' + esc(A.kriterijai) + '</textarea></div>'
+            + '<div class="form-group"><label class="form-label" for="zv-sutarties">Kriterijai sutarties vykdymui - į sutartį (kiekvienas - atskiroje eilutėje)</label><textarea id="zv-sutarties" class="form-textarea" rows="3" data-zv="sutarties" aria-describedby="zv-sutarties-uz">' + esc(A.sutarties) + '</textarea>'
+            + '<p class="form-help" id="zv-sutarties-uz">Užpildykite bent vieną iš šių dviejų laukų. Tai, ką tiekėjas daro tiekdamas ar teikdamas, rašoma čia.</p>' + pavyzdziai(k) + '</div>');
+          if (A.kelias === '4.3' && R.kelias && !KV) h.push('<p class="form-help">Reikalavimas rašomas į pirkimo sąlygas ir sutartį, todėl į techninę specifikaciją jo kartoti nereikia.</p>' + zyma('checkbox', 'vadybaTs', 'taip', A.vadybaTs, 'Įrašyti reikalavimą ir į techninę specifikaciją'));
           if (A.kelias === '4.2' && R.kelias) h.push('<div class="form-group"><label class="form-label" for="zv-zenklas">Ekologinis ženklas (neprivaloma)</label><input type="text" id="zv-zenklas" class="form-input" data-zv="zenklas" value="' + esc(A.zenklas) + '" placeholder="pvz., EU Ecolabel"><p class="form-help">Neįrašius tinka bet kuris I tipo ekologinis ženklas. Lygiaverčiai įrodymai priimami visada.</p></div>');
         }
         if (A.nepritaikoma && A.sarase === 'taip' || R.kelias && SU_PAGRINDIMU.indexOf(R.kelias) >= 0) h.push('<div class="form-group"><label class="form-label" for="zv-pagrindimas">' + (A.nepritaikoma && A.sarase === 'taip' ? 'Kodėl minimalūs kriterijai netinka?' : 'Kodėl šis kelias tinka?') + '</label><textarea id="zv-pagrindimas" class="form-textarea" rows="2" data-zv="pagrindimas">' + esc(A.pagrindimas) + '</textarea><p class="form-help">' + (KV ? 'Pagrindimas lieka jūsų apklausos duomenyse, tiekėjams nerodomas.' : 'Pagrindimas lieka pirkimo kortelėje, į TS nerašomas.') + '</p></div>');
@@ -320,8 +343,14 @@
       return R;
     }
 
+    // Dar neįrašyti pavyzdžiai: mygtukas įrašo į sutarties lauką
+    function pavyzdziai(k) {
+      var yra = saviSutarciai(A), s = PAVYZDZIAI.map(function (p, i) { return p.tipai.indexOf(A.tipas || k.tipas) < 0 || yra.indexOf(p.t) >= 0 ? '' : '<li>' + esc(p.t) + '. <button type="button" class="btn btn-secondary btn-sm" data-zv-m="pavyzdys" data-zv-id="' + i + '">+ Įtraukti: ' + esc(p.pav) + '</button></li>'; }).join('');
+      return s ? '<div data-zv-v="pavyzdziai"><p class="form-help">Pavyzdžiai iš viešai paskelbtų prekių pirkimo sutarčių. Įtraukę pritaikykite savo pirkimui ir pažymėkite principą.</p><ul class="zv-sar">' + s + '</ul></div>' : '';
+    }
+
     function rezultatas(k) {
-      var h = '', pd = pradeta(A), sk = skyrius(R, A, k, 'X'), st = sutarciai(R);
+      var h = '', pd = pradeta(A), sk = skyrius(R, A, k, 'X'), st = sutarciai(R, A), sl = KV ? [] : salygoms(R, A, k);
       if (R.klaidos.length) h += '<div class="zv-klaida"><b>Pataisykite:</b><ul>' + R.klaidos.map(function (x) { return '<li>' + esc(x.tekstas.lt) + '</li>'; }).join('') + '</ul></div>';
       else if (pd && R.trukumai.length) h += '<p data-zv-v="truksta"><b>Dar neatsakyta:</b> ' + esc(R.trukumai.map(function (x) { return maz(x.tekstas.lt); }).join('; ')) + '. Kol neatsakyta, žaliojo pirkimo kriterijai ' + (KV ? 'į kvietimą' : 'į TS') + ' neįtraukiami.</p>';
       else if (pd && R.busena === 'pasirinkti') h += '<p data-zv-v="truksta"><b>Pasirinkite, kuo pirkimas bus žaliasis.</b></p>';
@@ -337,7 +366,8 @@
       else if (sk) h += issk('ts', 'Į TS bus įtrauktas skyrius „Aplinkos apsaugos reikalavimai“ (reikalavimų: ' + sk.eilutes.length + ')', '<div class="zv-ts">' + sk.tekstas.split('\n').map(function (l) {
         var m = /^X\.([\d.]+)\.\s/.exec(l), g = m ? m[1].split('.').length : 1; return '<p style="padding-left:' + (g - 1) * 16 + 'px">' + esc(l.replace(/^X\.[\d.]+\s/, '')) + '</p>'; }).join('') + '</div>'
         + '<p class="form-help">Kriterijai pateikti sutrumpintai, su nuoroda į aprašo punktą. Prieš skelbdami palyginkite su aprašu.</p><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokTs">Kopijuoti skyrių</button>', true);
-      else if (R.busena === 'parinkta') h += '<p data-zv-v="be-ts">Šis kelias TS reikalavimų nesukuria - pakanka pagrindimo pirkimo kortelėje.</p>';
+      else if (R.busena === 'parinkta') h += '<p data-zv-v="be-ts">' + (st.length || sl.length ? 'Į TS nieko nerašoma: reikalavimai skirti ' + (sl.length ? 'pirkimo sąlygoms ir sutarčiai' : 'sutarčiai') + '.' : 'Šis kelias TS reikalavimų nesukuria - pakanka pagrindimo pirkimo kortelėje.') + '</p>';
+      if (sl.length) h += issk('salygos', 'Perkelkite į pirkimo sąlygas (' + sl.length + ')', '<ul>' + sl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="form-help">Įrašius sprendimą į kortelę, šį reikalavimą mygtuku įtrauksite kvalifikacijos įrankyje.</p><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokSalygoms">Kopijuoti reikalavimą</button>', true);
       if (st.length && !KV) h += issk('sutartis', 'Perkelkite į sutartį (' + st.length + ')', '<ul>' + st.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><button type="button" class="btn btn-secondary btn-sm" data-zv-m="kopijuokSutarciai">Kopijuoti sąrašą</button>', true);
       if (pd && R.pastabos.length) h += issk('pastabos', 'Pastabos (' + R.pastabos.length + ')', '<ul>' + R.pastabos.map(function (p) { return '<li>' + esc(p.lt) + '</li>'; }).join('') + '</ul>', R.busena === 'netaikoma' || R.busena === 'sena_redakcija');
       if (KV) { if (sprendimas(R, A, k)) h += '<div class="zv-mygt"><button type="button" class="btn btn-primary btn-sm" data-zv-m="kvietimui">' + (kvietimui(R, A, k) ? 'Įrašyti į „Aprašymas ir reikalavimai“' : 'Išsaugoti sprendimą') + '</button> <span class="form-help" id="zvKorteleUz">' + esc(korteleUz) + '</span></div>'; }
@@ -356,6 +386,7 @@
         if (id === 'energija') v = Number(v);
         A[id] = A[id].filter(function (y) { return y !== v; }); if (x.checked) A[id].push(v);
       } else if (id === 'kita') { if (v) A.rinkiniai.push(v); }
+      else if (id === 'vadybaTs') A.vadybaTs = x.checked;
       else if (id === 'nepritaikoma') { A.nepritaikoma = x.checked; if (A.nepritaikoma && A.kelias === '4.1') A.kelias = ''; }
       else A[id] = v;
       if (id === 'sarase') { A.rinkiniai = []; A.kelias = ''; A.nepritaikoma = false; A.kuroPriezastis = ''; }
@@ -364,7 +395,7 @@
     // Rašant tekstą langas neperpiešiamas (nedingtų žymeklis) - tik įsimenama
     el.addEventListener('input', function (e) {
       var x = e.target, id = x.getAttribute && x.getAttribute('data-zv');
-      if (id && /^(kriterijai|zenklas|pagrindimas|dalis)$/.test(id)) { A[id] = x.value; kilme = 'zmogus'; R = vertink(K(), A); pieskRinka(); }
+      if (id && /^(kriterijai|sutarties|zenklas|pagrindimas|dalis)$/.test(id)) { A[id] = x.value; kilme = 'zmogus'; R = vertink(K(), A); pieskRinka(); }
     });
     el.addEventListener('toggle', function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-zv-d'); if (d) atverta[d] = e.target.open; }, true);
     el.addEventListener('click', function (e) {
@@ -373,7 +404,9 @@
       if (m === 'pridek') { var id = b.getAttribute('data-zv-id'); if (A.rinkiniai.indexOf(id) < 0) A.rinkiniai.push(id); keisk(); var n = document.getElementById('zv-rinkiniai-' + id); if (n) n.focus(); }
       if (m === 'isKorteles') { isKorteles(); var p = document.getElementById('zv-sarase') || document.getElementById('zv-isimtis'); if (p) p.focus(); }
       if (m === 'kopijuokTs') { var sk = skyrius(R, A, K(), '1'); if (sk && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok('Aplinkos apsaugos reikalavimai\n' + sk.tekstas, { sekme: 'Skyrius nukopijuotas.' }); }
-      if (m === 'kopijuokSutarciai' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(sutarciai(R).map(function (x) { return '- ' + x; }).join('\n'), { sekme: 'Nukopijuota - įklijuokite į sutartį.' });
+      if (m === 'kopijuokSutarciai' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(sutarciai(R, A).map(function (x) { return '- ' + x; }).join('\n'), { sekme: 'Nukopijuota - įklijuokite į sutartį.' });
+      if (m === 'kopijuokSalygoms' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(salygoms(R, A, K()).join('\n'), { sekme: 'Nukopijuota - įklijuokite į pirkimo sąlygas.' });
+      if (m === 'pavyzdys') { var pv = PAVYZDZIAI[Number(b.getAttribute('data-zv-id'))]; if (pv) { A.sutarties = saviSutarciai(A).concat([pv.t]).join('\n'); keisk(); var sl = document.getElementById('zv-sutarties'); if (sl) sl.focus(); } }
       if (m === 'kopijuokKlausimus' && global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(rinkosKlausimai(R, A).map(function (x) { return '- ' + x.tekstas; }).join('\n'), { sekme: 'Klausimai nukopijuoti.' });
       if (m === 'atnaujinkTs' && o.atnaujinkTs) { o.atnaujinkTs(); }
       if (m === 'iKortele') irasyk();
@@ -409,6 +442,6 @@
       pradeta: function () { return pradeta(A); }, klausimai: function () { return rinkosKlausimai(vertink(K(), A), A); }, skyrius: function (nr) { return skyrius(vertink(K(), A), A, K(), nr); }, nustatyk: function (B) { A = Object.assign(tuscia(), B); keisk(); } };
   }
 
-  global.GP_ZALIASIS = { mount: mount, tuscia: tuscia, vertink: vertink, punktai: punktai, skyrius: skyrius, sutarciai: sutarciai, sprendimas: sprendimas, isSprendimo: isSprendimo,
+  global.GP_ZALIASIS = { mount: mount, tuscia: tuscia, vertink: vertink, punktai: punktai, skyrius: skyrius, sutarciai: sutarciai, salygoms: salygoms, sprendimas: sprendimas, isSprendimo: isSprendimo,
     kvietimui: kvietimui, KVIETIMO_ANTRASTE: KVIETIMO_ANTRASTE, iklotine: iklotine, rinkosKlausimai: rinkosKlausimai, pasikeiteTekstas: pasikeiteTekstas };
 })(window);

@@ -877,6 +877,9 @@
     return (Array.isArray(v) ? v : []).map(function (x) { return tekstas(x); })
       .filter(function (x, i, a) { return /^[\p{L}\d_.¹²-]{1,40}$/u.test(x) && a.indexOf(x) === i; }).slice(0, riba);
   }
+  function kriterijuSarasas(x) {
+    return (Array.isArray(x) ? x : []).map(function (y) { return tekstas(y).replace(/\s+/g, " ").slice(0, 500); }).filter(Boolean).slice(0, 30);
+  }
   function zaliojoForma(z) {
     if (!z || typeof z !== "object" || Array.isArray(z)) return null;
     var kelias = tekstas(z.kelias), isimtis = tekstas(z.isimtis), sn = z.santrauka && typeof z.santrauka === "object" ? z.santrauka : {};
@@ -887,7 +890,7 @@
     var dl = z.dalis === null || z.dalis === undefined || z.dalis === "" ? null : Number(z.dalis);
     return { sudaryta: tekstas(z.sudaryta).slice(0, 40), redakcija: dataReiksme(z.redakcija), kelias: kelias, isimtis: isimtis,
       sarase: z.sarase === "taip" || z.sarase === "ne" ? z.sarase : "", rinkiniai: kodai(z.rinkiniai, 30), principai: kodai(z.principai, 10),
-      kriterijai: (Array.isArray(z.kriterijai) ? z.kriterijai : []).map(function (x) { return tekstas(x).replace(/\s+/g, " ").slice(0, 500); }).filter(Boolean).slice(0, 30),
+      kriterijai: kriterijuSarasas(z.kriterijai), sutarties: kriterijuSarasas(z.sutarties), vadybaTs: z.vadybaTs === true,
       pagrindimas: tekstas(z.pagrindimas).slice(0, 1000), dalis: dl > 0 && dl <= 100 ? dl : null,
       energija: (Array.isArray(z.energija) ? z.energija : []).map(Number).filter(function (x, i, a) { return x > 0 && x < 1000 && x % 1 === 0 && a.indexOf(x) === i; }).slice(0, 40),
       budas: tekstas(z.budas).slice(0, 20), bvpz: tekstas(z.bvpz).slice(0, 60), tipas: /^(prekes|paslaugos|darbai)$/.test(z.tipas) ? z.tipas : "",

@@ -202,6 +202,10 @@
     return LAUKIA;
   }
 
+  // Eigos rodikliui (shared/busena.js): kol langas laukia atsakymo, veiksmas nieko nesiunčia - rodyti „DI rengia...“ būtų netiesa (2026-12-22)
+  function praneskEigai(laukia, signal) {
+    try { doc.dispatchEvent(new CustomEvent("gp-ns-laukia", { detail: { laukia: laukia, signal: signal || null } })); } catch (e) {}
+  }
   function leisk(o) {
     o = o || {};
     if (galima()) return Promise.resolve(true);
@@ -209,7 +213,9 @@
     if (signal && signal.aborted) return Promise.resolve(false);
     return new Promise(function (resolve) {
       var L = LAUKIA || atverk();
-      L.pazadai.push(resolve);
+      var baigta = function (rez) { praneskEigai(false, signal); resolve(rez); };
+      L.pazadai.push(baigta);
+      praneskEigai(true, signal);
       if (signal) signal.addEventListener("abort", function () { if (LAUKIA === L) baik(false); else resolve(false); }, { once: true });
     });
   }

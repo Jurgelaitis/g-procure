@@ -90,6 +90,8 @@
 
   /* Kriterijų rinkiniai. Vienoje grupėje gali būti keli (nauji ir atnaujinti kompiuteriai; projektavimas, statyba, paprastasis remontas).
      tipai - kam taikomas; bvpz - kodų pradžios; z - pavadinimo žodžiai be diakritikų (mažosios). */
+  // `platus` - bendresnis BVPŽ, kuris grupę apima tik kaip dalį; `kitas` - pavadinimo žodžiai, rodantys kitą objektą (vien kodas tada grupės nerodo)
+  var TINKLAI = "pasto[tc]|skirstykl|elektros .{0,12}lini|kabel|dujotieki|(^|\\s)kv( |$|,)";
   var RINKINIAI = [
     { id: "popierius", gr: 1, tipai: ["prekes"], pav: { lt: "Rašymo, spausdinimo ir kopijavimo popierius", en: "Writing, printing and copying paper" },
       bvpz: ["3019762", "3019763", "3019764", "301993"], z: "(rasymo|spausdin\\S*|kopijav\\S*|biuro) popieri|popieri\\S* (spausdin|kopijav|biur)|^(biuro )?popieri(us|aus)",
@@ -129,7 +131,7 @@
     { id: "atnaujinti_telefonai", gr: 5, tipai: ["prekes"], pav: { lt: "Atnaujinti mobilieji telefonai", en: "Refurbished mobile phones" },
       bvpz: [], z: "atnaujint\\S* (mobili\\S* |ismani\\S* )?telefon", kr: atnaujinta("5¹") },
     { id: "monitoriai", gr: 6, tipai: ["prekes"], pav: { lt: "Televizoriai ir monitoriai", en: "Televisions and monitors" },
-      bvpz: ["32323", "32324", "30231"], z: "televizori|monitori(ai|u|us)( |$|,)|vaizduokl|vaizdo sien",
+      bvpz: ["32323", "32324", "30231"], platus: ["32321", "323212"], z: "televizori|monitori(ai|u|us)( |$|,)|vaizduokl|vaizdo sien|konferencij\\S* sal\\S* .{0,20}irang|audiovizualin|vaizdo konferencij\\S* irang",
       kr: [energija("6.1"),
         { p: "6.2", vieta: "ts", t: { lt: "Produkte nėra gyvsidabrio.", en: "The product contains no mercury." } },
         { p: "6.3", vieta: "ts", zr: true, t: { lt: "Plastikinėse detalėse nėra punkte nurodytomis pavojingumo frazėmis klasifikuojamų cheminių medžiagų.", en: "Plastic parts contain no chemical substances classified under the hazard statements listed in the point." } }] },
@@ -180,14 +182,14 @@
           { p: "14.1.3", t: { lt: "V etapo variklių reikalavimai (Reglamentas (ES) 2016/1628)", en: "Stage V engine requirements (Regulation (EU) 2016/1628)" } },
           { p: "14.1.4", t: { lt: "akumuliatoriumi ar elektra varoma technika be išmetamųjų teršalų", en: "battery or electrically powered equipment with no emissions" } }] }] },
     { id: "pastatu_projektavimas", gr: 12, tipai: ["paslaugos"], projektavimas: true, pav: { lt: "Pastatų projektavimo paslaugos (nauji, rekonstruojami, kapitališkai remontuojami)", en: "Building design services (new, reconstructed, major repair)" },
-      bvpz: ["7122"], z: "(pastat|statini)\\S* .{0,60}projekt(av|o |a )|projektavim\\S* .{0,60}pastat|architekt\\S* projekt",
+      bvpz: ["7122"], platus: ["7124"], kitas: TINKLAI + "|zemes sklyp|inzinerin\\S* tinkl", z: "(pastat|statini|sandeli)\\S* .{0,60}projekt(av|o |a )|projektavim\\S* .{0,60}(pastat|sandeli)|architekt\\S* projekt",
       kr: [
         { p: "15.1", vieta: "ts", ir: MEDZIAGOS, t: { lt: "Projekte numatoma, kad statybinės medžiagos, apšvietimas, vandens maišytuvai, dušai ir vandens šildytuvai atitiks jiems nustatytus minimalius kriterijus.", en: "The design provides that construction materials, lighting, taps, showers and water heaters will meet their minimum criteria." } },
         { p: "15.2", vieta: "ts", s: { lt: "naujos statybos visuomeninės paskirties pastatams (ypatingieji ir neypatingieji)", en: "for new public-use buildings (special and non-special structures)" }, t: { lt: "Pastatas projektuojamas pagal aplinkos ministro patvirtintą medienos ir kitų organinių medžiagų naudojimo visuomeninės paskirties pastatuose metodiką.", en: "The building is designed under the methodology approved by the Minister of Environment for using wood and other organic materials in public buildings." } },
         { p: "15.3", vieta: "ts", s: { lt: "naujiems ypatingiesiems negyvenamosios paskirties pastatams, kuriems taikomi energinio naudingumo reikalavimai", en: "for new special non-residential buildings subject to energy performance requirements" }, t: { lt: "Projektuojant užtikrinama atitiktis pirkimo vykdytojo pasirinktam pastato tvarumo lygiui pagal pasirinktą tvarumo vertinimo sistemą.", en: "The design ensures the building meets the sustainability level chosen by the buyer under the chosen sustainability assessment scheme." } }
       ] },
     { id: "pastatu_statyba", gr: 12, tipai: ["darbai"], pav: { lt: "Pastatų statybos darbai (nauja statyba, rekonstravimas, kapitalinis remontas)", en: "Building works (new construction, reconstruction, major repair)" },
-      bvpz: ["4521", "45453"], z: "pastat\\S* .{0,60}(statyb|rekonstr|kapitalin)|(statyb|rekonstr|kapitalin)\\S* .{0,60}pastat",
+      bvpz: ["4521", "45453"], kitas: "tvor(a|os|u|as)( |$|,)|aptverim", z: "(pastat|sandeli)\\S* .{0,60}(statyb|rekonstr|kapitalin)|(statyb|rekonstr|kapitalin)\\S* .{0,60}(pastat|sandeli)",
       kr: [
         { p: "15.3", vieta: "ts", s: { lt: "naujiems ypatingiesiems negyvenamosios paskirties pastatams, kuriems taikomi energinio naudingumo reikalavimai", en: "for new special non-residential buildings subject to energy performance requirements" }, t: { lt: "Statant užtikrinama atitiktis pirkimo vykdytojo pasirinktam pastato tvarumo lygiui pagal pasirinktą tvarumo vertinimo sistemą.", en: "Construction ensures the building meets the sustainability level chosen by the buyer under the chosen sustainability assessment scheme." } },
         vadyba("15.4"),
@@ -265,16 +267,16 @@
       bvpz: ["397151", "397214"], z: "vandens sildytuv|boileri",
       kr: [energija("25.1"), { p: "25.2", vieta: "sutartis", t: { lt: "Suteikiama ne trumpesnė kaip 4 metų taisymo arba pakeitimo garantija.", en: "A repair or replacement warranty of at least 4 years is provided." } }] },
     { id: "keliu_projektavimas", gr: 17, tipai: ["paslaugos"], projektavimas: true, pav: { lt: "Kelių projektavimo paslaugos (nauji, rekonstruojami, kapitališkai remontuojami)", en: "Road design services (new, reconstructed, major repair)" },
-      bvpz: ["713225"], z: "(keli|gatv)\\S* .{0,40}projekt(av|o |a )|projektavim\\S* .{0,40}(keli(o|u|as)|gatv)",
+      bvpz: ["713225"], kitas: TINKLAI, z: "(keli|gatv)\\S* .{0,40}projekt(av|o |a )|projektavim\\S* .{0,40}(keli(o|u|as)|gatv)",
       kr: [{ p: "26.2", vieta: "ts", bent: 2, t: { lt: "Taikomi ne mažiau kaip du iš kriterijų. Jei 26.2.1.1 papunkčio kiekiai pritaikyti bent dviem kelio dangos sluoksniams, laikoma, kad reikalavimas įvykdytas.", en: "At least two of the criteria apply. If the quantities of point 26.2.1.1 are applied to at least two pavement layers, the requirement is considered met." }, is: kelioKriterijai() },
         { p: "26.3", vieta: "ts", ir: KELIO_ELEMENTAI, t: { lt: "Projekte numatomi minimalūs kriterijai kelio elementams: ženklams, ženklinimui, triukšmo užtvaroms, gatvių apšvietimui ir eismo signalams.", en: "The design sets minimum criteria for road elements: signs, markings, noise barriers, street lighting and traffic signals." } }] },
     { id: "keliu_statyba", gr: 17, tipai: ["darbai"], pav: { lt: "Kelių statybos darbai (nauja statyba, rekonstravimas, kapitalinis remontas)", en: "Road works (new construction, reconstruction, major repair)" },
-      bvpz: ["45233"], z: "(^|\\s)(keli(o|u)|gatvi\\S*) .{0,40}(statyb|tiesim|rekonstr|kapitalin)|(statyb|tiesim|rekonstr|kapitalin)\\S* .{0,40}\\s(keli(o|u)|gatv)",
+      bvpz: ["45233"], kitas: TINKLAI, z: "(^|\\s)(keli(o|u)|gatvi\\S*) .{0,40}(statyb|tiesim|rekonstr|kapitalin)|(statyb|tiesim|rekonstr|kapitalin)\\S* .{0,40}\\s(keli(o|u)|gatv)",
       kr: [vadyba("26.1"),
         { p: "26.2", vieta: "ts", bent: 2, t: { lt: "Taikomi ne mažiau kaip du iš kriterijų. Jei 26.2.1.1 papunkčio kiekiai pritaikyti bent dviem kelio dangos sluoksniams, laikoma, kad reikalavimas įvykdytas.", en: "At least two of the criteria apply. If the quantities of point 26.2.1.1 are applied to at least two pavement layers, the requirement is considered met." }, is: kelioKriterijai() },
         { p: "26.3", vieta: "ts", ir: KELIO_ELEMENTAI, t: { lt: "Numatomi minimalūs kriterijai kelio elementams: ženklams, ženklinimui, triukšmo užtvaroms, gatvių apšvietimui ir eismo signalams.", en: "Minimum criteria are set for road elements: signs, markings, noise barriers, street lighting and traffic signals." } }] },
     { id: "keliu_remontas", gr: 17, tipai: ["darbai"], pav: { lt: "Kelių paprastojo remonto darbai", en: "Ordinary road repair works" },
-      bvpz: ["4523314"], z: "(^|\\s)(keli(o|u)|gatvi\\S*|asfalt\\S*) .{0,40}remont|remont\\S* .{0,40}\\s(keli(o|u)|gatv|asfalt)",
+      bvpz: ["4523314"], kitas: TINKLAI, z: "(^|\\s)(keli(o|u)|gatvi\\S*|asfalt\\S*) .{0,40}remont|remont\\S* .{0,40}\\s(keli(o|u)|gatv|asfalt)",
       kr: [{ p: "29¹", vieta: "ts", bent: 1, ir: KELIO_ELEMENTAI, t: { lt: "Taikomas ne mažiau kaip vienas iš kriterijų, taip pat kelio elementų kriterijai (26.3 papunktis).", en: "At least one of the criteria applies, together with the road element criteria (point 26.3)." }, is: kelioKriterijai() }] },
     { id: "kelio_zenklai", gr: 17, tipai: ["prekes"], pav: { lt: "Kelio ženklai, ženklinimas ir triukšmo užtvaros", en: "Road signs, markings and noise barriers" },
       bvpz: ["349922", "349921", "349282", "34922", "44811", "3492846", "3492847"], z: "keli\\S* zenkl|triuksm\\S* (uztvar|sien)",
