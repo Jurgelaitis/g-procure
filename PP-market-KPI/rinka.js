@@ -23,24 +23,24 @@
 ;(function (global) {
   "use strict";
 
-  var BAZE = "https://api.g-procure.com/api/rinka";
+  var BAZE = global.GP_ADRESAI.serveris + "/api/rinka";
   var RODIKLIAI = { brent: 1, wti: 1, lme_al: 1, lme_cu: 1, dujos_eu: 1, plienas: 1, plieno_vamzdziai: 1, gelezies_ruda: 1, nikelis: 1, cinkas: 1,
                     container: 1, aircargo: 1, gscpi: 1, polymers: 1, transp_vanduo: 1, transp_oras: 1 };
   /* Eurostat: gamintojų kainos (visa rinka), NACE C2016 „plastikai pirminėmis formomis“, ES, 2021 = 100, nekoreguota. Atvirieji duomenys:
      naudoti galima nurodant šaltinį. Mėnesinis, naujausias - maždaug prieš 2-3 mėn. Pjūviai patikrinti 2026-11-03. */
   var EUROSTAT = {
     polymers: {
-      url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sts_inpp_m?format=JSON&lang=EN&geo=EU27_2020&nace_r2=C2016&s_adj=NSA&unit=I21&indic_bt=PRC_PRR",
+      url: global.GP_ADRESAI.eurostat + "/eurostat/api/dissemination/statistics/1.0/data/sts_inpp_m?format=JSON&lang=EN&geo=EU27_2020&nace_r2=C2016&s_adj=NSA&unit=I21&indic_bt=PRC_PRR",
       saltinis: "Eurostat - Producer prices in industry: plastics in primary forms (NACE C2016), EU, 2021 = 100"
     },
     /* Paslaugų gamintojų kainos (sts_sepp_q), ES, 2021 = 100, nekoreguota, ketvirtinės (naudotojo sprendimas 2026-11-04: ES duomenys greta JAV
        krypties ženklų). Vandens transportas ES vidurkiu skelbiamas nuo 2021 m., oro - nuo 2010 m. Pjūviai patikrinti 2026-11-04. */
     transp_vanduo: {
-      url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sts_sepp_q?format=JSON&lang=EN&geo=EU27_2020&nace_r2=H50&indic_bt=PRC_PRR&s_adj=NSA&unit=I21", ketvirtinis: true,
+      url: global.GP_ADRESAI.eurostat + "/eurostat/api/dissemination/statistics/1.0/data/sts_sepp_q?format=JSON&lang=EN&geo=EU27_2020&nace_r2=H50&indic_bt=PRC_PRR&s_adj=NSA&unit=I21", ketvirtinis: true,
       saltinis: "Eurostat - Services producer prices: water transport (NACE H50), EU, 2021 = 100"
     },
     transp_oras: {
-      url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sts_sepp_q?format=JSON&lang=EN&geo=EU27_2020&nace_r2=H51&indic_bt=PRC_PRR&s_adj=NSA&unit=I21", ketvirtinis: true,
+      url: global.GP_ADRESAI.eurostat + "/eurostat/api/dissemination/statistics/1.0/data/sts_sepp_q?format=JSON&lang=EN&geo=EU27_2020&nace_r2=H51&indic_bt=PRC_PRR&s_adj=NSA&unit=I21", ketvirtinis: true,
       saltinis: "Eurostat - Services producer prices: air transport (NACE H51), EU, 2021 = 100"
     }
   };
@@ -50,8 +50,8 @@
      iš naršyklės. Naudoti galima nemokamai nurodant šaltinį ir nekeičiant statistikos (ESCB pakartotinio naudojimo politika:
      „Source: ECB statistics.“). Kursas tik perskaičiuoja dolerių kainą eurais - rodiklių būsenos ir ribos jo nenaudoja. */
   var ECB = {
-    menesio: "https://data-api.ecb.europa.eu/service/data/EXR/M.USD.EUR.SP00.A?format=jsondata&detail=dataonly&startPeriod=",
-    dienos: "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=jsondata&detail=dataonly&startPeriod=",
+    menesio: global.GP_ADRESAI.ecb + "/service/data/EXR/M.USD.EUR.SP00.A?format=jsondata&detail=dataonly&startPeriod=",
+    dienos: global.GP_ADRESAI.ecb + "/service/data/EXR/D.USD.EUR.SP00.A?format=jsondata&detail=dataonly&startPeriod=",
     saltinis: "ECB - euro reference exchange rate, US dollar (EXR M.USD.EUR.SP00.A, D.USD.EUR.SP00.A)",
     url: "https://data.ecb.europa.eu/data/datasets/EXR/EXR.M.USD.EUR.SP00.A"
   };
@@ -62,7 +62,7 @@
      patikrinti pagal Comext atsakymo pavadinimus 2026-11-19. Trys grupės - trys nedidelės užklausos (visos kilmės šalys, ~30 mėn.):
      viena bendra truko ~13 s ir svėrė ~360 KB. */
   var COMEXT = {
-    url: "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409?freq=M&reporter=EU27_2020&flow=1&indicators=VALUE_IN_EUROS&sinceTimePeriod=",
+    url: global.GP_ADRESAI.eurostat + "/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409?freq=M&reporter=EU27_2020&flow=1&indicators=VALUE_IN_EUROS&sinceTimePeriod=",
     grupes: [["850422", "850423", "8535", "853720"], ["854460", "7614", "8546", "730820"], ["853710", "851762", "8471"]],
     saltinis: "Eurostat - EU trade since 1988 by HS2-4-6 and CN8 (DS-045409), EU27 imports from extra-EU partners",
     url2: "https://ec.europa.eu/eurostat/web/international-trade-in-goods/database"

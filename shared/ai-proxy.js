@@ -21,8 +21,8 @@
 ;(function (global) {
   "use strict";
 
-  // --- Vienintelis tiesos saltinis (keiciama TIK cia) ----------------------
-  var PROXY_BASE        = "https://api.g-procure.com";
+  // --- Vienintelis tiesos saltinis (adresas - shared/adresai.js) ----------------------
+  var PROXY_BASE        = global.GP_ADRESAI.serveris;
   var DEFAULT_MODEL     = "claude-sonnet-4-6";
   // Modeliai ir atsakymo ilgis - serverio uzduociu sablonuose (serveris/di-uzduotys.js LEIDZIAMI_MODELIAI, MAX_TOKENS_RIBA).
   // DEFAULT_MODEL - numatytasis PP-ts pasirinkiklio ir DI pozymiu (shared/di-zymejimas.js) modelis; uzduotis(..., { modelis })

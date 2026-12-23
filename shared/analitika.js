@@ -32,8 +32,8 @@
 
   var doc = global.document, nav = global.navigator || {};
   var TOKEN = "phc_ze5ztzb3hHUbrcX5rb6zfbmj689a2ebwYhbEv4bb5USA";
-  var API = "https://eu.i.posthog.com";
-  var KILME = "https://g-procure.com";
+  var API = global.GP_ADRESAI.statistika;
+  var KILME = global.GP_ADRESAI.svetaine;
   var VERSIJA = "1.435.6";
   var src = (doc && doc.currentScript && doc.currentScript.src) || "";
   var sm = src.match(/^(.*\/)shared\/analitika\.js(\?.*)?$/);

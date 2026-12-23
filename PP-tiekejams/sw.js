@@ -23,7 +23,7 @@
  * ==========================================================================*/
 "use strict";
 
-var VERSIJA = "ppt-2026-12-22-2";
+var VERSIJA = "ppt-2026-12-23-1";
 
 var SAVI = [
   "./",
@@ -50,6 +50,8 @@ var SAVI = [
   "../shared/sriftai/nunito-sans-italic-latin-ext.woff2",
   "../shared/modulio-antraste.css",
   "../shared/modulio-antraste.js",
+  "../shared/adresai.js",
+  "../shared/saugykla.js",
   "../shared/ai-proxy.js",
   "../shared/nacsaug-di.js",
   "../shared/busena.js",

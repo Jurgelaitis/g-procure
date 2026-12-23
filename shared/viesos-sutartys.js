@@ -30,7 +30,7 @@
 (function (global) {
   "use strict";
 
-  var API_BAZE = "https://api.g-procure.com/api/sutartys";
+  var API_BAZE = global.GP_ADRESAI.serveris + "/api/sutartys";
   var LAUKTI_202_MS = 3000, MAX_202 = 4, LAIKAS_MS = 70000;
 
   var SALTINIAI = {

@@ -123,7 +123,7 @@
       global.setTimeout(function () { global.URL.revokeObjectURL(url); }, 1000);
     }
     function isvalyk() {
-      var s = SAUG || (function () { try { return global.localStorage; } catch (e) { return null; } })();
+      var s = SAUG || global.GP_SAUGYKLA.vieta();
       try { if (s) s.removeItem(RAKTAS); } catch (e) {}
       skaitykZurnala(); irasyk();   // dabartinis patvirtintas sprendimas lieka vienintelis įrašas
     }

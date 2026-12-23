@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-Lym65hH7sn56seCsB8eYLvQ9jATacr58i2B7gXF6wfU=' 'sha256-935YIS5ZGAxTmkUpsd6dX55nwK7vfgV7SoRITZe+FPE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-oO7cpG4QntFkV4ZX8OGtEpUqpJ5TOGRokdYn4LnIn6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-KaWx+rQb1vFUacm8XZN5n7MHlVxXwJFxeCupps9zWkA=' 'sha256-s4Eelqe9W7/dKUmX0dJRxD+PGL2AJ0YC/6TsVIdw8sE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-oO7cpG4QntFkV4ZX8OGtEpUqpJ5TOGRokdYn4LnIn6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1778,6 +1778,7 @@ details[open] summary {
 <body>
 <script src="../shared/portal-link.js"></script>
 <script src="../shared/ivykiai.js"></script>
+<script src="../shared/adresai.js"></script>
 <script src="../shared/prieinamumas.js"></script>
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
@@ -3136,8 +3137,8 @@ details[open] summary {
 
       <div class="form-group">
         <label class="form-label" for="cvpisEndpoint">CVP IS duomenų serveris <span class="help">(analogiškų sutarčių paieškai)</span></label>
-        <input autocomplete="off" type="url" id="cvpisEndpoint" class="form-input" placeholder="https://api.g-procure.com" />
-        <div class="form-help">G-Procure serveris gauna CVP IS sutarčių duomenis iš VPT ir pateikia panašias sutartis; į jį siunčiami paieškos žodžiai (pirkimo pavadinimas). Leidžiamas tik G-Procure serveris (https://api.g-procure.com) arba vietinis (localhost) - kitas adresas neišsaugomas.</div>
+        <input autocomplete="off" type="url" id="cvpisEndpoint" class="form-input" placeholder="https://..." />
+        <div class="form-help">G-Procure serveris gauna CVP IS sutarčių duomenis iš VPT ir pateikia panašias sutartis; į jį siunčiami paieškos žodžiai (pirkimo pavadinimas). Leidžiamas tik G-Procure serveris (<span id="cvpisServeris"></span>) arba vietinis (localhost) - kitas adresas neišsaugomas.</div>
       </div>
 
       <div class="grid grid-2">
@@ -3317,7 +3318,7 @@ const App = (() => {
     try {
       const saved = r.busena === 'yra' ? r.reiksme : {};
       return Object.assign({
-        cvpisEndpoint: 'https://api.g-procure.com',
+        cvpisEndpoint: GP_ADRESAI.serveris,
         // Numatytasis modelis - is shared/ai-proxy.js (vienas tiesos saltinis).
         // Vartotojo pasirinkimas is localStorage ji perrasys (Object.assign zemiau).
         model: GP_AI_PROXY.MODEL,
@@ -3337,8 +3338,8 @@ const App = (() => {
 
   function saveSettings() {
     // M12 (2026-10-27): paieškos žodžiai keliauja į šį adresą - leidžiamas tik G-Procure ar vietinis serveris
-    const ep = $('#cvpisEndpoint').value.trim().replace(/\/$/, '') || 'https://api.g-procure.com';
-    if (!CVPISClient.leidziamas(ep)) { toast('CVP IS duomenų serverio adresas neišsaugotas: leidžiamas tik https://api.g-procure.com arba vietinis (localhost).', 'error'); $('#cvpisEndpoint').value = state.settings.cvpisEndpoint || 'https://api.g-procure.com'; $('#cvpisEndpoint').focus(); return; }
+    const ep = $('#cvpisEndpoint').value.trim().replace(/\/$/, '') || GP_ADRESAI.serveris;
+    if (!CVPISClient.leidziamas(ep)) { toast('CVP IS duomenų serverio adresas neišsaugotas: leidžiamas tik ' + GP_ADRESAI.serveris + ' arba vietinis (localhost).', 'error'); $('#cvpisEndpoint').value = state.settings.cvpisEndpoint || GP_ADRESAI.serveris; $('#cvpisEndpoint').focus(); return; }
     state.settings.cvpisEndpoint = ep;
     state.settings.model = $('#modelSelect').value;
     state.settings.depth = $('#depthSelect').value;
@@ -3432,7 +3433,8 @@ const App = (() => {
     zaliasBudasUI();
 
     // Apply settings to UI
-    $('#cvpisEndpoint').value = state.settings.cvpisEndpoint || 'https://api.g-procure.com';
+    $('#cvpisServeris').textContent = $('#cvpisEndpoint').placeholder = GP_ADRESAI.serveris;
+    $('#cvpisEndpoint').value = state.settings.cvpisEndpoint || GP_ADRESAI.serveris;
     $('#modelSelect').value = state.settings.model || GP_AI_PROXY.MODEL;
     $('#depthSelect').value = state.settings.depth || 'standard';
     Object.entries(state.settings.options || {}).forEach(([k, v]) => {
@@ -8826,8 +8828,8 @@ const PriceEstimator = (() => {
 // ---------- CVP IS KLIENTAS (per g-procure backend) ----------
 const CVPISClient = (() => {
 
-  const DEFAULT_BASE = 'https://api.g-procure.com';
-  const leidziamas = e => /^(?:https:\/\/api\.g-procure\.com|https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)$/.test(String(e || '').replace(/\/$/, ''));
+  const DEFAULT_BASE = GP_ADRESAI.serveris;
+  const leidziamas = e => { const a = String(e || '').replace(/\/$/, ''); return a === DEFAULT_BASE || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/.test(a); };
 
   function endpoint(settings) {
     const e = String(settings?.cvpisEndpoint || DEFAULT_BASE).replace(/\/$/, '');

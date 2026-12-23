@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-0vf2yIuzorYtutJdnMDlD/z2gXEpGBVdwrja9/+msCY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob: https://challenges.cloudflare.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-o0fR8K7WUqPZUFYtnryLfgJZ+BUipjU/qAckRDkSXDA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob: https://challenges.cloudflare.com">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>G-Procure Tiekėjams | Pirkimai CVP IS</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -36,6 +36,8 @@
 <!-- Kanoninis pirkimo būdų klasifikatorius (metaduomenų atpažinimui) -->
 <script src="../shared/procurement-methods.js"></script>
 <!-- Bendras AI transportas (raktas tik serverio pusėje) -->
+<script src="../shared/adresai.js"></script>
+<script src="../shared/saugykla.js"></script>
 <script src="../shared/ai-proxy.js"></script>
 <script src="../shared/nacsaug-di.js"></script>
 <script src="../shared/busena.js"></script>
@@ -738,7 +740,7 @@ function ijunkTurnstile() {
   const box = $("#turnstileBox"); if (!box) return;
   const render = () => { if (window.turnstile && turnstileWidget === null) turnstileWidget = window.turnstile.render(box, { sitekey: TURNSTILE_SITE_KEY, theme: "light" }); };
   if (window.turnstile) { render(); return; }
-  const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__ppTurnstileReady"; sc.async = true; sc.defer = true;
+  const sc = document.createElement("script"); sc.src = GP_ADRESAI.turnstile + "/turnstile/v0/api.js?onload=__ppTurnstileReady"; sc.async = true; sc.defer = true;
   window.__ppTurnstileReady = render; document.head.appendChild(sc);
 }
 
@@ -1115,9 +1117,9 @@ function copyText(s) { return GP_KOPIJA.kopijuok(s, { sekme: t("copied") }); }
 const Store = {
   // Tik objektas: „null“, skaičius ar sąrašas saugykloje iki 2026-09-28 nutraukdavo paleidimą (d.lastRef). Saugoma tik paskutinė
   // pirkimo nuoroda ir atsiliepimų skaičius - tokia reikšmė keičiama tuščia.
-  read() { try { const d = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); return d && typeof d === "object" && !Array.isArray(d) ? d : {}; } catch (e) { return {}; } },
+  read() { const r = GP_SAUGYKLA.skaityk(STORE_KEY), d = r.busena === "yra" ? r.reiksme : null; return d && typeof d === "object" && !Array.isArray(d) ? d : {}; },
   // true - įrašyta; false - ne (pilna ar neprieinama saugykla): „įrašėme“ sakoma tik įrašius
-  write(d) { try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); return true; } catch (e) { return false; } },
+  write(d) { return GP_SAUGYKLA.rasyk(STORE_KEY, d).ok; },
   update(fn) { const d = this.read(); fn(d); return this.write(d); }
 };
 const S = { ref: null, docs: [], completeness: "none", fetchedAt: null, idx: null, chunksById: Object.create(null), docsById: Object.create(null), meta: null, chat: [], checklist: null, lastRaw: null, kontekstas: naujasKontekstas() };

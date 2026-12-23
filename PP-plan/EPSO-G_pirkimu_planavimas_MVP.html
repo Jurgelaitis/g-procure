@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+TIahJikSosPw+rceYoO3wZUbbQAxnQ7AgpH22iksU0=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-n2us4znrSETyzuLiV7GWaObkJ+YBveojnAxFLtWuD9U=' 'sha256-lyZNNNV0XEVmM3i4R4rw5P1quRMwKEcytG8474Hl0PU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -349,6 +349,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <body>
 <script src="../shared/portal-link.js"></script>
 <script src="../shared/ivykiai.js"></script>
+<script src="../shared/adresai.js"></script>
 <script src="../shared/prieinamumas.js"></script>
 <script src="../shared/sutikimas.js"></script>
 <script src="../shared/analitika.js"></script>
@@ -2835,8 +2836,8 @@ function clearAll(){
   }
   if(!confirm(`Pašalinti ${n} pirkimų iš plano? Šio veiksmo atšaukti negalima.`)) return;
   DATA.procurements = [];
-  // Belt-and-suspenders: aiškiai išvalyti localStorage
-  try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+  // Belt-and-suspenders: aiškiai pašalinti ir išsaugotą įrašą
+  GP_SAUGYKLA.salink(STORAGE_KEY);
   save();
   PASIRINKTAS = null; perpieskViska();
   // v1.2.2: aiškus feedback po išvalymo
@@ -4286,11 +4287,12 @@ function renderEmptyHint(){
 /* ---- Apzvalgos rodiklio (verte/kiekis) ir laiko dimensijos busena ---- */
 let DASH_METRIC = "value";   // "value" | "count"
 let DASH_TIMEDIM = "imone";  // "imone" | "cat" | "rusis"
-try{ const m=localStorage.getItem("epsog_dash_metric"); if(m==="value"||m==="count") DASH_METRIC=m; }catch(e){}
+{ const m=GP_SAUGYKLA.tekstas("epsog_dash_metric"); if(m==="value"||m==="count") DASH_METRIC=m;
+  document.querySelectorAll("#metricToggle .seg-btn").forEach(b=>b.classList.toggle("active", b.dataset.metric===DASH_METRIC)); }
 function setDashMetric(m){
   DASH_METRIC = m;
   // Rodiklio įsiminimas - slapukų kategorija „nustatymai“ (shared/sutikimas.js): išjungus taikoma tik šiam atvėrimui
-  if (!window.GP_SUTIKIMAS || GP_SUTIKIMAS.leidzia("nustatymai")) { try{ localStorage.setItem("epsog_dash_metric", m); }catch(e){} }
+  if (!window.GP_SUTIKIMAS || GP_SUTIKIMAS.leidzia("nustatymai")) GP_SAUGYKLA.rasykTeksta("epsog_dash_metric", m);
   document.querySelectorAll("#metricToggle .seg-btn").forEach(b=>b.classList.toggle("active", b.dataset.metric===m));
   renderDashboard();
 }
@@ -5366,11 +5368,11 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden && doc
   // Ankstesnės vietinės pagalbos būsena (gprocure_help_collapsed) perkeliama į bendrą raktą:
   // naudotojo suskleista skiltis lieka suskleista.
   try {
-    var senas = localStorage.getItem("gprocure_help_collapsed");
+    var senas = GP_SAUGYKLA.tekstas("gprocure_help_collapsed");
     if (senas !== null) {
-      if (localStorage.getItem("gprocure.infoPanel.pp-plan") === null && (!window.GP_SUTIKIMAS || GP_SUTIKIMAS.leidzia("nustatymai")))
-        localStorage.setItem("gprocure.infoPanel.pp-plan", senas === "1" ? "closed" : "open");
-      localStorage.removeItem("gprocure_help_collapsed");
+      if (GP_SAUGYKLA.tekstas("gprocure.infoPanel.pp-plan") === null && (!window.GP_SUTIKIMAS || GP_SUTIKIMAS.leidzia("nustatymai")))
+        GP_SAUGYKLA.rasykTeksta("gprocure.infoPanel.pp-plan", senas === "1" ? "closed" : "open");
+      GP_SAUGYKLA.salink("gprocure_help_collapsed");
     }
   } catch (e) {}
   var R = window.GP_THRESHOLDS && GP_THRESHOLDS.PI;

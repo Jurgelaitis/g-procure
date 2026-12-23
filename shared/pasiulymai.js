@@ -10,7 +10,7 @@
   "use strict";
   var doc = global.document;
   var ADRESAS = "arunas.jurgelaitis@litgrid.eu";
-  var API = "https://api.web3forms.com/submit";
+  var API = global.GP_ADRESAI.pasiulymai + "/submit";
   var RAKTAS = "9c3fc570-eb27-4d45-a20d-0e1be1254048";   // Web3Forms forma „G-Procure pasiūlymai“ (2026-11-29): gavėjas - arunas.jurgelaitis@litgrid.eu,
                              // pateikimai Web3Forms ištrinami po 30 d.; tuščias raktas - siuntimas neįjungtas (klaida su atsarginiu keliu)
   var LAIKAS = 20000;        // ms - ilgiau nelaukiama, rodoma klaida

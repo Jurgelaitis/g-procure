@@ -57,7 +57,7 @@
   }
 
   var SAUG = null;                         // testams - paduota saugykla (tada kitų skirtukų patikros nėra)
-  function saug() { if (SAUG) return SAUG; try { return global.localStorage; } catch (e) { return null; } }
+  function saug() { return SAUG || global.GP_SAUGYKLA.vieta(); }
   function o(extra) { var x = { tikrink: tikrink, kitasSkirtukas: PAV }; if (SAUG) x.saugykla = SAUG; for (var k in extra) x[k] = extra[k]; return x; }
 
   /* Įrašo forma: true arba priežastis (sugadintu laikomas ne tos formos JSON, o ne tuščias) */

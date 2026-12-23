@@ -25,7 +25,7 @@
 ;(function (global) {
   "use strict";
 
-  var BAZE = "https://osp-rs.stat.gov.lt/ords/ipospp/ospp/rest_json/data/";
+  var BAZE = global.GP_ADRESAI.osp + "/ords/ipospp/ospp/rest_json/data/";
 
   /* Kiekvienam rodikliui - dataflow, pjūvis (dimensijų vardai) ir APRAŠAS žmogui bei sutarčiai:
      oficialus pavadinimas su baze, pjūvis žodžiais, dažnis. Tas pats aprašas naudojamas ir duomenims,

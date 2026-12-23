@@ -5,7 +5,7 @@
  * ========================================================================== */
 (function () {
   "use strict";
-  var API = "https://api.g-procure.com/api/k/";
+  var API = window.GP_ADRESAI.serveris + "/api/k/";
   var ID_RE = /^[0-9A-HJKMNP-TV-Z]{10}$/, KODO_RE = /^g[01]\.[A-Za-z0-9_-]{16,12000}$/;
   /* [antraštė LT, antraštė EN, tekstas LT, tekstas EN] (2026-11-27, tiekėjo patikra M6: antraštė abiem kalbomis) */
   var TEKSTAI = {

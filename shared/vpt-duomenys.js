@@ -34,7 +34,7 @@
 (function (global) {
   "use strict";
 
-  var API_BAZE = "https://api.g-procure.com/api/cvpis";
+  var API_BAZE = global.GP_ADRESAI.serveris + "/api/cvpis";
   var CVP_IS = "https://viesiejipirkimai.lt/epps/cft/prepareViewCfTWS.do?resourceId=";
   // Rinkos konsultacijos pirkimo puslapis prašo prisijungti, o dokumentų sąrašas viešas (patikrinta 2026-11-04)
   var CVP_IS_DOKUMENTAI = "https://viesiejipirkimai.lt/epps/cft/listContractDocuments.do?resourceId=";

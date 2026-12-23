@@ -235,5 +235,21 @@
     return "";
   }
 
-  global.GP_SAUGYKLA = { json: json, pavojingas: pavojingas, PAVOJINGI_RAKTAI: PAVOJINGI_RAKTAI, skaityk: skaityk, rasyk: rasyk, pranesimas: pranesimas, prisimink: prisimink, atnaujinimas: atnaujinimas, ZYME: ZYME };
+  /* Vienintelis kelias į naršyklės saugyklą įrankiams (2026-12-23, docs/architektura.md): įrankis localStorage tiesiogiai neliečia,
+     todėl perkėlus duomenis į organizacijos serverį keičiamas šis failas, ne kiekvienas įrankis. Sargas - shared/testai.html.
+     tekstas - ne JSON įrašas (kalba, rodiklis); rasykTeksta - kaip rasyk, bet be JSON; salink - true, jei pašalinta (nesančio įrašo
+     pašalinimas - irgi true); vieta - pati saugykla funkcijoms, kurios ją priima parametru (testai, pavyzdys), arba null. */
+  function tekstas(raktas) {
+    var s = saugykla();
+    try { var t = s ? s.getItem(raktas) : null; return t === undefined ? null : t; } catch (e) { return null; }
+  }
+  function rasykTeksta(raktas, t) { return rasyk(raktas, String(t), { zalia: true }); }
+  function salink(raktas) {
+    var s = saugykla();
+    if (!s) return false;
+    try { s.removeItem(raktas); return true; } catch (e) { return false; }
+  }
+  function vieta() { return saugykla(); }
+
+  global.GP_SAUGYKLA = { tekstas: tekstas, rasykTeksta: rasykTeksta, salink: salink, vieta: vieta, json: json, pavojingas: pavojingas, PAVOJINGI_RAKTAI: PAVOJINGI_RAKTAI, skaityk: skaityk, rasyk: rasyk, pranesimas: pranesimas, prisimink: prisimink, atnaujinimas: atnaujinimas, ZYME: ZYME };
 })(typeof window !== "undefined" ? window : this);

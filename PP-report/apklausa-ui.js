@@ -18,7 +18,7 @@
   var S = { vaizdas: "", id: "", darbinis: null, klaidos: [], ikelimas: [], nuorodos: {}, patikra: null, laikmatis: null, kiti: [], nezinoma: "", trumpos: {}, trumposFetch: null, jar: {}, jarFetch: null };
   /* Trumpos kvietimų nuorodos (2026-11-27, naudotojo sprendimas): G-Procure serveris saugo kvietimo kodą užšifruotą iki termino + 30 d.
      (serveris/nuorodos-*.js), laiške - „https://g-procure.com/k/#<ID>“. Nepavykus - laiškuose ilgos nuorodos (jos veikia taip pat). */
-  var TRUMPOS_API = "https://api.g-procure.com/api/k", TRUMPOS_BAZE = "https://g-procure.com/k/#";
+  var TRUMPOS_API = global.GP_ADRESAI.serveris + "/api/k", TRUMPOS_BAZE = global.GP_ADRESAI.svetaine + "/k/#";
   var TRUMPOS_ID_RE = /^[0-9A-HJKMNP-TV-Z]{10}$/, TRYNIMO_RE = /^[A-Za-z0-9_-]{22}$/;
   var $ = function (id) { return doc.getElementById(id); };
 
@@ -640,7 +640,7 @@
   function trumposFetch() {
     if (S.trumposFetch) return S.trumposFetch;
     var o = ""; try { o = global.location.origin; } catch (e) { /* nėra */ }
-    return (o === "https://g-procure.com" || o === "https://www.g-procure.com" || /^http:\/\/(localhost|127\.0\.0\.1):8000$/.test(o)) && global.fetch ? global.fetch.bind(global) : null;
+    return (o === global.GP_ADRESAI.svetaine || o === global.GP_ADRESAI.svetaine.replace("://", "://www.") || /^http:\/\/(localhost|127\.0\.0\.1):8000$/.test(o)) && global.fetch ? global.fetch.bind(global) : null;
   }
   function trumposReikia(a) {
     return !!(trumposFetch() && a.busena === "paskelbta" && a.antspaudas && !praejo(a) && !S.trumpos[a.id] && a.tiekejai.some(function (t) { return !t.trumpa; }));

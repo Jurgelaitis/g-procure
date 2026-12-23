@@ -18,7 +18,7 @@
  * ==========================================================================*/
 "use strict";
 
-var VERSIJA = "ppteise-2026-12-23-1";
+var VERSIJA = "ppteise-2026-12-23-2";
 
 var SAVI = [
   "./",
@@ -36,6 +36,7 @@ var SAVI = [
   "../shared/portal-link.js",
   "../shared/bandymu-aplinka.js",
   "../shared/sutikimas.js",
+  "../shared/adresai.js",
   "../shared/analitika.js",
   "../shared/bibliotekos-atmintis.js",
   "../shared/prieinamumas.js",

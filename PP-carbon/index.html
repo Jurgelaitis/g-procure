@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uLgJT6E6IFYTS+7QgblY4YAFNed+UCU+K9Iy8/9W4MQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AqUYcm8QnqUS1ECpvYzXiGwwCqIODRuHADSko044mEM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Anglies pėdsakas ir ESRS duomenys · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -34,6 +34,7 @@
 <!-- EPD dokumentų AI ištraukimo logika -> window.GP_EPD_EXTRACT -->
 <script src="epd-extract.js"></script>
 <!-- Bendras AI proxy transportas (shared) -> window.GP_AI_PROXY -->
+<script src="../shared/adresai.js"></script>
 <script src="../shared/ai-proxy.js"></script>
 <script src="../shared/docx-stiliai.js"></script>
 <!-- DI turinio žymėjimas (data-di, Word požymiai) ir paaiškinimas „?“ -->
@@ -655,10 +656,10 @@ footer{max-width:var(--container-max);margin:0 auto;padding:var(--space-4) var(-
    ============================================================ */
 
 /* ---- Backend proxy bazė (Claude API kvietimai eina per ją, niekada tiesiogiai) ---- */
-const API_BASE = "https://api.g-procure.com";
+const API_BASE = GP_ADRESAI.serveris;
 
 /* ============================================================
-   1. DUOMENŲ SLUOKSNIS  (vienintelė vieta, kuri liečia localStorage)
+   1. DUOMENŲ SLUOKSNIS  (vienintelė vieta, kuri skaito ir rašo duomenis - per GP_SAUGYKLA)
    Į backend'ą migruojama pakeitus TIK šių funkcijų vidų fetch() kvietimais.
    ============================================================ */
 // Pavyzdys (K3): tik parodymui, į saugyklą ir ataskaitas nepatenka. Tie patys duomenys anksčiau buvo įrašomi - jie atpažįstami tiksliai.
@@ -675,7 +676,7 @@ const _pavyzdzio = { duomenys: null, esg: null };
 function pavyzdyje() { return !!(window.GP_PAVYZDYS && GP_PAVYZDYS.aktyvus()); }
 // ESRS duomenys (GP_ESG_EXPORT) pavyzdyje - atminties saugykla: jūsų ppesg.esrs nematomas ir nekeičiamas
 function esgSaugykla() {
-  if (!pavyzdyje()) return window.localStorage;
+  if (!pavyzdyje()) return GP_SAUGYKLA.vieta();
   const m = _pavyzdzio.esg || (_pavyzdzio.esg = {});
   return { getItem: k => (Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } };
 }
@@ -3098,14 +3099,12 @@ function renderAll() {
 // Kiti laukai (projects, calc, taxonomyStatuses, evalOffers ir kt.) nepaliesti.
 function migrateCarbonAiToProxy() {
   try {
-    var raw = localStorage.getItem(Store.KEY);
-    if (!raw) return;
-    var d = JSON.parse(raw);
+    var r = GP_SAUGYKLA.skaityk(Store.KEY), d = r.busena === "yra" ? r.reiksme : null;
     if (!d || typeof d !== "object" || !d.settings) return;
     var changed = false;
     if (d.settings.aiMode !== "proxy") { d.settings.aiMode = "proxy"; changed = true; }
     if (d.settings.apiKey) { d.settings.apiKey = ""; changed = true; }
-    if (changed) localStorage.setItem(Store.KEY, JSON.stringify(d));
+    if (changed) GP_SAUGYKLA.rasyk(Store.KEY, d);
   } catch (e) { /* tyliai - migracija neprivalo luzti */ }
 }
 

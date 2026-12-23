@@ -41,7 +41,7 @@
 ;(function (global) {
   "use strict";
 
-  var BAZE = "https://osp-rs.stat.gov.lt/ords/ipospp/ospp/rest_json/data/";
+  var BAZE = global.GP_ADRESAI.osp + "/ords/ipospp/ospp/rest_json/data/";
   var SALTINIS = { lt: "Valstybės duomenų agentūra, Oficialiosios statistikos portalas (osp.stat.gov.lt)", en: "State Data Agency, Official Statistics Portal (osp.stat.gov.lt)" };
   var SSKI = "Statybos sąnaudų elementų kainų indeksas (2021 m. - 100)";
 
@@ -85,7 +85,7 @@
   }
   function ketvirtinis(id) { var a = aprasas(id); return !!(a && a.ketvirtinis); }
 
-  var EUROSTAT_BAZE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/";
+  var EUROSTAT_BAZE = global.GP_ADRESAI.eurostat + "/eurostat/api/dissemination/statistics/1.0/data/";
   var EUROSTAT = {
     hicp: { flow: "prc_hicp_minr", coicop18: "TOTAL", geo: ["EU27_2020", "EA", "EA20", "EA21", "LT"], unit: ["I15", "I25"], numatyta: "EU27_2020|I15",
       pav: "ES suderintas vartotojų kainų indeksas (Eurostat)", trumpai: "ES suderintas vartotojų kainų indeksas",
