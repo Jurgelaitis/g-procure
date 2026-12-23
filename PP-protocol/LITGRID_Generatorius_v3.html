@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ucFIPxISHoqXEOuUJ+xS1qXaOkoZh6qPPJceNrYfIv0=' 'sha256-mDbP0PGsE/ce1VdGN7FBD2uVmXOscYh3uw9XxAxFu6c=' 'sha256-FynTpIi8D1jnD76nxEJ7DS08bQYW+253+Kdyv4SlAJc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZMKQXyFFMHxeHDKjHLzxoYn01tkkhuEYTwVstMkIuwk=' 'sha256-mDbP0PGsE/ce1VdGN7FBD2uVmXOscYh3uw9XxAxFu6c=' 'sha256-FynTpIi8D1jnD76nxEJ7DS08bQYW+253+Kdyv4SlAJc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2904,7 +2904,7 @@ const pirmasSaltinis = (...a) => a.find(x => x && x.T.length) || null;
    neperkeliami. D8 kainos - iš galutinių pasiūlymų (D7.2), su PVM - tik įvesta (neskaičiuojama). */
 const PERKELIMAS = {
   D5a: { sarasas: '#pf-d5-tbody', eilute: 'tr', vardas: '.d5-name',
-    is: pk => pirmasSaltinis({ is: 'D4', T: formosTiekejai(pk, 'D4', 'd4-name', (l, i) => l['.d4-vk:' + i] === 'kviesti') }) },
+    is: pk => pirmasSaltinis({ is: 'D4', T: formosTiekejai(pk, 'D4', 'd4-name', (l, i) => l['.d4-vk:' + i] === 'kviesti' && d4SiaiDaliai(pk, l, i)) }) },
   D6: { sarasas: '#pf-d6-list', eilute: '.d6-row', vardas: '.d6-name',
     is: pk => pirmasSaltinis({ is: 'D5.1', T: formosTiekejai(pk, 'D5a', 'd5-name') }) },
   N6: { sarasas: '#pf-d6-list', eilute: '.d6-row', vardas: '.d6-name',
@@ -3353,12 +3353,12 @@ const daliuVardai = pk => Object.values((pk && pk.protocols) || {}).flatMap(p =>
 /* Vienas protokolas visoms dalims: darbotvarkė ir priedai - vieną kartą, SVARSTYTA ir SPRENDIMAS - su kiekvienos dalies antrašte.
    ag(pk, hdr1) - buildAgendaRows; vietoj antraštės eilutės ji grąžina žymeklį, pagal kurį eilutės ir skirstomos. */
 function daliuDarbotvarke(pk, ag, eilute, hdr1){
-  const S1 = [], S2 = [], priedai = [], buvoE = DERYBU_EILUTE; let galva = null, galvaSv = false, pask = null;
+  const S1 = [], S2 = [], priedai = [], buvoE = DERYBU_EILUTE, vtek = { yra: false }; let galva = null, galvaSv = false, pask = null;
   try {
     dalysPk(pk).forEach(d => {
       const t = DOK_DALYS && DOK_DALYS.find(x => x.k === d.k); if (DOK_DALYS && !t) return;
       suDalimi(d.k, () => {
-        const b = daliesBusena(), sv = b === 'svarstoma', M = []; PRIEDU_RINKINYS = []; DERYBU_EILUTE = t ? t.i : null;
+        const b = daliesBusena(), sv = b === 'svarstoma', M = []; PRIEDU_RINKINYS = []; DERYBU_EILUTE = t ? t.i : null; VTEK_DALIMS = vtek;
         ag(formosPk(), z => ({ zyma: z })).forEach(r => { if (r.zyma) M.push({ z: r.zyma, r: [] }); else M[M.length - 1].r.push(r); });
         const [tema, s1, s2, p] = M, antr = `${d.nr} DALIS. ${d.pav || '___'}`;
         if (!galva || (sv && !galvaSv)) { galva = tema; galvaSv = sv; pask = p; }
@@ -3372,7 +3372,8 @@ function daliuDarbotvarke(pk, ag, eilute, hdr1){
         } else S1.push(eilute(b === 'baigta' ? 'Dalis šiame posėdyje nesvarstyta - jos pirkimas baigtas anksčiau.' : `Dalis šiame posėdyje nesvarstyta${kodel ? ': ' + kodel : ''}.`));
       });
     });
-  } finally { PRIEDU_RINKINYS = null; DERYBU_EILUTE = buvoE; }
+  } finally { PRIEDU_RINKINYS = null; DERYBU_EILUTE = buvoE; VTEK_DALIMS = null; }
+  if (vtek.yra) { S1.unshift(eilute('VISOMS DALIMS', true), eilute(VTEK_SAKINYS)); S2.unshift(eilute('VISOMS DALIMS', true), eilute('1. ' + VTEK_SPRENDIMAS)); }
   const vard = [...new Set(priedai.sort((a, b) => b.length - a.length).flat())];
   return [hdr1('DARBOTVARKĖ'), ...galva.r, hdr1('1. SVARSTYTA'), ...S1, hdr1('2. SPRENDIMAS (-AI)'), ...S2, hdr1(pask.z),
     ...(!galvaSv || vard.length ? [eilute(prieduEilutes(vard))] : pask.r)];
@@ -3400,14 +3401,22 @@ function surinkPatikras(tylus, perziura){
   if (PATIKROS_DALIU.kam !== kam) PATIKROS_DALIU = { kam, m: {} };
   const m = PATIKROS_DALIU.m, bendras = el => !!el && ((!el.closest('[data-dalies]') && !el.closest('#pf-dalys-kort')) || BENDRI_LAUKAI.test('#' + el.id));
   D.filter(d => !tylus || d.k === DALIS || !m[d.k]).forEach(d => { m[d.k] = suDalimi(d.k, () => {
-    const r = vienos(), R = new Map(formosRaktai(c).map(([k, el]) => [el, k])), z = x => Object.assign({}, x, { dalis: d.k, nr: d.nr, bendras: bendras(x.el), raktas: R.get(x.el) || '' });
-    return { b: daliesBusena(), tr: r.tr.map(z), pat: r.pat.map(z) }; }); });
+    const r = vienos(), R = new Map(formosRaktai(c).map(([k, el]) => [el, k])), R_ = el => R.get(el) || '', z = x => Object.assign({}, x, { dalis: d.k, nr: d.nr, bendras: bendras(x.el), raktas: R.get(x.el) || '' });
+    const laikai = /^[DN]6$/.test(currentProtoId) && daliesBusena() === 'svarstoma' ? pildytosEilutes('#pf-d6-list .d6-row').filter(e => e.querySelector('.d6-vk')?.value === 'derybos').map(e => {
+      const g = x => String(e.querySelector('.d6-' + x)?.value || '').trim(), el = e.querySelector('.d6-der-laikas'); return { n: g('name'), kada: g('der-data') && g('der-laikas') ? g('der-data') + ' ' + g('der-laikas') : '', el, raktas: R_(el) }; }).filter(x => x.n && x.kada) : [];
+    return { b: daliesBusena(), laikai, tr: r.tr.map(z), pat: r.pat.map(z) }; }); });
   const jungti = L => {
     const buvo = new Set(), B = m[DALIS][L].filter(x => x.bendras);
     if (!tylus) D.forEach(d => { if (d.k !== DALIS) B.push(...m[d.k][L].filter(x => x.bendras)); });
     return B.filter(x => !buvo.has(x.tekstas) && buvo.add(x.tekstas)).concat(D.flatMap(d => m[d.k][L].filter(x => !x.bendras).map(x => Object.assign({}, x, { tekstas: `${d.nr} dalis: ${x.tekstas}` }))));
   };
   const out = { tr: jungti('tr'), pat: jungti('pat') };
+  // Tas pats laikas skirtingiems tiekėjams skirtingose dalyse (toje pačioje dalyje - protokoloPatikros); tam pačiam tiekėjui dėl kelių dalių - galima
+  const uzimta = [];
+  if (!perziura) D.forEach(d => (m[d.k].laikai || []).forEach(x => {
+    const s = uzimta.find(y => y.nr !== d.nr && y.kada === x.kada && !(ksVardas(y.n) === ksVardas(x.n)));
+    if (s) out.pat.push({ el: x.el, svelnus: true, dalis: d.k, nr: d.nr, bendras: false, raktas: x.raktas, tekstas: `${s.nr} dalis: ${s.n} ir ${d.nr} dalis: ${x.n} kviečiami į derybas tuo pačiu metu (${x.kada}) - su kiekvienu tiekėju derimasi atskirai` });
+    uzimta.push({ ...x, nr: d.nr }); }));
   if (!perziura && !D.some(d => /^(svarstoma|negauta)$/.test(m[d.k].b))) out.pat.push({ el: document.getElementById('pf-dalis-busena'), bendras: true, tekstas: 'Nė viena dalis nepažymėta svarstoma šiame posėdyje' });
   return out;
 }
@@ -4007,7 +4016,7 @@ function buildD4Row(n){
       <button class="btn btn-sm btn-danger" data-veiksmas="salinkArtimiausia" data-salinti=".d4-row" aria-label="Pašalinti tiekėją" title="Pašalinti tiekėją">✕</button>
     </div>
     <div class="form-grid">
-      <div class="fg"><label>Tiekėjo pavadinimas</label><input type="text" class="d4-name" placeholder="UAB „...“"></div>
+      <div class="fg"><label>Tiekėjo pavadinimas</label><input type="text" class="d4-name" placeholder="UAB „...“">${d4DaliuLaukai()}</div>
       <div class="fg"><label>Paraiškos įvertinimas</label>
         <select class="d4-atit" data-veiksmas-change="toggleD4Detail" data-t="e"><option value="">Pasirinkite</option>
           <option value="taip">Atitinka Pirkimo sąlygas</option>
@@ -4031,6 +4040,22 @@ function buildD4Row(n){
       <div class="fg"><label>Pirkimo sąlygų p. (atmetimui)</label><input type="text" class="d4-atm-pp" placeholder="pvz., 14.7.1"></div>
     </div>
   </div>`;
+}
+/* Kurioms dalims teikiama paraiška (2026-12-23, bandymas su tikru trijų dalių pirkimu): paraiškų vertinimas vienas visoms dalims, bet pasiūlymą
+   tiekėjas teikia tik savo dalims. Iki tol į kiekvienos dalies pirminius pasiūlymus buvo perkeliami visi pakviesti tiekėjai. Klasė - su dalies raktu. */
+const d4DaliuK = pk => pk && !dpsSukurimas(pk) && dalimis(pk) ? dalysPk(pk).map(d => ({ ...d, kl: 'd4-dalis-' + d.k.replace(/[^\w-]/g, '') })) : [];
+function d4DaliuLaukai(){
+  const D = d4DaliuK(getProcurement(currentPkId)); if (!D.length) return '';
+  return `<div role="group" aria-label="Dalys, kurioms teikiama paraiška" style="margin-top:8px"><div style="font-size:13px;font-weight:600">Kurioms dalims teikiama paraiška</div>${D.map(d => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;margin-top:4px"><input type="checkbox" class="${d.kl}" style="width:auto;flex:none;margin-top:2px"><span>${d.nr} dalis${d.pav ? '. ' + hx(d.pav) : ''}</span></label>`).join('')}</div>`;
+}
+const d4Dalys = (r, D) => D.filter(d => r.querySelector('.' + d.kl)?.checked).map(d => d.nr);
+const isvardink = (N, ir) => N.length < 2 ? N.join('') : N.slice(0, -1).join(', ') + ` ${ir} ` + N[N.length - 1];
+const dalimsTekstu = N => N.length ? `${isvardink(N, 'ir')} ${N.length > 1 ? 'dalims' : 'daliai'}` : '';
+// Ar pakviestas tiekėjas paraišką teikė šiai daliai; senose formose (dalys dar nežymėtos) - kaip buvo, visiems
+function d4SiaiDaliai(pk, l, i){
+  if (!pk.dalis) return true;
+  const D = d4DaliuK(getProcurement(pk.id) || pk), z = D.filter(d => l['.' + d.kl + ':' + i] === true);
+  return !z.length || z.some(d => d.k === pk.dalis);
 }
 function toggleD4Detail(sel){
   const r = sel.closest('.d4-row');
@@ -4061,16 +4086,18 @@ function buildForm_ProtoD4(pk) {
 }
 // addPvRow - nebenaudojama (vietoje table - kortelės D4)
 
+const SALINK_TD = '<td><button type="button" data-veiksmas="salinkArtimiausia" data-salinti="tr" aria-label="Pašalinti tiekėją" title="Pašalinti tiekėją" style="background:none;border:none;cursor:pointer;color:var(--color-error-strong);font-size:14px;min-width:24px;min-height:24px">✕</button></td>';
+const BE_KAINOS = 'neįrašyta kaina be PVM. Jei pasiūlymo nepateikė, pašalinkite eilutę';
 function buildForm_ProtoD5(pk) {
   return `<div class="card"><div class="card-header" data-veiksmas="toggleCard" data-t="e" aria-expanded="true">Pirminiai pasiūlymai (kainos) <span class="arrow" aria-hidden="true">▼</span></div>
   <div class="card-body">
-    <table class="tiekojai-table"><thead><tr><th>Nr.</th><th>Tiekėjas</th><th>Kaina be PVM</th><th>Kaina su PVM</th><th>Tech. char.</th><th>Pastabos</th></tr></thead>
-    <tbody id="pf-d5-tbody">${[1,2].map(n=>`<tr><td>${n}</td><td><input type="text" class="d5-name" placeholder="Tiekėjas"></td><td><input type="number" class="d5-ex" step="0.01" placeholder="pvz., 98500"></td><td><input type="number" class="d5-inc" step="0.01" placeholder="pvz., 98500"></td><td><input type="text" class="d5-tech" placeholder="Arba žr. priedą"></td><td><input type="text" class="d5-note"></td></tr>`).join('')}</tbody></table>
+    <table class="tiekojai-table"><thead><tr><th>Nr.</th><th>Tiekėjas</th><th>Kaina be PVM</th><th>Kaina su PVM</th><th>Tech. char.</th><th>Pastabos</th><th aria-label="Šalinti eilutę"></th></tr></thead>
+    <tbody id="pf-d5-tbody">${[1,2].map(n=>`<tr><td>${n}</td><td><input type="text" class="d5-name" placeholder="Tiekėjas"></td><td><input type="number" class="d5-ex" step="0.01" placeholder="pvz., 98500"></td><td><input type="number" class="d5-inc" step="0.01" placeholder="pvz., 98500"></td><td><input type="text" class="d5-tech" placeholder="Arba žr. priedą"></td><td><input type="text" class="d5-note"></td>${SALINK_TD}</tr>`).join('')}</tbody></table>
     <button class="btn-add" data-veiksmas="addD5Row">+ Pridėti</button>
     <hr class="divider">${balsavimoLaukai()}
   </div></div>`;
 }
-function addD5Row(){const t=document.getElementById('pf-d5-tbody');const n=t.rows.length+1;t.insertAdjacentHTML('beforeend',`<tr><td>${n}</td><td><input type="text" class="d5-name"></td><td><input type="number" class="d5-ex" step="0.01"></td><td><input type="number" class="d5-inc" step="0.01"></td><td><input type="text" class="d5-tech"></td><td><input type="text" class="d5-note"></td></tr>`);}
+function addD5Row(){const t=document.getElementById('pf-d5-tbody');const n=t.rows.length+1;t.insertAdjacentHTML('beforeend',`<tr><td>${n}</td><td><input type="text" class="d5-name"></td><td><input type="number" class="d5-ex" step="0.01"></td><td><input type="number" class="d5-inc" step="0.01"></td><td><input type="text" class="d5-tech"></td><td><input type="text" class="d5-note"></td>${SALINK_TD}</tr>`);}
 
 function buildD6Row(n, kvalRodoma){
   return `<div class="d6-row" style="border:1px solid var(--epso-graphite-15);border-radius:8px;padding:12px;margin-bottom:10px;background:#fff">
@@ -4286,13 +4313,13 @@ let gpInvCount=2;function addGpInvRow(){gpInvCount++;const d=document.createElem
 function buildForm_ProtoD7_2(pk){
   return `<div class="card"><div class="card-header" data-veiksmas="toggleCard" data-t="e" aria-expanded="true">Susipažinimas su galutiniais pasiūlymais <span class="arrow" aria-hidden="true">▼</span></div>
   <div class="card-body">
-    <table class="tiekojai-table"><thead><tr><th>Nr.</th><th>Tiekėjas</th><th>Kaina be PVM</th><th>Kaina su PVM</th><th>Tech. char.</th><th>Pastabos</th></tr></thead>
-    <tbody id="pf-gp-tbody">${[1,2].map(n=>`<tr><td>${n}</td><td><input type="text" class="gp-name"></td><td><input type="number" class="gp-ex" step="0.01"></td><td><input type="number" class="gp-inc" step="0.01"></td><td><input type="text" class="gp-tech"></td><td><input type="text" class="gp-note"></td></tr>`).join('')}</tbody></table>
+    <table class="tiekojai-table"><thead><tr><th>Nr.</th><th>Tiekėjas</th><th>Kaina be PVM</th><th>Kaina su PVM</th><th>Tech. char.</th><th>Pastabos</th><th aria-label="Šalinti eilutę"></th></tr></thead>
+    <tbody id="pf-gp-tbody">${[1,2].map(n=>`<tr><td>${n}</td><td><input type="text" class="gp-name"></td><td><input type="number" class="gp-ex" step="0.01"></td><td><input type="number" class="gp-inc" step="0.01"></td><td><input type="text" class="gp-tech"></td><td><input type="text" class="gp-note"></td>${SALINK_TD}</tr>`).join('')}</tbody></table>
     <button class="btn-add" data-veiksmas="addGpRow">+ Pridėti</button>
     <hr class="divider">${balsavimoLaukai()}
   </div></div>`;
 }
-function addGpRow(){const t=document.getElementById('pf-gp-tbody');const n=t.rows.length+1;t.insertAdjacentHTML('beforeend',`<tr><td>${n}</td><td><input type="text" class="gp-name"></td><td><input type="number" class="gp-ex" step="0.01"></td><td><input type="number" class="gp-inc" step="0.01"></td><td><input type="text" class="gp-tech"></td><td><input type="text" class="gp-note"></td></tr>`);}
+function addGpRow(){const t=document.getElementById('pf-gp-tbody');const n=t.rows.length+1;t.insertAdjacentHTML('beforeend',`<tr><td>${n}</td><td><input type="text" class="gp-name"></td><td><input type="number" class="gp-ex" step="0.01"></td><td><input type="number" class="gp-inc" step="0.01"></td><td><input type="text" class="gp-tech"></td><td><input type="text" class="gp-note"></td>${SALINK_TD}</tr>`);}
 
 function buildD8Row(n){
   return `<div class="d8-row" style="border:1px solid var(--epso-graphite-15);border-radius:8px;padding:12px;margin-bottom:10px;background:#fff">
@@ -4699,7 +4726,7 @@ function protokoloPatikros(pk, protoId){
   } else if (id === 'A3') {
     const T = eil('.tiek-row', 't-name'); kartojasi(T);
     if (!T.length) stab(document.querySelector('.t-name'), 'Bent vienas pasiūlymą pateikęs tiekėjas');
-    T.filter(x => !sk(x.r, 't-ex')).forEach(x => pat(x.r.querySelector('.t-ex'), `${x.vardas} - neįrašyta kaina be PVM`));
+    T.filter(x => !sk(x.r, 't-ex')).forEach(x => pat(x.r.querySelector('.t-ex'), `${x.vardas} - ${BE_KAINOS}`));
   } else if (id === 'A4') {
     const T = eil('.eval-row', 'e-name'), R = eil('.rank-row', 'r-name'); kartojasi(T); kartojasi(R);
     if (!T.length) stab(document.querySelector('.e-name'), 'Bent vienas vertintas tiekėjas');
@@ -4762,8 +4789,10 @@ function protokoloPatikros(pk, protoId){
     if (!T.length) stab(document.querySelector('.d4-name') || 'pf-date', 'Bent viena įvertinta paraiška');
     const tl = terminoLentele(pk), pm = tl.L && tl.L.pirmMin ? tl.L.pirmMin[tl.rusis] : 0, pp = kvietimoTerminas('D4').data.slice(0, 10);
     if (pm && pp && pk.type !== 'dps_steigimas') { const k = Math.round((new Date(pp) - new Date(pnSiuntimoData())) / 864e5); if (k > 0 && k < pm) pat('pf-pp-terminas', `Pirminių pasiūlymų pateikimo terminas - ${k} d. nuo kvietimo išsiuntimo, trumpiausias - ${pm} d.${tl.L.pirminiai ? ' (' + teise(tl.L.pirminiai) + ')' : ''}`); }
+    const d4D = d4DaliuK(pk);
     T.forEach(x => {
       const ka = v(x.r, 'd4-vk');
+      if (d4D.length && !d4Dalys(x.r, d4D).length) stab(x.r.querySelector('.' + d4D[0].kl), `${x.vardas} - kurioms dalims teikiama paraiška`);
       if (v(x.r, 'd4-atit') === 'ne' && ka === 'kviesti') stab(x.r.querySelector('.d4-vk'), `${x.vardas} - paraiška neatitinka Pirkimo sąlygų, bet veiksmas „${x.r.querySelector('.d4-vk').selectedOptions[0].textContent.trim()}“`);
       if (ka === 'atmesti') atmetimas(x, 'd4-neat-aprasymas', 'd4-atm-pp');
       if (ka === 'patikslinti' && !v(x.r, 'd4-neat-aprasymas')) stab(x.r.querySelector('.d4-neat-aprasymas'), `${x.vardas} - ką reikia patikslinti`);
@@ -4771,7 +4800,7 @@ function protokoloPatikros(pk, protoId){
   } else if (id === 'D5a' || id === 'N5a') {
     const T = eil('#pf-d5-tbody tr', 'd5-name'); kartojasi(T);
     if (!T.length) stab(document.querySelector('.d5-name') || 'pf-date', 'Bent vienas pirminį pasiūlymą pateikęs tiekėjas');
-    T.filter(x => !sk(x.r, 'd5-ex')).forEach(x => pat(x.r.querySelector('.d5-ex'), `${x.vardas} - neįrašyta kaina be PVM`));
+    T.filter(x => !sk(x.r, 'd5-ex')).forEach(x => pat(x.r.querySelector('.d5-ex'), `${x.vardas} - ${BE_KAINOS}`));
   } else if (id === 'D6' || id === 'N6') {
     const T = eil('#pf-d6-list .d6-row', 'd6-name'), suKval = id === 'N6' && d6KvalRodoma(); kartojasi(T);
     const laikai = new Map();
@@ -4807,7 +4836,7 @@ function protokoloPatikros(pk, protoId){
   } else if (id === 'D7_2') {
     const T = eil('#pf-gp-tbody tr', 'gp-name'); kartojasi(T);
     if (!T.length) stab(document.querySelector('.gp-name') || 'pf-date', 'Bent vienas galutinį pasiūlymą pateikęs tiekėjas');
-    T.filter(x => !sk(x.r, 'gp-ex')).forEach(x => pat(x.r.querySelector('.gp-ex'), `${x.vardas} - neįrašyta kaina be PVM`));
+    T.filter(x => !sk(x.r, 'gp-ex')).forEach(x => pat(x.r.querySelector('.gp-ex'), `${x.vardas} - ${BE_KAINOS}`));
   } else if (id === 'D8' || id === 'N8') {
     const T = eil('#pf-d8-list .d8-row', 'd8-name'), w = val('pf-winner-d8'), wEx = parseFloat(val('pf-winner-d8-ex')) || 0; kartojasi(T);
     if (!T.length) stab(document.querySelector('.d8-name') || 'pf-date', 'Bent vienas įvertintas galutinis pasiūlymas');
@@ -4903,7 +4932,9 @@ document.addEventListener('change', e => {
 const VTEK_PROTOKOLAI = ['D4', 'D6', 'N6', 'D8', 'N8'];
 const VTEK_SAKINYS = 'Pirkimo procedūrų metu patikrinus VTEK skelbiamą informaciją, nenustatyta viešųjų ir privačių interesų kolizijos tarp ekspertų, Komisijos narių ir Pirkimo dalyvių.';
 const VTEK_SPRENDIMAS = 'Pripažinti, kad viešųjų ir privačių interesų kolizijos pirkimo procedūrų metu nenustatyta.';
-const vtekPatikrinta = () => !!document.getElementById('pf-vtek')?.checked;
+// Vertinant dalimis patikra bendra - teiginys ir sprendimas protokole rašomi vieną kartą, prieš dalis (daliuDarbotvarke); VTEK_DALIMS - ar jų prireikė
+let VTEK_DALIMS = null;
+const vtekPatikrinta = () => { const t = !!document.getElementById('pf-vtek')?.checked; if (VTEK_DALIMS) { VTEK_DALIMS.yra = VTEK_DALIMS.yra || t; return false; } return t; };
 function vtekZyma(){
   return `<div class="card"><div class="card-body">
     <div class="chk-row"><input type="checkbox" id="pf-vtek" aria-describedby="pf-vtek-uz"><label for="pf-vtek">VTEK skelbiama informacija patikrinta - viešųjų ir privačių interesų kolizijos tarp ekspertų, Komisijos narių ir Pirkimo dalyvių nenustatyta</label></div>
@@ -5195,7 +5226,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
   const beTasko = s => String(s || '').trim().replace(/[\s.;,]+$/, '');
   // Pasiūlymo eilutė (D5.1, D7.2, N5a): kaina ir, jei įvestos, techninės charakteristikos bei pastabos (iki 2026-09-27 formos
   // stulpeliai „Tech. char.“ ir „Pastabos“ į Word nepatekdavo).
-  const kainosEilute = (i, p) => `${i+1}. ${p.name || '___'} - ${formatMoney(p.ex)} Eur be PVM${suPvmTekstu(p.inc)}`
+  const kainosEilute = (i, p) => `${i+1}. ${p.name || '___'} - ${String(p.ex || '').trim() ? formatMoney(p.ex) + ' Eur be PVM' : 'kaina be PVM nenurodyta'}${suPvmTekstu(p.inc)}`
     + (p.tech ? `; techninės charakteristikos: ${p.tech}` : '') + (p.note ? `; pastabos: ${p.note}` : '') + '.';
   rows.push(hdr1('DARBOTVARKĖ'));
   // Derybų protokolų darbotvarkė (atviro konkurso protokolai ją rašo patys). Iki 2026-09-27 po antrašte „DARBOTVARKĖ“ čia nebuvo nieko.
@@ -5481,6 +5512,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     const bpsD4 = protokoloBps(pk);
     rows.push(hdr1('1. SVARSTYTA'));
     const d4rows = pildytosEilutes('#pf-d4-list .d4-row');
+    const d4D = d4DaliuK(pk), d4dal = r => { const t = dalimsTekstu(d4Dalys(r, d4D)); return t ? ` (${t})` : ''; };
     const d4items = d4rows.map((r,i) => {
       const name = r.querySelector('.d4-name')?.value || '___';
       const atit = r.querySelector('.d4-atit')?.value || 'taip';
@@ -5489,7 +5521,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
       const atmpp = r.querySelector('.d4-atm-pp')?.value || '';
       const atitText = atit==='taip' ? 'atitinka Pirkimo sąlygas' : 'neatitinka Pirkimo sąlygų';
       const vkText = vk==='kviesti' ? (dps ? 'leisti dalyvauti dinaminėje pirkimo sistemoje' : 'kviesti teikti pirminį pasiūlymą') : (vk==='patikslinti' ? `prašyti patikslinti ir (ar) papildyti paraišką${bpsD4.paraiskos ? ` (BPS ${bpsD4.paraiskos} p.)` : ''}` : `atmesti paraišką${atmpp?' (Pirkimo sąlygų '+atmpp+' p.)':''}`);
-      let line = `${i+1}. ${name} - paraiška ${atitText}`;
+      let line = `${i+1}. ${name} - paraiška${d4dal(r)} ${atitText}`;
       if (neat) line += `, neatitikimas: ${beTasko(neat)}`;
       line += `. Siūloma ${vkText}.`;
       return line;
@@ -5501,7 +5533,7 @@ function buildAgendaRows(pk, proto, posDate, chk, b, n, pr, ep, cl, hdr, hdr1, C
     ],{w:CW})]}));
     rows.push(hdr1('2. SPRENDIMAS (-AI)'));
     const d4decisions = vtekPatikrinta() ? ['1. ' + VTEK_SPRENDIMAS] : [];
-    const inviteD4 = d4rows.filter(r => r.querySelector('.d4-vk')?.value==='kviesti').map(r => r.querySelector('.d4-name')?.value || '___');
+    const inviteD4 = d4rows.filter(r => r.querySelector('.d4-vk')?.value==='kviesti').map(r => (r.querySelector('.d4-name')?.value || '___') + d4dal(r));
     const patkslD4 = d4rows.filter(r => r.querySelector('.d4-vk')?.value==='patikslinti').map(r => ({name:r.querySelector('.d4-name')?.value||'___', neat:r.querySelector('.d4-neat-aprasymas')?.value||''}));
     const atmD4 = d4rows.filter(r => r.querySelector('.d4-vk')?.value==='atmesti').map(r => ({name:r.querySelector('.d4-name')?.value||'___', pp:atmetimoPunktas(r,'.d4-atm-pp')}));
     if(inviteD4.length>0) d4decisions.push(dps
@@ -6109,8 +6141,8 @@ const PN_TEMPLATES = {
       return {
         // Ketvirtas pilotas 2026-12-07 (P2): kvietimo turinys pagal registro „kvietimas_pasiulymams“ normą - dokumentų adresas ir skelbimas,
         // terminas, adresas (CVP IS), kalba, konfidencialios informacijos reikalavimai, papildomi dokumentai, vertinimo kriterijai
-        lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\nĮvertinusi Jūsų pateiktą paraišką, Komisija nustatė, kad ji atitinka Pirkimo dokumentuose nustatytus reikalavimus.\nKviečiame Jus pateikti pirminį pasiūlymą iki ${d.terminas||'___'} per CVP IS elektronines priemones${d.kvietimo_kalba ? '. Pasiūlymas turi būti parengtas ' + d.kvietimo_kalba : ''}.\n${d.kvietimo_adresas ? 'Skelbimas apie Pirkimą ir Pirkimo dokumentai paskelbti: ' + d.kvietimo_adresas + '.\n' : ''}${d.konfidencialumas ? ist().pirkejo + ' pateiktos konfidencialios informacijos apsaugos reikalavimai nurodyti Pirkimo dokumentuose.\n' : ''}${d.kvietimo_papildomi ? 'Kartu su pirminiu pasiūlymu pateikite: ' + d.kvietimo_papildomi + '.\n' : ''}Pasiūlymų vertinimo kriterijai ir jų lyginamieji svoriai nurodyti Pirkimo dokumentuose.`,
-        en:`${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\nAfter evaluating your application, the Commission has established that it complies with the requirements set out in the Procurement documents.\nWe invite you to submit an initial bid by ${d.terminas||'___'} through CVP IS electronic means${d.kvietimo_kalba_en ? '. The bid must be prepared ' + d.kvietimo_kalba_en : ''}.\n${d.kvietimo_adresas ? 'The contract notice and the Procurement documents are published at: ' + d.kvietimo_adresas.replace(/^CVP IS, pirkimo Nr\. /, 'CVP IS, procurement No ') + '.\n' : ''}${d.konfidencialumas ? 'The requirements for the protection of confidential information provided by the ' + ist().pirkejasEn + ' are set out in the Procurement documents.\n' : ''}${d.kvietimo_papildomi ? 'Together with the initial bid, please submit: ' + d.kvietimo_papildomi + '.\n' : ''}The award criteria and their relative weights are set out in the Procurement documents.`
+        lt:`${d.imone} pirkimų komisija (toliau - Komisija) ${d.pirkimo_budas} vykdo ${d.pirkimas} pirkimą (toliau - Pirkimas).\nĮvertinusi Jūsų pateiktą paraišką, Komisija nustatė, kad ji atitinka Pirkimo dokumentuose nustatytus reikalavimus.\nKviečiame Jus pateikti pirminį pasiūlymą${d.kvietimo_dalys ? ' Pirkimo ' + d.kvietimo_dalys : ''} iki ${d.terminas||'___'} per CVP IS elektronines priemones${d.kvietimo_kalba ? '. Pasiūlymas turi būti parengtas ' + d.kvietimo_kalba : ''}.\n${d.kvietimo_adresas ? 'Skelbimas apie Pirkimą ir Pirkimo dokumentai paskelbti: ' + d.kvietimo_adresas + '.\n' : ''}${d.konfidencialumas ? ist().pirkejo + ' pateiktos konfidencialios informacijos apsaugos reikalavimai nurodyti Pirkimo dokumentuose.\n' : ''}${d.kvietimo_papildomi ? 'Kartu su pirminiu pasiūlymu pateikite: ' + d.kvietimo_papildomi + '.\n' : ''}Pasiūlymų vertinimo kriterijai ir jų lyginamieji svoriai nurodyti Pirkimo dokumentuose.`,
+        en:`${d.imone} procurement commission (the Commission) is conducting the procurement of ${d.pirkimas} (the Procurement) ${d.pirkimo_budas_en}.\nAfter evaluating your application, the Commission has established that it complies with the requirements set out in the Procurement documents.\nWe invite you to submit an initial bid${d.kvietimo_dalys_en ? ' for ' + d.kvietimo_dalys_en : ''} by ${d.terminas||'___'} through CVP IS electronic means${d.kvietimo_kalba_en ? '. The bid must be prepared ' + d.kvietimo_kalba_en : ''}.\n${d.kvietimo_adresas ? 'The contract notice and the Procurement documents are published at: ' + d.kvietimo_adresas.replace(/^CVP IS, pirkimo Nr\. /, 'CVP IS, procurement No ') + '.\n' : ''}${d.konfidencialumas ? 'The requirements for the protection of confidential information provided by the ' + ist().pirkejasEn + ' are set out in the Procurement documents.\n' : ''}${d.kvietimo_papildomi ? 'Together with the initial bid, please submit: ' + d.kvietimo_papildomi + '.\n' : ''}The award criteria and their relative weights are set out in the Procurement documents.`
       };
     }
   },
@@ -6633,6 +6665,7 @@ async function autoGenerateNotification(templateId, protoId, pk, planas){
       naujas_terminas: fdata.naujas_terminas||'',
       terminas: templateId === '1_1_kvietimas_nd' ? ndKvietimoTerminas(siunt) : tpl.fields.includes('terminas') ? kvietimoTerminas(protokoloForma(pk, protoId)).data : '',
       ...pnKvietimoDuomenys(pk),
+      ...(r.paraiskosDalys ? { kvietimo_dalys: dalimsTekstu(r.paraiskosDalys), kvietimo_dalys_en: `${r.paraiskosDalys.length > 1 ? 'Lots' : 'Lot'} ${isvardink(r.paraiskosDalys, 'and')}` } : {}),
       derybu_data: r.derybu_data||fdata.derybu_data||'',
       derybu_laikas: r.derybu_laikas||fdata.derybu_laikas||'',
       derybu_budas: r.derybu_budas||fdata.derybu_budas||'',
@@ -6800,8 +6833,8 @@ function collectTiekejaiFromProtocol(protoId){
   } else if(protoId === 'D4'){
     [...document.querySelectorAll('#pf-d4-list .d4-row')].forEach(r => {
       const name = r.querySelector('.d4-name')?.value, vk = r.querySelector('.d4-vk')?.value || 'kviesti';
-      const atm = vk === 'atmesti' ? atmetimoPunktas(r, '.d4-atm-pp') : '';
-      if(name) tiekejai.push({pavadinimas:name,kontaktas:'',kalba:'lt',kaina:'',vieta:'',atmetimoPunktas:atm,sprendimas:vk,
+      const atm = vk === 'atmesti' ? atmetimoPunktas(r, '.d4-atm-pp') : '', dalys = d4Dalys(r, d4DaliuK(getProcurement(currentPkId)));
+      if(name) tiekejai.push({pavadinimas:name,kontaktas:'',kalba:'lt',kaina:'',vieta:'',atmetimoPunktas:atm,sprendimas:vk,...(dalys.length ? { paraiskosDalys: dalys } : {}),
         motyvas:String(r.querySelector('.d4-neat-aprasymas')?.value||'').trim()});
     });
   } else if(protoId === 'N1'){
