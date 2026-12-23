@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hTjZppnqpj2JTXJxOYaM3fGYGYW72Elbmkg3nY9lqGk=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-1PbCvzrwKnP1EtrC+xHlWxsPs/A9RJhB3W0deovS8b4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KliGCyhalTCm3D6MJUljPioLCC4hEkoZDAwbZjyPTRs=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-Z5vy0q2N43CMpZs8tnpngzZEWmTgAF0KohPmqYDHMYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -659,8 +659,17 @@ a:hover { text-decoration: underline; }
 }
 .range-axis__label.below { top: 44px; }
 
+/* Pirkimo objekto dalys -------------------------------------------------- */
+.dalys-juosta, .dalys-sar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.dalis-myg { flex: 1 1 200px; min-width: 0; max-width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--color-graphite-30, #b9bcbc); background: #fff; color: var(--color-graphite); font: inherit; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.dalis-myg small { display: block; font-size: 12px; margin-top: 2px; }
+.dalis-myg[aria-pressed="true"] { border-color: var(--color-emerald-strong, #1f7a50); box-shadow: inset 0 0 0 1px var(--color-emerald-strong, #1f7a50); font-weight: 600; }
+.dalys-sar .btn { white-space: normal; text-align: left; max-width: 100%; height: auto; }
+.dalys-pastaba { font-size: 13px; margin: 6px 0 12px; }
+
 /* Print ----------------------------------------------------------------- */
 @media print {
+  .dalis-myg[aria-pressed="false"], .dalys-pastaba { display: none !important; }
   .sidenav, .header-right .btn-header, .view__actions, .card__footer, .no-print { display: none !important; }
   .mc-tip { display: none !important; }
   /* Ataskaitos viršuje lieka modulio pavadinimas ir pirkimo žyma - be tamsaus fono (shared antraštę spausdinant slepia) */
@@ -815,6 +824,8 @@ a:hover { text-decoration: underline; }
     <div id="kortelesVieta"></div>
     <!-- Nacionalinis saugumas ir DI (saugumo auditas G-06, 2026-11-23): be atsakymo „Ne“ ar patvirtinimo pasiūlymai į DI nesiunčiami -->
     <div id="nsDiJuosta" class="ns-di-juosta"></div>
+    <!-- Pirkimo objekto dalys (2026-12-23): rodomos dalies pasirinkimas; be dalių - tuščia -->
+    <div id="daliuJuosta"></div>
 
     <!-- =============== VIEW: DASHBOARD =============== -->
     <section class="view active" data-view="dashboard">
@@ -1106,8 +1117,149 @@ function defaultState() {
       // Įkainių anomalijų slenksčiai (%, naudotojo sprendimas 2026-10-06; keičiami matricos lange „Slenksčiai“) - NE teisės normos
       anomalijos: { aukstasMediana: 15, aukstasPlanas: 15, zemasMediana: 25, zemasPlanas: 30, minTiekeju: 3 },
     },
+    dalys: null,     // pirkimo objekto dalys (2026-12-23): null arba [{ id, pavadinimas, duomenys }] - žr. „DALYS“
+    aktyvi: 0,       // rodoma dalis; jos duomenys - viršutiniuose laukuose, kitų dalių - jų `duomenys`
   };
 }
+
+/* DALYS (2026-12-23, vieno pirkimo kelio patikra: vienos dalies pasiūlymai buvo lyginami su viso pirkimo verte, o antros dalies derybos kortelėje
+   ištrindavo pirmos). Kiekviena dalis turi savo numatomą vertę, tiekėjus, pasiūlymus, kokybės vertinimą, strategiją ir sesiją. Rodomos dalies
+   duomenys laikomi įprastuose būsenos laukuose, todėl visi skaičiavimai lieka tie patys; keičiant dalį jie sukeičiami (kaip skaičiuoklėje). */
+const DALIES_SRITYS = ['suppliers', 'positions', 'offers', 'fixedOffers', 'quality', 'strategy', 'session'];
+const DALIES_P = ['plannedValue', 'criteriaModel', 'priceWeight', 'qualityWeight', 'minQuality', 'kainosFormule'];
+const DALIU_MAX = 30;
+const ROMENISKI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const daliesNr = i => ROMENISKI[i] || String(i + 1);
+function tuscioDalies(p) {   // nauja dalis: vertinimo kriterijus ir svoriai - kaip nurodyto projekto, visa kita tuščia
+  const D = defaultState(), d = { p: {} };
+  DALIES_SRITYS.forEach(k => { d[k] = D[k]; }); DALIES_P.forEach(k => { d.p[k] = p ? p[k] : D.project[k]; });
+  d.p.plannedValue = 0;
+  return d;
+}
+function daliesDuomenys(st) { const d = { p: {} }; DALIES_SRITYS.forEach(k => { d[k] = st[k]; }); DALIES_P.forEach(k => { d.p[k] = st.project[k]; }); return d; }
+function ikelkDalies(st, d) { DALIES_SRITYS.forEach(k => { st[k] = d[k]; }); Object.assign(st.project, d.p); }
+function keiskDali(i) {
+  const st = APP.state;
+  if (!st.dalys || !st.dalys[i] || i === st.aktyvi) return false;
+  st.dalys[st.aktyvi].duomenys = daliesDuomenys(st);
+  ikelkDalies(st, st.dalys[i].duomenys); st.dalys[i].duomenys = null; st.aktyvi = i;
+  APP.sesijosJuodrastis = null;
+  return true;
+}
+/* Dalies duomenys skaitymui (rodomos - iš viršutinių laukų) */
+const daliesVaizdas = i => i === APP.state.aktyvi ? daliesDuomenys(APP.state) : APP.state.dalys[i].duomenys;
+const daliesTuscia = d => !d.suppliers.length && !d.positions.length && !d.session.rounds.length && !Object.keys(d.fixedOffers).length;
+/* Veiksmas kiekvienai daliai iš eilės (be dalių - vieną kartą); rodoma dalis lieka ta pati */
+function visomsDalims(fn) {
+  const st = APP.state; if (!st.dalys) { fn(0); return; }
+  const buvo = st.aktyvi, juod = APP.sesijosJuodrastis;
+  st.dalys.forEach((_, i) => { keiskDali(i); fn(i); });
+  keiskDali(buvo); APP.sesijosJuodrastis = juod;
+}
+/* Dalys -> projektas. Ankstesnės dalies duomenys lieka pagal pavadinimą, o kai dalių skaičius tas pats - ir pagal eilę. Grąžina false, jei
+   dalis su duomenimis naujame sąraše dingtų (tada nekeičiama nieko). `sarasas` - [{ pavadinimas, verte }], tuščias - neskaidoma. */
+function daliuAtitikmenys(sarasas) {
+  const sen = APP.state.dalys || [], laisvi = new Set(sen.map((_, i) => i)), out = sarasas.map(() => -1), n = x => String(x || '').trim().toLowerCase();
+  sarasas.forEach((d, j) => { const i = sen.findIndex((x, i) => laisvi.has(i) && n(x.pavadinimas) && n(x.pavadinimas) === n(d.pavadinimas)); if (i >= 0) { out[j] = i; laisvi.delete(i); } });
+  if (sen.length === sarasas.length) out.forEach((v, j) => { if (v < 0 && laisvi.has(j)) { out[j] = j; laisvi.delete(j); } });
+  return { atitinka: out, dingtu: [...laisvi].filter(i => !daliesTuscia(daliesVaizdas(i))) };
+}
+function nustatykDalis(sarasas) {
+  const st = APP.state;
+  if (!st.dalys) {
+    if (sarasas.length < 2) return true;
+    st.project.visoVerte = st.project.plannedValue || null;
+    st.dalys = sarasas.map((d, i) => ({ id: uid(), pavadinimas: d.pavadinimas || '', duomenys: i ? tuscioDalies(st.project) : null }));
+    // kokybės kriterijai - tie patys visoms dalims (balai - ne)
+    st.dalys.forEach((d, i) => { if (i) d.duomenys.quality.criteria = st.quality.criteria.map(c => Object.assign({}, c, { id: uid() })); });
+    st.aktyvi = 0;
+  } else {
+    const A = daliuAtitikmenys(sarasas);
+    if (A.dingtu.length) return false;
+    const V = st.dalys.map((_, i) => daliesVaizdas(i)), sen = st.dalys, buvo = st.aktyvi, forma = V[buvo].p;
+    if (sarasas.length < 2) {
+      const palik = V.findIndex(d => !daliesTuscia(d));
+      ikelkDalies(st, V[palik < 0 ? 0 : palik]); st.dalys = null; st.aktyvi = 0;
+      if (st.project.visoVerte) st.project.plannedValue = st.project.visoVerte;
+      delete st.project.visoVerte;
+      return true;
+    }
+    st.dalys = sarasas.map((d, j) => { const i = A.atitinka[j]; return { id: i < 0 ? uid() : sen[i].id, pavadinimas: d.pavadinimas || '', duomenys: i < 0 ? tuscioDalies(forma) : V[i] }; });
+    const rod = Math.max(0, A.atitinka.indexOf(buvo));
+    ikelkDalies(st, st.dalys[rod].duomenys); st.dalys[rod].duomenys = null; st.aktyvi = rod;
+  }
+  sarasas.forEach((d, i) => { if (d.verte === undefined) return; if (i === st.aktyvi) st.project.plannedValue = d.verte || 0; else st.dalys[i].duomenys.p.plannedValue = d.verte || 0; });
+  return true;
+}
+const daliuSarasas = () => (APP.state.dalys || []).map((d, i) => ({ pavadinimas: d.pavadinimas || '', verte: Number(daliesVaizdas(i).p.plannedValue) || null }));
+/* „I dalis „Pavadinimas““ - ataskaitoms, Excel ir DI užklausai; be dalių - tuščia */
+function rodomosDaliesPav(kalba) {
+  const st = APP.state; if (!st.dalys) return '';
+  const en = (kalba || LANG) === 'en', pav = String(st.dalys[st.aktyvi].pavadinimas || '').trim();
+  return (en ? 'Lot ' + daliesNr(st.aktyvi) : daliesNr(st.aktyvi) + ' dalis') + (pav ? (en ? ' “' + pav + '”' : ' „' + pav + '“') : '');
+}
+/* Suvesti duomenys perkeliami į kitą (tuščią) dalį - kai dalys pritaikytos jau pradėtam projektui */
+function perkelkDaliesDuomenis(i) {
+  const st = APP.state; if (!st.dalys || !st.dalys[i] || i === st.aktyvi) return false;
+  const a = st.dalys[i].duomenys, b = daliesDuomenys(st); if (!daliesTuscia(a)) return false;
+  const pv = { [i]: a.p.plannedValue, [st.aktyvi]: b.p.plannedValue }, sen = st.aktyvi;
+  b.p.plannedValue = pv[i]; a.p.plannedValue = pv[sen];
+  st.dalys[sen].duomenys = a; st.dalys[i].duomenys = null; ikelkDalies(st, b); st.aktyvi = i;
+  return true;
+}
+function klauskDalies() {
+  const st = APP.state;
+  openModal({ title: L('Kuriai daliai priklauso suvesti pasiūlymai?', 'Which lot do the entered offers belong to?'),
+    body: `<p>${L('Projekte jau buvo tiekėjų ar pasiūlymų. Kol nepasirinkta kitaip, jie priskirti I daliai.', 'The project already had suppliers or offers. Unless you choose otherwise, they are assigned to lot I.')}</p>
+      <div class="dalys-sar">${st.dalys.map((d, i) => `<button type="button" class="btn btn--secondary" data-dalis-priskirk="${i}">${escapeHtml(L(daliesNr(i) + ' dalis', 'Lot ' + daliesNr(i)) + (d.pavadinimas ? '. ' + d.pavadinimas : ''))}</button>`).join('')}</div>`,
+    footer: `<button class="btn btn--ghost" data-modal-close>${L('Palikti I daliai', 'Keep in lot I')}</button>` });
+}
+/* Dalių juosta (visuose vaizduose) ir dalių tvarkymas pirkimo informacijoje */
+function renderDaliuJuosta() {
+  const el = $('#daliuJuosta'), st = APP.state; if (!el) return;
+  if (!st.dalys) { el.innerHTML = ''; return; }
+  const kitos = st.suppliers.length ? [] : st.dalys.map((_, i) => i).filter(i => i !== st.aktyvi && daliesVaizdas(i).suppliers.length);
+  el.innerHTML = `<div class="dalys-juosta" role="group" aria-label="${L('Pirkimo objekto dalys', 'Lots')}">${st.dalys.map((d, i) => { const v = daliesVaizdas(i);
+      return `<button type="button" class="dalis-myg" data-dalis="${i}" aria-pressed="${i === st.aktyvi}"><span>${L(daliesNr(i) + ' dalis', 'Lot ' + daliesNr(i))}${d.pavadinimas ? '. ' + escapeHtml(d.pavadinimas) : ''}</span><small>${v.p.plannedValue > 0 ? escapeHtml(fmtMoney(v.p.plannedValue, st.project.currency)) : L('vertė nenurodyta', 'value not stated')} · ${L('tiekėjų: ', 'suppliers: ')}${v.suppliers.length}</small></button>`; }).join('')}</div>
+    <p class="dalys-pastaba">${L('Tiekėjai, pasiūlymai, analizė ir derybos - kiekvienai daliai atskirai.', 'Suppliers, offers, analysis and negotiations are separate for each lot.')}${kitos.map(i => ` <button type="button" class="btn btn--ghost btn--sm" data-dalis-tiekejai="${i}">${L(`Perimti tiekėjų sąrašą iš ${daliesNr(i)} dalies`, `Copy the supplier list from lot ${daliesNr(i)}`)}</button>`).join('')}</p>`;
+}
+function renderDaliuKorta() {
+  const el = $('#daliuKorta'), st = APP.state; if (!el) return;
+  const pvH = $('#pvUzrasas'); if (pvH) pvH.textContent = st.dalys ? L(`${daliesNr(st.aktyvi)} dalies numatoma vertė (PV) *`, `Planned value of lot ${daliesNr(st.aktyvi)} (PV) *`) : L('Numatoma pirkimo vertė (PV) *', 'Planned procurement value (PV) *');
+  const uz = $('#pvUzuomina'); if (uz) uz.textContent = L('Pinigine išraiška, be PVM (rekomenduojama)', 'In money, excl. VAT (recommended)') + (st.dalys && st.project.visoVerte ? L('. Viso pirkimo - ', '. Whole procurement - ') + fmtMoney(st.project.visoVerte, st.project.currency) : '');
+  el.innerHTML = st.dalys
+    ? `<div class="field"><label class="field__label" for="daliesPav">${L(`${daliesNr(st.aktyvi)} dalies pavadinimas`, `Name of lot ${daliesNr(st.aktyvi)}`)}</label><input class="input" id="daliesPav" maxlength="300" value="${escapeHtml(st.dalys[st.aktyvi].pavadinimas || '')}"></div>
+       <div class="flex gap-1 flex-wrap mt-1">${st.dalys.length < DALIU_MAX ? `<button type="button" class="btn btn--secondary btn--sm" data-dalis-prideti>${L('+ Pridėti dalį', '+ Add lot')}</button>` : ''}
+       <button type="button" class="btn btn--ghost btn--sm" data-dalis-salinti>${L(`Šalinti ${daliesNr(st.aktyvi)} dalį`, `Remove lot ${daliesNr(st.aktyvi)}`)}</button></div>`
+    : `<p class="muted" style="font-size:13px;">${L('Jei pirkimo objektas skaidomas į dalis, kiekvienai daliai vedami savi tiekėjai, pasiūlymai ir derybos, o pasiūlymai lyginami su tos dalies verte.', 'If the procurement is divided into lots, each lot has its own suppliers, offers and negotiations, and offers are compared with the value of that lot.')}</p>
+       <button type="button" class="btn btn--secondary btn--sm" data-dalis-prideti>${L('Skaidyti į dalis', 'Divide into lots')}</button>`;
+}
+function daliuVeiksmai(e) {
+  const t = e.target.closest('[data-dalis],[data-dalis-tiekejai],[data-dalis-prideti],[data-dalis-salinti],[data-dalis-priskirk]'); if (!t) return;
+  const st = APP.state, baik = kur => { storage.save(); render.all(); const f = kur && $(kur); if (f) f.focus(); };
+  if (t.hasAttribute('data-dalis')) {
+    const i = Number(t.dataset.dalis), eik = () => { if (keiskDali(i)) baik(`#daliuJuosta [data-dalis="${i}"]`); };
+    if (i === st.aktyvi) return;
+    if (APP.sesijosJuodrastis) confirmModal(L('Siūlymas neužfiksuotas', 'Offer not recorded'), L(`Įvesta suma „${APP.sesijosJuodrastis.tekstas}“ neužfiksuota. Pereiti į kitą dalį jos neišsaugojus?`, `The amount “${APP.sesijosJuodrastis.tekstas}” is not recorded. Switch the lot without saving it?`), eik, { taip: L('Pereiti', 'Switch') });
+    else eik();
+  } else if (t.hasAttribute('data-dalis-tiekejai')) {
+    const v = daliesVaizdas(Number(t.dataset.dalisTiekejai));
+    st.suppliers = v.suppliers.map(x => ({ id: uid(), name: x.name, code: x.code, contact: x.contact, country: x.country, notes: '', color: x.color, riskLevel: '' }));
+    baik(`#daliuJuosta [data-dalis="${st.aktyvi}"]`); toast(L('Tiekėjų sąrašas perimtas, pasiūlymų kainos - ne.', 'The supplier list was copied without offer prices.'), 'success');
+  } else if (t.hasAttribute('data-dalis-prideti')) {
+    const D = daliuSarasas(), nauja = !st.dalys;
+    if (nauja) { nustatykDalis([{ pavadinimas: '', verte: 0 }, { pavadinimas: '', verte: 0 }]); }
+    else { st.dalys.push({ id: uid(), pavadinimas: '', duomenys: tuscioDalies(st.project) }); keiskDali(D.length); }
+    baik('#daliesPav');
+  } else if (t.hasAttribute('data-dalis-salinti')) {
+    const i = st.aktyvi, vyk = () => { const kita = i ? i - 1 : 1; keiskDali(kita); st.dalys.splice(i, 1); st.aktyvi = i ? kita : 0;
+      if (st.dalys.length < 2) { st.dalys = null; st.aktyvi = 0; delete st.project.visoVerte; } baik('#daliesPav'); };
+    if (daliesTuscia(daliesDuomenys(st))) vyk();
+    else confirmModal(L('Šalinti dalį', 'Remove lot'), L(`Pašalinti ${daliesNr(i)} dalį su jos tiekėjais, pasiūlymais ir derybomis?`, `Remove lot ${daliesNr(i)} with its suppliers, offers and negotiations?`), vyk, { taip: L('Šalinti', 'Remove') });
+  } else { const i = Number(t.dataset.dalisPriskirk); closeModal(); if (perkelkDaliesDuomenis(i)) baik(`#daliuJuosta [data-dalis="${i}"]`); }
+}
+document.addEventListener('click', daliuVeiksmai);
+document.addEventListener('input', e => { if (e.target.id !== 'daliesPav' || !APP.state.dalys) return; APP.state.dalys[APP.state.aktyvi].pavadinimas = e.target.value.slice(0, 300); storage.save(); renderDaliuJuosta(); });
 
 /* Derybų projekto sandara (nekito nuo pirmos versijos): project - objektas, sąrašai - sąrašai, sudėtiniai laukai - objektai.
    Grąžina '' arba netinkamo lauko vardą. Kito modulio ar sugadintas JSON dabartinio projekto nekeičia (iki 2026-09-28 bet
@@ -1118,7 +1270,7 @@ function projektoKlaida(d, grieztai) {
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), sar = v => Array.isArray(v) && (!grieztai || v.every(obj));
   if (!obj(d)) return 'ne objektas';
   if (!obj(d.project)) return 'project';
-  const LAUKAI = { suppliers: sar, positions: sar, offers: obj, fixedOffers: obj, quality: obj, strategy: obj, session: obj, settings: obj };
+  const LAUKAI = { suppliers: sar, positions: sar, offers: obj, fixedOffers: obj, quality: obj, strategy: obj, session: obj, settings: obj, dalys: v => v === null || Array.isArray(v) };
   if (grieztai) Object.assign(LAUKAI, { 'quality.criteria': sar, 'quality.scores': obj, 'strategy.targets': obj, 'strategy.mustHaves': Array.isArray,
     'strategy.niceToHaves': Array.isArray, 'strategy.concessions': sar, 'strategy.risks': sar, 'session.rounds': sar, 'session.decisions': Array.isArray });
   for (const k of Object.keys(LAUKAI)) {
@@ -1234,6 +1386,17 @@ function normalizuokProjekta(st) {
   const SET = obj(st.settings) ? st.settings : D.settings, A = obj(SET.anomalijos) ? SET.anomalijos : {};
   st.settings = { currency: /^[A-Z]{3}$/.test(SET.currency) ? SET.currency : 'EUR', outlierMethod: SET.outlierMethod === 'zscore' ? 'zscore' : 'iqr', zThreshold: sk(SET.zThreshold, 2, 0.1, 10),
     anomalijos: Object.keys(D.settings.anomalijos).reduce((o, k) => (o[k] = sk(A[k], D.settings.anomalijos[k], 0, 1000), o), {}) };
+  // Dalys (2026-12-23): kiekvienos nerodomos dalies duomenys tikrinami tomis pačiomis taisyklėmis kaip projekto
+  const viso = sk(P.visoVerte, null, 0); if (viso) st.project.visoVerte = viso;
+  if (Array.isArray(st.dalys) && st.dalys.length >= 2 && st.dalys.length <= DALIU_MAX && st.dalys.every(obj)) {
+    const akt = Number.isInteger(st.aktyvi) && st.aktyvi >= 0 && st.aktyvi < st.dalys.length ? st.aktyvi : 0;
+    st.dalys = st.dalys.map((d, i) => { const x = { id: idOf(d.id, 'dl' + i), pavadinimas: tx(d.pavadinimas).slice(0, 300), duomenys: null };
+      if (i !== akt) { const v = Object.assign(defaultState(), {}), src = obj(d.duomenys) ? d.duomenys : {}; DALIES_SRITYS.forEach(k => { v[k] = src[k]; });
+        const p0 = obj(src.p) ? src.p : {}; DALIES_P.forEach(k => { if (Object.prototype.hasOwnProperty.call(p0, k)) v.project[k] = p0[k]; });
+        x.duomenys = daliesDuomenys(normalizuokProjekta(v)); }
+      return x; });
+    st.aktyvi = akt;
+  } else { st.dalys = null; st.aktyvi = 0; delete st.project.visoVerte; }
   return st;
 }
 
@@ -1752,6 +1915,11 @@ const views = {
     </div>
 
     <div class="card">
+      <div class="card__header"><div class="card__title">${L('Pirkimo objekto dalys', 'Lots')}</div></div>
+      <div id="daliuKorta"></div>
+    </div>
+
+    <div class="card">
       <div class="card__header">
         <div class="card__title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -1760,9 +1928,9 @@ const views = {
       </div>
       <div class="grid grid--3">
         <div class="field">
-          <label class="field__label">${L('Numatoma pirkimo vertė (PV) *', 'Planned procurement value (PV) *')}</label>
+          <label class="field__label" id="pvUzrasas">${L('Numatoma pirkimo vertė (PV) *', 'Planned procurement value (PV) *')}</label>
           <input type="text" inputmode="decimal" data-skaicius class="input input--money" data-pf="plannedValue" placeholder="${L('pvz., 2 950 000,00', 'e.g. 2,950,000.00')}" />
-          <span class="field__hint">${L('Pinigine išraiška, be PVM (rekomenduojama)', 'In money, excl. VAT (recommended)')}</span>
+          <span class="field__hint" id="pvUzuomina">${L('Pinigine išraiška, be PVM (rekomenduojama)', 'In money, excl. VAT (recommended)')}</span>
         </div>
         <div class="field">
           <label class="field__label">${L('Valiuta', 'Currency')}</label>
@@ -2399,6 +2567,7 @@ const render = {
     if (name) { chip.classList.remove('hidden'); $('#projectChipName').textContent = name; chip.title = name; }
     else { chip.classList.add('hidden'); chip.removeAttribute('title'); }
     $('#badgeSuppliers').textContent = APP.state.suppliers.length;
+    renderDaliuJuosta();
   },
 
   dashboard() {
@@ -2420,7 +2589,7 @@ const render = {
         <div class="kpi__hint">${s.suppliers.length ? L(`pasiūlymus pateikė: ${totals.length}`, `offers submitted: ${totals.length}`) + (nepilnu ? L(`, iš jų nepilnų: ${nepilnu}`, `, incomplete: ${nepilnu}`) : '') : L('pridėkite tiekėjus', 'add suppliers')}</div>
       </div>
       <div class="kpi">
-        <div class="kpi__label">${L('Numatoma vertė', 'Planned value')}</div>
+        <div class="kpi__label">${s.dalys ? L(`${daliesNr(s.aktyvi)} dalies numatoma vertė`, `Planned value of lot ${daliesNr(s.aktyvi)}`) : L('Numatoma vertė', 'Planned value')}</div>
         <div class="kpi__value">${fmtMoney(pv, s.project.currency)}</div>
         <div class="kpi__hint">${s.project.law === 'PSI' ? L('Pirkimas pagal PĮ', 'PĮ procedure') : L('Pirkimas pagal VPĮ', 'VPĮ procedure')}</div>
       </div>
@@ -2498,7 +2667,7 @@ const render = {
     });
     const isMeat = p.criteriaModel === 'meat';
     $$('[data-meat-only]').forEach(el => el.style.display = isMeat ? '' : 'none');
-    renderIstatymoPastaba();
+    renderIstatymoPastaba(); renderDaliuKorta();
   },
 
   suppliers() {
@@ -3675,8 +3844,8 @@ function renderSessionRound() {
    Anksčiau įrašyti veiksmai kortelėje lieka (žmogus juos pažymi atliktais). Sąrašas kortelėje keičiamas visas - įrašius dar kartą
    atnaujinama, ne dubliuojama; ankstesni tiekėjai, kurių sesijoje nebėra, pasakomi. Sumos kortelėje - EUR be PVM: kitos valiutos ar
    projekto „PVM įtraukta - Taip“ atveju neįrašoma (kaip ir vertė, žr. kortelės juostą). */
-function derybuRezultatai() {
-  const s = APP.state;
+function derybuRezultatai(s) {
+  s = s || APP.state;
   return s.suppliers.map(sup => {
     const R = s.session.rounds.filter(x => x.supplierId === sup.id), r = R.filter(x => Number(x.offer) > 0).pop();
     if (!r) return null;
@@ -3689,19 +3858,26 @@ function derybosIKortele() {
   if (!uz) return;
   if (pavyzdyje()) { uz.textContent = GP_PAVYZDYS.negalima(); return; }
   if (!k || !window.GP_KORTELE) { uz.textContent = L('Neįrašyta: pirma pasirinkite pirkimo kortelę puslapio viršuje.', 'Not saved: first select a procurement card at the top of the page.'); return; }
-  const R = derybuRezultatai(), p = APP.state.project;
+  const st = APP.state, p = st.project, D = st.dalys;
+  // dalims - visų dalių, kuriose yra užfiksuotų siūlymų; kitų dalių rezultatai kortelėje nekeičiami (irasykDerybas)
+  const R = D ? D.flatMap((_, i) => derybuRezultatai(daliesVaizdas(i)).map(x => Object.assign(x, { dalis: i + 1 }))) : derybuRezultatai();
+  if (!D && Array.isArray(k.dalys) && k.dalys.length >= 2) { uz.textContent = L(`Neįrašyta: kortelėje pirkimas skaidomas į dalis (${k.dalys.length}), o projekte dalys nenurodytos. Pritaikykite kortelės dalis juostoje „Pirkimo kortelė“ arba nurodykite jas pirkimo informacijoje.`, `Not saved: the card divides the procurement into ${k.dalys.length} lots, but the project has no lots. Apply the lots in the “Procurement card” bar or enter them in the procurement information.`); return; }
+  if (D && Array.isArray(k.dalys) && k.dalys.length !== D.length) { uz.textContent = L(`Neįrašyta: kortelėje dalių - ${k.dalys.length}, projekte - ${D.length}. Pirma suderinkite dalis.`, `Not saved: the card has ${k.dalys.length} lots, the project - ${D.length}. Align the lots first.`); return; }
   if (!R.length) { uz.textContent = L('Neįrašyta: sesijoje nėra užfiksuotų tiekėjų siūlymų.', 'Not saved: no supplier offers are recorded in the session.'); return; }
   if ((p.currency || 'EUR') !== 'EUR') { uz.textContent = L(`Neįrašyta: kortelėje sumos - EUR be PVM, o projekto valiuta - ${p.currency}.`, `Not saved: the card holds amounts in EUR excl. VAT, while the project currency is ${p.currency}.`); return; }
   if (p.vatIncluded) { uz.textContent = L('Neįrašyta: projekte nurodyta „PVM įtraukta? - Taip“, o kortelėje sumos - be PVM. Pakeiskite nustatymą projekte, jei siūlymai be PVM.', 'Not saved: the project says “VAT included? - Yes”, while the card holds amounts excl. VAT. Change the project setting if the offers are excl. VAT.'); return; }
-  const r = GP_KORTELE.irasykDerybas(k.id, { rezultatai: { tiekejai: R.map(x => ({ pavadinimas: x.sup.name, suma: x.offer, data: x.data, raundas: x.raundas })) } });
+  const r = GP_KORTELE.irasykDerybas(k.id, { rezultatai: { tiekejai: R.map(x => ({ pavadinimas: x.sup.name, suma: x.offer, data: x.data, raundas: x.raundas, dalis: x.dalis })) } });
   if (!r || !r.ok) {
     uz.textContent = L('Įrašyti nepavyko: ', 'Saving failed: ') + ((r && r.r && (r.r.klaida || r.r.kodas)) || L('nežinoma priežastis', 'unknown reason')) + '.';
     return;
   }
   const pas = r.pasalinti && r.pasalinti.length ? L(` Ankstesni kortelės tiekėjai, kurių sesijoje nebėra, pašalinti: ${r.pasalinti.join(', ')}.`, ` Earlier suppliers no longer in the session were removed from the card: ${r.pasalinti.join(', ')}.`) : '';
+  // dalimis - kiekvienai daliai: „I dalis - 2, II dalis - 1“
+  const pgl = D ? D.map((_, i) => [i, R.filter(x => x.dalis === i + 1).length]).filter(x => x[1]) : null;
+  const kiekis = ['tiekėjų: ' + (pgl ? pgl.map(x => `${daliesNr(x[0])} dalis - ${x[1]}`).join(', ') : R.length), 'suppliers: ' + (pgl ? pgl.map(x => `lot ${daliesNr(x[0])} - ${x[1]}`).join(', ') : R.length)];
   uz.textContent = r.nepakeista
-    ? L(`Kortelėje „${k.pavadinimas}“ jau tie patys derybų rezultatai (tiekėjų: ${R.length}) - iš naujo neįrašyta.`, `The card “${k.pavadinimas}” already has the same negotiation results (suppliers: ${R.length}) - not saved again.`)
-    : L(`Įrašyta į kortelę „${k.pavadinimas}“ (tiekėjų: ${R.length}).`, `Saved to the card “${k.pavadinimas}” (suppliers: ${R.length}).`) + pas;
+    ? L(`Kortelėje „${k.pavadinimas}“ jau tie patys derybų rezultatai (${kiekis[0]}) - iš naujo neįrašyta.`, `The card “${k.pavadinimas}” already has the same negotiation results (${kiekis[1]}) - not saved again.`)
+    : L(`Įrašyta į kortelę „${k.pavadinimas}“ (${kiekis[0]}).`, `Saved to the card “${k.pavadinimas}” (${kiekis[1]}).`) + pas;
   if (!r.nepakeista && window.KORTELE.atnaujink) window.KORTELE.atnaujink();
 }
 
@@ -4538,7 +4714,7 @@ function generatePrompt(template) {
 
   const ctxBlock = `
 ## PIRKIMO KONTEKSTAS
-- Pavadinimas: ${sl(p.name) || '-'}
+- Pavadinimas: ${sl(p.name) || '-'}${APP.state.dalys ? '\n- Pirkimo objekto dalis: ' + sl(rodomosDaliesPav('lt')) + ' (duomenys - tik šios dalies)' : ''}
 - ${p.law === 'PSI' ? 'Perkantysis subjektas' : 'Perkančioji organizacija'}: ${p.contractingEntity}
 - Taikomas įstatymas: ${p.law === 'PSI' ? 'PĮ (Pirkimų, atliekamų vandentvarkos, energetikos, transporto ar pašto paslaugų srities perkančiųjų subjektų, įstatymas)' : 'VPĮ (Viešųjų pirkimų įstatymas)'}${derybuDraudimasTekstas('lt') ? '\n- DĖMESIO: ' + derybuDraudimasTekstas('lt') + ' Derybų taktikos nesiūlyk.' : ''}
 - Procedūra: ${(metodas && metodas.label) || p.procedureType}
@@ -4578,7 +4754,7 @@ ${(s.strategy.concessions.length ? s.strategy.concessions.map(c2 => (sl(c2.label
   /* Raštui tiekėjui (2026-12-20) - be mūsų tikslo, ribos, numatomos vertės, konteksto, pastabų ir kitų tiekėjų duomenų: tekstas skirtas tiekėjui */
   const rastoBlokas = `
 ## PIRKIMO KONTEKSTAS
-- Pavadinimas: ${sl(p.name) || '-'}
+- Pavadinimas: ${sl(p.name) || '-'}${APP.state.dalys ? '\n- Pirkimo objekto dalis: ' + sl(rodomosDaliesPav('lt')) + ' (duomenys - tik šios dalies)' : ''}
 - ${p.law === 'PSI' ? 'Perkantysis subjektas' : 'Perkančioji organizacija'}: ${p.contractingEntity}
 - Procedūra: ${(metodas && metodas.label) || p.procedureType}${derybuDraudimasTekstas('lt') ? '\n- DĖMESIO: ' + derybuDraudimasTekstas('lt') : ''}
 ${p.derybos ? '- Dėl ko deramasi pagal pirkimo sąlygas: ' + sl(derybuApimtiesTekstas(p.derybos, 'lt')) + '\n' : ''}- Tiekėjas, kuriam rašoma: ${sup ? kodas(sup.id) : '-'}${rastoPokytis ? '\n- Paskutinis jo derybų siūlymas: ' + rastoPokytis + ' nuo jo pirminio pasiūlymo' : ''}
@@ -4725,7 +4901,7 @@ function generatePromptEn(template, x) {
 
   const ctxBlock = `
 ## PROCUREMENT CONTEXT
-- Title: ${sl(p.name) || '-'}
+- Title: ${sl(p.name) || '-'}${APP.state.dalys ? '\n- Lot: ' + sl(rodomosDaliesPav('en')) + ' (data for this lot only)' : ''}
 - ${p.law === 'PSI' ? 'Contracting entity' : 'Contracting authority'}: ${p.contractingEntity}
 - Applicable law: ${istatymas}${derybuDraudimasTekstas('en') ? '\n- NOTE: ' + derybuDraudimasTekstas('en') + ' Do not suggest negotiation tactics.' : ''}
 - Procedure: ${(metodas && (GP_METHODS.label(metodas.id, { kalba: 'en' }) || metodas.label)) || p.procedureType}
@@ -4764,7 +4940,7 @@ ${(s.strategy.concessions.length ? s.strategy.concessions.map(c2 => (sl(c2.label
   }
   const rastoBlokas = `
 ## PROCUREMENT CONTEXT
-- Title: ${sl(p.name) || '-'}
+- Title: ${sl(p.name) || '-'}${APP.state.dalys ? '\n- Lot: ' + sl(rodomosDaliesPav('en')) + ' (data for this lot only)' : ''}
 - ${p.law === 'PSI' ? 'Contracting entity' : 'Contracting authority'}: ${p.contractingEntity}
 - Procedure: ${(metodas && (GP_METHODS.label(metodas.id, { kalba: 'en' }) || metodas.label)) || p.procedureType}${derybuDraudimasTekstas('en') ? '\n- NOTE: ' + derybuDraudimasTekstas('en') : ''}
 ${p.derybos ? '- What is negotiated under the procurement conditions: ' + sl(derybuApimtiesTekstas(p.derybos, 'en')) + '\n' : ''}- Supplier addressed: ${sup ? kodas(sup.id) : '-'}${rastoPokytis ? '\n- Their latest negotiation offer: ' + rastoPokytis + ' vs their initial offer' : ''}
@@ -5087,7 +5263,7 @@ function exportXlsx() {
   const pr = s.project, metodas = window.GP_METHODS ? GP_METHODS.fromLegacy('pp-negotiation', pr.procedureType) : null;
   const vietinis = t => { const d = t ? new Date(t) : null; return d && !isNaN(d) ? GP_WORKDAYS.fmtDate(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''; };
   const projData = [[L('Laukas', 'Field'), L('Reikšmė', 'Value')],
-    [L('Pirkimo pavadinimas', 'Procurement title'), pr.name], [L('Pirkimo vykdytojas', 'Contracting authority or entity'), pr.contractingEntity],
+    [L('Pirkimo pavadinimas', 'Procurement title'), pr.name], ...(s.dalys ? [[L('Pirkimo objekto dalis (failas - tik šios dalies)', 'Lot (this file covers this lot only)'), rodomosDaliesPav()]] : []), [L('Pirkimo vykdytojas', 'Contracting authority or entity'), pr.contractingEntity],
     [L('Taikomas įstatymas', 'Applicable law'), pr.law === 'PSI' ? 'PĮ' : 'VPĮ'],
     [L('Pirkimo būdas', 'Procedure type'), metodas ? (LANG === 'en' && GP_METHODS.label(metodas.id, { kalba: 'en' })) || metodas.label : pr.procedureType],
     [L('Numatoma vertė (PV)', 'Planned value (PV)'), pr.plannedValue || null], [L('Valiuta', 'Currency'), pr.currency],
@@ -5173,7 +5349,7 @@ function exportXlsx() {
     XLSX.utils.book_append_sheet(wb, lapas([[pastaba], [], [L('Tiekėjas', 'Supplier'), L('Pozicija', 'Item'), L('Reikšmė', 'Value'), s.project.currency || 'EUR'], ...diEil]), L('DI perskaitytos reikšmės', 'Values read by AI'));
     GP_DI.xlsx(wb, { modulis: 'Derybų pasirengimas', turinys: 'Dalis įkainių perskaityta iš pasiūlymų PDF naudojant DI ir priimta žmogaus', papildomai: [{ name: 'DI_reiksmiu', value: diEil.length }] });
   }
-  XLSX.writeFile(wb, GP_EKSPORTAS.failoVardas({ dokumentas: L('Derybu_analize', 'Negotiation_analysis'), pavadinimas: s.project.name || L('projektas', 'project'), pletinys: 'xlsx' }));
+  XLSX.writeFile(wb, GP_EKSPORTAS.failoVardas({ dokumentas: L('Derybu_analize', 'Negotiation_analysis') + (s.dalys ? L('_' + daliesNr(s.aktyvi) + '_dalis', '_lot_' + daliesNr(s.aktyvi)) : ''), pavadinimas: s.project.name || L('projektas', 'project'), pletinys: 'xlsx' }));
   toast(L('XLSX failas atsisiųstas', 'XLSX file downloaded'), 'success');
 }
 
@@ -5321,7 +5497,7 @@ function bindGlobalEvents() {
 }
 
 /* Projekto atidarymas iš failo (V11, 2026-10-27): kai dabartiniame projekte yra duomenų - klausiama (iki tol perrašydavo be klausimo) */
-function projektasTuscias() { const s = APP.state, p = s.project; return !p.name && !p.plannedValue && !p.objective && !p.backgroundNotes && !s.suppliers.length && !s.positions.length && !Object.keys(s.fixedOffers || {}).length; }
+function projektasTuscias() { const s = APP.state, p = s.project; return !p.name && !p.plannedValue && !p.objective && !p.backgroundNotes && !s.dalys && !s.suppliers.length && !s.positions.length && !Object.keys(s.fixedOffers || {}).length; }
 /* Naujas pirkimas (2026-12-20): ir apžvalgos „Pradėti naują pirkimą“ - iki tol jis atverdavo ankstesnio pirkimo duomenis, naujas buvo rašomas ant jo */
 function naujasProjektas() {
   if (pavyzdyje()) { toast(GP_PAVYZDYS.negalima(), 'info'); return; }
@@ -5582,7 +5758,10 @@ document.addEventListener('DOMContentLoaded', init);
   function orgId(tekstas) { for (var k in ORG) if (ORG[k] === tekstas) return k; return SENI_VYKDYTOJAI[tekstas] || ''; }
   /* Kortelės vertinimo metodika -> kainos svoris, kokybės svorių suma, mažiausias kokybės balas ir kokybės kriterijai. Be svorių, dalims ar
      gyvavimo ciklo sąnaudoms - null (nespėliojama). */
-  function svoriaiIsKorteles(v) {
+  function svoriaiIsKorteles(v, i) {
+    // dalims - tos dalies rinkinys, kai dalių skaičius sutampa (2026-12-23)
+    var D = APP.state.dalys;
+    if (v && Array.isArray(v.dalys) && D && v.dalys.length === D.length) v = Object.assign({}, v.dalys[i === undefined ? APP.state.aktyvi : i], { dalys: null });
     if (!v || typeof v !== 'object' || !Array.isArray(v.kriterijai) || v.dalys || (v.kriterijus && v.kriterijus !== 'kainos_kokybe')) return null;
     var C = v.kriterijai.filter(function (x) { return x.zymuo === 'C'; }), K = v.kriterijai.filter(function (x) { return x.zymuo !== 'C'; });
     if (C.length !== 1 || !K.length || v.kriterijai.some(function (x) { return typeof x.svoris !== 'number'; })) return null;
@@ -5598,8 +5777,11 @@ document.addEventListener('DOMContentLoaded', init);
     Q.criteria = x.kriterijai.map(function (k) { return { id: uid(), name: k.pavadinimas, weight: k.svoris, scale: k.skale || k.svoris || 10, min: k.minBalas || null }; });
   }
   function perimkKriteriju(modelis, vertinimas) {
-    var p = P(); p.criteriaModel = modelis;
-    if (modelis === 'meat') dekSvorius(svoriaiIsKorteles(vertinimas)); else { p.priceWeight = 100; p.qualityWeight = 0; p.minQuality = null; p.kainosFormule = null; }
+    var p = P();
+    visomsDalims(function (i) {
+      p.criteriaModel = modelis;
+      if (modelis === 'meat') dekSvorius(svoriaiIsKorteles(vertinimas, i)); else { p.priceWeight = 100; p.qualityWeight = 0; p.minQuality = null; p.kainosFormule = null; }
+    });
     p.updatedAt = new Date().toISOString(); storage.save(); render.all();
   }
   window.KORTELE = GP_KORTELE.mount({
@@ -5612,9 +5794,19 @@ document.addEventListener('DOMContentLoaded', init);
         numatyta: sviezias, dek: function (v) { dek('contractingEntity', ORG[v]); } },
       { kortele: 'rezimas', gauk: function () { return P().law === 'VPI' ? 'VPI' : 'PI'; },
         numatyta: sviezias, dek: function (v) { dek('law', v === 'VPI' ? 'VPI' : 'PSI'); } },
-      { kortele: 'verte', gauk: function () { return P().plannedValue > 0 ? String(P().plannedValue) : ''; },
+      { kortele: 'verte', gauk: function () { var v = APP.state.dalys ? P().visoVerte : P().plannedValue; return v > 0 ? String(v) : ''; },   // dalims - viso pirkimo vertė
         i: function (v) { return P().vatIncluded ? null : String(v); }, is: function (s) { return parseFloat(s) > 0 ? parseFloat(s) : undefined; },
-        dek: function (v) { dek('plannedValue', Number(v)); }, neimanoma: function () { return L('projekte vertė nurodyta su PVM', 'the project value is entered including VAT'); } },
+        dek: function (v) { dek(APP.state.dalys ? 'visoVerte' : 'plannedValue', Number(v)); }, neimanoma: function () { return L('projekte vertė nurodyta su PVM', 'the project value is entered including VAT'); } },
+      // Dalys (2026-12-23): po vertės (viso pirkimo vertė lieka atskirai) ir prieš vertinimo kriterijų (jis taikomas visoms dalims)
+      { kortele: 'dalys', gauk: function () { return APP.state.dalys ? daliuSarasas() : daliesTuscia(daliesDuomenys(APP.state)) ? [] : L('dalys nenurodytos', 'lots not stated'); },
+        i: function (v) { v = Array.isArray(v) ? v : []; return P().vatIncluded && v.length > 1 || v.length > DALIU_MAX || (APP.state.dalys && daliuAtitikmenys(v.length > 1 ? v : []).dingtu.length) ? null : v.length > 1 ? v : []; },
+        is: function (s) { return Array.isArray(s) && s.length > 1 ? s : undefined; },
+        lygu: function (s, v) { var f = function (a) { a = Array.isArray(a) ? a : []; return a.length < 2 ? '' : JSON.stringify(a.map(function (x) { return [String(x.pavadinimas || '').trim(), x.verte > 0 ? Math.round(x.verte * 100) : 0]; })); }; return f(s) === f(v); },
+        numatyta: function () { return !APP.state.dalys && daliesTuscia(daliesDuomenys(APP.state)); },
+        dek: function (v) { var buvo = !APP.state.dalys && !daliesTuscia(daliesDuomenys(APP.state));
+          if (!nustatykDalis(v.map(function (x) { return { pavadinimas: x.pavadinimas, verte: x.verte > 0 ? x.verte : 0 }; }))) return;
+          P().updatedAt = new Date().toISOString(); storage.save(); render.all(); if (buvo && APP.state.dalys) klauskDalies(); },
+        neimanoma: function () { return P().vatIncluded ? L('projekte vertė nurodyta su PVM', 'the project value is entered including VAT') : L('projekte yra dalis su pasiūlymais ar derybomis, kurios kortelėje nebėra - pirma ją sutvarkykite pirkimo informacijoje', 'the project has a lot with offers or negotiations that is no longer in the card - resolve it in the procurement information first'); } },
       { kortele: 'budas', gauk: function () { return P().procedureType || ''; },
         i: function (v) { return GP_METHODS.toModule('pp-negotiation', v) || null; },
         lygu: function (s, v) { return GP_METHODS.toModule('pp-negotiation', v) === s; },
@@ -5630,12 +5822,18 @@ document.addEventListener('DOMContentLoaded', init);
         lygu: function (s, v) { return s === v; }, numatyta: sviezias,
         dek: function (v, k) { perimkKriteriju(v === 'kainos_kokybe' ? 'meat' : 'price', k && k.vertinimas); },
         neimanoma: function () { return L('įrankis vertina pagal kainą arba kainos ir kokybės santykį', 'the tool evaluates by price or by price and quality'); } },
-      { kortele: 'vertinimas', gauk: function () { var p = P(); return p.criteriaModel !== 'meat' ? undefined : p.priceWeight == null && p.qualityWeight == null ? '' :
+      { kortele: 'vertinimas', gauk: function () { var p = P(); return p.criteriaModel !== 'meat' ? (APP.state.dalys && sviezias() ? '' : undefined) : p.priceWeight == null && p.qualityWeight == null ? '' :
           L('kaina ', 'price ') + laukoSkaicius(p.priceWeight) + L(', kokybė ', ', quality ') + laukoSkaicius(p.qualityWeight) + (p.minQuality ? L(', mažiausias kokybės balas ', ', minimum quality score ') + laukoSkaicius(p.minQuality) : ''); },
-        i: function (v) { return svoriaiIsKorteles(v); }, is: function () { return undefined; }, numatyta: sviezias,
+        i: function (v) { var D = APP.state.dalys; return svoriaiIsKorteles(v) || (D && v && Array.isArray(v.dalys) && D.some(function (_, i) { return svoriaiIsKorteles(v, i); })) ? v : null; }, is: function () { return undefined; }, numatyta: sviezias,
         lygu: function (s, v) { var x = svoriaiIsKorteles(v), p = P(); return !!x && x.kaina === p.priceWeight && x.kokybe === p.qualityWeight && (x.min || null) === (p.minQuality || null) && (x.formule || null) === (p.kainosFormule || null); },
-        dek: function (v) { dekSvorius(v); P().updatedAt = new Date().toISOString(); storage.save(); render.all(); },
-        neimanoma: function (v) { return v && v.dalys ? L('dalims nustatyti atskiri kriterijai - svorius įrašykite pagal savo dalį', 'separate criteria are set for the lots - enter the weights for your lot') : L('metodikoje nėra kainos ir kokybės svorių', 'the methodology has no price and quality weights'); } },
+        dek: function (v) {
+          visomsDalims(function (i) {
+            var x = svoriaiIsKorteles(v, i), d = v && Array.isArray(v.dalys) ? v.dalys[i] : null;
+            if (d && APP.state.dalys) P().criteriaModel = !x && d.kriterijus === 'kainos_kokybe' && (d.kriterijai || []).length === 1 ? 'price' : 'meat';
+            if (P().criteriaModel === 'price') { P().priceWeight = 100; P().qualityWeight = 0; P().minQuality = null; P().kainosFormule = null; } else dekSvorius(x);
+          });
+          P().updatedAt = new Date().toISOString(); storage.save(); render.all(); },
+        neimanoma: function (v) { return v && v.dalys && !(APP.state.dalys && APP.state.dalys.length === v.dalys.length) ? L('dalims nustatyti atskiri kriterijai, o projekto dalys su kortelės nesutampa', 'separate criteria are set for the lots, but the project lots do not match the card') : L('metodikoje nėra kainos ir kokybės svorių', 'the methodology has no price and quality weights'); } },
       { kortele: 'pavadinimas', gauk: function () { return P().name || ''; }, dek: function (v) { dek('name', v); } },
       // Derybų apimtis pagal pirkimo sąlygas (2026-12-05): įrašo pirkimo sąlygų įrankis, čia - strategijoje (šaltinis „kortele“)
       { kortele: 'derybos', gauk: function () { return derybuKortelei(P().derybos) || ''; },

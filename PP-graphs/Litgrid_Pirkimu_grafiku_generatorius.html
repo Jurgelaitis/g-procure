@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-swTqRhqvbOF+r70L/f3UPkwybw9ibdLgmnfD7o7o/YU=' 'sha256-zCHNWvzKOxciDz46dIvA5SUE/Rt49/gjySO2RpofctA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-j2HIEFJF2rXbNP/Gvxs0o9gAOhkyjCljAoYQ1z3eGjc=' 'sha256-zCHNWvzKOxciDz46dIvA5SUE/Rt49/gjySO2RpofctA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo grafikas ir terminai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3628,7 +3628,7 @@ function resetForm(){
   const rSk = document.getElementById('rinkaSkiltis');
   if(rSk) rSk.open = false;
   rinkaSantrauka();
-  state.methodCode=null;
+  state.methodCode=null; METAI_RANKA=false;
   state.groups=[];
   state.notes={};
   state.pazeista={}; state.trukmesKlaida=null;
@@ -3857,7 +3857,7 @@ function calcTransfer(n){
   const code = btn.dataset.method, iso = btn.dataset.init;
   if(!code || !iso || !METHODS[code]) return;
   if(grafikasPakeistas() && !confirm('Grafikų generatoriuje jau yra pakeistas grafikas. Perkėlus etapai sudaromi iš naujo: pakeistos trukmės, pastabos ir papildomi etapai bus prarasti. Tęsti?')) return;
-  els.pradzia.value = iso;
+  els.pradzia.value = iso; metaiPagalPradzia();
   els.budas.value = code;
   onMethodChange({ patvirtinta: true });
   switchView('generator');
@@ -3900,11 +3900,11 @@ function switchView(v){
   document.getElementById('c1-init').value = fmtISO(d);
   // Gili nuoroda: failas.html#skaiciuokle atidaro skaičiuoklės režimą
   if(location.hash === '#skaiciuokle') switchView('calculator');
-  ['f-metai','c-metai'].forEach(id => document.getElementById(id).addEventListener('change', e => pasirinkMetus(e.target.value)));
+  ['f-metai','c-metai'].forEach(id => document.getElementById(id).addEventListener('change', e => pasirinkMetus(e.target.value, true)));
   ['f-metai-pag','c-metai-pag'].forEach(id => document.getElementById(id).addEventListener('click', e => {
-    const b = e.target.closest('[data-metai]'); if(b) pasirinkMetus(b.dataset.metai);
+    const b = e.target.closest('[data-metai]'); if(b) pasirinkMetus(b.dataset.metai, true);
   }));
-  ['change','input'].forEach(ev => els.pradzia.addEventListener(ev, trukmiuUI));
+  ['change','input'].forEach(ev => els.pradzia.addEventListener(ev, () => { metaiPagalPradzia(); trukmiuUI(); }));
   trukmiuUI();
 })();
 
@@ -3941,6 +3941,8 @@ function trukmiuPaaiskinimas(generatoriui){
   const pok = GP_TRUKMES.pokyciai(dab.metai, kita.metai).map(x => `${x.budas} ${x.is.total} → ${x.i.total}`);
   let h = `Iki ${dab.iki} galima rinktis; nuo ${kita.nuo} taikomos tik ${kita.metai} m. trukmės.`
     + (pok.length ? ` ${kita.metai} m. pasikeitė (d.d.): ${pok.join(', ')}.` : '');
+  if(generatoriui && getStartDate() && !METAI_RANKA && state.trukmiuMetai !== GP_TRUKMES.numatyta(TRUKMIU_DIENA || undefined).metai)
+    h += ` Pirkimo pradžia - ${els.pradzia.value.slice(0, 4)} m., todėl taikomos ${state.trukmiuMetai} m. trukmės.`;
   if(generatoriui && getStartDate()){
     const pv = GP_TRUKMES.pagalData(els.pradzia.value), sek = vs.find(v => v.metai > state.trukmiuMetai);
     // tik naujesnių metų pasiūlymas: 2026 m. pradžiai pasirinktos 2027 m. trukmės - sąmoningas pasirinkimas (pirkimas baigsis 2027 m.)
@@ -3976,8 +3978,17 @@ function trukmiuUI(){
   const cm = document.getElementById('calc-cls-metai');
   if(cm) cm.textContent = window.GP_TRUKMES ? ` - ${state.trukmiuMetai} m.` : '';
 }
-function pasirinkMetus(metai){
+/* Trukmių metai pagal pirkimo pradžią (2026-12-23, vieno pirkimo kelio patikra: 2027 m. pirkimui grafikas iš pradžių buvo sudaromas pagal 2026 m.
+   trukmes, o 2027 m. tik pasiūlomos). Kol metų nepasirinko žmogus ir grafikas nepakeistas, taikomi pradžios datos metai - tai parašoma po lauku. */
+var METAI_RANKA = false;
+function metaiPagalPradzia(){
+  if(METAI_RANKA || !window.GP_TRUKMES || !getStartDate() || (state.methodCode && grafikasPakeistas())) return;
+  const v = GP_TRUKMES.pagalData(els.pradzia.value);
+  if(v && v.metai !== state.trukmiuMetai && metuVersijos().some(x => x.metai === v.metai)) pasirinkMetus(v.metai);
+}
+function pasirinkMetus(metai, ranka){
   metai = Number(metai);
+  if(ranka) METAI_RANKA = true;
   if(metai === state.trukmiuMetai || !metuVersijos().some(v => v.metai === metai)){ trukmiuUI(); return false; }
   if(state.methodCode && grafikasPakeistas()
      && !confirm(`Pakeitus standartinių trukmių metus, etapai sudaromi iš naujo pagal ${metai} m. trukmes: pakeistos trukmės, pastabos ir papildomi etapai bus prarasti. Tęsti?`)){
@@ -3993,7 +4004,7 @@ function pasirinkMetus(metai){
 }
 /* Testams: kita „šiandien“ - numatytieji metai ir pasirinkimai pagal ją (grafikas sudaromas iš naujo be klausimo) */
 function trukmiuPradzia(dabar){
-  TRUKMIU_DIENA = dabar || null;
+  TRUKMIU_DIENA = dabar || null; METAI_RANKA = false;
   state.trukmiuMetai = GP_TRUKMES.numatyta(TRUKMIU_DIENA || undefined).metai;
   taikykMetodus(state.trukmiuMetai);
   taikykSkaiciuokle(state.trukmiuMetai);

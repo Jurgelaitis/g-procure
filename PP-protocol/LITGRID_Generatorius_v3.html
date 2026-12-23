@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZMKQXyFFMHxeHDKjHLzxoYn01tkkhuEYTwVstMkIuwk=' 'sha256-mDbP0PGsE/ce1VdGN7FBD2uVmXOscYh3uw9XxAxFu6c=' 'sha256-FynTpIi8D1jnD76nxEJ7DS08bQYW+253+Kdyv4SlAJc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FqbKjBW4pXm7pZ5Y/WROLPMfeb5NuJ1XhCiPCYO0boM=' 'sha256-mDbP0PGsE/ce1VdGN7FBD2uVmXOscYh3uw9XxAxFu6c=' 'sha256-WsJK8l+1ZkfsXqKAuaEfWxeruXb39cJoLAMe2gIzQjc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2067,7 +2067,7 @@ function renderDetail(id) {
   const kitas = seq.slice(pask + 1).find(reikia) || seq.find(reikia);
   const bvD = budoVertesIs(pk.type, pk.val_ex, pk.obj_type, pkIstatymas(pk));
   document.getElementById('proto-sequence').innerHTML = `
-    ${daliuPastaba(pk)}${dalimis(pk) ? daliuSuvestine(pk) : ''}${bvD && bvD.lygis === 'kliutis' ? budoVertesHtml(bvD) : ''}<div class="info-box" style="margin-bottom:12px">Pirkimas: <strong>${hx(pk.id)}</strong> &nbsp;·&nbsp; Atlikta ${eiga.done} iš ${eiga.total} protokolų${nepr ? ` · neprivalomų neatliktų: ${nepr}` : ''}</div>
+    <div id="kort-skirtumai">${kortelesSkirtumuHtml(pk)}</div>${daliuPastaba(pk)}${dalimis(pk) ? daliuSuvestine(pk) : ''}${bvD && bvD.lygis === 'kliutis' ? budoVertesHtml(bvD) : ''}<div class="info-box" style="margin-bottom:12px">Pirkimas: <strong>${hx(pk.id)}</strong> &nbsp;·&nbsp; Atlikta ${eiga.done} iš ${eiga.total} protokolų${nepr ? ` · neprivalomų neatliktų: ${nepr}` : ''}</div>
     ${seq.map((p, i) => {
       const isDone = (pk.protocols || {})[p.id]?.done;
       const canOpen = true;
@@ -2808,7 +2808,7 @@ function pieskForma(content, pk0, proto) {
   content.innerHTML = buildProtoForm(pk, proto);
   if (DALIS) daliuIsdestymas(content, pk0);
   // kortelės siūlymų būsena - formos laukas (įrašomas ir atkuriamas su forma), todėl - prieš atkūrimą
-  if (KS_FORMOS[protokoloForma(pk, protoId)]) content.insertAdjacentHTML('beforeend', '<input type="hidden" id="pf-kort-siul">');
+  if (KS_FORMOS[protokoloForma(pk, protoId)]) content.insertAdjacentHTML('beforeend', '<input type="hidden" id="pf-kort-siul">' + (DALIS ? '<input type="hidden" id="pf-kort-siul-d">' : ''));   // -d: dalies derybų siūlymai (2026-12-23)
   const issaugota = senosFormosLaukai((pk.protocols || {})[protoId]);
   if (issaugota) atkurkForma(content, issaugota);
   else {
@@ -3070,7 +3070,7 @@ function ksKortele(pk){
 }
 // Įrašytos formos (laukų reikšmių) nepatvirtintų siūlymų raktai
 function ksSiulomi(l){
-  return new Set(Object.keys(ksBusena({ value: l && typeof l['#pf-kort-siul'] === 'string' ? l['#pf-kort-siul'] : '' }).s));
+  return new Set(['#pf-kort-siul', '#pf-kort-siul-d'].flatMap(id => Object.keys(ksBusena({ value: l && typeof l[id] === 'string' ? l[id] : '' }).s)));
 }
 function ksBusena(b){
   let st = null;
@@ -3093,23 +3093,25 @@ function ksKilme(k, laukas){
 function kortelesSiulymai(c, pk, protoId){
   const F = KS_FORMOS[protokoloForma(pk, protoId)], b = c && c.querySelector('#pf-kort-siul');
   if (!F || !b) return;
-  const D = F.derybos && !pk.dalis && c.querySelector(F.derybos.sarasas) ? F.derybos : null;   // kortelėje derybų rezultatai dalimis nesuskirstyti
+  // Vertinant dalimis (2026-12-23) - tik svarstomos dalies rezultatai; jų būsena atskira (#pf-kort-siul-d), nes terminas bendras visoms dalims
+  const bD = pk.dalis ? c.querySelector('#pf-kort-siul-d') : b, svarstoma = !pk.dalis || daliesBusena() === 'svarstoma';
+  const D = F.derybos && bD && svarstoma && c.querySelector(F.derybos.sarasas) ? F.derybos : null;
   const T = F.terminas && c.querySelector('#' + F.terminas.p + '-terminas') ? F.terminas : null;
   c.querySelectorAll('.kort-siul').forEach(x => x.remove());
   c.querySelectorAll('[data-siuloma]').forEach(el => el.removeAttribute('data-siuloma'));
-  if (!D && !T && !(F.derybos && pk.dalis)) return;
-  const st = ksBusena(b), dabar = {}, eil = [];
+  if (!D && !T) return;
+  const st = ksBusena(b), stD = bD === b ? st : ksBusena(bD), dabar = {}, eil = [];
   // nepatvirtinti ankstesni siūlymai - tik jei reikšmė nepakeista
-  Object.keys(st.s).forEach(r => { const el = ksLaukas(c, D, r); if (el && el.value === st.s[r]) dabar[r] = el; else delete st.s[r]; });
-  const siulyk = (el, raktas, kas, v) => {
-    if (!el || String(el.value || '').trim() || st.j.indexOf(kas) >= 0) return false;
-    el.value = v; st.s[raktas] = el.value; st.j.push(kas); dabar[raktas] = el; return true;
+  [st].concat(stD !== st && D ? [stD] : []).forEach(S => Object.keys(S.s).forEach(r => { const el = ksLaukas(c, D, r); if (el && el.value === S.s[r]) dabar[r] = el; else delete S.s[r]; }));
+  const siulyk = (el, raktas, kas, v, S) => {
+    S = S || st;
+    if (!el || String(el.value || '').trim() || S.j.indexOf(kas) >= 0) return false;
+    el.value = v; S.s[raktas] = el.value; S.j.push(kas); dabar[raktas] = el; return true;
   };
   const r = ksKortele(pk);
   if (r.klaida) eil.push({ t: r.klaida });
   else if (r.nera && (D || T)) eil.push({ t: `Pirkimo kortelė su šio pirkimo numeriu (${pk.id})${String(pk.cvp_nr || '').trim() ? ' ar CVP IS numeriu (' + String(pk.cvp_nr).trim() + ')' : ''} nerasta - ${T && D ? 'terminas ir derybų rezultatai iš kortelės nesiūlomi' : T ? 'terminas iš kortelės nesiūlomas' : 'derybų rezultatai iš kortelės nesiūlomi'}.` });
   const k = r.k;
-  if (k && F.derybos && pk.dalis && k.derybuRezultatai) eil.push({ t: 'Pirkimo kortelės derybų rezultatai dalimis nesuskirstyti, todėl nesiūlomi - įrašykite pagal dalies derybas.' });
   if (k && T) {
     // data ir valanda - vienas terminas: siūloma tik kai abu laukai tušti; kitoks formos terminas - tik parodomas
     const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(String(k[T.laukas] || '')), pav = GP_KORTELE.laukoPav(T.laukas, 'lt');
@@ -3126,41 +3128,50 @@ function kortelesSiulymai(c, pk, protoId){
   }
   if (k && D) {
     const rz = k.derybuRezultatai, kada = rz && rz.sudaryta ? GP_KORTELE.irasoData(rz.sudaryta) : '';
-    if (!rz) eil.push({ t: 'Pirkimo kortelėje derybų rezultatų nėra - juos įrašo įrankis „Pasiūlymų analizė ir derybos“.' });
+    // Kurie rezultatai skirti šiai formai: vertinant dalimis - tik tos dalies; kai dalių sąrašai nesutampa ar dalis nenurodyta - nespėjama
+    const rzT = !rz ? [] : rz.tiekejai.filter(t => pk.dalis ? t.dalis === pk.daliesNr : !t.dalis), kD = pk.dalis ? (k.dalys || [])[pk.daliesNr - 1] : null;
+    const pavN = x => String(x || '').trim().toLocaleLowerCase('lt');
+    const kliutis = !rz ? 'Pirkimo kortelėje derybų rezultatų nėra - juos įrašo įrankis „Pasiūlymų analizė ir derybos“.'
+      : !pk.dalis ? (rzT.length ? '' : 'Pirkimo kortelės derybų rezultatai suskirstyti dalimis, o šiame pirkime dalys atskirai nevertinamos, todėl rezultatai nesiūlomi.')
+      : !rz.tiekejai.some(t => t.dalis) ? 'Pirkimo kortelės derybų rezultatai dalimis nesuskirstyti, todėl nesiūlomi - įrašykite pagal dalies derybas.'
+      : (k.dalys || []).length && ((k.dalys || []).length !== dalysPk(pk).length || (pavN(kD && kD.pavadinimas) && pavN(pk.daliesPav) && pavN(kD.pavadinimas) !== pavN(pk.daliesPav)))
+        ? 'Pirkimo kortelės ir šio pirkimo dalys nesutampa, todėl derybų rezultatai nesiūlomi - suderinkite dalis.'
+      : rzT.length ? '' : `Pirkimo kortelėje ${pk.daliesNr} dalies derybų rezultatų nėra.`;
+    if (kliutis) eil.push({ t: kliutis });
     else {
       const sar = c.querySelector(D.sarasas), eilutes = () => [...sar.querySelectorAll(D.eilute)];
       const vardas = row => String((row.querySelector(D.vardas) || {}).value || '').trim();
       // tuščia forma - kortelės tiekėjų pavadinimai (siūlomi), eilutės pridedamos formos mygtuku
-      if (!eilutes().some(vardas) && st.j.indexOf('tiekejai') < 0) {
+      if (!eilutes().some(vardas) && stD.j.indexOf('tiekejai') < 0) {
         const mg = sarasoMygtukas(sar);
-        for (let i = 0; mg && eilutes().length < rz.tiekejai.length && i < FORMOS_MAX_EIL; i++) mg.click();
-        rz.tiekejai.forEach((t, i) => { const row = eilutes()[i]; if (row) siulyk(row.querySelector(D.vardas), D.vardas + ':' + i, D.vardas + ':' + i, t.pavadinimas); });
-        st.j.push('tiekejai');
+        for (let i = 0; mg && eilutes().length < rzT.length && i < FORMOS_MAX_EIL; i++) mg.click();
+        rzT.forEach((t, i) => { const row = eilutes()[i]; if (row) siulyk(row.querySelector(D.vardas), D.vardas + ':' + i, D.vardas + ':' + i, t.pavadinimas, stD); });
+        stD.j.push('tiekejai');
       }
       const R = eilutes(), kiek = {};
       R.forEach(row => { const n = ksVardas(vardas(row)); if (n) kiek[n] = (kiek[n] || 0) + 1; });
       const nerasta = [], dvi = [], panaudoti = new Set(), sius = [];
       R.forEach((row, i) => {
         const v = vardas(row), n = ksVardas(v); if (!n) return;
-        const K = rz.tiekejai.filter(t => ksVardas(t.pavadinimas) === n);
+        const K = rzT.filter(t => ksVardas(t.pavadinimas) === n);
         if (K.length) K.forEach(t => panaudoti.add(t));
         if (!K.length) { nerasta.push(v); return; }
         if (K.length > 1 || kiek[n] > 1) { dvi.push(v); return; }
         const t = K[0]; if (!(t.suma > 0)) return;
         const reiksme = D.tekstu ? `paskutinis tiekėjo siūlymas derybose - ${formatMoney(t.suma)} Eur be PVM${t.data ? ' (' + t.data + ')' : ''}` : String(t.suma);
-        siulyk(row.querySelector(D.laukas), D.laukas + ':' + i, D.laukas + '|' + n, reiksme);
+        siulyk(row.querySelector(D.laukas), D.laukas + ':' + i, D.laukas + '|' + n, reiksme, stD);
         if (dabar[D.laukas + ':' + i]) sius.push(`${v} - ${formatMoney(t.suma)} Eur be PVM${t.data || t.raundas ? ' (' + [t.data, t.raundas ? t.raundas + ' raundas' : ''].filter(Boolean).join(', ') + ')' : ''}`);
       });
       const vardaiSiul = Object.keys(dabar).some(x => x.indexOf(D.vardas + ':') === 0);
-      if (sius.length || vardaiSiul) eil.push({ t: `Derybų rezultatai ${D.pav}${vardaiSiul ? ' ir tiekėjų pavadinimai' : ''}: Siūloma (nepatvirtinta) - iš įrankio „Pasiūlymų analizė ir derybos“${kada ? ', ' + kada : ''}${sius.length ? ': ' + sius.join('; ') : ''}.`, s: true });
+      if (sius.length || vardaiSiul) eil.push({ t: `${pk.dalis ? pk.daliesNr + ' dalies derybų' : 'Derybų'} rezultatai ${D.pav}${vardaiSiul ? ' ir tiekėjų pavadinimai' : ''}: Siūloma (nepatvirtinta) - iš įrankio „Pasiūlymų analizė ir derybos“${kada ? ', ' + kada : ''}${sius.length ? ': ' + sius.join('; ') : ''}.`, s: true });
       if (nerasta.length) eil.push({ t: `Kortelės derybų rezultatuose nėra tiekėjo pavadinimu ${nerasta.map(x => '„' + x + '“').join(', ')} - nesiūloma (tiekėjai siejami tik pagal pavadinimą).` });
       if (dvi.length) eil.push({ t: `Pavadinimas nevienareikšmiškas (${dvi.map(x => '„' + x + '“').join(', ')}) - nesiūloma.` });
-      const lieka = rz.tiekejai.filter(t => !panaudoti.has(t));
+      const lieka = rzT.filter(t => !panaudoti.has(t));
       if (lieka.length && R.some(vardas)) eil.push({ t: `Kortelės derybų rezultatuose yra tiekėjų, kurių šioje formoje nėra: ${lieka.map(x => '„' + x.pavadinimas + '“').join(', ')}.` });
     }
   }
   Object.keys(dabar).forEach(r0 => { if (dabar[r0]) { dabar[r0].setAttribute('data-siuloma', ''); dabar[r0].setAttribute('aria-describedby', 'pf-kort-siul-uz'); } });
-  b.value = JSON.stringify(st);
+  b.value = JSON.stringify(st); if (bD && bD !== b) bD.value = JSON.stringify(stD);
   if (!eil.length) return;
   const korta = c.querySelectorAll('.card:not(#pf-dalys-kort)')[1] || c.querySelector('.card'), kur = korta && korta.querySelector('.card-body');
   if (!kur) return;
@@ -3175,7 +3186,7 @@ function kortelesSiulymai(c, pk, protoId){
 function patvirtinkSiulymus(){
   const c = document.getElementById('proto-form-content'), b = c && c.querySelector('#pf-kort-siul');
   if (!b) return;
-  const st = ksBusena(b); st.s = {}; b.value = JSON.stringify(st);
+  c.querySelectorAll('#pf-kort-siul, #pf-kort-siul-d').forEach(x => { const st = ksBusena(x); st.s = {}; x.value = JSON.stringify(st); });
   c.querySelectorAll('[data-siuloma]').forEach(el => el.removeAttribute('data-siuloma'));
   irasykForma();
   kortelesSiulymai(c, formosPk(), currentProtoId);
@@ -3183,7 +3194,11 @@ function patvirtinkSiulymus(){
 }
 // Kol yra nepatvirtintų siūlomų reikšmių, protokolas neperžiūrimas ir nekuriamas
 function siulymaiPatvirtinti(){
-  const c = document.getElementById('proto-form-content'), n = c ? c.querySelector('[data-siuloma]') : null;
+  const c = document.getElementById('proto-form-content');
+  if (!c) return true;
+  // vertinant dalimis - ir kitų dalių siūlymai: protokolas vienas, todėl nepatvirtinta kaina į jį patektų ir iš nerodomos dalies
+  if (!c.querySelector('[data-siuloma]') && DALIS) { const k = visosDalys(() => !!c.querySelector('[data-siuloma]')).find(x => x.r); if (k) keiskDali(k.d.k); }
+  const n = c.querySelector('[data-siuloma]');
   if (!n) return true;
   n.focus();
   toast('Patvirtinkite arba pakeiskite siūlomas reikšmes iš pirkimo kortelės', 'error');
@@ -3195,16 +3210,83 @@ function ksPakeista(t, ev){
   const c = document.getElementById('proto-form-content');
   if (!c || !t || !c.contains(t) || t.closest('[data-forma-ne]') || !c.querySelector('#pf-kort-siul')) return;
   const pk = formosPk(), F = pk && KS_FORMOS[protokoloForma(pk, currentProtoId)];
+  if (t.id === 'pf-dalis-busena') { if (ev === 'change') kortelesSiulymai(c, pk, currentProtoId); return; }
   const vardas = !!(F && F.derybos && t.matches(F.derybos.vardas));
   if (!t.hasAttribute('data-siuloma') && !(vardas && ev === 'change')) return;
   if (t.hasAttribute('data-siuloma')) {
-    const b = c.querySelector('#pf-kort-siul'), st = ksBusena(b);
-    Object.keys(st.s).forEach(r => { if (ksLaukas(c, F && F.derybos, r) === t) delete st.s[r]; });
-    b.value = JSON.stringify(st); t.removeAttribute('data-siuloma');
+    c.querySelectorAll('#pf-kort-siul, #pf-kort-siul-d').forEach(b => {
+      const st = ksBusena(b);
+      Object.keys(st.s).forEach(r => { if (ksLaukas(c, F && F.derybos, r) === t) delete st.s[r]; });
+      b.value = JSON.stringify(st);
+    });
+    t.removeAttribute('data-siuloma');
   }
   if (ev === 'change') kortelesSiulymai(c, pk, currentProtoId);
 }
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => ksPakeista(e.target, ev)));
+/* Skirtumai tarp kortelės ir jau sukurto pirkimo (2026-12-23, vieno pirkimo kelio patikra: kortelėje pakeitus vertę ar trukmę, protokolai toliau
+   rodė senas reikšmes ir apie tai nesakė). Pirkimas pats nekeičiamas: „Taikyti“ atveria duomenų redagavimą su kortelės reikšme, išsaugo žmogus -
+   todėl galioja visos redagavimo patikros (dalių suma, būdas pagal vertę, įvertintos dalies šalinimas) ir audito žurnalas. */
+const KSK_KRIT = { kaina: 'kainą', kainos_kokybe: 'kainos ir kokybės santykį', sanaudos: 'sąnaudas', sanaudu_kokybe: 'sąnaudų ir kokybės santykį' };
+const KSK_OBJ = { prekes: 'prekes', paslaugos: 'paslaugos', paslaugos_it: 'paslaugos', darbai: 'darbai' };
+const kskDalys = D => (D || []).map(x => [String(x.pav || '').trim(), Math.round((Number(x.v) || 0) * 100)]);
+function kortelesSkirtumai(pk){
+  const r = ksKortele(pk), k = r.k; if (!k) return { klaida: r.klaida || '', S: [] };
+  const S = [], t = x => String(x == null ? '' : x).trim(), pas = (id, v) => { const o = [...document.getElementById(id).options].find(x => x.value === t(v)); return o ? o.textContent : t(v); };
+  const eur = v => Number(v) > 0 ? formatMoney(Number(v)) + ' EUR' : '';
+  const dek = (laukas, naujas, dabar, rodN, rodD, id) => { if (t(naujas) && t(naujas) !== t(dabar)) S.push({ laukas, pav: GP_KORTELE.laukoPav(laukas, 'lt'), kort: t(rodN || naujas), dabar: t(rodD === undefined ? dabar : rodD), id, v: t(naujas) }); };
+  dek('pavadinimas', k.pavadinimas, pk.name, null, undefined, 'ed-name');
+  if (k.verte > 0) dek('verte', Math.round(k.verte * 100) / 100, Math.round((Number(pk.val_ex) || 0) * 100) / 100, eur(k.verte), eur(pk.val_ex), 'ed-val-ex');
+  const kd = (k.dalys || []).map(x => ({ pav: x.pavadinimas, v: x.verte })), pd = dalysPk(pk).map(x => ({ pav: x.pav, v: x.ex }));
+  if (kd.length > 1 && JSON.stringify(kskDalys(kd)) !== JSON.stringify(kskDalys(pd))) {
+    const rod = D => D.map((x, i) => `${i + 1}. ${t(x.pav) || '-'}${Number(x.v) > 0 ? ' (' + eur(x.v) + ')' : ''}`).join('; ');
+    S.push({ laukas: 'dalys', pav: GP_KORTELE.laukoPav('dalys', 'lt'), kort: rod(kd), dabar: pd.length ? rod(pd) : 'neskaidoma', dalys: kd });
+  }
+  dek('trukmeMen', k.trukmeMen, pk.terminas, k.trukmeMen + ' mėn.', pk.terminas ? pk.terminas + ' mėn.' : '', 'ed-terminas');
+  if (KSK_KRIT[k.kriterijus]) dek('kriterijus', KSK_KRIT[k.kriterijus], pk.eval_criteria, pas('ed-crit', KSK_KRIT[k.kriterijus]), pas('ed-crit', pk.eval_criteria), 'ed-crit');
+  if (KSK_OBJ[k.objektas]) dek('objektas', KSK_OBJ[k.objektas], pk.obj_type, pas('ed-obj', KSK_OBJ[k.objektas]), pas('ed-obj', pk.obj_type), 'ed-obj');
+  if (k.nacsaugumas === 'taip' || k.nacsaugumas === 'ne') dek('nacsaugumas', k.nacsaugumas, pk.nacsaugumas, pas('ed-nacsaug', k.nacsaugumas), pk.nacsaugumas ? pas('ed-nacsaug', pk.nacsaugumas) : '', 'ed-nacsaug');
+  if (k.rezimas === 'PI' || k.rezimas === 'VPI') dek('rezimas', k.rezimas, pkIstatymas(pk), pas('ed-rezimas', k.rezimas), pas('ed-rezimas', pkIstatymas(pk)), 'ed-rezimas');
+  dek('cvpisNr', k.cvpisNr, pk.cvp_nr, null, undefined, 'ed-cvp');
+  const b = k.budas ? GP_METHODS.toModule('pp-protocol', k.budas) : '';
+  if (b && document.querySelector('.type-card[data-type="' + b + '"]') && b !== pk.type)
+    S.push({ laukas: 'budas', pav: GP_KORTELE.laukoPav('budas', 'lt'), kort: typeLabel(b), dabar: typeLabel(pk.type), id: 'ed-type', v: b, neimanoma: Object.keys(pk.protocols || {}).length ? 'nekeičiama - jau pradėtas pildyti protokolas' : '' });
+  return { k, S, klaida: '' };
+}
+function kortelesSkirtumuHtml(pk){
+  if (pk.archived) return '';
+  const { k, S, klaida } = kortelesSkirtumai(pk);
+  if (klaida) return `<div class="kort-siul" role="status">${hx(klaida)}</div>`;
+  if (!S.length) return '';
+  const taik = S.filter(x => !x.neimanoma);
+  return `<div class="kort-siul" role="status"><strong>Pirkimo kortelėje „${hx(k.pavadinimas)}“ - kitos reikšmės:</strong><ul style="margin-top:6px">${S.map(x => `<li>${hx(x.pav)}: čia - ${hx(x.dabar || 'nenurodyta')}, kortelėje - ${hx(x.kort)}${x.neimanoma ? ` (${hx(x.neimanoma)})` : ` <button type="button" class="btn btn-secondary btn-sm" data-veiksmas="taikykKortele" data-t="s" data-a1="${hx(x.laukas)}" aria-label="Taikyti: ${hx(x.pav)}">Taikyti</button>`}</li>`).join('')}</ul>${taik.length > 1 ? '<button type="button" class="btn btn-secondary btn-sm" data-veiksmas="taikykKortele" data-t="s" data-a1="">Taikyti visas</button> ' : ''}<span>Pirkimas pats nekeičiamas - reikšmės perkeliamos į redagavimo langą, kuriame jas patikrinate ir išsaugote.</span></div>`;
+}
+function rodykKortelesSkirtumus(){
+  const el = document.getElementById('kort-skirtumai'), pk = el && getProcurement(currentPkId); if (!pk || el.contains(document.activeElement)) return;
+  const h = kortelesSkirtumuHtml(pk); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+}
+function taikykKortele(laukas){
+  const pk = getProcurement(currentPkId); if (!pk) return;
+  let S = kortelesSkirtumai(pk).S.filter(x => !x.neimanoma);
+  // vertė ir dalys - kartu: dalių suma turi sutapti su pirkimo verte
+  if (laukas) S = S.filter(x => x.laukas === laukas || (['verte', 'dalys'].includes(laukas) && ['verte', 'dalys'].includes(x.laukas)));
+  if (!S.length) { renderDetail(pk.id); return; }
+  editProcurement();
+  S.forEach(x => {
+    if (x.dalys) {
+      const sen = dalysPk(pk), laisvi = new Set(sen.map((_, i) => i)), N = v => String(v || '').trim().toLocaleLowerCase('lt');
+      const at = x.dalys.map(d => { const i = sen.findIndex((y, i) => laisvi.has(i) && N(d.pav) && N(y.pav) === N(d.pav)); laisvi.delete(i); return i; });
+      if (sen.length === x.dalys.length) at.forEach((v, j) => { if (v < 0 && laisvi.has(j)) { at[j] = j; laisvi.delete(j); } });
+      document.getElementById('ed-dalys-sar').innerHTML = '';
+      x.dalys.forEach((d, j) => { const el = edDalis({ name: d.pav || '', ex: d.v > 0 ? d.v : '' }, at[j] < 0 ? null : at[j]); el.querySelector('.ed-dalis').id = 'ed-dalis-' + j; });
+    } else { const el = document.getElementById(x.id); el.value = x.v; if (x.id === 'ed-val-ex') edVerte(el); if (x.id === 'ed-rezimas') istatymoPastaba('ed'); }
+  });
+  const su = document.getElementById(S[0].id) || document.querySelector('#ed-dalys .ed-dalis');
+  document.getElementById('ed-pastaba').textContent = 'Iš pirkimo kortelės (dar neišsaugota): ' + S.map(x => GP_KORTELE.mazaja(x.pav) + ' - ' + x.kort).join('; ').replace(/\.$/, '') + '. Patikrinkite ir spauskite „Išsaugoti pakeitimus“.';
+  if (su) setTimeout(() => su.focus(), 0);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rodykKortelesSkirtumus(); });
+window.addEventListener('storage', rodykKortelesSkirtumus);
 // D2, D3: kortelės terminai - informacija (paraiškų termino lauko protokolų formose nėra; pratęsiant nurodoma nauja data)
 function kortelesTerminuInfo(pk){
   const r = ksKortele(pk), k = r.k;
@@ -8962,6 +9044,7 @@ GP_IVYKIAI.veiksmai({
   addComment: (el, ev) => { addComment(...ppArgai(el, ev)); },
   keiskDali: (el, ev) => { keiskDali(...ppArgai(el, ev)); },
   daliesRodymas: () => { daliesRodymas(); },
+  taikykKortele: (el, ev) => { taikykKortele(...ppArgai(el, ev)); },
   initPnTiekejai: () => { initPnTiekejai(); },
   addD5Row: (el, ev) => { addD5Row(...ppArgai(el, ev)); },
   addDerRow: (el, ev) => { addDerRow(...ppArgai(el, ev)); },
@@ -9152,7 +9235,7 @@ ensureUserProfile();
 /* Bendra pirkimo kortelė (A1 2 etapas, 2026-09-26). Kortelė pildo NAUJO pirkimo vedlį - atvėrus „+ Naujas pirkimas“
    (showPage -> KORTELE.pritaikyk()): tušti laukai (vedlyje iš anksto nieko nepasirinkta, nuo 2026-12-22) ir nepaliesta „neskaidomas“;
    kitokie tik parodomi su „Taikyti“. Nuo 2026-11-09 - ir pirkimo sprendimai (vertinimo kriterijus,
-   kas tikrinama, CPO žyma). Esami pirkimai ir jų protokolai iš kortelės nekeičiami. Modulis kortelės nekeičia. */
+   kas tikrinama, CPO žyma). Esami pirkimai patys nekeičiami - jų puslapyje rodomi skirtumai (kortelesSkirtumai, 2026-12-23). Modulis kortelės nekeičia. */
 (function () {
   if (!window.GP_KORTELE) return;
   var $ = function (id) { return document.getElementById(id); };
@@ -9205,7 +9288,7 @@ ensureUserProfile();
     vieta: '#kortelesVieta',
     klaustiKitoPirkimo: true,
     nerodoma: function () {
-      return naujas() ? null : 'Kortelės duomenys įrašomi kuriant naują pirkimą („+ Naujas pirkimas“); esami pirkimai iš kortelės nekeičiami.';
+      return naujas() ? null : 'Kortelės duomenys įrašomi kuriant naują pirkimą („+ Naujas pirkimas“); esamo pirkimo skirtumai nuo kortelės rodomi jo puslapyje.';
     },
     laukai: [
       { kortele: 'numeris', gauk: function () { return reiksme('new-pk-nr'); }, dek: function (v) { irasyk('new-pk-nr', v); } },

@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uAM8CcQR4DQjNR7XglSxcOnY11SRphWO72/rYErKNJM=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uli4gHHJuEHN+1yLyActXocpFnLJ65xl7GVKsQYUv44=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2121,8 +2121,8 @@ function reikalavimoDalis(tekstas, D){
   return D.find(d=>d.nr===[...nr][0])||null;
 }
 /* Proporcingumo ribos kiekvienai daliai - DI užklausai ir Word 4 skyriui. */
-function daliuEilutes(kalba){
-  const en=kalba==='en', L=(lt,e)=>en?e:lt, p=PPQ.procurement, D=daliuVertes(p);
+function daliuEilutes(kalba, pirkimas, dalys){
+  const en=kalba==='en', L=(lt,e)=>en?e:lt, p=pirkimas||PPQ.procurement, D=dalys||daliuVertes(p);
   const T=k=>GP_TEISE.cit(k, rezimas(), en?'en':'lt');
   return D.map(d=>{
     const c=proporcingumas(Object.assign({}, p, { value:d.verte }));
@@ -2207,8 +2207,8 @@ function kategorijaNumatyta(pr){
   if(!info) return;
   if(!c.kategorija){ info.textContent=c.verte>0 ? 'Vertės kategorija nustatoma pasirinkus objekto tipą: darbų ir prekių bei paslaugų ribos skiriasi.' : ''; return; }
   const e=proporcingumoEilutes(c,'lt'), rasti=id=>e.find(x=>x.id===id);
-  info.textContent='Pagal Metodiką: '+rasti('kategorija').reiksme+' vertė - '+rasti('kategorija').pagrindimas
-    +'. Trukmė: '+rasti('trukme').reiksme+(c.trukme?' ('+(c.ilgalaike?'ilgalaikė':'trumpalaikė')+')':'')+'.';
+  info.textContent=('Pagal Metodiką: '+rasti('kategorija').reiksme+' vertė - '+rasti('kategorija').pagrindimas
+    +'. Trukmė: '+rasti('trukme').reiksme+(c.trukme?' ('+(c.ilgalaike?'ilgalaikė':'trumpalaikė')+')':'')).replace(/\.?$/,'.');
 }
 
 /* Skaičiuoklė pagal pirkimo kortelę (ketvirtas pilotas 2026-12-07, naudotojo „Taisyti visas“; pirmą kartą pastebėta 2026-11-09): kortelės
@@ -2245,13 +2245,29 @@ function calcKortelesZyma(){
   host.hidden=false;
   host.innerHTML=`<strong>Siūloma (nepatvirtinta)</strong> - iš pirkimo kortelės${CALC_KORT.pav?' „'+esc(CALC_KORT.pav)+'“':''}: ${S.map(l=>esc(pav[l.id])+' '+esc(r(l))).join(', ')}. Patikrinkite; pakeitus lauką skaičiuojama pagal jūsų reikšmę. <button type="button" class="btn btn-secondary btn-sm" data-veiksmas="calcPatvirtinti">Patvirtinti</button>`;
 }
+/* Skaičiuoklė ir pirkimo dalys (2026-12-23, vieno pirkimo kelio patikra: ribos buvo skaičiuojamos tik visai pirkimo vertei): kai pasirinkta kortelė
+   ar pirkimo duomenys turi dalis su vertėmis, kiekvienos dalies ribos rodomos atskirai pagal tą patį objekto tipą ir trukmę. */
+function calcDalys(){
+  const k=typeof KORTELE!=='undefined' && KORTELE && KORTELE.pasirinkta ? KORTELE.pasirinkta() : null;
+  const T=k && Array.isArray(k.dalys) && k.dalys.length>1 ? dalysTekstu(k.dalys) : (PPQ.procurement.dalys||'');
+  return { D:daliuVertes({ dalys:T }), beVerciu:!!(k && Array.isArray(k.dalys) && k.dalys.length>1 && !k.dalys.every(d=>d.verte>0)) };
+}
+function calcDaliuHtml(){
+  const x=calcDalys(), T=GP_TEISE.cit('met_dalims', rezimas())+'; '+GP_TEISE.cit('kvalifikacija_dalims', rezimas());
+  if(x.beVerciu) return `<div class="info-block" style="margin-top:var(--space-2)" id="calc-dalys">Pirkimas skaidomas į dalis, bet ne visų dalių vertės nurodytos. Reikalavimai nustatomi kiekvienai daliai atskirai (${esc(T)}), todėl ribas skaičiuokite pagal kiekvienos dalies vertę.</div>`;
+  if(!x.D.length) return '';
+  return `<div id="calc-dalys" style="margin-top:var(--space-2)"><h3>Ribos kiekvienai pirkimo daliai</h3>
+    <p class="muted">Pirkimas skaidomas į dalis, todėl reikalavimai nustatomi kiekvienai daliai atskirai, ne visai pirkimo vertei (${esc(T)}).</p>
+    <div class="calc-out">${daliuEilutes('lt', formosPirkimas('calc'), x.D).map(e=>`<div class="calc-card"><div class="lbl">${esc(e.rodiklis)}</div><div class="val" style="font-size:16px">${esc(e.reiksme)}</div></div>`).join('')}</div>
+    <h3 style="margin-top:var(--space-2)">Visa pirkimo vertė</h3><p class="muted">Tinka tik tada, kai visos dalys perkamos kartu iš vieno tiekėjo.</p></div>`;
+}
 function runCalc(){
   calcKortelesZyma();
   const V=vertesLaukas('calc-value'), menTxt=$('calc-men').value;
   if(!V.verte){ $('calc-results').innerHTML='<p class="muted" style="margin-top:var(--space-2)">'+esc(V.klaida || 'Įveskite pirkimo vertę.')+'</p>'; return; }
   if(menTxt && !(parseFloat(menTxt)>0)){ $('calc-results').innerHTML='<p class="muted" style="margin-top:var(--space-2)">Sutarties trukmė turi būti didesnė už nulį (mėnesiais).</p>'; return; }
   const c=proporcingumas(formosPirkimas('calc'));
-  $('calc-results').innerHTML=`
+  $('calc-results').innerHTML=calcDaliuHtml()+`
     <div class="calc-out">
       ${proporcingumoEilutes(c,'lt').map(e=>`<div class="calc-card">
         <div class="lbl">${esc(e.rodiklis)}</div>

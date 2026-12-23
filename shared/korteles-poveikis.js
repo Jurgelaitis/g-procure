@@ -7,7 +7,7 @@
  * Kai pirkimo kortelėje pakeičiamas laukas, įrankių rezultatai, sudaryti pagal ankstesnius
  * duomenis, gali nebetikti. Čia - tik taisyklės ir faktai, jokio DI:
  *  - REZULTATAI: kokie įrankių rezultatai susieti su kortele (pirkimo grafikas, vertinimo metodika,
- *    rinkos apžvalgos veiksmai - kortelėje; pirkimo sąlygų juodraščiai - šioje naršyklėje su kortelės id)
+ *    rinkos apžvalgos veiksmai, derybų rezultatai - kortelėje; pirkimo sąlygų juodraščiai, protokolų pirkimai ir plano įrašai - šioje naršyklėje)
  *    ir nuo kurių kortelės laukų jie priklauso;
  *  - poveikis(k, { juodrasciai }): kurie rezultatai sudaryti anksčiau, nei pakeisti nuo jų priklausantys
  *    laukai (pagal kortelės pakeitimų istoriją, shared/pirkimo-kortele.js 1.1), ir tiesioginiai neatitikimai
@@ -50,8 +50,10 @@
     "pp-protocol": { lt: "Pirkimo komisijos protokolai ir pranešimai", en: "Procurement committee minutes and notices", kelias: "PP-protocol/LITGRID_Generatorius_v3.html",
       laukai: ["budas", "cpo", "cvpisNr", "dalys", "iniciatorius", "kriterijus", "kvalifikacija", "nacsaugumas", "numeris", "objektas", "pavadinimas", "rezimas", "kitiPirkejai", "trukmeMen", "verte", "vykdytojas",
                "pasiulymuTerminas", "pirminiuTerminas", "galutiniuTerminas", "derybuRezultatai"] },   // nacsaugumas - ketvirtas pilotas 2026-12-07 (Koordinavimo komisija); terminai ir derybų rezultatai - kvietimų ir derybų formų siūlymai (2026-12-07, ketvirto piloto likučiai)
+    "pp-plan": { lt: "Pirkimų planas ir vertės ribos", en: "Procurement plan and value thresholds", kelias: "PP-plan/EPSO-G_pirkimu_planavimas_MVP.html", 
+      laukai: [] },   // plano laukai lyginami tiesiogiai (vietiniai), kortelės laukų planas nepildo
     "pp-negotiation": { lt: "Pasiūlymų analizė ir derybos", en: "Bid analysis and negotiation", kelias: "PP-negotiation/EPSO-G_Derybu_Pasirengimo_Irankis.html",
-      laukai: ["budas", "nacsaugumas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "derybos", "kriterijus", "vertinimas"] }
+      laukai: ["budas", "nacsaugumas", "pavadinimas", "rezimas", "trukmeMen", "verte", "vykdytojas", "derybos", "kriterijus", "vertinimas", "dalys"] }
   };
 
   /* Rezultatai, susieti su kortele. laukai - kortelės laukai, nuo kurių rezultatas priklauso (ne visi, kuriuos įrankis skaito:
@@ -76,7 +78,22 @@
       lt: "Pirkimo sąlygų juodraštis", en: "Procurement conditions draft",
       kodelLt: "Pirkimo sąlygose naudojami šie kortelės duomenys; atvėrus juodraštį, pakeisti laukai parodomi kortelės juostoje, o dokumentus reikia sugeneruoti iš naujo.",
       kodelEn: "The procurement conditions use these card data; when the draft is opened, the changed fields are shown in the card bar, and the documents need to be generated again.",
-      veiksmasLt: "Atverkite juodraštį, peržiūrėkite pakeistus duomenis ir sugeneruokite dokumentus iš naujo.", veiksmasEn: "Open the draft, review the changed data and generate the documents again." }
+      veiksmasLt: "Atverkite juodraštį, peržiūrėkite pakeistus duomenis ir sugeneruokite dokumentus iš naujo.", veiksmasEn: "Open the draft, review the changed data and generate the documents again." },
+    // 2026-12-23 (vieno pirkimo kelio patikra): poveikis minėjo tik sąlygų juodraštį, nors nuo tų pačių laukų priklauso ir derybos, ir protokolai
+    derybos: { irankis: "pp-negotiation", laukai: ["verte", "dalys", "kriterijus", "vertinimas", "budas"],
+      lt: "Derybų rezultatai", en: "Negotiation results",
+      kodelLt: "Derybų įrankyje pasiūlymai lyginami su numatoma verte (skaidomam pirkimui - su dalies verte) ir vertinami pagal kortelės kriterijus.",
+      kodelEn: "The negotiation tool compares offers with the planned value (for a procurement in lots - with the value of the lot) and evaluates them by the card's criteria.",
+      veiksmasLt: "Atverkite derybų įrankį su šios kortelės duomenimis, pritaikykite pakeistas reikšmes ir, jei derybos tęsiamos, įrašykite rezultatus iš naujo.", veiksmasEn: "Open the negotiation tool with this card, apply the changed values and, if negotiations continue, save the results again." },
+    protokolai: { irankis: "pp-protocol", laukai: [],
+      lt: "Protokolų pirkimas", en: "Procurement in the minutes tool",
+      kodelLt: "Protokoluose ir pranešimuose rašoma pirkimo vertė, trukmė ir dalys, įvestos kuriant pirkimą; pakeitus kortelę jos pačios nesikeičia.",
+      kodelEn: "The minutes and notices use the value, duration and lots entered when the procurement was created; they do not change when the card changes.",
+      veiksmasLt: "Atverkite protokolų įrankį ir šį pirkimą - skirtumai rodomi jo puslapyje su mygtuku „Taikyti“.", veiksmasEn: "Open the minutes tool and this procurement - the differences are shown on its page with an apply button." },
+    planas: { irankis: "pp-plan", laukai: [],
+      lt: "Pirkimų plano įrašas", en: "Procurement plan entry",
+      kodelLt: "Plane įrašyta vertė, trukmė ir sutarties data nuo kortelės pakeitimų pačios nesikeičia.", kodelEn: "The value, duration and contract date in the plan do not change when the card changes.",
+      veiksmasLt: "Atverkite pirkimų planą ir šį pirkimą - skirtumai rodomi šalia su mygtuku „Taikyti“.", veiksmasEn: "Open the procurement plan and this entry - the differences are shown next to it with an apply button." }
   };
 
   var TXT = {
@@ -103,7 +120,7 @@
     var s = o.saugykla;
     if (!s) { try { s = global.localStorage; } catch (e) { s = null; } }
     if (!s) return { busena: "neprieinama", sarasas: [], neperskaityta: 0 };
-    var out = [], blogi = 0;
+    var out = [], blogi = 0, vt = vietiniai(s);
     try {
       for (var i = 0; i < s.length; i++) {
         var raktas = s.key(i);
@@ -117,8 +134,28 @@
       }
     } catch (e) { return { busena: "neprieinama", sarasas: [], neperskaityta: 0 }; }
     out.sort(function (a, b) { return a.keista < b.keista ? 1 : a.keista > b.keista ? -1 : 0; });
-    return { busena: "yra", sarasas: out, neperskaityta: blogi };
+    return { busena: "yra", sarasas: out, neperskaityta: blogi, vietiniai: vt };
   }
+
+  /* Protokolų ir plano įrašai šioje naršyklėje (2026-12-23): tik palyginimui reikalingi laukai. Protokolų pirkimas siejamas pagal pirkimo arba
+     CVP IS numerį, plano įrašas - pagal kortelės id. Neperskaičius - tušti sąrašai (pačių įrankių vaizduose klaida pasakoma). */
+  var PROT_RAKTAS = "litgrid_procurements_v2", PLANO_RAKTAS = "epsog_mpp_v1";
+  function vietiniai(s) {
+    function skaityk(r) { try { return JSON.parse(s.getItem(r)); } catch (e) { return null; } }
+    function n(v) { v = Number(v); return v > 0 && isFinite(v) ? Math.round(v * 100) / 100 : null; }
+    var a = skaityk(PROT_RAKTAS), b = skaityk(PLANO_RAKTAS), out = { protokolai: [], planas: [] };
+    if (a && typeof a === "object" && !Array.isArray(a)) Object.keys(a).forEach(function (id) {
+      var p = a[id]; if (!p || typeof p !== "object" || p.archived || !p.id) return;
+      out.protokolai.push({ id: String(p.id), cvpisNr: String(p.cvp_nr || ""), verte: n(p.val_ex), trukmeMen: n(p.terminas), sukurta: String(p.createdAt || p.created || ""),
+        dalys: p.parts_enabled && Array.isArray(p.parts) ? p.parts.map(function (x) { return { pavadinimas: String((x && x.name) || ""), verte: n(x && x.ex) }; }) : [] });
+    });
+    ((b && Array.isArray(b.procurements) && b.procurements) || []).forEach(function (p) {
+      if (!p || p.demo || typeof p.kortele !== "string") return;
+      out.planas.push({ id: String(p.id || ""), kortele: p.kortele, verte: n(p.verte), trukmeMen: n(p.trukme), sutartiesData: /^\d{4}-\d{2}-\d{2}$/.test(p.sutarciesData || "") ? p.sutarciesData : "" });
+    });
+    return out;
+  }
+  function tasNr(a, b) { a = String(a || "").replace(/\s+/g, "").toLowerCase(); return !!a && a === String(b || "").replace(/\s+/g, "").toLowerCase(); }
 
   /* Kortelės rezultatai: [{ id, rusis, irankis, kada (atskaitos laikas ISO), sudaryta (kada įrašytas), nuoroda, ... }] */
   function rezultatai(k, o) {
@@ -150,6 +187,20 @@
       out.push({ id: "juodrastis:" + j.id, rusis: "juodrastis", irankis: "pp-salygos", sudaryta: j.keista, kada: atskaita("juodrastis:" + j.id, j.keista),
         perziureta: perziureta("juodrastis:" + j.id, j.keista), juodrastis: j });
     });
+    if (k.derybuRezultatai && Array.isArray(k.derybuRezultatai.tiekejai) && k.derybuRezultatai.tiekejai.length) {
+      var di = (km.derybuRezultatai && km.derybuRezultatai.laikas) || k.derybuRezultatai.sudaryta || "";
+      out.push({ id: "derybos", rusis: "derybos", irankis: "pp-negotiation", sudaryta: di, kada: atskaita("derybos", di), perziureta: perziureta("derybos", di) });
+    }
+    var vt = o.juodrasciai && o.juodrasciai.vietiniai;
+    if (vt) {
+      vt.protokolai.filter(function (p) { return tasNr(k.numeris, p.id) || tasNr(k.cvpisNr, p.cvpisNr); }).forEach(function (p) { vietinis("protokolai", "pp-protocol", p); });
+      vt.planas.filter(function (p) { return p.kortele === k.id; }).forEach(function (p) { vietinis("planas", "pp-plan", p); });
+    }
+    /* Įrašo pakeitimo laikas nežinomas, todėl „peržiūrėta“ galioja, kol kortelė po to nekeista */
+    function vietinis(rusis, irankis, p) {
+      var id = rusis + ":" + p.id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80), b = laikoMs(pz[id]);
+      out.push({ id: id, rusis: rusis, irankis: irankis, sudaryta: p.sukurta || "", kada: pz[id] || null, perziureta: b !== null && pakeitimaiPo(k, pz[id], ["verte", "trukmeMen", "dalys", "sutartiesData"], irankis).length === 0, vietinis: p });
+    }
     return out;
   }
 
@@ -188,6 +239,16 @@
         out.push({ l: "budas", tekstas: t.grafikeBudas, rezultate: KK.reiksmesTekstas("budas", g.budas, l) || g.budas, kortele: KK.reiksmesTekstas("budas", k.budas, l) || k.budas });
       if (g.pradzia && k.pradzia && g.pradzia !== k.pradzia)
         out.push({ l: "pradzia", tekstas: t.grafikePradzia, rezultate: g.pradzia, kortele: k.pradzia });
+    }
+    if (r.vietinis) {
+      ["verte", "trukmeMen", "sutartiesData"].forEach(function (f) {
+        if (r.rusis === "protokolai" && f === "sutartiesData") return;
+        if (k[f] && r.vietinis[f] !== k[f]) out.push({ l: f, tekstas: KK.laukoPav(f, l), rezultate: r.vietinis[f] ? KK.reiksmesTekstas(f, r.vietinis[f], l) : t.nenurodyta, kortele: KK.reiksmesTekstas(f, k[f], l) });
+      });
+      if (r.rusis === "protokolai" && Array.isArray(k.dalys) && k.dalys.length > 1) {
+        var rk = function (D) { return JSON.stringify(D.map(function (x) { return [String(x.pavadinimas || "").trim(), x.verte > 0 ? x.verte : null]; })); };
+        if (rk(k.dalys) !== rk(r.vietinis.dalys)) out.push({ l: "dalys", tekstas: KK.laukoPav("dalys", l), rezultate: r.vietinis.dalys.length ? KK.reiksmesTekstas("dalys", r.vietinis.dalys, l) : t.neskaidomas, kortele: KK.reiksmesTekstas("dalys", k.dalys, l) });
+      }
     }
     if (r.rusis === "vertinimas") {
       var v = k.vertinimas;

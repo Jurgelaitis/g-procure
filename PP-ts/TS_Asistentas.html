@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-eQm0Kk5gJwZYWshPepYShBqt9pXOeSpHn36GAXjAFUw=' 'sha256-935YIS5ZGAxTmkUpsd6dX55nwK7vfgV7SoRITZe+FPE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-llK2XCgMWST6mGKL5SArObs2lTEaox9Dz5O763E02jM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-Lym65hH7sn56seCsB8eYLvQ9jATacr58i2B7gXF6wfU=' 'sha256-935YIS5ZGAxTmkUpsd6dX55nwK7vfgV7SoRITZe+FPE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-oO7cpG4QntFkV4ZX8OGtEpUqpJ5TOGRokdYn4LnIn6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2065,6 +2065,12 @@ details[open] summary {
                   <label class="switch"><input type="checkbox" id="genFlagParts"><span class="switch-track"></span><span class="switch-label">Skaidoma į dalis</span></label>
                 </div>
               </div>
+            </div>
+            <!-- Pirkimo objekto dalys (2026-12-23): iš pirkimo kortelės ar įrašytos; perduodamos DI kartu su konkrečiais reikalavimais -->
+            <div class="form-group" id="genDalysVieta" hidden>
+              <label class="form-label" for="genDalys">Pirkimo objekto dalys</label>
+              <textarea autocomplete="off" id="genDalys" class="form-textarea" style="min-height:80px;" placeholder="pvz., I dalis - 110 kV jungtuvai" aria-describedby="genDalysUz"></textarea>
+              <span class="form-help" id="genDalysUz">Kiekviena dalis - naujoje eilutėje. Generuojant tekstą dalių sąrašas siunčiamas DI kartu su kitais laukais.</span>
             </div>
           </div>
 
@@ -4415,7 +4421,7 @@ const App = (() => {
       location: $('#genLocation').value.trim(),
       budget: parseFloat($('#genBudget').value) || null,
       criteria: $('#genCriteria').value,
-      special: $('#genSpecial').value.trim(),
+      special: [$('#genSpecial').value.trim(), $('#genFlagParts').checked && $('#genDalys').value.trim() ? 'Pirkimo objekto dalys (techniniai reikalavimai - kiekvienai daliai atskirai):\n' + $('#genDalys').value.trim() : ''].filter(Boolean).join('\n\n'),
       patikslinimas: gen.patikslinimas || '',
       spec: specBusena(),
       zaliasisBudas: zaliasisDi(),
@@ -5744,7 +5750,8 @@ const App = (() => {
 
   function startNewGeneration() {
     if (!confirm('Pradėti naują pirkimą? Išvalomi TS kūrimo, pirkimo konteksto ir tikrinamos TS duomenys bei analizė (rinkos konsultacija - atskirai jos skirtuke).')) return;
-    ['genTitle', 'genCpv', 'genPurpose', 'genQuantity', 'genUnit', 'genDuration', 'genDeadline', 'genLocation', 'genBudget', 'genSpecial'].forEach(id => $('#' + id).value = '');
+    ['genTitle', 'genCpv', 'genPurpose', 'genQuantity', 'genUnit', 'genDuration', 'genDeadline', 'genLocation', 'genBudget', 'genSpecial', 'genDalys'].forEach(id => $('#' + id).value = '');
+    $('#genDalysVieta').hidden = true;
     // V3 (2026-10-27): ir pirkimo kontekstas, tikrinamas tekstas, analizė, objekto tipas, kriterijus ir aspektai - iki tol likdavo ankstesnio pirkimo
     ['genType', 'genCriteria', 'metaTitle', 'metaType', 'metaCpv', 'metaDescription', 'metaProcedure', 'metaValue', 'metaCriteria'].forEach(id => { const e = $('#' + id); if (e) e.value = ''; });
     ['genFlagGreen', 'genFlagInnovation', 'genFlagCritical', 'genFlagParts', 'metaInternational', 'metaGreen', 'metaInnovation', 'metaCritical', 'metaParts']
@@ -10805,6 +10812,15 @@ window.CVPISClient = CVPISClient;
   var ATGAL = { goods: 'prekes', services: 'paslaugos', works: 'darbai', mixed: 'misrus' };
   function skaityk(ids) { for (var k = 0; k < ids.length; k++) { var e = $i(ids[k]); if (e && String(e.value).trim() !== '') return e.value; } return ''; }
   function rasyk(ids, v) { ids.forEach(function (id) { var e = $i(id); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); }
+  function daliuTekstas(d) {
+    var R = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    return d.map(function (x, i) { return (R[i] || i + 1) + ' dalis - ' + (String(x.pavadinimas || '').trim() || 'pavadinimas nenurodytas') + (x.verte > 0 ? ' (' + GP_KORTELE.formatas(x.verte) + ' EUR be PVM)' : ''); }).join('\n');
+  }
+  (function () {
+    var z = $i('genFlagParts'), v = $i('genDalysVieta'); if (!z || !v) return;
+    var rodyk = function () { v.hidden = !z.checked; };
+    z.addEventListener('change', rodyk); $i('genDalys').addEventListener('input', rodyk); rodyk();
+  })();
   function budas() {
     var kodas = ($i('metaProcedure') || {}).value || '';
     if (!kodas) return '';
@@ -10843,10 +10859,19 @@ window.CVPISClient = CVPISClient;
           var e = $i('metaInternational'); if (e) { e.checked = /^T-/.test(v); e.dispatchEvent(new Event('change', { bubbles: true })); }
         },
         neimanoma: 'šio būdo pirkimo kontekste nėra' },
-      { kortele: 'dalys', gauk: function () { return RANKA.has('parts') ? (($i('genFlagParts') || {}).checked ? 'taip' : 'ne') : ''; },
-        i: function (d) { return d.length ? 'taip' : 'ne'; }, lygu: function (s, d) { return s === (d.length ? 'taip' : 'ne'); },
+      // Dalys (2026-12-23): ne tik „skaidoma“, bet ir pavadinimai su vertėmis - į lauką „Pirkimo objekto dalys“
+      { kortele: 'dalys', gauk: function () {
+          var t = String(($i('genDalys') || {}).value || '').trim(), z = $i('genFlagParts') || {};
+          return t && z.checked ? t : RANKA.has('parts') ? (z.checked ? 'skaidoma, dalys neįrašytos' : 'neskaidoma') : '';
+        },
+        i: function (d) { return d.length > 1 ? daliuTekstas(d) : 'neskaidoma'; },
+        lygu: function (s, d) { return d.length > 1 ? s.replace(/\s+/g, ' ') === daliuTekstas(d).replace(/\s+/g, ' ') : s === 'neskaidoma'; },
         is: function () { return undefined; },
-        dek: function (v) { ['genFlagParts', 'metaParts'].forEach(function (id) { var e = $i(id); if (e) { e.checked = v === 'taip'; e.dispatchEvent(new Event('change', { bubbles: true })); } }); } },
+        dek: function (v) {
+          if (v === 'neskaidoma') v = '';
+          ['genFlagParts', 'metaParts'].forEach(function (id) { var e = $i(id); if (e) { e.checked = !!v; e.dispatchEvent(new Event('change', { bubbles: true })); } });
+          var t = $i('genDalys'); if (t) { t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }
+        } },
       { kortele: 'kriterijus', gauk: function () { return skaityk(['genCriteria', 'metaCriteria']); },
         i: function (v) { return KRIT[v] || null; }, is: function (s) { return KRIT_ATGAL[s] || undefined; },
         dek: function (v) { rasyk(['genCriteria', 'metaCriteria'], v); },

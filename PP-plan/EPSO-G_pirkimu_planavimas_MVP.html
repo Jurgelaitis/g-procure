@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DXuGFROrhYbWieTEpf54LYQF5AeGoQLfARs4hP4VzaE=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+TIahJikSosPw+rceYoO3wZUbbQAxnQ7AgpH22iksU0=' 'sha256-ImEWch81g9v7sVEEEVjOM+PsbT7h+oVx1+dWuth1W7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -136,7 +136,7 @@ tbody tr.error{background:#fbe6ea}tbody tr.error:hover{background:#f8d3d9}
 .badge.gray{background:var(--grafitas-15);color:var(--grafitas)}
 .form-row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:12px}
 label{display:block;font-size:12px;font-weight:600;color:var(--grafitas);margin-bottom:4px}
-input[type="text"],input[type="number"],input[type="date"],select,textarea{width:100%;padding:9px 11px;border:1px solid var(--grafitas-30);border-radius:7px;background:#fff;outline:0;transition:.15s}
+input:not([type]),input[type="text"],input[type="number"],input[type="date"],select,textarea{width:100%;padding:9px 11px;border:1px solid var(--grafitas-30);border-radius:7px;background:#fff;outline:0;transition:.15s}
 input:focus,select:focus,textarea:focus{border-color:var(--smaragdas);box-shadow:0 0 0 3px rgba(0,160,114,.1)}
 textarea{min-height:60px;resize:vertical}
 .dropzone{border:2px dashed var(--smaragdas-50);padding:48px;text-align:center;border-radius:14px;background:linear-gradient(135deg,var(--zalia-5),#fff);cursor:pointer;transition:.2s}
@@ -342,6 +342,8 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 .sz-lent th,.sz-lent td{font-size:13px;vertical-align:top;overflow-wrap:anywhere}
 .sz-planas,.sz-konc{font-size:13px;margin:8px 0}
 
+.kort-skirtumai{margin:10px 0;padding:10px 12px;border:1px dashed var(--color-warning-strong);border-radius:6px;background:var(--color-warning-5);font-size:13px;overflow-wrap:anywhere}
+.kort-skirtumai ul{margin:6px 0 6px 18px;padding:0}.kort-skirtumai li{margin:4px 0}
 </style>
 </head>
 <body>
@@ -1036,6 +1038,7 @@ function normalizuokIrasa(p){
   else if(typeof p.verte === "number" && p.verte < 0){ if(!p.verteTekstas) p.verteTekstas = String(p.verte); p.verte = 0; }
   // Taikomas įstatymas šiam pirkimui (mišrios veiklos organizacija, centralizuotas pirkimas): tik PĮ arba VPĮ, kitaip - pagal organizaciją
   if(p.istatymas != null && p.istatymas !== "PI" && p.istatymas !== "VPI") p.istatymas = istatymasIsTeksto(p.istatymas);
+  if(p.dalys != null) p.dalys = typeof p.dalys === "string" ? p.dalys.slice(0, 20000) : "";
   if(p.ketvirtis != null) p.ketvirtis = String(p.ketvirtis).replace(/\s+/g, " ").trim().slice(0, 40);
   // BVPŽ kodas be kontrolinio skaitmens („30192000“) - papildomas iš žodyno (kai jis įkeltas); kitoks lieka kaip įrašytas
   if(p.bvpz != null && p.bvpz !== ""){ const k = bvpzPilnas(p.bvpz); if(k) p.bvpz = k; }
@@ -1523,6 +1526,7 @@ const FIELD_MAP = {
   "ES lėšos": "esLesos",
   "Pirkimo metu keliami reikalavimai dėl atitikties nacionalinio saugumo interesams": "natSaugumas",
   "Nacionalinio saugumo reikalavimai": "natSaugumas",
+  "Pirkimo objekto dalys": "dalys",
   "Ar reikalingas Valdybos pritarimas": "valdyba",
   "Valdybos pritarimas": "valdyba",
   "Sąnaudos/Investicijos": "capex",
@@ -2362,6 +2366,7 @@ GP_IVYKIAI.veiksmai({
   imone: el => pasirinkImone(el.dataset.imone, el.dataset.kur),
   atvertiPirkima: el => atverkPirkima(el.dataset.id),
   taisyti: el => editProc(el.dataset.id),
+  taikytiKortele: el => taikykIsKorteles(el.dataset.id, el.dataset.laukas),
   salinti: el => delProc(el.dataset.id),
   rodytiGrupe: el => rodykGrupe(el.dataset.grupe),
   planoKortele: el => planoKortele(el.dataset.id),
@@ -2701,7 +2706,7 @@ function renderRegister(){
     panele.hidden = true; grid.classList.remove("su-panele");
     return;
   }
-  const korteles = kortelesIds();
+  const KP = kortelesPagalId(), korteles = new Set(KP.keys());
   // Rikiavimas (2026-11-08): plano eile, rūšimi ir BVPŽ kodu (prekės, darbai, paslaugos - kaip „Ribos ir grupės“), verte, būsena
   const rusEil = p => { const i = RUSIU_TVARKA.indexOf(rusisK(p.rusis)); return i < 0 ? 9 : i; };
   const bvpzEil = p => { const d = GP_PLANO_GRUPES.bvpzSkaitmenys(p.bvpz); return d.length === 8 ? +d : 1e9; };
@@ -2723,7 +2728,7 @@ function renderRegister(){
     html += `<tr data-id="${escapeHtml(p.id)}" class="${PASIRINKTAS === p.id ? "pasirinkta" : ""}">
       <td style="white-space:nowrap"><strong>${escapeHtml(p.nr||"")}</strong></td>
       ${kelios ? `<td>${imonesZyma(p)}</td>` : ""}
-      <td><button type="button" class="eil-btn" data-id="${escapeHtml(p.id)}" data-veiksmas="atvertiPirkima" aria-expanded="${PASIRINKTAS === p.id}">${escapeHtml(p.objektas || "(be pavadinimo)")}</button><div class="eil-meta">${escapeHtml(meta)}${p.demo ? ' <span class="badge gray">Demonstracinis</span>' : ""}</div><div class="pst-telefone">${pstZyma(p, r)}</div></td>
+      <td><button type="button" class="eil-btn" data-id="${escapeHtml(p.id)}" data-veiksmas="atvertiPirkima" aria-expanded="${PASIRINKTAS === p.id}">${escapeHtml(p.objektas || "(be pavadinimo)")}</button><div class="eil-meta">${escapeHtml(meta)}${p.demo ? ' <span class="badge gray">Demonstracinis</span>' : ""}${p.kortele && planoSkirtumai(p, KP.get(p.kortele)).length ? ' <span class="badge yellow">Skiriasi nuo kortelės</span>' : ""}</div><div class="pst-telefone">${pstZyma(p, r)}</div></td>
       <td style="text-align:right;white-space:nowrap"><strong>${p.verte > 0 ? fmtMoney(p.verte) : "-"}</strong></td>
       <td style="font-size:12px;white-space:nowrap">${escapeHtml(kodas || p.budas || "-")}</td>
       <td class="k-slept" style="white-space:nowrap">${fmtIfDate(p.sutarciesData)}</td>
@@ -2764,7 +2769,7 @@ function panelesHtml(p, r, A){
     const lyg = it.some(i => i.sev === "err") ? "klaida" : it.some(i => i.sev === "warn") ? "tikrinti" : "";
     return `<li class="${lyg}"><div class="h">${pav}</div><ul>${it.map(i => `<li>${i.sev === "err" ? "✕ " : i.sev === "warn" ? "⚠ " : "• "}${escapeHtml(i.msg)}${i.ka ? `<div class="ka"><strong>Ką daryti:</strong> ${escapeHtml(i.ka)}</div>` : ""}${i.teise ? `<div class="teise">${escapeHtml(i.teise)}</div>` : ""}</li>`).join("")}</ul></li>`;
   }).join("");
-  return `<h3>${escapeHtml(p.nr || "")} ${escapeHtml(p.objektas || "")}</h3>${BUSENOS_ZYMA[r.lygis]}
+  return `<h3>${escapeHtml(p.nr || "")} ${escapeHtml(p.objektas || "")}</h3>${BUSENOS_ZYMA[r.lygis]}${planoSkirtumuHtml(p)}
     <dl class="faktai">${faktai.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>
     <ul class="pst">${sritys}</ul>
     <div class="split" style="margin-top:14px">
@@ -2786,6 +2791,14 @@ function rodykPanele(p, r, A){
     const tr = document.querySelector(`#registerWrap tr[data-id="${CSS.escape(p.id)}"]`);
     if(tr){ const d = document.createElement("tr"); d.className = "det-eil"; d.innerHTML = `<td colspan="${REG_STULPELIAI}"><div class="pirk-panele" role="region" aria-label="Pirkimo ${escapeHtml(p.nr || "")} pastabos">${html}</div></td>`; tr.after(d); }
   }
+}
+/* Iš pirkimo kortelės (?kortele=, 2026-12-23): atveriamas su ja susietas plano įrašas */
+function atverkPagalKortele(id){
+  const p = id && DATA.procurements.find(x => x.kortele === id && !x.demo);
+  if(!p) return false;
+  const f = document.getElementById("companyFilter"); if(f.value !== "ALL" && f.value !== p.imone){ f.value = "ALL"; f.dispatchEvent(new Event("change", { bubbles: true })); }
+  goTab("register"); if(PASIRINKTAS !== p.id) atverkPirkima(p.id);
+  return PASIRINKTAS === p.id;
 }
 function rodykGrupe(gid){ RIBOS_ATVERTA = gid; RIBOS_RODYTI = gid; goTab("ribos"); }
 window.matchMedia("(min-width:1180px)").addEventListener("change", () => { if(PASIRINKTAS && document.getElementById("sec-register").classList.contains("active")) renderRegister(); });
@@ -2874,7 +2887,7 @@ function atnaujinkSkaitiklius(A, W){
    „Taip“ (ir naujam pirkimui), lyg tai būtų žmogaus pasirinkimai. */
 let MODAL_PRADZIA = null;
 let MODAL_SZ = null;   // sutarčių žemėlapio sutarties id naujam pirkimui
-const MODAL_LAUKAI = ["nr","imone","istatymas","ketvirtis","rusis","objektas","verte","budas","bvpz","iniciatorius","padalinys","inicData","pirkimoData","sutarciesData","trukme","cvpis","cpo","valdyba","capex","kriterijus","ekoReikalavimai","nereguliarus","grupe","grupesPagrindimas","objektoGrupe","objektoPagrindas","specialiosios","pastabos"];
+const MODAL_LAUKAI = ["nr","imone","istatymas","ketvirtis","rusis","objektas","verte","budas","bvpz","iniciatorius","padalinys","inicData","pirkimoData","sutarciesData","trukme","cvpis","cpo","valdyba","capex","kriterijus","ekoReikalavimai","natSaugumas","esLesos","dalys","nereguliarus","grupe","grupesPagrindimas","objektoGrupe","objektoPagrindas","specialiosios","pastabos"];
 const TAIP_NE = [["Taip","Taip"],["Ne","Ne"]];
 function pasirinkimas(id, reiksme, variantai, tuscias){
   const r = reiksme == null ? "" : String(reiksme);
@@ -2931,6 +2944,11 @@ function openProcModal(p, pradiniai){
       <div><label>Vertinimo kriterijus</label>${pasirinkimas("kriterijus", p.kriterijus, ["Kaina", "Sąnaudos", "Kainos ir kokybės santykis", "Sąnaudų ir kokybės santykis"].map(x => [x, x]))}</div>
       <div><label>Aplinkosauginiai reikalavimai</label>${pasirinkimas("ekoReikalavimai", p.ekoReikalavimai, TAIP_NE)}</div>
     </div>
+    <div class="form-row">
+      <div><label for="f_natSaugumas">Susijęs su nacionaliniu saugumu</label>${pasirinkimas("natSaugumas", p.natSaugumas, TAIP_NE)}</div>
+      <div><label for="f_esLesos">Finansuojama ES lėšomis</label>${pasirinkimas("esLesos", p.esLesos, TAIP_NE)}</div>
+      <div style="grid-column:span 2;min-width:0"><label for="f_dalys">Pirkimo objekto dalys</label><textarea id="f_dalys" rows="3" placeholder="pvz., 110 kV jungtuvai; 700 000" aria-describedby="dalysUz">${escapeHtml(p.dalys||"")}</textarea><div class="muted" style="margin-top:3px">Kiekviena dalis - naujoje eilutėje: pavadinimas; vertė be PVM. Jei pirkimas neskaidomas, palikite tuščią.</div><div id="dalysUz" role="status" style="font-size:12px;margin-top:3px"></div></div>
+    </div>
     <details class="modal-grupe"${p.grupe || p.objektoGrupe || p.nereguliarus === "Taip" || p.specialiosios === "Taip" ? " open" : ""}>
       <summary>To paties tipo pirkimų grupė (VPT vertės skaičiavimo metodika)</summary>
       <p class="muted" style="margin:6px 0 10px">Pagal numatymą prekės ir paslaugos grupuojamos pagal pirmus 3 BVPŽ skaitmenis, o kiekvienas darbų pirkimas - atskiras objektas. Keiskite tik turėdami pagrindą.</p>
@@ -2973,7 +2991,25 @@ function openProcModal(p, pradiniai){
   };
   ["f_rusis", "f_bvpz", "f_imone", "f_istatymas"].forEach(id => { const e = document.getElementById(id); e.addEventListener("change", tik); e.addEventListener("input", tik); });
   tik();
+  const dalUz = () => { document.getElementById("dalysUz").textContent = daliuUzuomina(document.getElementById("f_dalys").value, parseFloat(document.getElementById("f_verte").value) || 0); };
+  ["f_dalys", "f_verte"].forEach(id => document.getElementById(id).addEventListener("input", dalUz)); dalUz();
   document.getElementById("modal").classList.add("show");
+}
+/* Pirkimo objekto dalys plane (2026-12-23): tekstas „Pavadinimas; vertė“ eilutėmis (taip pat ir Excel stulpelyje). Neperskaityta vertė - pasakoma,
+   į kortelę perduodama dalis be vertės (nespėjama). */
+function planoDalys(t){
+  return String(t || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 100).map(x => {
+    const i = x.lastIndexOf(";"), v = i < 0 ? "" : x.slice(i + 1).trim(), n = v ? GP_MONEY.sumaLauke(v) : null;
+    return { pavadinimas: (i < 0 ? x : x.slice(0, i)).trim(), verte: n > 0 ? Math.round(n * 100) / 100 : null, neaiski: !!v && !(n > 0) };
+  });
+}
+function daliuUzuomina(t, verte){
+  const D = planoDalys(t); if(!D.length) return "";
+  if(D.length === 1) return "Įrašyta viena dalis - skaidomam pirkimui reikia bent dviejų.";
+  const bl = D.map((d, i) => d.neaiski ? i + 1 : 0).filter(Boolean), be = D.filter(d => !d.verte && !d.neaiski).length, suma = Math.round(D.reduce((a, d) => a + (d.verte || 0), 0) * 100) / 100;
+  if(bl.length) return `Neperskaityta vertė: ${bl.join(", ")} eilutė. Vertę rašykite po kabliataškio, pvz., 700 000.`;
+  if(be) return `Dalių: ${D.length}, be vertės: ${be}.`;
+  return `Dalių: ${D.length}, vertė kartu ${fmtMoney(suma)}` + (verte > 0 ? (Math.abs(suma - verte) < 0.01 ? " - sutampa su pirkimo verte." : ` - nesutampa su pirkimo verte (${fmtMoney(verte)}).`) : ".");
 }
 
 /* --- BVPZ kodo parinkiklis: paieskos irankis iframe'e, koda grazina i f_bvpz --- */
@@ -3094,8 +3130,50 @@ function kortelesLaukaiIsPlano(p){
   if(tn(p.ekoReikalavimai) === "taip") l.zaliasis = "taip";
   // ES lėšos (2026-11-12): plano „ES lėšos“ Taip / Ne - kortelės esLesos; kita (tuščia, „Nenurodyta“) - neperkeliama
   if(tn(p.esLesos) === "taip" || tn(p.esLesos) === "ne") l.esLesos = tn(p.esLesos);
+  const dl = planoDalys(p.dalys);
+  if(dl.length > 1) l.dalys = dl.map(d => d.verte ? { pavadinimas: d.pavadinimas, verte: d.verte } : { pavadinimas: d.pavadinimas });
   l.busena = "planuojamas";
   return l;
+}
+/* Skirtumai tarp plano įrašo ir jo pirkimo kortelės (2026-12-23, vieno pirkimo kelio patikra: kortelėje pakeitus vertę, trukmę ar sutarties datą, planas
+   rodė senas reikšmes ir apie tai nesakė). Planas pats nekeičiamas: „Taikyti“ atveria redagavimo langą su kortelės reikšmėmis, išsaugo žmogus. */
+const PLANO_KRIT = { kaina: "Kaina", kainos_kokybe: "Kainos ir kokybės santykis", sanaudos: "Sąnaudos", sanaudu_kokybe: "Sąnaudų ir kokybės santykis" };
+const PLANO_IS_KORTELES = [
+  ["pavadinimas", "objektas"], ["verte", "verte", v => String(v)], ["dalys", "dalys", d => d.map(x => x.pavadinimas + (x.verte > 0 ? "; " + GP_KORTELE.formatas(x.verte) : "")).join("\n")],
+  ["budas", "budas", v => METHODS[v] ? v : null], ["bvpz", "bvpz"], ["trukmeMen", "trukme", v => String(v)], ["pradzia", "inicData"], ["paskelbimas", "pirkimoData", v => String(v).slice(0, 10)],
+  ["sutartiesData", "sutarciesData"], ["kriterijus", "kriterijus", v => PLANO_KRIT[v] || null],
+  ["nacsaugumas", "natSaugumas", v => v === "taip" ? "Taip" : v === "ne" ? "Ne" : null], ["esLesos", "esLesos", v => v === "taip" ? "Taip" : v === "ne" ? "Ne" : null]
+];
+function kortelesPagalId(){
+  if(!window.GP_KORTELE) return new Map();
+  const s = GP_KORTELE.skaityk();
+  return new Map(s.busena === "yra" ? s.korteles.map(k => [k.id, k]) : []);
+}
+function planoSkirtumai(p, k){
+  if(!k || p.demo || pavyzdyje()) return [];
+  const l = kortelesLaukaiIsPlano(p), tx = (f, v) => v == null || v === "" || (Array.isArray(v) && !v.length) ? "" : GP_KORTELE.reiksmesTekstas(f, v, "lt");
+  return PLANO_IS_KORTELES.map(([f, laukas, i]) => {
+    const kv = k[f];
+    if(kv == null || kv === "" || (Array.isArray(kv) && kv.length < 2)) return null;
+    // plano „Pirkimo data“ į kortelę perkeliama tik skelbiamam būdui - lyginama su pačia plano data
+    const a = tx(f, kv), b = tx(f, f === "paskelbimas" ? fmtIfDateRaw(p.pirkimoData) : l[f]), v = i ? i(kv) : String(kv);
+    return a === b || v == null ? null : { f, laukas, pav: GP_KORTELE.laukoPav(f, "lt"), kortele: a, plane: b, v };
+  }).filter(Boolean);
+}
+function planoSkirtumuHtml(p){
+  const S = p.kortele ? planoSkirtumai(p, kortelesPagalId().get(p.kortele)) : [];
+  if(!S.length) return "";
+  return `<div class="kort-skirtumai" role="status"><strong>Pirkimo kortelėje - kitos reikšmės</strong><ul>${S.map(x => `<li>${escapeHtml(x.pav)}: plane - ${escapeHtml(x.plane || "nenurodyta")}, kortelėje - ${escapeHtml(x.kortele)} <button type="button" class="btn sm secondary" data-id="${escapeHtml(p.id)}" data-laukas="${x.f}" data-veiksmas="taikytiKortele" aria-label="Taikyti: ${escapeHtml(x.pav)}">Taikyti</button></li>`).join("")}</ul>${S.length > 1 ? `<button type="button" class="btn sm secondary" data-id="${escapeHtml(p.id)}" data-laukas="" data-veiksmas="taikytiKortele">Taikyti visas</button>` : ""}<div class="muted">Planas pats nekeičiamas - reikšmės perkeliamos į redagavimo langą, kuriame jas patikrinate ir išsaugote.</div></div>`;
+}
+function taikykIsKorteles(id, laukas){
+  const p = DATA.procurements.find(x => x.id === id), S = p ? planoSkirtumai(p, kortelesPagalId().get(p.kortele)).filter(x => !laukas || x.f === laukas) : [];
+  if(!S.length){ renderRegister(); return; }
+  openProcModal(p);
+  S.forEach(x => { const e = document.getElementById("f_" + x.laukas); if(!e) return; e.value = x.v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });
+  const z = document.createElement("div"); z.className = "kort-skirtumai"; z.setAttribute("role", "status");
+  z.textContent = "Iš pirkimo kortelės (dar neišsaugota): " + S.map(x => GP_KORTELE.mazaja(x.pav) + " - " + x.kortele).join("; ").replace(/\.$/, "") + ". Patikrinkite ir spauskite „Išsaugoti“.";
+  const h = document.querySelector("#modalContent h3"); h.insertAdjacentElement("afterend", z);
+  const e = document.getElementById("f_" + S[0].laukas); if(e) setTimeout(() => e.focus(), 0);
 }
 function korteliuMygtukas(p, ids, didelis){
   if(!window.GP_KORTELE || p.demo || pavyzdyje()) return "";   // iš demonstracinio įrašo ir pavyzdžio tikra pirkimo kortelė nekuriama (V10)
@@ -4645,7 +4723,7 @@ const EKSPORTO_LAUKAI = [
   ["BVPŽ", "bvpz"], ["BVPŽ papildomi", "bvpzExtra"], ["Iniciatorius", "iniciatorius"], ["Padalinys", "padalinys"],
   ["Inicijavimo data", "inicData"], ["Pirkimo data", "pirkimoData"], ["Sutarties data", "sutarciesData"], ["Ketvirtis", "ketvirtis"], ["Trukmė (mėn.)", "trukme"],
   ["Per CVPIS", "cvpis"], ["Per CPO", "cpo"], ["Valdybos pritarimas", "valdyba"], ["CAPEX/OPEX", "capex"], ["Kriterijus", "kriterijus"],
-  ["Sutartis", "sutartis"], ["Perkama pagal poreikį", "perkamaPoreikiui"], ["Tiekėjų skaičius", "tiekejai"], ["ES lėšos", "esLesos"],
+  ["Sutartis", "sutartis"], ["Perkama pagal poreikį", "perkamaPoreikiui"], ["Tiekėjų skaičius", "tiekejai"], ["ES lėšos", "esLesos"], ["Pirkimo objekto dalys", "dalys"],
   ["Nacionalinio saugumo reikalavimai", "natSaugumas"], ["Aplinkosauginiai reikalavimai", "ekoReikalavimai"], ["Nenumatytas pirkimo poreikis", "nenumatytas"],
   ["Būsena", "busena"], ["Pirkimo prioritetas", "prioritetas"], ["Metinis pirkimo planas", "planas"], ["Sukūrimo data", "sukurimoData"],
   ["Pirkimą vykdys", "vykdys"], ["Pirkimo padalinys vykdantis pirkimą", "vykdantisPadalinys"], ["Strateginis projektas", "projektas"],
@@ -5275,6 +5353,9 @@ document.getElementById("modal").addEventListener("click", e=>{ if(e.target.id==
 load();
 populateDurationOptions();
 renderDashboard();
+{ const kid = new URLSearchParams(location.search).get("kortele"); if(kid) atverkPagalKortele(kid); }
+// kortelė pakeista kitame skirtuke - skirtumai sąraše ir panelėje atnaujinami (atviro redagavimo lango neliečiama)
+document.addEventListener("visibilitychange", () => { if(!document.hidden && document.getElementById("sec-register").classList.contains("active") && !document.getElementById("modal").classList.contains("show")) renderRegister(); });
 </script>
 <!-- Q4 (2026-09-26): informacinė skiltis „Kas tai ir kaip naudotis“ - bendras komponentas
      shared/gprocure-info-panel.js (turinys - šio modulio, stilius ir elgsena - bendri). -->

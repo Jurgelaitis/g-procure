@@ -290,7 +290,7 @@
   }
   /* Pakeitimų poveikio peržiūra (2026-11-14, krypties 1.2; shared/korteles-poveikis.js): { rezultatas: ISO } - tik žinomi rezultatai
      (grafikas, vertinimas, veiksmai, pirkimo sąlygų juodraštis pagal id) ir tikros laiko žymos, ne daugiau 30. */
-  var PERZIUROS_RAKTAS = /^(grafikas|vertinimas|veiksmai|juodrastis:[a-z0-9]{4,40})$/;
+  var PERZIUROS_RAKTAS = /^(grafikas|vertinimas|veiksmai|derybos|juodrastis:[a-z0-9]{4,40}|(protokolai|planas):[A-Za-z0-9_-]{1,80})$/;
   function perziurosForma(x) {
     var o = {};
     if (!x || typeof x !== "object" || Array.isArray(x)) return o;
@@ -414,7 +414,7 @@
     if (f === "derybuRezultatai") {     // ir pilnas laukas, ir jau santrauka (ta pati sandara): pavadinimas ir suma, be datos ir raundo
       if (typeof v !== "object" || Array.isArray(v) || !Array.isArray(v.tiekejai)) return null;
       var rt = v.tiekejai.slice(0, 30).filter(function (x) { return x && typeof x === "object" && tekstas(x.pavadinimas); })
-        .map(function (x) { var sm0 = skaicius(x.suma); return { pavadinimas: trumpink(x.pavadinimas, 120), suma: sm0 > 0 ? sm0 : null }; });
+        .map(function (x) { var sm0 = skaicius(x.suma); var e0 = { pavadinimas: trumpink(x.pavadinimas, 120), suma: sm0 > 0 ? sm0 : null }; if (sveikas(x.dalis) > 0) e0.dalis = sveikas(x.dalis); return e0; });
       return rt.length ? { tiekejai: rt, sudaryta: dataReiksme(v.sudaryta) || irasoData(v.sudaryta) } : null;
     }
     if (f === "veiksmai") {
@@ -825,21 +825,25 @@
      galutinių pasiūlymų formose. Sudaro derybų įrankis (paskutinis užfiksuotas kiekvieno tiekėjo siūlymas), įrašo tik žmogui paspaudus
      (irasykDerybas su `rezultatai`), protokolų įrankis siūlo kaip „Siūloma (nepatvirtinta)“, tiekėjus sieja pagal pavadinimą.
        { sudaryta: ISO, tiekejai: [{ pavadinimas: įmonės pavadinimas, kaip įvedė naudotojas, suma: EUR be PVM | null,
-         data: "YYYY-MM-DD" | "" (kada užfiksuotas siūlymas), raundas: kelintas derybų su tiekėju raundas | null }] }
+         data: "YYYY-MM-DD" | "" (kada užfiksuotas siūlymas), raundas: kelintas derybų su tiekėju raundas | null,
+         dalis: pirkimo objekto dalies numeris (1, 2, ...) - tik kai pirkimas skaidomas į dalis (2026-12-23) }] }
      Tik įmonės pavadinimas ir siūlymas - kontaktų ir asmenų vardų laukas neturi (nežinomi laukai nepaliekami). Be tiekėjų - null. */
   function derybuRezultatuForma(r) {
     if (!r || typeof r !== "object" || Array.isArray(r) || !Array.isArray(r.tiekejai)) return null;
-    var tiek = r.tiekejai.slice(0, 50).filter(function (x) { return x && typeof x === "object" && tekstas(x.pavadinimas); }).map(function (x) {
-      var sm = skaicius(x.suma), rd = sveikas(x.raundas);
-      return { pavadinimas: tekstas(x.pavadinimas).replace(/\s+/g, " ").slice(0, 200), suma: sm > 0 ? Math.round(sm * 100) / 100 : null,
+    var tiek = r.tiekejai.slice(0, 200).filter(function (x) { return x && typeof x === "object" && tekstas(x.pavadinimas); }).map(function (x) {
+      var sm = skaicius(x.suma), rd = sveikas(x.raundas), dn = sveikas(x.dalis);
+      var e = { pavadinimas: tekstas(x.pavadinimas).replace(/\s+/g, " ").slice(0, 200), suma: sm > 0 ? Math.round(sm * 100) / 100 : null,
         data: dataReiksme(x.data), raundas: rd > 0 && rd < 1000 ? rd : null };
+      if (dn > 0 && dn < 100) e.dalis = dn;
+      return e;
     });
     return tiek.length ? { sudaryta: tekstas(r.sudaryta).slice(0, 40), tiekejai: tiek } : null;
   }
   /* Ketvirta vieta (po pridekVeiksmus, irasykGrafika ir irasykVertinima), kur įrankis keičia esamą kortelę: tik derybų apimtis (pirkimo
      sąlygų įrankis) arba, kai paduota `{ rezultatai }`, tik derybų rezultatai (derybų įrankis, 2026-12-07). Abu kartu - klaida: jų šaltiniai
      skirtingi. Rezultatų sąrašas keičiamas visas (įrašius dar kartą atnaujinama, ne dubliuojama); `pasalinti` - ankstesni tiekėjai, kurių
-     naujame sąraše nėra (įrankis juos parodo). Tas pats turinys (be įrašymo laiko) - neįrašoma (`nepakeista`), kad istorijoje nebūtų tuščių
+     naujame sąraše nėra (įrankis juos parodo). Kai rezultatai nurodyti dalimis (`dalis`, 2026-12-23), keičiamos tik tos dalys, kurios yra
+     naujame sąraše - kitų dalių rezultatai lieka (iki tol antros dalies derybos ištrindavo pirmos). Tas pats turinys (be įrašymo laiko) - neįrašoma (`nepakeista`), kad istorijoje nebūtų tuščių
      įrašų. Kviečiama tik žmogui paspaudus. */
   function irasykDerybas(id, derybos, o) {
     if (pavyzdys()) return pavyzdzioAtsakymas();
@@ -849,10 +853,14 @@
       if ("vykdomos" in derybos) return { ok: false, r: { ok: false, kodas: "kita", klaida: "derybų apimtis ir rezultatai įrašomi atskirai" } };
       var rz = derybuRezultatuForma(derybos.rezultatai);
       if (!rz) return { ok: false, r: { ok: false, kodas: "kita", klaida: "nėra tiekėjų derybų rezultatų" } };
-      var buvo = k.derybuRezultatai, rb = function (x) { return x ? JSON.stringify(x.tiekejai) : ""; };
+      var buvo = k.derybuRezultatai, keiciamos = {}, liko = [];
+      rz.tiekejai.forEach(function (x) { if (x.dalis) keiciamos[x.dalis] = true; });
+      if (buvo && rz.tiekejai.every(function (x) { return x.dalis; })) liko = buvo.tiekejai.filter(function (x) { return x.dalis && !keiciamos[x.dalis]; });
+      if (liko.length) rz.tiekejai = rz.tiekejai.concat(liko).sort(function (a, b) { return a.dalis - b.dalis; });
+      var rb = function (x) { return x ? JSON.stringify(x.tiekejai) : ""; };
       if (rb(buvo) === rb(rz)) return { ok: true, kortele: k, nauja: false, pakeista: [], nepakeista: true, pasalinti: [] };
-      var nauji = rz.tiekejai.map(function (x) { return x.pavadinimas; });
-      var pasalinti = buvo ? buvo.tiekejai.map(function (x) { return x.pavadinimas; }).filter(function (p) { return nauji.indexOf(p) < 0; }) : [];
+      var raktas = function (x) { return (x.dalis || 0) + "|" + x.pavadinimas; }, nauji = rz.tiekejai.map(raktas);
+      var pasalinti = buvo ? buvo.tiekejai.filter(function (x) { return nauji.indexOf(raktas(x)) < 0; }).map(function (x) { return x.pavadinimas + (x.dalis ? " (" + x.dalis + " dalis)" : ""); }) : [];
       if (!rz.sudaryta) rz.sudaryta = new Date().toISOString();
       k.derybuRezultatai = rz;
       var rr = issaugok(k, su(o, { saltinis: "pp-negotiation" }));
@@ -1287,8 +1295,9 @@
     if (laukas === "derybuRezultatai") {    // „Tiekėjas A - 418 765,43 EUR be PVM (2026-12-07, 2 raundas); ...“ (ir istorijos santrauka - be datos)
       if (typeof v !== "object" || !Array.isArray(v.tiekejai) || !v.tiekejai.length) return "";
       return v.tiekejai.map(function (x) {
+        var dz = x.dalis > 0 ? (l === "en" ? "lot " + x.dalis + ": " : x.dalis + " dalis: ") : "";
         var pr = [x.data || "", x.raundas > 0 ? (l === "en" ? "round " + x.raundas : x.raundas + " raundas") : ""].filter(Boolean).join(", ");
-        return x.pavadinimas + " - " + (x.suma > 0 ? formatas(x.suma) + (l === "en" ? " EUR excl. VAT" : " EUR be PVM") : (l === "en" ? "offer not stated" : "siūlymas nenurodytas"))
+        return dz + x.pavadinimas + " - " + (x.suma > 0 ? formatas(x.suma) + (l === "en" ? " EUR excl. VAT" : " EUR be PVM") : (l === "en" ? "offer not stated" : "siūlymas nenurodytas"))
           + (pr ? " (" + pr + ")" : "");
       }).join("; ");
     }
