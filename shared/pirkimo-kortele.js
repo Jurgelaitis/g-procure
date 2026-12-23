@@ -1465,7 +1465,7 @@
       '<span><button type="button" class="gpk-btn" id="gpk-dlg-ne"></button><button type="submit" class="gpk-btn gpk-btn--pagr" id="gpk-dlg-taip"></button></span></div></form>';
     var $ = function (id) { return d.querySelector("#" + id); };
     $("gpk-dlg-h").textContent = t("dlgH");
-    $("gpk-dlg-apie").textContent = t("dlgApie");
+    $("gpk-dlg-apie").textContent = t("dlgApie") + (o.darbasSaugomas ? "" : " " + t("dlgBeDarbo"));   // moduliai, kurie savo įrašus saugo, - darbasSaugomas: true
     d.querySelector("label").textContent = t("dlgPav");
     $("gpk-dlg-pav").value = k.pavadinimas || "";
     $("gpk-dlg-daugiau").textContent = t("dlgDaugiau");
@@ -1557,6 +1557,7 @@
   /* ================================================================ SĄSAJA MODULIUI
    * GP_KORTELE.mount({
    *   modulis: "PP-graphs",                   // žmogui ir pranešimams
+   *   darbasSaugomas: true,                   // modulis savo įrašus saugo pats - kortelės lange nerašoma „darbas nesaugomas“
    *   laukai: [{ kortele: "budas",            // kortelės laukas
    *              el: "#f-budas",              // modulio laukas (arba gauk()/dek())
    *              i: v => v,                   // kortelė -> modulio reikšmė (null - šiame modulyje neįmanoma)
@@ -1638,7 +1639,8 @@
       kitas1: "Įrankyje jau įvestas kitas pirkimas", kitas2: "Pildyti tuščius laukus iš kortelės",
       kitasTaip: "Taip, pildyti tuščius", kitasNe: "Ne, palikti kaip yra",
       dlgH: "Nauja pirkimo kortelė",
-      dlgApie: "Kortelė bus išsaugota šioje naršyklėje (ji patenka į atsarginę kopiją), ir ją galės naudoti kiti įrankiai. Paties įrankio darbas nesaugomas.",
+      dlgApie: "Kortelė bus išsaugota šioje naršyklėje (ji patenka į atsarginę kopiją), ir ją galės naudoti kiti įrankiai.",
+      dlgBeDarbo: "Paties įrankio darbas nesaugomas.",
       dlgPav: "Pirkimo pavadinimas", dlgIs: "Iš įrankio perimama:", dlgIsM: "Iš įrankio „{m}“ perimama:", dlgNieko: "Kitų duomenų įrankyje dar nėra - juos galėsite įrašyti vėliau.",
       dlgNeperkeliama: "Neperkeliama:", dlgDaugiau: "Pildyti kortelių puslapyje", dlgAtsaukti: "Atšaukti", dlgSaugoti: "Išsaugoti kortelę",
       dlgRezimas: "Siūlomas įstatymas: {r} - jį įprastai taiko {v}. Jei skelbimas ar pirkimo dokumentai nurodo kitą įstatymą, pakeiskite kortelėje."
@@ -1661,7 +1663,8 @@
       kitas1: "Another procurement is already entered here", kitas2: "Fill the empty fields from the card",
       kitasTaip: "Yes, fill empty fields", kitasNe: "No, keep as is",
       dlgH: "New procurement card",
-      dlgApie: "The card will be saved in this browser (it is included in the backup) and other tools will be able to read it. The module's own work is not saved.",
+      dlgApie: "The card will be saved in this browser (it is included in the backup) and other tools will be able to read it.",
+      dlgBeDarbo: "The module's own work is not saved.",
       dlgPav: "Procurement title", dlgIs: "Taken from the module:", dlgIsM: "Taken from “{m}”:", dlgNieko: "There is no other data in the module yet - you can add it later.",
       dlgNeperkeliama: "Not transferred:", dlgDaugiau: "Fill in on the cards page", dlgAtsaukti: "Cancel", dlgSaugoti: "Save card",
       dlgRezimas: "Suggested regime: {r} - usual for {v}. If the notice or the procurement documents state a different law, change it on the card."
@@ -1703,7 +1706,7 @@
       "@media (max-width:640px){.gpk-sel{flex:1 1 100%;width:100%}.gpk-sant{flex-basis:100%}}",   // U4: procentinis plotis - sąrašo pločio neapsprendžia ilgiausias pavadinimas
       "@media print{.gpk{display:none!important}}",
       /* Kortelės kūrimo langas modulyje */
-      ".gpk-dlg{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:0;border-radius:14px;padding:0;color:var(--color-graphite,#2E3641);",
+      ".gpk-dlg{margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:0;border-radius:14px;padding:0;color:var(--color-graphite,#2E3641);",
       "background:var(--color-white,#fff);box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:var(--font-base,inherit);box-sizing:border-box}",
       ".gpk-dlg *{box-sizing:border-box}",
       ".gpk-dlg::backdrop{background:rgba(20,28,36,.45)}",

@@ -323,7 +323,7 @@
       galiLt: [
         "Protokolų sekos atviram konkursui, skelbiamoms ir neskelbiamoms deryboms, dinaminei pirkimo sistemai",
         "Pranešimai tiekėjams pagal protokolo sprendimus - kiekvienam tiekėjui pagal jo rezultatą, lietuvių ir anglų kalba",
-        "Komisijos sprendimai be numatytųjų reikšmių: kol nepasirinkta, protokolas negeneruojamas",
+        "Komisijos sprendimai be numatytųjų reikšmių: kol nepasirinkta, protokolas nekuriamas",
         "Terminų skaičiuoklė: atidėjimo terminas, pretenzijos, darbo dienos"
       ],
       galiEn: [

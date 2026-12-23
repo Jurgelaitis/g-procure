@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MfUoG9FCUvSXw0qeiAvrSIH7kN5bSiZAIr11IYE8GlI=' 'sha256-zCHNWvzKOxciDz46dIvA5SUE/Rt49/gjySO2RpofctA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-swTqRhqvbOF+r70L/f3UPkwybw9ibdLgmnfD7o7o/YU=' 'sha256-zCHNWvzKOxciDz46dIvA5SUE/Rt49/gjySO2RpofctA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo grafikas ir terminai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1143,7 +1143,7 @@
           <span class="totals-deviation" id="t-deviation"></span>
         </div>
         <div class="totals-block">
-          <span class="totals-label">Numatoma sutarties pasirašymo data</span>
+          <span class="totals-label" id="t-enddate-pav">Numatoma sutarties pasirašymo data</span>
           <span class="totals-value" id="t-enddate" style="font-size:14px">-</span>
         </div>
       </div>
@@ -1257,7 +1257,7 @@
       <div class="calc-row"><span class="lbl">Pasirengimo trukmė</span><span class="val placeholder" id="c1-prep">-</span></div>
       <div class="calc-row"><span class="lbl">Pirkimo vykdymo trukmė</span><span class="val placeholder" id="c1-exec">-</span></div>
       <div class="calc-row"><span class="lbl">Pirkimo vykdymo pradžia (skelbimas ar kvietimas)</span><span class="val placeholder" id="c1-start">-</span></div>
-      <div class="calc-row"><span class="lbl">Sutarties sudarymo data</span><span class="val placeholder" id="c1-contract">-</span></div>
+      <div class="calc-row"><span class="lbl" id="c1-contract-pav">Sutarties sudarymo data</span><span class="val placeholder" id="c1-contract">-</span></div>
     </div>
     <div class="calc-timeline" id="c1-tl" style="display:none">
       <div class="calc-tl-title">Laiko juosta</div>
@@ -1281,7 +1281,7 @@
     </div>
     <div class="form-grid">
       <div class="form-field">
-        <label>Planuojama sutarties sudarymo data <span class="req">*</span></label>
+        <label><span id="c2-contract-pav">Planuojama sutarties sudarymo data</span> <span class="req">*</span></label>
         <input type="date" id="c2-contract">
       </div>
       <div class="form-field">
@@ -1330,7 +1330,7 @@
     <div class="calc-results">
       <div class="calc-results-title">Rezultatai</div>
       <div class="calc-row"><span class="lbl">Pirkimo vykdymo trukmė</span><span class="val placeholder" id="c3-exec">-</span></div>
-      <div class="calc-row"><span class="lbl">Sutarties sudarymo data</span><span class="val placeholder" id="c3-contract">-</span></div>
+      <div class="calc-row"><span class="lbl" id="c3-contract-pav">Sutarties sudarymo data</span><span class="val placeholder" id="c3-contract">-</span></div>
     </div>
     <div class="calc-timeline" id="c3-tl" style="display:none">
       <div class="calc-tl-title">Laiko juosta</div>
@@ -1481,6 +1481,7 @@ const I18N = {
     organizer:'Pirkimo organizatorius:',
     startDate:'Pirkimo pradžios data:',
     endDate:'Numatoma sutarties pasirašymo data:',
+    endDateDps:'Numatoma sprendimo dėl DPS sukūrimo data:',
     totalDuration:'Bendra pirkimo trukmė:',
     standardRef:'standartas:',
     workDays:'d.d.',
@@ -1524,6 +1525,7 @@ const I18N = {
     organizer:'Procurement organizer:',
     startDate:'Procurement start date:',
     endDate:'Estimated contract signing date:',
+    endDateDps:'Estimated date of the decision establishing the DPS:',
     totalDuration:'Total procurement duration:',
     standardRef:'standard:',
     workDays:'w.d.',
@@ -2379,7 +2381,9 @@ function pasirasymoVieta(){
   }
   return null;
 }
-/* Sutarties pasirašymo data; null - grafike nėra pradžios datos arba sutarties pasirašymo etapo */
+/* Kuriant DPS sutartis nesudaroma: grafikas baigiasi sprendimu dėl jos sukūrimo, todėl ši data sutarties data nevadinama ir į kortelę neįrašoma */
+function beSutarties(kodas){ return (kodas || state.methodCode) === 'DPS'; }
+/* Sutarties pasirašymo (kuriant DPS - sprendimo dėl jos sukūrimo) data; null - grafike nėra pradžios datos arba sutarties pasirašymo etapo */
 function sutartiesPabaiga(sched){
   const v = pasirasymoVieta(), r = v && sched[v.gi];
   if(!r) return null;
@@ -2407,7 +2411,7 @@ function updatePositionDropdown(){
     : ['pries-poetapis', `Prieš: ${getSubDisplayCode(sut, v.si)} ${sut.subPhases[v.si].name} (kaip poetapis)`]);
   opc.push(['start', vykd ? 'Etapo pradžioje (prieš skelbimą ar kvietimą)' : 'Etapo pradžioje']);
   state.groups.forEach((g, i) => { if(g.stage===stage && g!==sut) opc.push([String(i), `Po: ${getDisplayCode(g)} ${g.name}`]); });
-  opc.push(['end', vykd ? 'Etapo pabaigoje (po sutarties pasirašymo)' : 'Etapo pabaigoje']);
+  opc.push(['end', vykd ? (beSutarties() ? 'Etapo pabaigoje (po sprendimo dėl DPS sukūrimo)' : 'Etapo pabaigoje (po sutarties pasirašymo)') : 'Etapo pabaigoje']);
   select.innerHTML=opc.map(([r, t]) => `<option value="${r}">${escapeHtml(t)}</option>`).join('');
   const vardas=document.getElementById('add-phase-name'), o=vardas.options[vardas.selectedIndex];
   select.value = !vykd ? 'end' : (o && o.dataset.vieta==='pries' && sut ? opc[1][0] : '');
@@ -2572,6 +2576,7 @@ function salinamoEtapoIspejimai(group){
     + sutartiesEtapoIspejimas([group.code].concat(subs.map(sp => sp.code)));
 }
 function sutartiesEtapoIspejimas(kodai){
+  if(beSutarties()) return '';
   return kodai.indexOf(pasirasymoKodas()) >= 0 ? 'Grafike neliks sutarties pasirašymo etapo, todėl nebus rodoma ir sutarties pasirašymo data.\n\n' : '';
 }
 
@@ -3069,7 +3074,8 @@ function rodykSumas(sched){
     els.tDeviation.style.color = 'var(--color-green-strong)';
   }
   const sutartis = sutartiesPabaiga(sched);
-  els.tEndDate.textContent = sutartis ? fmtDateLTLong(sutartis) : (pasirasymoVieta() ? '-' : 'Grafike nėra sutarties pasirašymo etapo');
+  els.tEndDate.textContent = sutartis ? fmtDateLTLong(sutartis) : (pasirasymoVieta() ? '-' : (beSutarties() ? 'Grafike nėra sprendimo dėl DPS sukūrimo etapo' : 'Grafike nėra sutarties pasirašymo etapo'));
+  document.getElementById('t-enddate-pav').textContent = beSutarties() ? 'Numatoma sprendimo dėl DPS sukūrimo data' : 'Numatoma sutarties pasirašymo data';
 }
 /* Įvedant trukmę: datos ir sumos atnaujinamos esamose eilutėse */
 function atnaujinkDatasVietoje(){
@@ -3347,7 +3353,7 @@ function refreshPreview(){
     <div class="schedule-info-row"><div class="schedule-info-label">${t('initiator')}</div><div class="schedule-info-value">${escapeHtml(iniciatorius)}</div></div>
     <div class="schedule-info-row"><div class="schedule-info-label">${t('organizer')}</div><div class="schedule-info-value">${escapeHtml(organizatorius)}</div></div>
     <div class="schedule-info-row"><div class="schedule-info-label">${t('startDate')}</div><div class="schedule-info-value">${startStr}</div></div>
-    <div class="schedule-info-row"><div class="schedule-info-label">${t('endDate')}</div><div class="schedule-info-value">${sutartis?fmtDateLT(sutartis):'-'}</div></div>
+    <div class="schedule-info-row"><div class="schedule-info-label">${t(beSutarties() ? 'endDateDps' : 'endDate')}</div><div class="schedule-info-value">${sutartis?fmtDateLT(sutartis):'-'}</div></div>
     <div class="schedule-info-row"><div class="schedule-info-label">${t('totalDuration')}</div><div class="schedule-info-value">${totalDur} ${t('workDays')} <span style="color:var(--text-muted)">(${state.trukmiuMetai}${state.previewLang === 'en' ? '' : ' m.'} ${t('standardRef')} ${m.totalStd} ${t('workDays')})</span></div></div>
   </div>`;
 
@@ -3745,8 +3751,16 @@ function calcUpdateActions(n, methodCode, initDate){
   }
 }
 
+/* Skaičiuoklės pabaigos data: sutartis, o kuriant DPS - sprendimas dėl jos sukūrimo */
+function calcPabaiga(kodas){ return beSutarties(kodas) ? 'DPS sukūrimas: ' : 'Sutartis: '; }
+function calcPabaigosPav(n){
+  const dps = document.getElementById(`c${n}-method`).value === 'DPS';
+  document.getElementById(`c${n}-contract-pav`).textContent = dps ? (n === 2 ? 'Planuojama sprendimo dėl DPS sukūrimo data' : 'Sprendimo dėl DPS sukūrimo data')
+    : (n === 2 ? 'Planuojama sutarties sudarymo data' : 'Sutarties sudarymo data');
+}
 /* 1. Visa pirkimo trukmė */
 function calc1(){
+  calcPabaigosPav(1);
   const init = calcParseISO(document.getElementById('c1-init').value);
   const m = calcGetMethod(document.getElementById('c1-method').value);
   const tl = document.getElementById('c1-tl');
@@ -3770,13 +3784,14 @@ function calc1(){
   segE.textContent = m.exec+' d.d.';
   document.getElementById('c1-t-start').textContent = 'Inicijavimas: '+fmtISO(init);
   document.getElementById('c1-t-mid').textContent   = 'Pirkimo pradžia: '+fmtISO(startDate);
-  document.getElementById('c1-t-end').textContent   = 'Sutartis: '+fmtISO(contractDate);
+  document.getElementById('c1-t-end').textContent   = calcPabaiga(m.code)+fmtISO(contractDate);
   tl.style.display = 'block';
   calcUpdateActions(1, m.code, init);
 }
 
 /* 2. Atgalinis skaičiavimas */
 function calc2(){
+  calcPabaigosPav(2);
   const contract = calcParseISO(document.getElementById('c2-contract').value);
   const m = calcGetMethod(document.getElementById('c2-method').value);
   const tl = document.getElementById('c2-tl');
@@ -3803,21 +3818,22 @@ function calc2(){
   segE.textContent = m.exec+' d.d.';
   document.getElementById('c2-t-start').textContent = 'Inicijavimas: '+fmtISO(initDate);
   document.getElementById('c2-t-mid').textContent   = 'Pirkimo pradžia: '+fmtISO(startDate);
-  document.getElementById('c2-t-end').textContent   = 'Sutartis: '+fmtISO(pask);
-  document.getElementById('c2-isp').textContent = atgalinesIspejimas(contract, pask, initDate, total);
+  document.getElementById('c2-t-end').textContent   = calcPabaiga(m.code)+fmtISO(pask);
+  document.getElementById('c2-isp').textContent = atgalinesIspejimas(contract, pask, initDate, total, beSutarties(m.code));
   tl.style.display = 'block';
   calcUpdateActions(2, m.code, initDate);
 }
 /* Sutarties data ne darbo dieną ir jau praėjusi inicijavimo data - pasakoma (2026-12-22; iki tol abu atvejai buvo nutylimi) */
-function atgalinesIspejimas(contract, pask, initDate, total){
+function atgalinesIspejimas(contract, pask, initDate, total, dps){
   const t = [], siand = siandienIso();
   if(pask < contract) t.push(`${fmtISO(contract)} - ne darbo diena, todėl skaičiuojama iki paskutinės darbo dienos prieš ją - ${fmtISO(pask)}.`);
-  if(fmtISO(initDate) < siand) t.push(`Vėliausia inicijavimo data jau praėjo (šiandien ${siand}). Standartinėmis trukmėmis pradėjus šiandien, sutartis būtų sudaryta ${fmtISO(addWorkingDays(calcParseISO(siand), total))}.`);
+  if(fmtISO(initDate) < siand) t.push(`Vėliausia inicijavimo data jau praėjo (šiandien ${siand}). Standartinėmis trukmėmis pradėjus šiandien, ${dps ? 'DPS būtų sukurta' : 'sutartis būtų sudaryta'} ${fmtISO(addWorkingDays(calcParseISO(siand), total))}.`);
   return t.join(' ');
 }
 
 /* 3. Tik vykdymo trukmė */
 function calc3(){
+  calcPabaigosPav(3);
   const start = calcParseISO(document.getElementById('c3-start').value);
   const m = calcGetMethod(document.getElementById('c3-method').value);
   const tl = document.getElementById('c3-tl');
@@ -3831,7 +3847,7 @@ function calc3(){
   calcSetVal('c3-contract', calcFormatLT(contract));
   document.getElementById('c3-seg-exec').textContent = m.exec+' d.d.';
   document.getElementById('c3-t-start').textContent = 'Pirkimo pradžia: '+fmtISO(start);
-  document.getElementById('c3-t-end').textContent   = 'Sutartis: '+fmtISO(contract);
+  document.getElementById('c3-t-end').textContent   = calcPabaiga(m.code)+fmtISO(contract);
   tl.style.display = 'block';
 }
 
@@ -4022,7 +4038,7 @@ function grafikasKortelei(){
   const skelb = sched.find(r => r.group.stage === 'vykdymas' && /^Skelbimas/i.test(r.group.name || ''));
   const pask = skelb ? isoData(skelb.end) : '';
   return { grafikas: { sudaryta: new Date().toISOString(), budas: state.methodCode, metai: Number((document.getElementById('f-metai') || {}).value) || null, pradzia: els.pradzia.value, etapai },
-    datos: { paskelbimas: pask, sutartiesData: isoData(sutartiesPabaiga(sched)) } };
+    datos: { paskelbimas: pask, sutartiesData: beSutarties() ? '' : isoData(sutartiesPabaiga(sched)) } };
 }
 /* Kortelės paskelbimo data ir pasiūlymų terminas prieš grafiką (2026-11-12, antras pilotas: paskelbtam pirkimui grafikas nuo pasirinktos
    pradžios apskaičiavo pasiūlymus iki 10-01, nors kortelėje terminas 10-13, ir be įspėjimo perdavė į SPS). Grafiko paskelbimas - skelbimo etapo
@@ -4104,7 +4120,7 @@ function kortelesGrafikoBusena(pranesimas){
     const nes = grafikoNesutapimai(k);
     pr = nes.find(x => x.pratesti) || null;
     if(nes.length) eil.push('Dėmesio: ' + nes.map(x => x.tekstas).join(' ') + ' ' + nesutapimoPatarimai(nes));
-    const pab = isoData(sutartiesPabaiga(computeSchedule()));
+    const pab = beSutarties() ? '' : isoData(sutartiesPabaiga(computeSchedule()));
     // Sudarytos sutarties data grafiko neperrašoma (2026-12-07, A1-G3) - GP_KORTELE.grafikasNekeicia
     if(k.sutartiesData && pab && k.sutartiesData !== pab)
       eil.push(GP_KORTELE.grafikasNekeicia && GP_KORTELE.grafikasNekeicia(k, 'sutartiesData')
@@ -4139,7 +4155,7 @@ function grafikasIKortele(){
     if(nekeis('sutartiesData')) lieka.push(`sutarties sudarymo data ${k.sutartiesData} nekeičiama - kortelės būsena „${busena}“ (pagal grafiką - ${datos.sutartiesData})`);
     else pakeitimai.push(`planuojama sutarties sudarymo data: ${sen(k.sutartiesData)} → ${datos.sutartiesData}`);
   }
-  if(!datos.sutartiesData) lieka.push('sutarties sudarymo data - grafike nėra sutarties pasirašymo etapo');
+  if(!datos.sutartiesData) lieka.push(beSutarties() ? 'sutarties sudarymo data - kuriant DPS sutartis nesudaroma' : 'sutarties sudarymo data - grafike nėra sutarties pasirašymo etapo');
   const vidiniai = grafikas.etapai.filter(e => e.vidinis).map(e => `„${e.pavadinimas}“`);
   const vidiniaiT = vidiniai.length ? ` Vidiniai etapai (${vidiniai.join(', ')}) į SPS nepatenka.` : '';
   const liekaT = lieka.length ? `\n\nNekeičiama:\n- ${lieka.join('\n- ')}` : '';

@@ -135,6 +135,7 @@
   /* ---------- vaizdų perjungimas ---------- */
   function rodyk(vaizdas, id) {
     S.vaizdas = vaizdas; S.id = id || ""; S.ikelimas = []; S.nutraukti = "";
+    var karta = S.karta = (S.karta || 0) + 1;
     clearInterval(S.laikmatis); S.laikmatis = null;
     var v = $("ea-vieta"), sel = $("form-selector");
     if (!v) return Promise.resolve();
@@ -145,6 +146,7 @@
     ["toolbar", "form-container"].forEach(function (x) { var e = $(x); if (e) e.style.display = "none"; });
     v.hidden = false;
     return piesk().then(function () {
+      if (S.karta !== karta) return;   // jau atvertas kitas vaizdas - fokuso neperimti
       var h = v.querySelector("h2");
       if (h) { h.setAttribute("tabindex", "-1"); if (global.GP_PRIEINAMUMAS && global.GP_PRIEINAMUMAS.jeiDingo) global.GP_PRIEINAMUMAS.jeiDingo(v); }
       global.scrollTo(0, 0);
@@ -176,6 +178,8 @@
       var a = gauk(S.id);
       if (!a) { S.vaizdas = "registras"; v.innerHTML = registroHtml(); return Promise.resolve(); }
       return paruoskNuorodas(a).then(function () {
+        // 2026-12-23: kol ruoštos nuorodos, žmogus galėjo atverti kitą vaizdą - pavėluota apklausa jo neperrašo
+        if (S.vaizdas !== "apklausa" || S.id !== a.id) return;
         v.innerHTML = apklausosHtml(a);
         if (!S.laikmatis && a.busena === "paskelbta") S.laikmatis = setInterval(function () {
           var b = gauk(S.id), el = $("ea-liko"); if (!b || S.vaizdas !== "apklausa") return;
