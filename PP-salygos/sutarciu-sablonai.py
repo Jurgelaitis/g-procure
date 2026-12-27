@@ -868,8 +868,23 @@ def eiluciu_numeriai(x):
         grid[0], nauji[0], grid[1], nauji[1])
 
 
+# Oro linijų eksploatavimo SS 19 eilutė (2026-12-27, Pages patikra): eilutės lūžis po pasėlių derliaus netekimo formulės LITGRID formoje įrašytas
+# pačios formulės viduje. Word jį rodo, Pages - ne (paaiškinimas „N - Derliaus netekimas“ prilimpa prie formulės). Lūžis iškeliamas į teksto
+# atkarpą po formulės; pastraipa ir žodžiai tie patys, todėl palyginimas su forma nesikeičia.
+FORMULE_SU_LUZIU = re.compile(r'<m:oMathPara>(?:<m:oMathParaPr>(?:(?!</m:oMathParaPr>).)*</m:oMathParaPr>)?(<m:oMath>(?:(?!</m:oMath>).)*?)'
+                              r'<m:r>(?:(?!</m:r>).)*<w:br/></m:r></m:oMath></m:oMathPara>(<w:r\b[^>]*>)(<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>)', re.S)
+
+
+def formules_luzis(x):
+    zodziai = lambda t: re.findall(r'<[wm]:t(?: [^>]*)?>([^<]*)</[wm]:t>', t)
+    x2, n = FORMULE_SU_LUZIU.subn(lambda m: m.group(1) + '</m:oMath><w:r>' + m.group(3) + '<w:br/></w:r>' + m.group(2) + m.group(3), x)
+    if n != 1 or zodziai(x2) != zodziai(x) or x2.count('<w:br/>') != x.count('<w:br/>'):
+        raise SystemExit('formulės lūžis: laukta vienos formulės su eilutės lūžiu viduje, rasta %d' % n)
+    return x2, 'eilutės lūžis po formulės iškeltas iš formulės (Pages formulės viduje jo nerodo): %d vieta' % n
+
+
 FORMATAS = {'PSR_LT_SS': [numeriu_sriftas, sujunk_tuscius, iprastas_sriftas],
-            'EKS_LT_BS': [juodas_tekstas, i_pagrindini_sarasa], 'EKSOL_LT_SS': [juodas_tekstas, eiluciu_numeriai],
+            'EKS_LT_BS': [juodas_tekstas, i_pagrindini_sarasa], 'EKSOL_LT_SS': [juodas_tekstas, eiluciu_numeriai, formules_luzis],
             'EKSTP_LT_SS': [eiluciu_numeriai], 'EKSTV_LT_SS': [eiluciu_numeriai],
             'SR_LT_SS': [numeriu_sriftas, iprastas_sriftas],   # statybos rangos SS (2026-10-12): tie patys sakiniai ir punktų numeriai kaip rangos SS
             'PPS_LT_SS': [itraukos('PPS_LT_SS'), nelauzomas_ty, geltona_be_tarpu],

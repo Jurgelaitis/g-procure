@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DLoPb9bENu6CGxZR1mV8MJIWMsP/vvwt6m9jvkP9YX8=' 'sha256-mDbP0PGsE/ce1VdGN7FBD2uVmXOscYh3uw9XxAxFu6c=' 'sha256-WsJK8l+1ZkfsXqKAuaEfWxeruXb39cJoLAMe2gIzQjc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tqUmS4DpG7Nmm1dQKwsFDf5bzeG8yMYbIXqjhRWXcAY=' 'sha256-mDbP0PGsE/ce1VdGN7FBD2uVmXOscYh3uw9XxAxFu6c=' 'sha256-WsJK8l+1ZkfsXqKAuaEfWxeruXb39cJoLAMe2gIzQjc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pirkimo komisijos protokolai ir pranešimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -112,6 +112,11 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--epso-graphite-5);c
 .empty-state .icon{font-size:48px;margin-bottom:12px}
 .empty-state p{font-size:14px}
 /* ─── PROTOCOL LIST ─── */
+.posedziai{margin:-4px 0 4px 40px;padding:8px 0 4px 14px;border-left:2px solid var(--epso-graphite-15);font-size:13px;min-width:0}
+.posedziai ol{list-style:none;margin:0 0 8px;padding:0}.posedziai p{margin:4px 0;overflow-wrap:anywhere}
+.posedis{padding:10px 0;border-bottom:1px solid var(--epso-graphite-15)}.posedis-pav,.posedis-mg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.posedis-mg{margin-top:8px}
+.posedis-info{color:var(--color-graphite-50-strong)}
+@media(max-width:640px){.posedziai{margin-left:8px}}
 .proto-list{display:flex;flex-direction:column;gap:8px}
 .proto-item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:8px;border:1px solid var(--epso-graphite-15);background:#fff;transition:all .15s}
 .proto-item.done{border-color:var(--epso-green-15);background:var(--epso-green-5)}
@@ -423,6 +428,7 @@ body { font-family: "Nunito Sans", Arial, sans-serif !important; background: var
 <script src="../shared/vertinimo-priedas.js"></script>
 <script src="../shared/lygiavertiskumas.js"></script>
 <script src="../shared/garantija.js"></script>
+<script src="posedziai.js"></script>
 
 <!-- ══════════════════════════ ANTRAŠTĖ (shared/modulio-antraste.css) ══════════════════════════ -->
 <header class="app-header">
@@ -1374,19 +1380,26 @@ function setSaveState(state) {
 /* Peržiūra - tas pats Word dokumentas (buildDocx), išskleistas į HTML, todėl nuo failo skirtis negali. Iki 2026-09-27 peržiūra
    turėjo savą, ranka surašytą antraštę (be derybų eilutės, DPS vietoje būdo - „dps_steigimas“), o vietoje SVARSTYTA ir SPRENDIMAS
    rodė tik darbotvarkės pavadinimą, nes skaitė formose neegzistuojančias eilutes (.supp-row, .tiek-name). */
+// antraštė - tokia pat kaip Word (2026-10-25, V14: iki tol peržiūroje buvo LITGRID adresas, kurio faile nėra)
+const perziurosGalva = () => `<div class="preview-logo-row">
+      ${window.GP_LOGO ? `<img src="data:image/png;base64,${GP_LOGO.LITGRID_MONO_B64}" alt="LITGRID" style="height:38px">` : ''}
+      <div class="preview-logo-text">LITGRID AB | Pirkimų komisijos posėdžio protokolas</div>
+    </div>`;
+function atverkPerziura(sukurto) {   // sukurto protokolo peržiūroje kūrimo mygtuko nėra
+  document.getElementById('preview-pav').textContent = sukurto ? 'Sukurto protokolo peržiūra' : 'Protokolo peržiūra (prieš kuriant dokumentus)';
+  document.getElementById('preview-kurti').style.display = sukurto ? 'none' : '';
+  document.getElementById('preview-overlay').style.display = 'flex';
+  document.getElementById('preview-overlay').scrollTop = 0;
+}
 async function previewProtocol() {
   if (!sprendimaiPasirinkti(false, true) || !siulymaiPatvirtinti()) return;
-  const pk = getProcurement(currentPkId);
+  const pk = galiojantysPk(getProcurement(currentPkId), currentProtoId);
   const proto = getSequence(pk.type, pk).find(p => p.id === currentProtoId);
   const posDate = document.getElementById('pf-date').value;
   const posNr = document.getElementById('pf-nr').value;
   const vienbalsiai = arVienbalsiai();
   const turinys = document.getElementById('preview-body-content');
-  // antraštė - tokia pat kaip Word (2026-10-25, V14: iki tol peržiūroje buvo LITGRID adresas, kurio faile nėra)
-  const galva = `<div class="preview-logo-row">
-      ${window.GP_LOGO ? `<img src="data:image/png;base64,${GP_LOGO.LITGRID_MONO_B64}" alt="LITGRID" style="height:38px">` : ''}
-      <div class="preview-logo-text">LITGRID AB | Pirkimų komisijos posėdžio protokolas</div>
-    </div>`;
+  const galva = perziurosGalva();
   try {
     const tiekejai = protokoloFailai();
     if (tiekejai[0]) {
@@ -1402,8 +1415,7 @@ async function previewProtocol() {
   }
   const taisyti = surinkPatikras(false).pat.filter(x => !x.svelnus);
   if (taisyti.length) turinys.insertAdjacentHTML('afterbegin', `<div class="warn-box" id="preview-taisyti"><strong>Prieš kuriant reikės užpildyti arba pataisyti (${taisyti.length}):</strong><ul style="margin:6px 0 0 18px">${taisyti.map(x => `<li>${hx(x.tekstas)}</li>`).join('')}</ul></div>`);
-  document.getElementById('preview-overlay').style.display = 'flex';
-  document.getElementById('preview-overlay').scrollTop = 0;
+  atverkPerziura(false);
 }
 
 function closePreview() {
@@ -1514,8 +1526,9 @@ function rodykNeatpazintus() {
     } }] });
 }
 function getProcurements() { return loadStore(); }
-function getProcurement(id) { return loadStore()[id]; }
+function getProcurement(id) { return POSEDZIO_PK && POSEDZIO_PK.id === id ? POSEDZIO_PK : loadStore()[id]; }   // POSEDZIO_PK - rodomas ankstesnis posėdis (posedziai.js)
 function saveProcurementData(pk, data) {
+  if (POSEDZIO_PK) return;
   const store = loadStore();
   store[pk] = data;
   saveStore(store);
@@ -1536,12 +1549,15 @@ function exportData() {
    ji ekranuojama ir rodant, o importuojant data turi būti tekstas iki 40 ženklų, „done“ - loginė reikšmė; kitokios reikšmės pašalinamos. */
 function importuojamasPirkimas(pk) {
   const pr = pk && pk.protocols;
-  if (pr && typeof pr === 'object' && !Array.isArray(pr)) Object.keys(pr).forEach(id => {
-    const x = pr[id];
-    if (!x || typeof x !== 'object' || Array.isArray(x)) { delete pr[id]; return; }
+  const valyk = x => {
     if (x.date != null && (typeof x.date !== 'string' || x.date.length > 40)) delete x.date;
     if (x.done != null) x.done = x.done === true;
     if (x.dalys != null && (typeof x.dalys !== 'object' || Array.isArray(x.dalys) || Object.values(x.dalys).some(y => !y || typeof y !== 'object'))) delete x.dalys;
+    importuojamiPosedziai(x, valyk);
+  };
+  if (pr && typeof pr === 'object' && !Array.isArray(pr)) Object.keys(pr).forEach(id => {
+    const x = pr[id];
+    if (!x || typeof x !== 'object' || Array.isArray(x)) delete pr[id]; else valyk(x);
   });
   else if (pr != null) delete pk.protocols;
   if (pk && Array.isArray(pk.parts)) pk.parts.forEach(x => { if (x && x.id != null && !/^[\w-]{1,20}$/.test(String(x.id))) delete x.id; });
@@ -2075,13 +2091,13 @@ function renderDetail(id) {
       const cls = isDone ? 'done' : 'active';
       const icon = isDone ? '✓' : (i+1).toString();
       const iconCls = isDone ? 'done' : 'active';
-      const meta = (isDone ? `Sukurta: ${hx((pk.protocols||{})[p.id]?.date||'')}` : p.desc) + (p.optional ? ' · neprivalomas' : !isDone && /^[ADN]2$/.test(p.id) ? ' · pildomas gavus klausimų ar keičiant terminą' : '');
+      const meta = (isDone ? `Sukurta: ${hx((pk.protocols||{})[p.id]?.date||'')}` : p.desc) + (p.optional ? ' · neprivalomas' : !isDone && /^[ADN]2$/.test(p.id) ? ' · pildomas gavus klausimų ar keičiant terminą' : '') + posedzioMeta(pk, p.id);
       const action = isDone ? '<span class="proto-action done">✓ Dokumentas sukurtas</span>' : `<span class="proto-action active">${((pk.protocols || {})[p.id] || {}).forma ? 'Tęsti' : 'Pildyti'} →</span>`;
       return `<div class="proto-item ${cls}" data-veiksmas="openProtocol" data-t="ss" data-a1="${hx(pk.id)}" data-a2="${p.id}">
         <div class="proto-status ${iconCls}">${icon}</div>
         <div class="proto-info">${kitas && kitas.id === p.id ? '<span class="proto-kitas" style="display:inline-block;font-size:12px;font-weight:700;color:var(--color-emerald-strong);margin-bottom:2px">Kitas žingsnis</span>' : ''}<h4>${p.num}. ${p.name}</h4><div class="meta">${meta}</div></div>
         ${action}
-      </div>`;
+      </div>${posedziuHtml(pk, p.id)}`;
     }).join('')}
   `;
 }
@@ -2793,7 +2809,7 @@ function openProtocol(pkId, protoId, dalis) {
     <strong>${hx(pkId)}</strong> - ${hx(pk.name)} &nbsp;·&nbsp;
     <span class="badge badge-blue">${hx(typeLabel(pk.type))}</span> &nbsp;·&nbsp;
     Vertė: ${formatMoney(pk.val_ex)} EUR be PVM
-  `;
+  ` + posedzioPastaba(pk, protoId);
   document.getElementById('proto-back-btn').onclick = () => showPage('page-detail');
   document.getElementById('proto-back-btn2').onclick = () => showPage('page-detail');
   const content = document.getElementById('proto-form-content');
@@ -2805,7 +2821,7 @@ function openProtocol(pkId, protoId, dalis) {
 }
 // Forma į nurodytą vietą: kūrimas, įrašytų duomenų atkūrimas, siūlymai ir užuominos (vertinant dalimis - DALIS forma)
 function pieskForma(content, pk0, proto) {
-  const pk = DALIS ? daliesPk(pk0, DALIS) : pk0, protoId = proto.id;
+  const pk = DALIS ? daliesPk(pk0, DALIS) : galiojantysPk(pk0, proto.id), protoId = proto.id;
   content.innerHTML = buildProtoForm(pk, proto);
   if (DALIS) daliuIsdestymas(content, pk0);
   // kortelės siūlymų būsena - formos laukas (įrašomas ir atkuriamas su forma), todėl - prieš atkūrimą
@@ -2819,7 +2835,7 @@ function pieskForma(content, pk0, proto) {
     }
     if (daliesBusena() === 'svarstoma') perkelkTiekejus(content, pk, protoId);   // 2026-11-09 (kelio patikra): tiekėjai iš ankstesnio protokolo, ne iš naujo
   }
-  kortelesSiulymai(content, pk, protoId);       // 2026-12-07: kortelės terminai ir derybų rezultatai - tik tuštiems laukams
+  if (!POSEDZIO_PK) kortelesSiulymai(content, pk, protoId);       // 2026-12-07: kortelės terminai ir derybų rezultatai - tik tuštiems laukams
   if (DALIS) daliesRodymas();
   terminoPatikra(); dalyviaiPasikeite(); atidejimoPatikra(); laimVeliauRodymas(); kainuRodymas();   // užuominos pagal atkurtas reikšmes (V7, V4, T8)
   return issaugota;
@@ -2996,7 +3012,7 @@ function kainaPagalTiekeja(pk, protoId, vardas){
 function pildykKaina(t){
   const pk = formosPk(), r = t.closest('.rank-row'), c = document.getElementById('proto-form-content');
   if (!pk || !c || !c.contains(t) || !(t.classList.contains('r-name') || t.id === 'pf-winner' || t.id === 'pf-winner-d8')) return;
-  const x = kainaPagalTiekeja(pk, currentProtoId, t.value) || {};
+  const x = kainaPagalTiekeja(pk, currentProtoId, t.value) || ankstesneKaina(pk, currentProtoId, t.value) || {};
   const dek = (el, v) => { if (!el || (el.value && el.value !== el.dataset.pildyta)) return; el.value = parseFloat(v) > 0 ? String(v) : ''; el.dataset.pildyta = el.value; };
   if (r) { dek(r.querySelector('.r-ex'), x.ex); dek(r.querySelector('.r-inc'), x.inc); } else dek(document.getElementById(t.id + '-ex'), x.ex);
 }
@@ -3013,7 +3029,7 @@ function formosPastaba(c, s){
   const el = document.createElement('div');
   el.className = 'forma-atkurta'; el.setAttribute('data-forma-ne', '');
   el.style.cssText = 'margin-top:10px;font-size:13px;color:var(--color-graphite-50-strong);display:flex;gap:10px;flex-wrap:wrap;align-items:center';
-  el.innerHTML = `<span>Atkurti anksčiau įvesti ${DALIS ? 'šios dalies' : 'šio protokolo'} duomenys${kada ? ' (įrašyta ' + hx(kada) + ')' : ''}.</span><button class="btn btn-secondary btn-sm" type="button" data-veiksmas="isvalykForma">Išvalyti ${DALIS ? 'šios dalies ' : ''}formą</button>`;
+  el.innerHTML = s.perkelta && typeof s.perkelta === 'object' ? `<span>${hx(perkeltaPastaba(s.perkelta))}</span>` : `<span>Atkurti anksčiau įvesti ${DALIS ? 'šios dalies' : 'šio protokolo'} duomenys${kada ? ' (įrašyta ' + hx(kada) + ')' : ''}.</span><button class="btn btn-secondary btn-sm" type="button" data-veiksmas="isvalykForma">Išvalyti ${DALIS ? 'šios dalies ' : ''}formą</button>`;
   kort.appendChild(el);
 }
 function isvalykForma(){
@@ -3021,6 +3037,7 @@ function isvalykForma(){
   clearTimeout(formosLaikmatis); formosLaikmatis = null;
   const pk = getProcurement(currentPkId); if (!pk) return;
   const pr = (pk.protocols || {})[currentProtoId];
+  if (pr && pr.done && !pr.buvo) pr.buvo = JSON.parse(JSON.stringify({ forma: pr.forma, dalys: pr.dalys }));   // sukurtas protokolas lieka peržiūrai ir istorijai
   if (pr && DALIS){ if ((pr.dalys || {})[DALIS]) { delete pr.dalys[DALIS].forma; delete pr.dalys[DALIS].eile; saveProcurementData(pk.id, pk); } }
   else if (pr && pr.forma){ delete pr.forma; saveProcurementData(pk.id, pk); }
   openProtocol(currentPkId, currentProtoId);
@@ -3316,24 +3333,30 @@ function dalimis(pk){
   const n = dalysPk(pk).length;
   if (!n || dpsSukurimas(pk)) return false;
   if (dalimisPradeta(pk)) return true;
-  return n > 1 && !Object.entries(pk.protocols || {}).some(([id, p]) => DALIU_PROTOKOLAI.has(id) && p && (p.forma || p.done));
+  return n > 1 && !Object.entries(pk.protocols || {}).some(([id, p]) => DALIU_PROTOKOLAI.has(id) && p && (p.forma || p.done || p.posedziai));
 }
 const daliuProtokolas = (pk, id) => DALIU_PROTOKOLAI.has(id) && dalimis(pk);
 const bendriLaukai = l => Object.fromEntries(Object.entries(l || {}).filter(([k]) => BENDRI_LAUKAI.test(k)));
-function daliesPk(pk, k){
+// rez - vien rezultatams (ne atvertai formai): visi protokolai, taip pat ir atvertas, - pagal galiojantį posėdį
+function daliesPk(pk, k, rez){
   const d = dalysPk(pk).find(x => x.k === k); if (!d) return pk;
-  const protocols = {};
-  Object.entries(pk.protocols || {}).forEach(([id, pr]) => {
+  const protocols = {}, pildomas = !rez && pk.id === currentPkId ? currentProtoId : '';
+  Object.entries(pk.protocols || {}).forEach(([id, pr0]) => {
+    const pr = !pr0 || id === pildomas ? pr0 : galiojantis(pr0, DALIU_PROTOKOLAI.has(id) ? k : '');
     if (!pr || !DALIU_PROTOKOLAI.has(id)) { protocols[id] = pr; return; }
-    const x = (pr.dalys || {})[k] || {}, b = (id === currentProtoId && pk.id === currentPkId && BENDRI_DABAR) || bendriLaukai((pr.forma || {}).laukai);
-    protocols[id] = Object.assign({}, pr, { eile: x.eile, pranesimai: x.pranesimai, forma: x.forma ? Object.assign({}, x.forma, { laukai: Object.assign({}, x.forma.laukai, b) }) : undefined });
+    const vaizdas = pr => { const x = (pr.dalys || {})[k] || {}, b = (pr === pr0 && id === currentProtoId && pk.id === currentPkId && BENDRI_DABAR) || bendriLaukai((pr.forma || {}).laukai);
+      return Object.assign({}, pr, { eile: x.eile, pranesimai: x.pranesimai, forma: x.forma ? Object.assign({}, x.forma, { laukai: Object.assign({}, x.forma.laukai, b) }) : undefined }); };
+    protocols[id] = vaizdas(pr);
+    // Pildomo protokolo ankstesnis posėdis, kuriame dalis svarstyta (ar joje pirkimas jau baigtas)
+    if (id === pildomas && posedziai(pr).length) protocols[id].ankstesnis = vaizdas(galiojantis({ posedziai: posedziai(pr) }, k));
   });
+  eileBeAtmestu(pk, protocols, pildomas, k);
   return Object.assign({}, pk, { val_ex: d.ex, val_inc: d.inc, protocols, dalis: d.k, daliesNr: d.nr, daliesPav: d.pav });
 }
 // Pirkimas atvertai formai: vertinant dalimis - rodomos dalies vaizdas. Saugant - tik getProcurement().
 function formosPk(){
   const pk = currentPkId && getProcurement(currentPkId);
-  return pk && DALIS && daliuProtokolas(pk, currentProtoId) ? daliesPk(pk, DALIS) : pk;
+  return pk && DALIS && daliuProtokolas(pk, currentProtoId) ? daliesPk(pk, DALIS) : galiojantysPk(pk, currentProtoId);
 }
 // Raštuose ir sprendimuose: „Pavadinimas“ (1 dalis „...“)
 const formosPozymis = c => JSON.stringify(formosBusena(c).laukai);   // ar rodoma forma pakeista nuo atvėrimo (ir užtikrinimo bei lygiavertiškumo laukai)
@@ -3343,15 +3366,21 @@ const rastoDalis = pk => pk.dalis ? { dalis: pk.dalis, daliesNr: pk.daliesNr } :
 const daliesZyma = n => n && n.daliesNr ? `${Number(n.daliesNr)} dalis` : '';
 const daliesBusena = () => { const v = document.getElementById('pf-dalis-busena')?.value; return DALIS && DALIES_BUSENOS[v] ? v : 'svarstoma'; };
 // Ar dalies pirkimas jau baigtas pagal ankstesnius protokolus: { num, kodel } arba null
-function daliesPabaiga(pkD, protoId){
+function daliesPabaiga(pkD0, protoId){
+  let pkD = pkD0;
   const VISI = { A4: ['e-name', 'e-action'], D6: ['d6-name', 'd6-vk'], N6: ['d6-name', 'd6-vk'], D8: ['d8-name', 'd8-vk'], N8: ['d8-name', 'd8-vk'] };
   for (const p of getSequence(pkD.type, pkD)) {
-    if (p.id === protoId) break;
+    if (p.id === protoId) {   // naujame posėdyje - ir pagal ankstesnį to paties protokolo posėdį
+      const a = ((pkD0.protocols || {})[p.id] || {}).ankstesnis;
+      if (!a || !a.done) break;
+      pkD = Object.assign({}, pkD0, { protocols: { [p.id]: a } });
+    }
     if (!DALIU_PROTOKOLAI.has(p.id)) continue;
     const b = protoLaukai(pkD, p.id)['#pf-dalis-busena'], S = VISI[p.id];
     if (b === 'negauta') return { num: p.num, kodel: 'pasiūlymų negauta' };
-    if (b === 'baigta' || b === 'nesvarstoma' || !S) continue;
+    if (b === 'baigta' || b === 'nesvarstoma' || !S) { if (p.id === protoId) break; continue; }
     if (formosTiekejai(pkD, p.id, S[0]).length && !formosTiekejai(pkD, p.id, S[0], (l, i) => l['.' + S[1] + ':' + i] !== 'atmesti').length) return { num: p.num, kodel: 'visi pasiūlymai atmesti' };
+    if (p.id === protoId) break;
   }
   return null;
 }
@@ -3427,7 +3456,7 @@ function keiskDali(k){
 // Pirkimo puslapyje: kiekvienos dalies rezultatas pagal sukurtus protokolus
 function daliuSuvestine(pk){
   return `<div class="info-box" id="daliu-suvestine" style="margin-bottom:12px"><strong>Pirkimas vertinamas dalimis (${dalysPk(pk).length}).</strong> Protokoluose kiekviena dalis turi savo pasiūlymų eilę ir laimėtoją.<ul style="margin:6px 0 0 18px">${dalysPk(pk).map(d => {
-    const v = daliesPk(pk, d.k), w = daliesLaimetojas(v), p = w ? null : daliesPabaiga(v);
+    const v = daliesPk(pk, d.k, true), w = daliesLaimetojas(v), p = w ? null : daliesPabaiga(v);
     return `<li>${d.nr} dalis${d.pav ? '. ' + hx(d.pav) : ''} - ${w ? 'laimėtojas ' + hx(w) : p ? 'pirkimas baigtas: ' + p.kodel : 'laimėtojas nenustatytas'}</li>`; }).join('')}</ul></div>`;
 }
 // Dalių vertinime minimi tiekėjai (užkodavimui ir raštų puslapiui)
@@ -3530,7 +3559,7 @@ function irasykForma(){
   // Dokumentai jau sukurti, o forma pakeista - raštai gali nebeatitikti protokolo, todėl vėl siūloma juos sukurti
   const buvusi = DALIS ? ((daliesPk(pk, DALIS).protocols || {})[currentProtoId] || {}).forma : pr.forma;
   const pakeista = !!pr.done && !pr.formaPakeista && (DALIS ? !buvusi || protokoloLaukai(buvusi) !== protokoloLaukai(forma) : !!buvusi && protokoloLaukai(buvusi) !== protokoloLaukai(forma));
-  pk.protocols[currentProtoId] = Object.assign({}, pr, { forma }, DALIS ? { dalys: Object.assign({}, pr.dalys, { [DALIS]: Object.assign({}, (pr.dalys || {})[DALIS], { forma }) }) } : {}, pakeista ? { formaPakeista: true } : {});
+  pk.protocols[currentProtoId] = Object.assign({}, pr, { forma }, DALIS ? { dalys: Object.assign({}, pr.dalys, { [DALIS]: Object.assign({}, (pr.dalys || {})[DALIS], { forma }) }) } : {}, pakeista ? { formaPakeista: true, buvo: pr.buvo || { forma: pr.forma, dalys: pr.dalys } } : {});
   const kalba = document.getElementById('pf-rastu-kalba'); if (kalba && (kalba.value === 'lt-en' || pk.rastu_kalba)) pk.rastu_kalba = kalba.value;
   saveProcurementData(pk.id, pk);
   if (pakeista) atnaujinkDokumentuSarasa();
@@ -4500,7 +4529,7 @@ function toggleCard(header) {
 // visi - protokolas kuriamas kartu su raštais (generateAllDocuments); vienas - ankstesni raštai lieka pagal senus sprendimus
 async function generateCurrentProtocol(visi) {
   if (!sprendimaiPasirinkti() || !siulymaiPatvirtinti()) return false;
-  const pk = getProcurement(currentPkId);
+  const pk = getProcurement(currentPkId), pkW = galiojantysPk(pk, currentProtoId);
   const seq = getSequence(pk.type, pk);
   const proto = seq.find(p => p.id === currentProtoId);
   const posDate = document.getElementById('pf-date').value;
@@ -4515,7 +4544,7 @@ async function generateCurrentProtocol(visi) {
       const vardai = [];
       {
         for (const x of tiekejai) {
-          const buf = await protokoloFailas(x, pk, proto, posDate, posNr, vienbalsiai);
+          const buf = await protokoloFailas(x, pkW, proto, posDate, posNr, vienbalsiai);
           const v = GP_EKSPORTAS.failoVardas({ numeris: pk.id, dokumentas: 'Protokolas-' + proto.num.replace('.', '_'), pavadinimas: x.vardas, data: posDate || undefined, pletinys: 'docx' });
           saveAs(buf, v); vardai.push(v);
           await new Promise(r => setTimeout(r, 300));
@@ -4523,7 +4552,7 @@ async function generateCurrentProtocol(visi) {
       }
       fileName = vardai.join(', ');
     } else {
-      const buffer = await buildDocx(pk, proto, posDate, posNr, vienbalsiai);
+      const buffer = await buildDocx(pkW, proto, posDate, posNr, vienbalsiai);
       // Bendras failų vardų šablonas (2026-10-25, M3: iki tol pavadinimas kirptas žodžio viduryje ir su dviem pabraukimais)
       fileName = GP_EKSPORTAS.failoVardas({ numeris: pk.id, dokumentas: 'Protokolas-' + proto.num.replace('.', '_'), pavadinimas: pk.name, data: posDate || undefined, pletinys: 'docx' });
       saveAs(buffer, fileName);
@@ -4539,7 +4568,7 @@ async function generateCurrentProtocol(visi) {
       return Object.assign({}, x, { forma: formosBusena(c), eile: b === 'svarstoma' ? protokoloEile(currentProtoId) : b === 'nesvarstoma' ? x.eile : [] }); }).map(x => [x.d.k, x.r])) : null;
     pk.protocols[currentProtoId] = Object.assign({}, pk.protocols[currentProtoId] || {}, dalys ? { dalys } : {},
       { done: true, date: posDate, filename: fileName, forma: c ? formosBusena(c) : undefined, eile: dalys ? undefined : protokoloEile(currentProtoId),
-        formaPakeista: false, perkurta: prPries.done ? dabar : undefined, pranesimaiPasene: !visi && !!prPries.pranesimai });
+        formaPakeista: false, buvo: undefined, sukurta: dabar, pirkimas: pirkimoKopija(pk), perkurta: prPries.done ? dabar : undefined, pranesimaiPasene: !visi && !!prPries.pranesimai });
     saveProcurementData(pk.id, pk);
     if (!visi) atnaujinkDokumentuSarasa();
     toast('Protokolas sukurtas: ' + fileName, 'ok');
@@ -4735,6 +4764,7 @@ function protokoloPatikros(pk, protoId){
       const d = ((pk.protocols || {})[p.id] || {});
       if (d.done && d.date && posedis < d.date) pat('pf-date', `Posėdžio data (${posedis}) ankstesnė už protokolo ${p.num} datą (${d.date})`);
     }
+    posedzioPatikros(getProcurement(pk.id) || pk, protoId, posedis).forEach(x => pat('pf-date', x));
   }
 
   // Komisija, kvorumas ir balsai (2026-12-22; PĮ 31 str. 2, 3 ir 5 d., VPĮ - per registrą): iki tol protokolas buvo kuriamas ir be kvorumo ar daugumos
@@ -6317,7 +6347,7 @@ const pn141Galima = (tId, pk) => tId !== PN_141 || visiAtmesti(pk);
 function getNotifsForProtocol(pkId, protoId){
   // Visi sukurti pranešimai, susieti su konkrečiu protokolu
   const store = loadNotifStore();
-  return (store[pkId]||[]).filter(n => n.sourceProtocolId === protoId && !n.pakeistas);   // pakeisti naujesniais - tik pranešimų sąraše
+  return (store[pkId]||[]).filter(n => n.sourceProtocolId === protoId && !n.pakeistas && !n.posedis);   // pakeisti naujesniais - tik pranešimų sąraše, ankstesnių posėdžių - prie jų
 }
 
 // Pranešimo šablono būsena dokumentų sąraše: sukurta, nesukurta su priežastimi (planas), nereikalinga pagal sprendimus
@@ -6590,7 +6620,7 @@ async function generateAllDocuments(protoId){
   const pk0 = getProcurement(currentPkId);
   // Raštų planas: visam pirkimui arba kiekvienai svarstomai daliai - [{ d, pk, r }]
   const planai = () => DALIS ? visosDalys(() => ({ pk: formosPk(), b: daliesBusena(), r: daliesBusena() === 'svarstoma' ? pranesimuPlanas(protoId, formosPk()) : { kurti: [], nekurti: [] } })).map(x => ({ d: x.d, ...x.r }))
-    : [{ d: null, pk: getProcurement(currentPkId), r: pranesimuPlanas(protoId, getProcurement(currentPkId)) }];
+    : [{ d: null, pk: formosPk(), r: pranesimuPlanas(protoId, formosPk()) }];
   if (pk0 && pnTrukstamiPranesk(planai().flatMap(x => { const f = () => pnProtokoloTrukstami(protoId, x.pk, x.r); return x.d ? suDalimi(x.d.k, f).map(y => y.id ? y : { ...y, pav: `${x.d.nr} dalis: ${y.pav}` }) : f(); }).filter((x, i, a) => a.findIndex(y => y.pav === x.pav) === i))) return;
   // Formos patikros - prieš saugojimą: trūkstamas laukas nėra saugojimo klaida (2026-12-22: iki tol antraštėje - raudona „Klaida“)
   if (!sprendimaiPasirinkti() || !siulymaiPatvirtinti()) return;
@@ -6628,6 +6658,7 @@ async function generateAllDocuments(protoId){
       await new Promise(r => setTimeout(r, 400));
     }
 
+    pasenePosedziuRastai(getProcurement(currentPkId), protoId, P).forEach(id => seni.add(id));
     if (seni.size) {
       const st = loadNotifStore(), kada = new Date().toISOString();
       (st[currentPkId] || []).forEach(n => { if (seni.has(n.id)) n.pakeistas = kada; });
@@ -7534,7 +7565,7 @@ const AUDITO_VEIKSMAI = {
   UNARCHIVE_PROCUREMENT: 'Pirkimas grąžintas iš archyvo', GENERATE_PROTOCOL: 'Protokolas sukurtas', GENERATE_ALL_DOCS: 'Protokolas ir raštai sukurti', AUTO_GENERATE_NOTIF: 'Raštas sukurtas su protokolu',
   GENERATE_NOTIF: 'Raštas sukurtas', GENERATE_NOTIF_INLINE: 'Raštas sukurtas protokolo formoje', DELETE_NOTIF: 'Raštas ištrintas', SENT_NOTIF: 'Raštas pažymėtas išsiųstu', UNSENT_NOTIF: 'Rašto išsiuntimo žyma nuimta',
   EXPORT_DOCX: 'Rašto Word failas atsisiųstas', COPY_EMAIL: 'Rašto tekstas nukopijuotas', OPEN_INLINE_PN: 'Atverta rašto forma', OPEN_PRANESIMAI: 'Atverti pranešimai', VIEW_RISK_PANEL: 'Peržiūrėtos rizikos',
-  COPY_AI_PROMPT: 'DI užklausa nukopijuota', OPEN_VPT_EKSPERTAS: 'Atvertas VPT Ekspertas', OPEN_COPY_MODAL: 'Atvertas pirkimo kopijavimas', EXPORT_EXCEL: 'Suvestinė (Excel) atsisiųsta', DOWNLOAD_TEMPLATE: 'Excel šablonas atsisiųstas'
+  NEW_MEETING: 'Pradėtas naujas posėdis', CANCEL_MEETING: 'Naujas posėdis atšauktas', COPY_AI_PROMPT: 'DI užklausa nukopijuota', OPEN_VPT_EKSPERTAS: 'Atvertas VPT Ekspertas', OPEN_COPY_MODAL: 'Atvertas pirkimo kopijavimas', EXPORT_EXCEL: 'Suvestinė (Excel) atsisiųsta', DOWNLOAD_TEMPLATE: 'Excel šablonas atsisiųstas'
 };
 /* Kas pakeista redaguojant: laukas, sena ir nauja reikšmė. Asmenų vardai (Komisija, iniciatorius) į žurnalą nerašomi - tik tai, kad laukas
    pakeistas: žurnalas saugomas naršyklėje ir eksportuojamas, asmens duomenų jame neplečiame (CLAUDE.md 7 sk.). */
@@ -7659,10 +7690,11 @@ function pirkimoTiekejai(pk){
 }
 const rizikosDuomenys = pk => protokoluKainos(pk).length ? { isProtokolu: true, biudzetas: didziausiaKaina(pk) || 0 } : {};
 // Pirkimo rizikos; vertinant dalimis kainos lyginamos kiekvienoje dalyje atskirai
-function pirkimoRizikos(pk){
+function pirkimoRizikos(pk0){
+  const pk = dalimis(pk0) ? pk0 : galiojantysPk(pk0);
   if (!dalimis(pk)) return analyzeRisks(pk, pirkimoTiekejai(pk), null, rizikosDuomenys(pk));
   const bendros = analyzeRisks(pk, [], null, {}), buvo = new Set(bendros.map(r => r.title));
-  return dalysPk(pk).flatMap(d => { const v = daliesPk(pk, d.k); return protokoluKainos(v).length ? analyzeRisks(v, pirkimoTiekejai(v), null, rizikosDuomenys(v)).filter(r => !buvo.has(r.title)).map(r => ({ ...r, title: `${d.nr} dalis: ${r.title}` })) : []; }).concat(bendros);
+  return dalysPk(pk).flatMap(d => { const v = daliesPk(pk, d.k, true); return protokoluKainos(v).length ? analyzeRisks(v, pirkimoTiekejai(v), null, rizikosDuomenys(v)).filter(r => !buvo.has(r.title)).map(r => ({ ...r, title: `${d.nr} dalis: ${r.title}` })) : []; }).concat(bendros);
 }
 function calcRiskLevel(pk){
   const risks = pirkimoRizikos(pk);
@@ -7714,7 +7746,7 @@ function switchPnTab(name){
 }
 
 // Raštų puslapio pirkimas: pasirinktos dalies vaizdas arba visas pirkimas
-function pnPk(){ const pk = getProcurement(currentPnPkId), k = document.getElementById('pn-dalis')?.value; return pk && k && dalimis(pk) ? daliesPk(pk, k) : pk; }
+function pnPk(){ const pk = getProcurement(currentPnPkId), k = document.getElementById('pn-dalis')?.value; return pk && k && dalimis(pk) ? daliesPk(pk, k, true) : galiojantysPk(pk); }
 function initPnTiekejai(){
   const store = loadNotifStore(), pkT = pnPk(), visas = !!pkT && !pkT.dalis && dalimis(pkT);
   // Visi pirkimo tiekėjai - iš raštų ir protokolų formų (iki 2026-12-20 - tik pirmojo rašto gavėjai, pvz., vienas iš trijų)
@@ -7955,7 +7987,7 @@ function renderPnList(){
     c.innerHTML = `<div class="empty-state"><div class="empty-state__title">Pranešimų dar nėra</div><p>Sukurkite pirmąjį pranešimą kortelėje „Naujas pranešimas“.</p></div>`;
     return;
   }
-  c.innerHTML = `<div class="notification-list">${[...notifs].sort((a, b) => (a.pakeistas ? 1 : 0) - (b.pakeistas ? 1 : 0)).map(n=>`<div class="notification-item" data-rastas="${hx(n.id)}"><div><div class="notification-item__title">${hx(pnPavadinimas(n.templateId))}</div><div class="notification-item__meta">Rašto data ${hx(n.siuntimoData || pnFmtDate(n.createdAt))} · ${daliesZyma(n) ? daliesZyma(n) + ' · ' : ''}${hx(n.tiekejas||pnGrupe(n))} · ${hx(String(n.lang||'').toUpperCase())} · šablonas ${hx(n.templateVersion||'?')}</div></div><span class="epso-badge epso-badge--${hx(n.status)}">${n.pakeistas&&n.status!=='sent'?'Nebeaktualus - protokolas pakeistas':n.status==='draft'?'Juodraštis':(n.status==='sent'?'Išsiųsta'+(n.issiusta?' '+hx(n.issiusta):''):'Paruoštas')}</span>${n.status==='sent' ? `<button class="btn btn-secondary btn-sm" data-veiksmas="pnNeissiusta" data-t="s" data-a1="${hx(n.id)}">Nuimti žymą</button>` : `<details class="pn-issiusta"><summary class="btn btn-secondary btn-sm" style="list-style:none">Pažymėti išsiųstu</summary><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input type="date" aria-label="Kada išsiųsta" value="${hx(n.siuntimoData || GP_WORKDAYS.siandien())}" max="${GP_WORKDAYS.siandien()}"><button class="btn btn-primary btn-sm" data-veiksmas="pnIssiusta" data-a1="${hx(n.id)}">Išsaugoti</button></div></details>`}<button class="btn btn-secondary btn-sm" data-veiksmas="previewPnNotif" data-t="s" data-a1="${hx(n.id)}" aria-label="Peržiūrėti pranešimą" title="Peržiūrėti pranešimą">Peržiūrėti</button><button class="btn btn-danger btn-sm" data-veiksmas="deletePnNotif" data-t="s" data-a1="${hx(n.id)}" aria-label="Ištrinti pranešimą" title="Ištrinti pranešimą">✕</button></div>`).join('')}</div>`;
+  c.innerHTML = `<div class="notification-list">${[...notifs].sort((a, b) => (a.pakeistas ? 1 : 0) - (b.pakeistas ? 1 : 0)).map(n=>`<div class="notification-item" data-rastas="${hx(n.id)}"><div><div class="notification-item__title">${hx(pnPavadinimas(n.templateId))}</div><div class="notification-item__meta">Rašto data ${hx(n.siuntimoData || pnFmtDate(n.createdAt))} · ${n.posedzioData ? 'posėdis ' + hx(n.posedzioData) + ' · ' : ''}${daliesZyma(n) ? daliesZyma(n) + ' · ' : ''}${hx(n.tiekejas||pnGrupe(n))} · ${hx(String(n.lang||'').toUpperCase())} · šablonas ${hx(n.templateVersion||'?')}</div></div><span class="epso-badge epso-badge--${hx(n.status)}">${n.pakeistas&&n.status!=='sent'?'Nebeaktualus - protokolas pakeistas':n.status==='draft'?'Juodraštis':(n.status==='sent'?'Išsiųsta'+(n.issiusta?' '+hx(n.issiusta):''):'Paruoštas')}</span>${n.status==='sent' ? `<button class="btn btn-secondary btn-sm" data-veiksmas="pnNeissiusta" data-t="s" data-a1="${hx(n.id)}">Nuimti žymą</button>` : `<details class="pn-issiusta"><summary class="btn btn-secondary btn-sm" style="list-style:none">Pažymėti išsiųstu</summary><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input type="date" aria-label="Kada išsiųsta" value="${hx(n.siuntimoData || GP_WORKDAYS.siandien())}" max="${GP_WORKDAYS.siandien()}"><button class="btn btn-primary btn-sm" data-veiksmas="pnIssiusta" data-a1="${hx(n.id)}">Išsaugoti</button></div></details>`}<button class="btn btn-secondary btn-sm" data-veiksmas="previewPnNotif" data-t="s" data-a1="${hx(n.id)}" aria-label="Peržiūrėti pranešimą" title="Peržiūrėti pranešimą">Peržiūrėti</button><button class="btn btn-danger btn-sm" data-veiksmas="deletePnNotif" data-t="s" data-a1="${hx(n.id)}" aria-label="Ištrinti pranešimą" title="Ištrinti pranešimą">✕</button></div>`).join('')}</div>`;
 
   const sel = document.getElementById('pn-preview-selector');
   if(sel) sel.innerHTML = '<option value="">Pasirinkite pranešimą...</option>' + notifs.map(n=>`<option value="${hx(n.id)}">${hx(pnPavadinimas(n.templateId))} → ${daliesZyma(n) ? daliesZyma(n) + ', ' : ''}${hx(n.tiekejas||'visiems tiekėjams')}${n.pakeistas ? ' (nebeaktualus)' : ''}</option>`).join('');
@@ -8549,7 +8581,7 @@ function exportToExcel(){
           pk.name || '',
           proto.num,
           proto.name,
-          pState.done ? '✓ Sukurta' : 'Laukia',
+          (pState.done ? '✓ Sukurta' : 'Laukia') + (posedziai(pState).length ? ` (${pState.done ? posedziuSk(posedziai(pState).length + 1) : posedziai(pState).length + 1 + ' posėdis pildomas'})` : ''),
           pState.date || ''
         ]);
       });
@@ -8956,7 +8988,7 @@ function openRiskPanel(){
     html += '<div class="risk-flags">' + risks.map(r=>`<div class="risk-flag risk-flag--${r.level}"><div class="risk-flag__icon">${r.icon}</div><div><div class="risk-flag__title">${r.title}</div><div class="risk-flag__detail">${r.detail}</div></div></div>`).join('') + '</div>';
   }
 
-  const mazai = v => pirkimoTiekejai(v).filter(t => t && t.selected && parseFloat(t.kaina) > 0).length < 2, beKainu = dalimis(pk) ? dalysPk(pk).filter(d => mazai(daliesPk(pk, d.k))) : [];
+  const mazai = v => pirkimoTiekejai(v).filter(t => t && t.selected && parseFloat(t.kaina) > 0).length < 2, beKainu = dalimis(pk) ? dalysPk(pk).filter(d => mazai(daliesPk(pk, d.k, true))) : [];
   if (dalimis(pk) ? beKainu.length : mazai(pk)) html += `<p style="margin-top:10px;font-size:13px">Neįprastai maža kaina netikrinta${beKainu.length ? ' (dalys: ' + beKainu.map(d => d.nr).join(', ') + ')' : ''}: protokoluose dar nėra bent dviejų pasiūlymų kainų.</p>`;
 
   html += `<h3 style="margin:24px 0 8px">VPT gairės - visa rizikų matrica</h3>
@@ -9164,6 +9196,10 @@ GP_IVYKIAI.veiksmai({
   kriterijusPasirinktas: el => { el.removeAttribute('aria-invalid'); document.getElementById('new-eval-criteria-k').textContent = ''; },
   komisijosSiulymas: () => { komisijosSiulymas(); },
   perimkKomisija: () => { perimkKomisija(); },
+  naujasPosedis: (el, ev) => { naujasPosedis(...ppArgai(el, ev)); },
+  atsaukPosedi: (el, ev) => { atsaukPosedi(...ppArgai(el, ev)); },
+  perziurekPosedi: (el, ev) => { perziurekPosedi(...ppArgai(el, ev)); },
+  atsisiuskPosedi: (el, ev) => { atsisiuskPosedi(...ppArgai(el, ev)); },
   edPridekDali: () => { edDalis({}).querySelector('input').focus(); },
   pnIssiusta: el => { pnIssiusta(el.dataset.a1, el.parentElement.querySelector('input').value); },
   pnNeissiusta: el => { pnNeissiusta(el.dataset.a1); },
@@ -9194,10 +9230,10 @@ ensureUserProfile();
 <div id="preview-overlay" class="preview-overlay" data-gp-langas style="display:none" data-veiksmas="uzdarykPerziuraFone">
   <div class="preview-sheet" aria-label="Protokolo peržiūra">
     <div class="preview-topbar">
-      <span>Protokolo peržiūra (prieš kuriant dokumentus)</span>
+      <span id="preview-pav">Protokolo peržiūra (prieš kuriant dokumentus)</span>
       <div class="preview-topbar-actions">
         <button class="btn btn-secondary btn-sm" data-veiksmas="closePreview">✕ Uždaryti</button>
-        <button class="btn btn-primary btn-sm" data-veiksmas="perziuraGeneruoti">Sukurti dokumentus</button>
+        <button class="btn btn-primary btn-sm" id="preview-kurti" data-veiksmas="perziuraGeneruoti">Sukurti dokumentus</button>
       </div>
     </div>
     <div class="preview-body" id="preview-body-content"></div>
