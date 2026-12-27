@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EoZWpooPAJyjZkc6SGf7PoaJKJubRgDhMEWNeJefHrw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TFxZmTZmy07OjYHLzT58ujwZRADRFOeD2Hgwqzp5srU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pirkimų teisės stebėsena · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -958,8 +958,16 @@
     h += '<p class="muted">' + (sena === null ? 'Patikros data nenurodyta - eiga galėjo pasikeisti. ' : 'Patikrinta ' + esc(e.patikrinta) + (sena > EIGA_SENA_D ? ' (prieš ' + sena + ' d.) - eiga galėjo pasikeisti. ' : '. ')) + esc(e.pastaba || "") + '</p>';
     return h + '<div class="veiksmai">' + nuoroda(e.saltinis, "Procedūra Teisėkūros observatorijoje (anglų k.)") + '</div></div>';
   }
-  /* Projekto data (2026-11-20, trečias pilotas): ES - Komisijos pasiūlymo pateikimo data, nacionaliniam - šaltinio paskelbimo TAR data */
+  /* Projekto data (2026-11-20, trečias pilotas): ES - Komisijos pasiūlymo pateikimo data, nacionaliniam - žr. projektoDatosKilme() */
   function projektoData(r) { var d = r.datos.paskelbta || r.datos.priimta; return (r.lygmuo === "es" ? "Pasiūlymas pateiktas" : "Projektas") + (d ? " " + d : ": data nenurodyta"); }
+  /* Iš kur nacionalinio projekto data (2026-12-27): TAR paskelbtas dokumentas turi eTarId; projektas tik iš e-seimas - registravimo data.
+     XVP-1929 nuoroda - e-seimas, bet data - TAR paskelbto Seimo valdybos sprendimo, todėl vien nuorodos nepakanka. Nežinoma kilmė - nieko. */
+  function projektoDatosKilme(r) {
+    if (r.lygmuo === "es" || !r.datos.paskelbta) return "";
+    var I = r.identifikatoriai || {}, eseimas = /^https:\/\/e-seimas\.lrs\.lt\//.test((r.saltinis || {}).url || "");
+    if (I.eTarId) return eseimas ? "Data - dokumento dėl projekto" + (I.nr ? " (Nr. " + I.nr + ")" : "") + " paskelbimo TAR data." : "Data - šaltinio paskelbimo TAR data.";
+    return eseimas ? "Data - projekto registravimo e-seimas.lrs.lt data." : "";
+  }
   function datosBlokas(r, sd) {
     var es = r.lygmuo === "es";
     /* Projektas (2026-11-20, trečias pilotas): data, „nepriimtas“ ir eiga - po vieną kartą (iki tol eigos sakinys kartojosi trimis eilutėmis) */
@@ -971,7 +979,7 @@
     else if (r.rusis === "projektas") {
       var eb = eigosBlokas(r), pe = r.projektoEiga || {};
       h += '<p><b>' + esc(projektoData(r)) + '</b> - įsigaliojimo datos nėra: ' + (es ? 'pasiūlymas' : 'projektas') + ' dar nepriimtas.' +
-           (!es && r.datos.paskelbta ? ' <span class="muted">Data - šaltinio paskelbimo TAR data.</span>' : '') + '</p>';
+           (projektoDatosKilme(r) ? ' <span class="muted">' + esc(projektoDatosKilme(r)) + '</span>' : '') + '</p>';
       // Eiga - viena vieta: blokas „Svarstymo eiga Europos Parlamente“, o be jo - sakinys
       h += eb || '<p>Eiga: ' + esc(pe.busena || "nežinoma") + (pe.pastaba ? ' (' + esc(pe.pastaba) + ')' : '') + '.</p>';
     }
@@ -1475,7 +1483,7 @@
     if (REGISTRAS && pradinis && !pasirink(pradinis)) rodykNerasta(pradinis);
   });
 
-  window.PPTEISE = { piesk: pieskSarasa, registras: function () { return REGISTRAS; }, lygmuo: function (l) { if (l) nustatykLygmeni(l, { istorija: "push" }); return LYGMUO; }, registrai: function () { return REG; }, nustatykDabar: function (d) { DABAR = d; pieskSarasa(); },
+  window.PPTEISE = { projektoDatosKilme: projektoDatosKilme, piesk: pieskSarasa, registras: function () { return REGISTRAS; }, lygmuo: function (l) { if (l) nustatykLygmeni(l, { istorija: "push" }); return LYGMUO; }, registrai: function () { return REG; }, nustatykDabar: function (d) { DABAR = d; pieskSarasa(); },
                      vaizdas: function (v) { if (v) rodykVaizda(v); return VAIZDAS; }, filtrai: filtrai, sudetis: function () { return REGISTRAS ? sudetis() : null; },
                      pasirink: pasirink, pasirinktas: function () { return PASIRINKTAS; },
                      kontekstasIsKorteles: function () { kontekstasIsKorteles(); pieskSarasa(); pieskDetales(); }, korteleKontekste: function () { return KORTELE_KONT; }, matomi: function () { return MATOMI.slice(); }, saugykla: function () { return SAUG; }, kiekis: kiekis };
