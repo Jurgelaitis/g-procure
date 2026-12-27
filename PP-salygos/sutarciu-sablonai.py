@@ -135,7 +135,8 @@ REDAKCIJOS_SEIMOS = {'STATYBOS_RANGOS': {
           '„Sutartis“, 2.6.4, 5.3.13, 7.3.1 ir 8.6.3 p.; naudotojo patvirtinta 2026-10-13 (skiriasi nuo paskelbto teksto): 3.11.3 ir 3.11.4 p. '
           'nuoroda į 3.11.2 p., 10.11.3 p. nuoroda į 8.3.7 p., 10.9.2 p. „Rangovas ir teises bei pareigas perėmęs trečiasis asmuo“, 8.6.7 p. '
           'įstatymo pavadinimas; 8.6.6 p. nuoroda - į bendrųjų sąlygų 8.6.1.1 p.; G-Procure redakciniai taisymai 2026-10-13 (rašyba, '
-          'skyryba, dvigubi tarpai, 3.2.5 p. straipsnių numerių viršutiniai indeksai)',
+          'skyryba, dvigubi tarpai, 3.2.5 p. straipsnių numerių viršutiniai indeksai); LITGRID 2026 m. gruodžio papildymas iš viešo CVP IS '
+          'paketo (naudotojo pritarimas 2026-12-27): 5.4.7 p. - papildomi informacijos saugos klausimynai',
     'SS': 'LITGRID eksploatavimo darbų sutarties specialiosios sąlygos (2025-10-09; naudotojas 2026-10-13: galutinė redakcija); G-Procure '
           'redakciniai taisymai 2026-10-13 (rašyba, skyryba, dvigubi tarpai); pildomos vietos neužpildytos'}}
 # Šablono sava redakcija (vietoj šeimos): eksploatavimo darbų sutarties specialiosios sąlygos - naudotojo patvirtinti pakeitimai skiriasi
@@ -959,6 +960,8 @@ def epsog_nuorodos(dalys, x):
 # - Prekių ir paslaugų SS 14.2 (LITGRID paketai nuo 2026-11-10): antikorupcinės veiklos politika šalia Partnerių etikos kodekso, su
 #   nuoroda į politiką (EPSO-G puslapio „Antikorupcinė veikla“ dokumentas; anglų tekste - angliška politika). LT/EN anglų stulpelis -
 #   to paties termino vertimas, kaip esamas 14.2 p. vertimas.
+# - Eksploatavimo darbų BS 5.4.7 (LITGRID paketas 2026-12-18; formų stebėsena 2026-12-25, naudotojo „Taip, perkelkite“ 2026-12-27): informacijos
+#   saugos klausimynai ir prieigos panaikinimas laiku jų nepateikus. Pažodžiui, su LITGRID skyryba.
 EPSOG_POLITIKA_LT = 'https://epsog.lt/wp-content/uploads/2026/08/Antikorupcines-veiklos-politika.pdf'
 EPSOG_POLITIKA_EN = 'https://epsog.lt/wp-content/uploads/2026/09/Antikorupcines-veiklos-politika-_ENG_2023.pdf'
 PSR_TDP = ('Į Rangovo atliekamų Darbų apimtį taip pat įeina Techninio darbo projekto sprendinių peržiūra ir reikalingųjų korekcijų organizavimas '
@@ -978,6 +981,8 @@ PSR_TDP = ('Į Rangovo atliekamų Darbų apimtį taip pat įeina Techninio darbo
 PSR_EPL = ('Tais atvejais, jeigu remontuojama / rekonstruojama elektros perdavimo linija (toliau - EPL) ir dėl minėtų statybos darbų pasikeičia '
            'EPL pavadinimas ir (ar) numeracija, turi būti atnaujintos visų savivaldybių, kurių teritorijose nutiesta EPL, kadastro duomenų bylos.')
 PSR_ZURNALAS = 'Rangovas atliktų darbų aktą pateikti gali tik už tuos darbus, kurių įvykdymas fiksuotas elektroniniame statybos darbų žurnale.'
+EKS_KLAUSIMYNAI = [('vykdyti auditus, kuriais', 'vykdyti auditus, prašyti pildyti papildomus informacijos saugos klausimynus, kuriais'),
+                   (' suteikta prieiga gali būti ', ' arba Rangovui Užsakovo nustatytais terminais nepateikus užpildyto klausimyno, suteikta prieiga gali būti ')]
 SS_142 = {'Partnerių ': 'antikorupcinės veiklos politikos ir Partnerių ',
           'regarding compliance with the Partners’ Code of Ethics': 'regarding compliance with the Anti-Corruption Policy and the Partners’ Code of Ethics'}
 
@@ -1011,7 +1016,7 @@ def _keisk_t(p, senas, naujas, kodas):
 
 def litgrid_papildymai(dalys, x, kodas):
     """(x, aprašymas arba None). Pakartotinai - tas pats rezultatas (šaltinis kiekvieną kartą tas pats)."""
-    kas = []
+    kas, kada = [], '2026-11'
     if kodas == 'PSR_LT_BS':
         m = _viena_pastraipa(x, 'Į Rangovo atliekamų Darbų apimtį įeina visų kitų dokumentų, susijusių su Darbų vykdymu', kodas)
         x = x[:m.start()] + _nauja_pastraipa(m.group(0), PSR_TDP) + x[m.start():]
@@ -1050,7 +1055,14 @@ def litgrid_papildymai(dalys, x, kodas):
                               'hyperlink" Target="%s" TargetMode="External"/></Relationships>' % (rid, url))
         dalys[rels] = r.encode('utf-8')
         kas = ['14.2 p. antikorupcinės veiklos politika']
-    return x, ('LITGRID 2026-11 papildymai: ' + ', '.join(kas) if kas else None)
+    elif kodas == 'EKS_LT_BS':
+        m = _viena_pastraipa(x, 'Užsakovas pasilieka teisę vykdyti auditus, kuriais būtų nustatoma', kodas)
+        p = m.group(0)
+        for senas, naujas in EKS_KLAUSIMYNAI:
+            p = _keisk_t(p, senas, naujas, kodas)
+        x = x[:m.start()] + p + x[m.end():]
+        kas, kada = ['5.4.7 - informacijos saugos klausimynai'], '2026-12'
+    return x, ('LITGRID %s papildymai: %s' % (kada, ', '.join(kas)) if kas else None)
 
 
 def paruosk(b, kodas=None):
