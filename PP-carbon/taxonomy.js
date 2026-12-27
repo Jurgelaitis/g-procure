@@ -33,7 +33,7 @@
       data_p: "Projekto skaičiuoklės ŠESD (visos įvestos eilutės), naudojamas kaip pagalbinis rodiklis vertinant svarų prisidėjimą. Tai NE Taksonomijos atitikties verdiktas.",
       col_ind: "Rodiklis", col_val: "Reikšmė", ind: "Projekto ŠESD (įvestos skaičiuoklės eilutės)", not_given: "nenurodyta",
       title: "ES Taksonomijos vertinimo suvestinė - veikla ",
-      disclaimer: "Struktūrizuota Taksonomijos suvestinė. Sistema NEteikia galutinio atitikties verdikto - kriterijų būsenas ir galutinį sprendimą priima vertintojas pagal galiojantį {r}. Kriterijų tekstas - sutrumpintas, visas - reglamente.",
+      disclaimer: "Struktūrizuota Taksonomijos suvestinė. Įrankis atitikties galutinai nevertina - kriterijų būsenas ir galutinį sprendimą priima vertintojas pagal galiojantį {r}. Kriterijų tekstas - sutrumpintas, visas - reglamente.",
       unknown: "Nežinoma veikla: ",
       st: { met: "Atitinka", not_met: "Neatitinka", na: "Netaikoma", pending: "Vertinama" },
       obj: {

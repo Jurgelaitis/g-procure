@@ -212,7 +212,8 @@
     // SPS ar BPS priedo failas („SPS 3 priedas Techninė specifikacija.docx“, „SPS 1 priedas Pirminio_Galutinio pasiūlymo forma.docx“ -
     // Amber Grid 2026-10-22): rūšis pagal likusį pavadinimą, ne „SPS“ (iki tol techninė specifikacija, formos ir sutarties projektas
     // tapdavo pirkimo sąlygomis ir metaduomenims svėrė kaip SPS); be kitų požymių - priedas
-    var pr = /^(?:sps|bps)\s*\d+(?:\.\d+)?\s*pried\S*\s*/.exec(n);
+    // Prieš „SPS“ gali būti eilės numeris („10. SPS 7 priedas. Konfidenciali informacija.docx“; 2026-12-23)
+    var pr = /^(?:\d+(?:\.\d+)*[.)]?\s+)?(?:sps|bps)\s*\d+(?:\.\d+)?\s*pried\S*\s*/.exec(n);
     if (pr) { var r = rusisPagal(n.slice(pr[0].length)); return r === "Kita" ? "Priedas" : r; }
     return rusisPagal(n);
   }
@@ -231,7 +232,7 @@
     if (/bendrosios\s+(pirkimo\s+)?s[aą]lyg/.test(n)) return "BPS";
     // „special“ - tik specialiosios sąlygos (ne „Specialistų sąrašo forma“; 2026-10-22, Amber Grid)
     if (/specialios|special\s+(procurement\s+)?(conditions|terms|part)|sps\b|sps[ _.]/.test(n)) return "SPS";
-    if (/bendr|bps\b|bps[ _.]/.test(n)) return "BPS";
+    if (/bendr(?!ov|ij)|bps\b|bps[ _.]/.test(n)) return "BPS";   // ne „bendrovėms“, ne „bendrija“ (2026-12-23)
     if (/technin|specifik|technical\s+specif|\bts\b|u[žz]duot/.test(n)) return "TS";
     if (/sutart/.test(n)) return "Sutartis";
     if (/klausimyn/.test(n)) return "Forma";   // rinkos konsultacijos klausimynas pildomas

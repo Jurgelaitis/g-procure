@@ -74,7 +74,7 @@
   /* ---------- laukai ---------- */
   function rodomaReiksme(tipas, v) {
     if (v == null) return "";
-    if (tipas === "suma") return G.eur(v);
+    if (tipas === "suma" || tipas === "pokytis") return G.eur(v);
     if (tipas === "indeksas") return G.fiks(v, 4);
     if (tipas === "skaicius") return String(v).replace(".", ",");
     if (tipas === "metai") return String(v).slice(0, 4);
@@ -106,6 +106,12 @@
     var tp = el.getAttribute("data-tipas"), v = el.type === "checkbox" ? el.checked : el.value, M = global.GP_MONEY, t = String(v).trim();
     if (tp === "bool") return { v: !!v, ok: true };
     if (tp === "suma") { if (!t) return { v: null, ok: true }; var s = M ? M.sumaLauke(t) : null; return { v: s, ok: s != null }; }
+    /* Kainos pokytis: gali būti 0 (kaina nekeista) arba neigiamas (sumažinta). Iki 2026-12-23 laukas priėmė tik teigiamą sumą, nors patikra prašė įrašyti 0 */
+    if (tp === "pokytis") {
+      if (!t) return { v: null, ok: true };
+      var zn = /^([+\-\u2212\u2013])?\s*(.*)$/.exec(t), nul = /^0+([.,]0+)?\s*(€|eur)?$/i.test(zn[2]), ps = nul ? 0 : M ? M.sumaLauke(zn[2]) : null;
+      return { v: ps == null ? null : ps && zn[1] && zn[1] !== "+" ? -ps : ps, ok: ps != null };
+    }
     if (tp === "indeksas" || tp === "skaicius") { if (!t) return { v: null, ok: true }; var n = M ? M.parseSkaicius(t) : parseFloat(t.replace(",", ".")); return { v: n != null && isFinite(n) && n >= 0 ? n : null, ok: n != null && isFinite(n) && n >= 0 }; }
     if (tp === "sveikas") { if (!t) return { v: null, ok: true }; return /^\d{1,3}$/.test(t) ? { v: +t, ok: true } : { v: null, ok: false }; }
     /* metinis indekso vidurkis: „2024“ -> „2024-12“ */
@@ -378,14 +384,17 @@
   /* ---------- sutarties kortelė (viršuje) ---------- */
   function korteleHtml() {
     var s = S.sutartis, R = G.rezultatas(S), n = S.ankstesni.length;
-    function pl(pav, v, klase) { return '<div class="ps-pl' + (klase ? " " + klase : "") + '"><span class="ps-pl-p">' + esc(pav) + '</span><span class="ps-pl-v">' + v + "</span></div>"; }
+    function pl(pav, v, klase, past) { return '<div class="ps-pl' + (klase ? " " + klase : "") + '"><span class="ps-pl-p">' + esc(pav) + '</span><span class="ps-pl-v">' + v + "</span>" + (past ? '<span class="ps-pl-n">' + esc(past) + "</span>" : "") + "</div>"; }
+    /* Siūloma (iš viešų duomenų) kaina ir neįrašytas ankstesnio pakeitimo pokytis matomi ir čia, ne tik 1 žingsnyje (2026-12-23) */
+    var siul = s.verS && R.pradine != null ? "Siūloma (nepatvirtinta)" : "",
+      bePok = R.sena != null && s.dabartineVerte == null ? S.ankstesni.map(function (a, i) { return a.pokytis == null ? a.nr || String(i + 1) : ""; }).filter(Boolean) : [];
     var po = R.keiciasi ? (R.nevykdyta && !R.delta ? "neperskaičiuojama" : R.galutine != null ? esc(G.eur(R.galutine)) + " Eur" : "neapskaičiuota") : "nesikeičia";
     return '<div class="ps-k-virsus"><div><p class="ps-k-pav">' + esc(s.pavadinimasKilm ? G.sutartiesZodis(s.pavadinimasKilm, "sutartis") || s.pavadinimasKilm : (s.viesaPav || "Nauja sutartis")) + "</p>" +
       '<p class="ps-k-sub">' + esc([s.nr ? "Nr. " + s.nr : "", s.tiekejoPav, s.galiojaIki ? "galioja iki " + s.galiojaIki : ""].filter(Boolean).join(" · ") || "Įrašykite sutarties duomenis 1 žingsnyje") + "</p></div>" +
       '<div class="ps-k-z"><span class="ps-zyme" title="' + esc(G.istatymoPav()) + '">' + esc(G.santrumpa()) + "</span>" +
       (s.gauta ? '<span class="ps-zyme ps-zyme--ok">Papildyta iš CVP IS duomenų ' + esc(s.gauta) + "</span>" : "") +
       (S.nutraukimas ? '<span class="ps-zyme ps-zyme--reng">' + (S.nutraukimas.busena === "nutraukta" ? "Nutraukta" + (S.nutraukimas.data ? " nuo " + esc(S.nutraukimas.data) : "") : "Pateikta pretenzija" + (S.nutraukimas.terminasIki ? ", terminas iki " + esc(S.nutraukimas.terminasIki) : "")) + "</span>" : "") + "</div></div>" +
-      '<div class="ps-pls">' + pl("Pradinė kaina be PVM", R.pradine != null ? esc(G.eur(R.pradine)) + " Eur" : "neįrašyta") + pl("Kaina iki šio pakeitimo", R.sena != null ? esc(G.eur(R.sena)) + " Eur" : "neįrašyta") +
+      '<div class="ps-pls">' + pl("Pradinė kaina be PVM", R.pradine != null ? esc(G.eur(R.pradine)) + " Eur" : "neįrašyta", "", siul) + pl("Kaina iki šio pakeitimo", R.sena != null ? esc(G.eur(R.sena)) + " Eur" : "neįrašyta", "", bePok.length ? "Neįrašyta, kiek kainą keitė Nr. " + bePok.join(", ") : siul) +
       pl("Kaina po šio pakeitimo", po, R.keiciasi ? (R.nevykdyta && !R.delta ? "ps-pl--ne" : "ps-pl--nauja") : "") + pl("Pokytis nuo pradinės kainos", R.nuoPradines != null ? esc(G.proc(R.nuoPradines)) + " %" : "-") + "</div>" +
       '<div class="ps-eiga"><span class="ps-eiga-p">Pakeitimų eiga</span>' + (n ? S.ankstesni.map(function (a) { return '<span class="ps-zyme">' + esc("Nr. " + (a.nr || "?") + (a.data ? " · " + a.data : "") + (a.esme ? " · " + a.esme : "")) + "</span>"; }).join("") : '<span class="ps-eiga-n">ankstesnių pakeitimų sąraše nėra</span>') +
       (G.nutrisBlokas(S) ? '<span class="ps-zyme ps-zyme--reng">rengiamas vienašalis nutraukimas</span>' : '<span class="ps-zyme ps-zyme--reng">Nr. ' + esc(S.rengiamas.nr || "?") + " · rengiamas</span>") + "</div>";
@@ -511,7 +520,7 @@
         }
         return '<div class="ps-ank" role="group" aria-label="Ankstesnis pakeitimas ' + (i + 1) + '">' + lauk({ k: "a." + i + ".nr", pav: "Eilės Nr.", v: a.nr, klase: "ps-lauk--siaura" }) + lauk({ k: "a." + i + ".data", pav: "Data", tipas: "data", v: a.data }) +
           lauk({ k: "a." + i + ".regNr", pav: "Registracijos Nr.", v: a.regNr }) + lauk({ k: "a." + i + ".esme", pav: "Dėl ko (kilmininku)", v: a.esme, pvz: "pvz., darbų atlikimo termino pratęsimo", klase: "ps-lauk--plati" }) +
-          lauk({ k: "a." + i + ".pokytis", pav: "Kainos pokytis, Eur be PVM", tipas: "suma", v: a.pokytis, pvz: "0, jei kaina nekeista", uz: vz }) + lauk({ k: "a." + i + ".indMenuo", pav: "Indekso mėnuo (jei perskaičiuota kaina)", tipas: "menuo", v: a.indMenuo, pvz: "pvz., 2026-03", uz: "Jei naudotas metinis vidurkis - tų metų gruodis (pvz., 2024-12)." }) +
+          lauk({ k: "a." + i + ".pokytis", pav: "Kainos pokytis, Eur be PVM", tipas: "pokytis", v: a.pokytis, pvz: "0, jei nekeista; su minusu, jei mažinta", uz: vz }) + lauk({ k: "a." + i + ".indMenuo", pav: "Indekso mėnuo (jei perskaičiuota kaina)", tipas: "menuo", v: a.indMenuo, pvz: "pvz., 2026-03", uz: "Jei naudotas metinis vidurkis - tų metų gruodis (pvz., 2024-12)." }) +
           lauk({ k: "a." + i + ".perziura", pav: "Iš jo dėl kainų peržiūros, Eur", tipas: "suma", v: a.perziura, pvz: "jei dalis pokyčio", uz: "Kainų peržiūros dalis - ribos skaičiuojamos nuo patikslintos vertės." }) +
           lauk({ k: "a." + i + ".pagal2d", pav: "Iš jo pagal nedidelės vertės pakeitimų dalį, Eur", tipas: "suma", v: a.pagal2d, pvz: "jei taikyta" }) +
           '<div class="ps-ank-v">' + (a.saltinis === "cvpis" ? '<span class="ps-zyme">iš CVP IS duomenų</span>' : "") +
@@ -1122,7 +1131,7 @@
   function patikruHtml(sar) {
     var ZN = { ok: ["ps-p--ok", "Patikrinta"], klaida: ["ps-p--kl", "Reikia pataisyti"], tikrinti: ["ps-p--tk", "Patikrinkite"], info: ["ps-p--in", "Pastaba"] };
     return '<ul class="ps-plist">' + sar.map(function (p) {
-      return '<li class="ps-p ' + ZN[p.lygis][0] + '"><span class="ps-p-z">' + ZN[p.lygis][1] + '</span><span class="ps-p-t">' + esc(p.tekstas) +
+      return '<li class="ps-p ' + (p.neirasyta ? "ps-p--tr" : ZN[p.lygis][0]) + '"><span class="ps-p-z">' + (p.neirasyta ? "Liko nurodyti" : ZN[p.lygis][1]) + '</span><span class="ps-p-t">' + esc(p.tekstas) +
         (p.laukas ? ' <button type="button" class="ps-nuor" data-veiksmas="psEik" data-laukas="' + esc(p.laukas) + '">Eiti į lauką</button>' : "") + "</span></li>";
     }).join("") + "</ul>";
   }
@@ -1133,7 +1142,7 @@
     var nb = G.nutrisBlokas(S), pret = nb && nb.etapas === "pretenzija", dokPav = nb ? (pret ? "Pretenzija" : "Pranešimas apie nutraukimą") : "Susitarimas", dokK = nb ? (pret ? "Pretenzijos" : "Pranešimo") : "Susitarimo";
     var h = '<section class="ps-card" aria-labelledby="psZ3a"><h2 id="psZ3a" tabindex="-1">Patikra prieš rengiant</h2>';
     if (!pat.length) h += '<p class="ps-pastaba ps-pastaba--ok">Pastabų nėra: privalomi duomenys įrašyti, pakeitimų sąlygos patikrintos pagal tai, kas įvesta.</p>';
-    else h += '<p class="ps-uz">' + (kl.length ? "Kol yra taisytinų vietų (" + kl.length + "), Word failai nerengiami - peržiūra rodoma." : "Taisytinų vietų nėra. Peržiūrėkite pastabas - jos dokumentų nestabdo.") + "</p>" + patikruHtml(pat);
+    else h += '<p class="ps-uz">' + (kl.length ? "Kol yra neįrašytų ar taisytinų vietų (" + kl.length + "), Word failai nerengiami - peržiūra rodoma." : "Taisytinų vietų nėra. Peržiūrėkite pastabas - jos dokumentų nestabdo.") + "</p>" + patikruHtml(pat);
     h += "</section>";
     h += '<section class="ps-card" aria-labelledby="psZ3b"><h2 id="psZ3b">' + dokK + ' duomenys</h2><div class="ps-tink">' + lauk({ k: "r.data", pav: dokK + " data", tipas: "data", v: r.data, perpiesk: true, uz: nb ? "Nuo jos skaičiuojami terminai. Neįrašius paliekama vieta įrašyti registruojant." : "Neįrašius paliekama vieta įrašyti registruojant." }) +
       lauk({ k: "r.regNr", pav: "Registracijos numeris", v: r.regNr, pvz: "įrašoma registruojant" }) + lauk({ k: "r.vieta", pav: "Sudarymo vieta", v: r.vieta }) + "</div></section>";
@@ -1155,11 +1164,23 @@
   }
 
   /* ---------- piešimas ---------- */
+  /* Perėjus į kitą žingsnį - prie žingsnių juostos: informacinė skiltis ir sutarties kortelė lieka virš jos, o žingsnio turinys matomas iškart (2026-12-23) */
+  function iZingsnius() {
+    var z = $("psZingsniai"), a = doc.querySelector(".modulio-antraste, header");
+    if (!z || !z.getBoundingClientRect) { global.scrollTo(0, 0); return; }
+    var pr = a && /sticky|fixed/.test(global.getComputedStyle(a).position) ? a.offsetHeight : 0;
+    global.scrollTo(0, Math.max(0, z.getBoundingClientRect().top + global.pageYOffset - pr - 16));
+  }
+  /* Praėjusio žingsnio varnelė - tik kai jame nebėra taisytinų vietų (2026-12-23) */
+  function zingsnioKliutys(n) {
+    return G.patikros(S).filter(function (p) { return p.lygis === "klaida" && (/^[sna]\.?\d*(\.|$)/.test(p.laukas) && p.blokas == null ? 1 : 2) === n; }).length;
+  }
   function zingsniuHtml() {
     return '<ol class="ps-zingsniai">' + ZINGSNIAI.map(function (p, i) {
-      var n = i + 1, b = n < ZING ? "atliktas" : n === ZING ? "dabartinis" : "busimas";
-      return '<li><button type="button" class="ps-z ps-z--' + b + '" data-veiksmas="psZingsnis" data-z="' + n + '"' + (n === ZING ? ' aria-current="step"' : "") + '><span class="ps-z-n" aria-hidden="true">' + (b === "atliktas" ? "\u2713" : n) +
-        '</span><span class="ps-z-p">' + esc(p) + '</span><span class="ps-sr">, ' + n + " žingsnis iš " + ZINGSNIAI.length + (b === "atliktas" ? ", peržiūrėtas" : "") + "</span></button></li>";
+      var n = i + 1, b = n < ZING ? "atliktas" : n === ZING ? "dabartinis" : "busimas", kl = b === "atliktas" ? zingsnioKliutys(n) : 0;
+      if (kl) b = "taisytinas";
+      return '<li><button type="button" class="ps-z ps-z--' + b + '" data-veiksmas="psZingsnis" data-z="' + n + '"' + (n === ZING ? ' aria-current="step"' : "") + '><span class="ps-z-n" aria-hidden="true">' + (b === "atliktas" ? "\u2713" : b === "taisytinas" ? "!" : n) +
+        '</span><span class="ps-z-p">' + esc(p) + '</span><span class="ps-sr">, ' + n + " žingsnis iš " + ZINGSNIAI.length + (b === "atliktas" ? ", peržiūrėtas" : kl ? ", taisytinų vietų: " + kl : "") + "</span></button></li>";
     }).join("") + "</ol>";
   }
   function piesk(fokusas) {
@@ -1580,8 +1601,8 @@
       issaugokDabar(); ZING = n; TVIRTINA = "";
       if (ZING === 2 && !S.rengiamas.nr) S.rengiamas.nr = String(S.ankstesni.length + 1);
       piesk();
-      var h = doc.querySelector("#psTurinys h2"); if (h) { h.setAttribute("tabindex", "-1"); h.focus(); }
-      global.scrollTo(0, 0);
+      var h = doc.querySelector("#psTurinys h2"); if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
+      iZingsnius();
     },
     psAtgalZ: function () { VEIKSMAI.psZingsnis({ getAttribute: function () { return String(ZING - 1); } }); },
     psToliauZ: function () { VEIKSMAI.psZingsnis({ getAttribute: function () { return String(ZING + 1); } }); },

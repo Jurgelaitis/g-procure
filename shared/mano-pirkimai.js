@@ -68,6 +68,7 @@
       cvpAtnaujinti: "Atnaujinti kortelę", cvpAtverti: "Atverti CVP IS",
       povPrad: "Sudaryta pagal ankstesnius kortelės duomenis: ", povKortele: "Peržiūrėti kortelėje",
       teisePrad: "Teisės pokyčiai šiam pirkimui: ", teiseDar: " (dar įsigalios: {n})", teisePirkimoMetu: "pirkimo metu pasikeitė: {n}",
+      teiseVisiems: "Teisės pokyčiai visiems rodomiems pirkimams ({n}): ", teiseKeliems: "Teisės pokyčiai {n} pirkimams ({sar}): ",
       teisePerziureti: "Peržiūrėti teisės stebėsenoje",
       teiseNepavyko: "Teisės pokyčių šiems pirkimams patikrinti nepavyko - teisės pokyčių sąrašo įkelti nepavyko.",
       teiseBeEs: "ES teisės pokyčių sąrašo įkelti nepavyko - rodomi tik nacionalinės teisės pokyčiai.",
@@ -140,6 +141,7 @@
       cvpAtnaujinti: "Update the card", cvpAtverti: "Open in CVP IS",
       povPrad: "Made with earlier card data: ", povKortele: "Review on the card",
       teisePrad: "Legal changes for this procurement: ", teiseDar: " (more entering into force - {n})", teisePirkimoMetu: "changed during the procurement - {n}",
+      teiseVisiems: "Legal changes for all procurements shown ({n}): ", teiseKeliems: "Legal changes for {n} procurements ({sar}): ",
       teisePerziureti: "Review in law monitoring",
       teiseNepavyko: "The legal changes for these procurements could not be checked - the law monitoring register was not loaded.",
       teiseBeEs: "The EU law register could not be loaded - only national law changes are shown.",
@@ -573,7 +575,7 @@
     if (document.getElementById(STILIUS_ID)) return;
     var css = [
       ".gpmp{display:grid;gap:10px;font-family:var(--font-base,inherit);color:var(--color-graphite,#2E3641)}",
-      ".gpmp-eil{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px 18px;align-items:center;",
+      ".gpmp-eil{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,2.8fr);gap:10px 18px;align-items:center;",
       "background:var(--color-white,#fff);border:1px solid var(--color-graphite-15,#E1E2E4);border-left:4px solid var(--color-emerald,#00A072);border-radius:12px;padding:14px 18px}",
       ".gpmp-pav{font-size:16px;font-weight:700;color:var(--color-graphite,#2E3641);text-decoration:none;overflow-wrap:anywhere}",
       ".gpmp-pav:hover{text-decoration:underline}",
@@ -609,6 +611,7 @@
       ".gpmp-pov{grid-column:1 / -1;border-top:2px solid var(--color-warning,#FAB03B);padding-top:10px;font-size:14px;overflow-wrap:anywhere}",
       ".gpmp-pov a{color:var(--color-emerald-strong,#007554);font-weight:700}",
       ".gpmp-teise{grid-column:1 / -1;border-top:2px solid var(--color-blue,#0091A6);padding-top:10px;font-size:14px;overflow-wrap:anywhere}",
+      ".gpmp-teise--bendra{border-top:0;border-left:4px solid var(--color-blue,#0091A6);background:var(--color-graphite-5,#F4F5F6);border-radius:8px;padding:10px 14px}",
       ".gpmp-teise a{color:var(--color-emerald-strong,#007554);font-weight:700}",
       ".gpmp-isp{background:var(--color-warning-5,#FEF6E8);border:1px solid #F3D9A8;border-left:4px solid var(--color-warning,#FAB03B);border-radius:12px;padding:12px 16px;font-size:14px}",
       ".gpmp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}",
@@ -840,6 +843,43 @@
       else if (aktyvios.length && teise.busena === "yra" && teise.nepavyko.length) box.appendChild(el("p", "gpmp-apacia", teise.nepavyko[0] === 1 ? t.teiseBeEs : t.teiseBeLt));
     }
 
+    /* Tie patys būsimi teisės pokyčiai keliems rodomiems pirkimams - viena pastaba virš sąrašo, ne kartojama kiekvienoje eilutėje (2026-12-23: su
+       keturiais pirkimais tas pats sakinys buvo keturis kartus). Skirtingi pokyčiai ir „pirkimo metu pasikeitė“ lieka eilutėse. */
+    var bendra = null;
+    function pokyciuZyma(tp) { return tp.busimi.map(function (x) { return x.irasas.id; }).join("|"); }
+    function bendriPokyciai(sar, l) {
+      if (teise.busena !== "yra") return null;
+      var dabar = global.GP_STEBESENA.dienaISO(dabarD()), G = {}, g = null;
+      sar.forEach(function (x) {
+        var tp = global.GP_TEISES_POVEIKIS.kortelei(x.k, { registrai: teise.registrai, dabar: dabar, kalba: l }), z = pokyciuZyma(tp);
+        if (z) (G[z] = G[z] || { zyma: z, busimi: tp.busimi, sar: [], dabar: dabar }).sar.push(x.k);
+      });
+      Object.keys(G).forEach(function (z) { if (G[z].sar.length > 1 && (!g || G[z].sar.length > g.sar.length)) g = G[z]; });
+      return g;
+    }
+    function bendraPastaba(g, viso, t, l) {
+      var P = global.GP_TEISES_POVEIKIS, p = el("div", "gpmp-teise gpmp-teise--bendra");
+      p.appendChild(el("span", null, g.sar.length === viso ? fmt(t.teiseVisiems, { n: viso })
+        : fmt(t.teiseKeliems, { n: g.sar.length, sar: g.sar.map(function (k) { return k.pavadinimas || "?"; }).join(", ") })));
+      g.busimi.slice(0, 3).forEach(function (x, i) {
+        if (i) p.appendChild(document.createTextNode("; "));
+        p.appendChild(irasoNuoroda(x.irasas, t));
+        p.appendChild(document.createTextNode(" - " + P.laikoTekstas(x, g.dabar, l)));
+      });
+      p.appendChild(document.createTextNode((g.busimi.length > 3 ? fmt(t.teiseDar, { n: g.busimi.length - 3 }) : "") + " · "));
+      var pr = el("a", null, t.teisePerziureti);
+      pr.href = saknis + "PP-teise/index.html"; pr.target = "_blank"; pr.rel = "noopener";
+      pr.setAttribute("aria-label", t.teisePerziureti + " (" + t.naujasSkirtukas + ")");
+      p.appendChild(pr);
+      return p;
+    }
+    function irasoNuoroda(irasas, t) {
+      var a = el("a", null, global.GP_STEBESENA.trumpasPavadinimas(irasas));
+      a.href = saknis + "PP-teise/index.html#irasas=" + encodeURIComponent(irasas.id); a.target = "_blank"; a.rel = "noopener";
+      a.setAttribute("aria-label", a.textContent + " (" + t.naujasSkirtukas + ")");
+      return a;
+    }
+
     function eilute(k, trm, t, l) {
       var K = global.GP_KORTELE, id = encodeURIComponent(k.id);
       var r = el("article", "gpmp-eil");
@@ -916,6 +956,8 @@
       // 6. Teisės pokyčiai šiam pirkimui (2026-11-15, krypties 3.3): įsigalios ir pasikeitė nuo pirkimo pradžios (projektai - kortelėje ir teisės stebėsenoje)
       if (teise.busena === "yra") {
         var dab = o.dabar ? new Date(o.dabar) : new Date(), tp = global.GP_TEISES_POVEIKIS.kortelei(k, { registrai: teise.registrai, dabar: global.GP_STEBESENA.dienaISO(dab), kalba: l });
+        // Pokyčiai, vienodi keliems pirkimams, jau pasakyti vieną kartą virš sąrašo (2026-12-23)
+        if (bendra && pokyciuZyma(tp) === bendra.zyma) tp = { busimi: [], pirkimoMetu: tp.pirkimoMetu };
         if (tp.busimi.length || tp.pirkimoMetu.length) r.appendChild(teisesPastaba(k, tp, t, l, id, global.GP_STEBESENA.dienaISO(dab)));
       }
       // 7. CVP IS patikros rezultatas (tik po „Patikrinti CVP IS duomenis“)
@@ -1075,6 +1117,8 @@
         b.addEventListener("click", function () { F.rodyti = "visi"; F.q = ""; S.q.value = ""; piesk(); S.rb.visi.focus(); });
         p.appendChild(b); box.appendChild(p);
       }
+      bendra = bendriPokyciai(rodomos, l);
+      if (bendra) box.appendChild(bendraPastaba(bendra, rodomos.length, t, l));
       grupes(rodomos, t, l).forEach(function (gr) {
         var h = el("h3", "gpmp-grupe", gr.pav);
         h.appendChild(el("span", null, "(" + gr.sar.length + ")"));
@@ -1282,13 +1326,11 @@
     }
 
     function teisesPastaba(k, tp, t, l, id, dabar) {
-      var S = global.GP_STEBESENA, P = global.GP_TEISES_POVEIKIS, p = el("div", "gpmp-teise");
+      var P = global.GP_TEISES_POVEIKIS, p = el("div", "gpmp-teise");
       p.appendChild(el("span", null, t.teisePrad));
       if (tp.busimi.length) {
-        var x = tp.busimi[0], a = el("a", null, S.trumpasPavadinimas(x.irasas));
-        a.href = saknis + "PP-teise/index.html#irasas=" + encodeURIComponent(x.irasas.id); a.target = "_blank"; a.rel = "noopener";
-        a.setAttribute("aria-label", a.textContent + " (" + t.naujasSkirtukas + ")");
-        p.appendChild(a);
+        var x = tp.busimi[0];
+        p.appendChild(irasoNuoroda(x.irasas, t));
         p.appendChild(document.createTextNode(" - " + P.laikoTekstas(x, dabar, l) + (tp.busimi.length > 1 ? fmt(t.teiseDar, { n: tp.busimi.length - 1 }) : "")));
       }
       if (tp.pirkimoMetu.length) p.appendChild(document.createTextNode((tp.busimi.length ? "; " : "") + fmt(t.teisePirkimoMetu, { n: tp.pirkimoMetu.length })));

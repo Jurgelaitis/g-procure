@@ -715,8 +715,8 @@
     var kada = !p.registrasAtnaujintas ? t("Registro patikros data nenurodyta.", "Registry check date not specified.")
       : t("Registras tikrintas ", "Registry checked ") + p.registrasAtnaujintas + " (" + (n === 0 ? t("šiandien", "today") : t("prieš " + n + " d.", n + " days ago")) + ").";
     var es = !!(tikrinta.meta && tikrinta.meta.lygmuo === "es");
-    var kiek = es ? t("Tai " + p.irasu + " parinktų įrašų, ne visa ES pirkimų teisė.", "These are " + p.irasu + " selected entries, not all EU procurement law.")
-                  : t("Tai " + p.irasu + " parinktų įrašų, ne visa pirkimų teisė.", "These are " + p.irasu + " selected entries, not all procurement law.");
+    var kiek = es ? t("Registre - parinkti įrašai (" + p.irasu + "), ne visa ES pirkimų teisė.", "These are " + p.irasu + " selected entries, not all EU procurement law.")
+                  : t("Registre - parinkti įrašai (" + p.irasu + "), ne visa pirkimų teisė.", "These are " + p.irasu + " selected entries, not all procurement law.");
     var kas = (p.laikotarpis ? t("Laikotarpis: ", "Period: ") + p.laikotarpis.nuo + " - " + p.laikotarpis.iki + ". " : "") + (p.apreptis ? t("Apima: ", "Covers: ") + p.apreptis + " " : "");
     return { kada: kada, kiek: kiek, kas: kas.trim(), neapima: p.neapima ? t("Neapima: ", "Does not cover: ") + p.neapima : t("Ko registras neapima, nenurodyta.", "What the registry does not cover is not specified.") };
   }

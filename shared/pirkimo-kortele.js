@@ -1712,6 +1712,13 @@
       ".gpk-sk li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}",
       ".gpk-sk b{font-weight:700}",
       ".gpk-past{color:#5B6470}",
+      /* Kortelių dar nėra (2026-12-23): vietoj tuščio sąrašo ir atskiro paaiškinimo langelio - viena dėžutė */
+      ".gpk--tuscia:not(.gpk--laisva){display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 12px;background:var(--color-white,#fff);",
+      "border:1px solid var(--color-graphite-15,#E1E2E4);border-left:4px solid var(--color-emerald,#00A072);border-radius:8px;font-size:14px;line-height:1.45}",
+      ".gpk--tuscia:not(.gpk--laisva) .gpk-eil{display:contents}",
+      ".gpk--tuscia .gpk-sel{display:none}",
+      ".gpk--tuscia:not(.gpk--laisva) .gpk-zin{flex:1 1 320px;min-width:0;margin:0;padding:0;border:0;background:none;color:#5B6470}",
+      ".gpk--tuscia:not(.gpk--laisva) .gpk-mygt{order:1}",
       "@media (max-width:640px){.gpk-sel{flex:1 1 100%;width:100%}.gpk-sant{flex-basis:100%}}",   // U4: procentinis plotis - sąrašo pločio neapsprendžia ilgiausias pavadinimas
       "@media print{.gpk{display:none!important}}",
       /* Kortelės kūrimo langas modulyje */
@@ -1894,6 +1901,7 @@
     }
 
     function zinute() {
+      el.classList.toggle("gpk--tuscia", !pavyzdyje() && !ctx.kortele && !ctx.sar.korteles.length && ctx.sar.busena !== "sugadinta" && ctx.sar.busena !== "neprieinama");
       if (pavyzdyje()) { pieskPavyzdyje(); return; }      // ir piesk() pabaigoje - todėl patikra viena, čia
       var z = el.querySelector("#gpk-zin");
       z.className = "gpk-zin";

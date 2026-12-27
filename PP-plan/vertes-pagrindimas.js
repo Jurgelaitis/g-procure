@@ -324,6 +324,9 @@
     return Object.assign({}, L, { schema: SCHEMA, pirkimas: P, bazes: bazes, indeksas: I, galutine: G });
   }
   /* Nepatikimi duomenys (saugykla, kitas skirtukas) -> lapas su visais laukais. Nežinomi laukai atmetami. */
+  /* Vidinis numeris (bazės, dalies, pasirinkimo): tik raidės, skaičiai, „-“ ir „_“ - jis patenka į laukų id ir atributus. Iki 2026-12-23 iš
+     suklastotos atsarginės kopijos svetimas tekstas galėjo patekti į puslapį kaip HTML. Nuorodos tarp įrašų tvarkomos taip pat, todėl nesutrūksta. */
+  function numeris(v) { return tekstas(v, 40).replace(/[^A-Za-z0-9_-]/g, ""); }
   function forma(L) {
     L = L && typeof L === "object" && !Array.isArray(L) ? L : {};
     if (L.schema === 1) L = migruok1(L);
@@ -333,14 +336,14 @@
     var G = L.galutine && typeof L.galutine === "object" ? L.galutine : {};
     // pirkimo dalys (B8, lapo bandymas): kiekvienai daliai - savo bazės, pagrindinė bazė, pasirinkimo galimybės ir vertė; rūšį lemia visų dalių vertė
     var dalys = (Array.isArray(L.dalys) ? L.dalys : []).filter(function (d) { return d && typeof d === "object"; }).slice(0, MAX_DALIU).map(function (d) {
-      return { id: tekstas(d.id, 40) || naujasId("dl"), pavadinimas: tekstas(d.pavadinimas, 200), pagrindine: tekstas(d.pagrindine, 40) };
+      return { id: numeris(d.id) || naujasId("dl"), pavadinimas: tekstas(d.pavadinimas, 200), pagrindine: numeris(d.pagrindine) };
     }).filter(function (d, i, a) { return a.map(function (x) { return x.id; }).indexOf(d.id) === i; });
     var dids = dalys.map(function (d) { return d.id; });
-    function dalisOk(v) { return dids.indexOf(v) >= 0 ? v : ""; }
+    function dalisOk(v) { v = numeris(v); return dids.indexOf(v) >= 0 ? v : ""; }
     var bazes = (Array.isArray(L.bazes) ? L.bazes : []).filter(function (b) { return b && TIPAI[b.tipas]; }).slice(0, 12).map(function (b) {
       var t = TIPAI[b.tipas], ap = typeof b.apimtis === "boolean" ? b.apimtis : t.apimtis;
       var o = {
-        id: tekstas(b.id, 40) || naujasId("b"), tipas: b.tipas, dalis: dalisOk(b.dalis), saltinis: tekstas(b.saltinis, 300), menuo: menuo(b.menuo),
+        id: numeris(b.id) || naujasId("b"), tipas: b.tipas, dalis: dalisOk(b.dalis), saltinis: tekstas(b.saltinis, 300), menuo: menuo(b.menuo),
         suma: teigiamas(b.suma), suPvm: b.suPvm === true, laikotarpisMen: t.laikotarpis ? teigiamas(b.laikotarpisMen) : null,
         lubos: t.lubos ? teigiamas(b.lubos) : null, lubosSuPvm: t.lubos ? b.lubosSuPvm === true : false,
         apimtis: ap, apimtisProc: ap ? intervale(b.apimtisProc, -100) : null, apimtisPriezastis: ap ? tekstas(b.apimtisPriezastis, 300) : "",
@@ -365,7 +368,8 @@
     dalys.forEach(function (d) { if (!bazes.some(function (b) { return b.id === d.pagrindine && b.dalis === d.id; })) d.pagrindine = ""; });
     // dalių numatomos vertės (žmogaus); visa vertė - jų suma, kai įrašytos visos
     var Gd = G.dalys && typeof G.dalys === "object" && !Array.isArray(G.dalys) ? G.dalys : {}, gd = {};
-    dids.forEach(function (id) { var v = teigiamas(Gd[id]); if (v) gd[id] = centai(v); });
+    var GdN = {}; Object.keys(Gd).slice(0, 100).forEach(function (id) { GdN[numeris(id)] = Gd[id]; });
+    dids.forEach(function (id) { var v = teigiamas(GdN[id]); if (v) gd[id] = centai(v); });
     var gv = teigiamas(G.verte);
     if (dalys.length) gv = dids.every(function (id) { return gd[id] > 0; }) ? centai(dids.reduce(function (a, id) { return a + gd[id]; }, 0)) : null;
     var ded = (Array.isArray(I.dedamosios) ? I.dedamosios : []).slice(0, 6).filter(function (d) {
@@ -378,7 +382,7 @@
       if (ranka && d.pokyciai && typeof d.pokyciai === "object" && !Array.isArray(d.pokyciai)) Object.keys(d.pokyciai).slice(0, 12).forEach(function (m) {
         var v = intervale(d.pokyciai[m], -100); if ((m === "" || menuo(m)) && v != null) pk[m] = v;
       });
-      return { id: tekstas(d.id, 40) || naujasId("d"), rodiklis: d.rodiklis, svoris: skaicius(d.svoris),
+      return { id: numeris(d.id) || naujasId("d"), rodiklis: d.rodiklis, svoris: skaicius(d.svoris),
         pokyciai: ranka ? pk : {}, iki: ranka ? menuo(d.iki) : "", saltinis: ranka ? tekstas(d.saltinis, 300) : "",
         reiksmes: ranka ? {} : r, paskutinis: ranka ? "" : menuo(d.paskutinis), gautaIki: ranka ? "" : menuo(d.gautaIki),
         gauta: ranka ? "" : tekstas(d.gauta, 30), klaida: ranka ? "" : tekstas(d.klaida, 300),
@@ -395,13 +399,13 @@
         trukmeMen: teigiamas(P.trukmeMen), pratesimaiMen: (function (v) { var n = skaicius(v); return n != null && n >= 0 ? n : null; })(P.pratesimaiMen) },
       dalys: dalys,
       bazes: bazes,
-      pagrindine: ids.indexOf(L.pagrindine) >= 0 ? L.pagrindine : "",
+      pagrindine: ids.indexOf(numeris(L.pagrindine)) >= 0 ? numeris(L.pagrindine) : "",
       indeksas: { budas: I.budas === "taikyti" || I.budas === "netaikyti" ? I.budas : "", priezastis: tekstas(I.priezastis, 300),
         siuloma: I.siuloma === true, iki: menuo(I.iki), dedamosios: ded },
       rezervas: { proc: (function (v) { var n = skaicius(v); return n != null && n >= 0 ? n : null; })(R.proc), priezastis: tekstas(R.priezastis, 300) },
       pasirinkimai: (Array.isArray(L.pasirinkimai) ? L.pasirinkimai : []).slice(0, 20).map(function (x) {
         x = x || {};
-        return { id: tekstas(x.id, 40) || naujasId("p"), apibudinimas: tekstas(x.apibudinimas, 300), suma: teigiamas(x.suma), dalis: dalisOk(x.dalis) };
+        return { id: numeris(x.id) || naujasId("p"), apibudinimas: tekstas(x.apibudinimas, 300), suma: teigiamas(x.suma), dalis: dalisOk(x.dalis) };
       }),
       galutine: { verte: gv, dalys: gd, patvirtinta: tekstas(G.patvirtinta, 30), apskaiciuota: teigiamas(G.apskaiciuota),
         priezastis: tekstas(G.priezastis, 500), rezimas: G.rezimas === "PI" || G.rezimas === "VPI" ? G.rezimas : "", objektas: OBJEKTAI[G.objektas] ? G.objektas : "" },

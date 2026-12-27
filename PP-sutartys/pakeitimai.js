@@ -1118,7 +1118,36 @@
     (dok && dok.blokai || []).forEach(function (x) { if (x.t !== "citata" && typeof x.tekstas === "string") x.tekstas = beDviejuTasku(x.tekstas); });
     return dok;
   }
-  function P(lygis, tekstas, laukas) { return { lygis: lygis, tekstas: beDviejuTasku(tekstas), laukas: laukas || "" }; }
+  /* neirasyta - vieta dar tuščia (naujai pridėtas pakeitimas): dokumentus stabdo taip pat, bet rodoma „Liko nurodyti“, ne kaip klaida (2026-12-23) */
+  var NEIRASYTA = /^(Įrašykite|Pasirinkite|Nurodykite|Aprašykite|Pažymėkite|Neįrašyt|Nepridėtas|Trūksta duomenų)/;
+  function P(lygis, tekstas, laukas) {
+    var p = { lygis: lygis, tekstas: beDviejuTasku(tekstas), laukas: laukas || "" };
+    if (lygis === "klaida" && NEIRASYTA.test(tekstas)) p.neirasyta = true;
+    return p;
+  }
+  /* Kelių indeksų trūkstamos reikšmės ir sumos - vienu skaičiumi, ne ilgu pavadinimų sąrašu (2026-12-23) */
+  function trukstaTrumpai(sar) {
+    var out = sar.slice();
+    [[/^indekso reikšmės \(/, "indeksų reikšmės"], [/^perskaičiuojama suma \(/, "perskaičiuojamos sumos"]].forEach(function (g) {
+      var n = out.filter(function (x) { return g[0].test(x); }).length, buvo = false;
+      if (n < 2) return;
+      out = out.filter(function (x) { if (!g[0].test(x)) return true; if (buvo) return false; buvo = true; return true; })
+        .map(function (x) { return g[0].test(x) ? g[1] + " (" + n + ")" : x; });
+    });
+    return out;
+  }
+  /* Pirmas neužpildytas kainos perskaičiavimo laukas - į jį veda „Eiti į lauką“ */
+  function trukstaLaukas(b, L) {
+    if (!b.pradzia) return L("pradzia");
+    if (!b.pabaiga) return L("pabaiga");
+    for (var i = 0; i < b.eilutes.length; i++) {
+      var e = b.eilutes[i];
+      if (e.pr == null) return L("e." + i + ".pr");
+      if (e.pb == null) return L("e." + i + ".pb");
+      if (e.suSuma && e.suma == null) return L("e." + i + ".suma");
+    }
+    return "";
+  }
   function blokoPatikros(b, S, bi) {
     var out = [], s = S.sutartis, L = function (k) { return "b" + bi + "." + k; };
     if (b.tipas === "ind") {
@@ -1150,7 +1179,7 @@
       if (ank && b.pradzia && b.pradzia < ank) out.push(P("klaida", "Laikotarpis persidengia su ankstesniu perskaičiavimu: jame naudota " + laikZ(b, ank) + " reikšmė, o šis laikotarpis prasideda " + laikZ(b, b.pradzia) + (/\.$/.test(laikZ(b, b.pradzia)) ? "" : "."), L("pradzia")));
       else if (ank && b.pradzia && b.pradzia !== ank) out.push(P("tikrinti", "Ankstesniame perskaičiavime naudota " + laikZ(b, ank) + " indekso reikšmė - įprastai nuo " + (metinisB(b) ? "tų metų" : "to mėnesio") + " prasideda kitas laikotarpis.", L("pradzia")));
       r.klaidos.forEach(function (k) { out.push(P("klaida", k)); });
-      if (r.truksta.length) out.push(P("klaida", "Trūksta duomenų: " + r.truksta.join("; ") + "."));
+      if (r.truksta.length) out.push(P("klaida", "Trūksta duomenų: " + trukstaTrumpai(r.truksta).join("; ") + ".", trukstaLaukas(b, L)));
       var ranka = b.eilutes.filter(function (e) { return (e.pr != null && e.prS !== "osp") || (e.pb != null && e.pbS !== "osp"); }).length;
       b.eilutes.forEach(function (e, j) { if (eurostatInd(e.indeksas) && !e.serija) out.push(P("klaida", "Pasirinkite ES suderinto vartotojų kainų indekso seriją pagal Sutartį - šalių grupę (Europos Sąjunga, euro zona ar Lietuva) ir bazę (2015 ar 2025 m. = 100).", L("e." + j + ".serija"))); });
       b.eilutes.forEach(function (e, j) {
@@ -1389,7 +1418,7 @@
     var s = S.sutartis, pagr = blokoPagrindas(b), o = OBJ[objektas(s)][0], vp = punktoTekstas(b.dok, b.punktas);
     if (!pagr) out.push(P("klaida", "Pasirinkite pakeitimo pagrindą.", L("pagrindas")));
     if (b.tipas === "pap" || b.tipas === "ats") {
-      if (!b.aprasymas) out.push(P("klaida", "Aprašykite, " + gim(s, "kokie", "kokios") + " " + VARDAS[objektas(s)] + " " + (b.tipas === "pap" ? gim(s, "įsigyjami", "įsigyjamos") + " papildomai" : gim(s, "atsisakomi", "atsisakomos")) + ".", L("aprasymas")));
+      if (!b.aprasymas) out.push(P("klaida", b.tipas === "ats" ? "Aprašykite, ko atsisakoma." : "Aprašykite, " + gim(s, "kokie", "kokios") + " " + VARDAS[objektas(s)] + " " + gim(s, "įsigyjami", "įsigyjamos") + " papildomai.", L("aprasymas")));
       if (b.verte == null) out.push(P("klaida", "Įrašykite vertę be PVM.", L("verte")));
       if (!b.priezastis) out.push(P("klaida", "Įrašykite priežastį - VPT gairėse pabrėžiama, kad sprendimas keisti Sutartį turi būti pagrįstas dokumentais.", L("priezastis")));
       nebaigtaPatikra(b, out, L);
@@ -1584,7 +1613,7 @@
     if (!r.nr) out.push(P("klaida", "Neįrašytas susitarimo eilės numeris.", "r.nr"));
     else if (nr > 1 && S.ankstesni.length < nr - 1) out.push(P("tikrinti", "Tai susitarimas Nr. " + r.nr + ", bet ankstesnių pakeitimų sąraše - " + S.ankstesni.length + ". Ankstesni susitarimai išvardijami preambulėje pagal sąrašą (1 žingsnis).", "r.nr"));
     else if (nr >= 1 && S.ankstesni.length >= nr) out.push(P("tikrinti", "Ankstesnių pakeitimų sąraše jau yra " + S.ankstesni.length + " - patikrinkite susitarimo eilės numerį.", "r.nr"));
-    S.ankstesni.forEach(function (a, i) { if (!a.data || !a.esme) out.push(P("tikrinti", "Ankstesnio pakeitimo (" + (i + 1) + " eilutė) data ar esmė neįrašyta - preambulėje jis bus paminėtas nepilnai.", "a" + i)); });
+    S.ankstesni.forEach(function (a, i) { if (!a.data || !a.esme) out.push(P("tikrinti", "Ankstesnis pakeitimas Nr. " + (a.nr || i + 1) + ": neįrašyta " + [a.data ? "" : "data", a.esme ? "" : "dėl ko Sutartis keista"].filter(Boolean).join(" ir ") + " - susitarimo preambulėje jis bus paminėtas nepilnai.", "a" + i)); });
     /* CVP IS paskelbta vertė po ankstesnio pakeitimo pasikeitė, o kainos pokytis neįrašytas - kaina iki šio pakeitimo būtų neteisinga */
     viesiPokyciai(S).forEach(function (v) {
       var a = S.ankstesni[v.i];
@@ -1817,7 +1846,7 @@
     pre.push((sb ? Pk + " ir " + (beSeno ? (s.tiekejoPav || "__________") + " (toliau - „" + Tk + "“)" : Tk) : "Šalys") + " " + (dataZ(s.data) || "20__ m. ____________ d.") + " sudarė " + sutG + " Nr. " + (s.nr || "__________") + " (toliau - Sutartis)");
     if (S.ankstesni.length) {
       pre.push("Sutartis buvo pakeista: " + S.ankstesni.map(function (a, i) {
-        return (a.data ? dataZ(a.data) : "20__ m. ____________ d.") + " susitarimu" + (a.nr ? " Nr. " + a.nr : "") + (a.regNr ? " (registracijos Nr. " + a.regNr + ")" : "") + (a.esme ? " dėl " + a.esme : "");
+        return (a.data ? dataZ(a.data) : "20__ m. ____________ d.") + " susitarimu" + (a.nr ? " Nr. " + a.nr : "") + (a.regNr && a.regNr !== s.nr ? " (registracijos Nr. " + a.regNr + ")" : "") + (a.esme ? " dėl " + a.esme : "");
       }).join("; "));
     }
     var pagr = [], Rz = rezultatas(S), papAts = r.blokai.some(function (x) { return x.tipas === "pap" || x.tipas === "ats"; }), kainosVieta = null, gar = { sumos: false, terminas: false };
