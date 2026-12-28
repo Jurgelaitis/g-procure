@@ -8,7 +8,8 @@
  *   GP_ILGA_GAMYBA.pastaba(pirkimas, sutartis, reikia) -> { sev, trumpai, msg, ka, saltinis } arba null (datos - Date arba null)
  *
  * TAISYKLĖS: tik prekės ir darbai, tik pagal pirkimo pavadinimą (BVPŽ - papildomas požymis), remontas, dalys ir matavimo transformatoriai -
- * ne. Terminai galioja 245-420 kV įrangai: mažesnė įtampa pavadinime - nerodoma, įtampa nenurodyta - tik informacija, ne „Patikrinkite“.
+ * ne. Transformatoriaus ar jungtuvo dalis (įvadai, siurbliai, pavaros) - ne pati įranga (pilotas 2026-12-28); „transformatorius su įvadais“ - įranga.
+ * Šunto reaktoriams ataskaita termino nenurodo - tai pasakoma, skaičius neišgalvojamas. Terminai galioja 245-420 kV įrangai: mažesnė įtampa pavadinime - nerodoma, įtampa nenurodyta - tik informacija, ne „Patikrinkite“.
  * Ataskaita nenurodo, nuo kada terminas skaičiuojamas - tai pasakoma. Atsiradus naujai ataskaitai, keičiami TIPAI ir SALTINIS kartu.
  * ========================================================================== */
 (function (global) {
@@ -24,9 +25,12 @@
     { id: "fazes", re: /fazės (?:sukimo|poslinkio|keitimo|kampo)|fazę (?:sukan|keičian)|phase[- ]shift/, pav: "fazės sukimo transformatoriai", men: 48, tekstas: "daugiau kaip 4 metai", psl: 16 },
     { id: "statcom", re: /statcom|statin\p{L}* sinchronin\p{L}* kompensator/u, pav: "didelės galios STATCOM įrenginiai", men: 36, tekstas: "bent 36 mėn.", psl: 25 },
     { id: "transformatorius", re: /transformator(?!\p{L}*\s+pastot)/u, pav: "245-420 kV galios transformatoriai", men: 36, tekstas: "paprastai bent 36 mėn.", psl: 16, itampa: true },
-    { id: "jungtuvas", re: /jungtuv/, pav: "245-420 kV jungtuvai", men: 18, tekstas: "paprastai 18-24 mėn.", psl: 13, itampa: true }
+    { id: "jungtuvas", re: /jungtuv/, pav: "245-420 kV jungtuvai", men: 18, tekstas: "paprastai 18-24 mėn.", psl: 13, itampa: true },
+    { id: "reaktorius", re: /(?=.*(?:šunt|kompensav))(?=.*reaktor)/u, pav: "šunto reaktoriai", men: null, be: true, tekstas: "gamybos terminas nenurodytas, bet iki 2035 m. planuojama daugiau kaip 1 017 naujų alyvinių šunto reaktorių, daugiausia - 2030 m.", psl: 16 }
   ];
   var NE = /alyv|remont|priežiūr|bandym|diagnosti|atsargin|\bdal(?:ys|ių)(?!\p{L})|matavimo|srovės transformator|įtampos transformator|savųjų reikmių|nuom|projektavim|demontav|utiliz/u;
+
+  var DALIS = /įvad|siurbl|pavar|perjungikl|aušin|\brel(?:ė|in)|apsaug|stebėsen/u;
 
   function itampa(t) {   // didžiausia pavadinime nurodyta įtampa kV; null - nenurodyta
     var m, max = null, re = /(\d+(?:[.,]\d+)?(?:\s*[\/-]\s*\d+(?:[.,]\d+)?)*)\s*kv(?!\p{L})/gu;
@@ -38,6 +42,7 @@
     if (!t || /^paslaug/.test(r)) return null;
     // „nuolatinės srovės transformatorius“ - ne matavimo srovės transformatorius
     if (NE.test(t.replace(/nuolatinės srovės/g, "hvdc"))) return null;
+    if (DALIS.test(t.replace(/(?:^|\s)su\s.*$/, ""))) return null;
     for (var i = 0; i < TIPAI.length; i++) {
       var x = TIPAI[i];
       if (!x.re.test(t)) continue;
@@ -45,7 +50,7 @@
       if (x.itampa && kv !== null && kv < 245) return null;
       // Be įtampos - tik kai pats pavadinimas ar BVPŽ rodo galios įrangą (ne buitinį transformatorių)
       if (x.id === "transformatorius" && kv === null && !/galios|autotransformator/.test(t) && !/^3117[014]/.test(String(p.bvpz || ""))) return null;
-      return { id: x.id, pav: x.pav, men: x.men, tekstas: x.tekstas, psl: x.psl, tikra: !x.itampa || kv !== null };
+      return { id: x.id, pav: x.pav, men: x.men, tekstas: x.tekstas, be: !!x.be, psl: x.psl, tikra: !x.itampa || kv !== null };
     }
     return null;
   }
@@ -57,7 +62,7 @@
 
   function pastaba(p, sutartis, reikia) {
     var t = rask(p); if (!t) return null;
-    var msg = "Ilgos gamybos įranga (" + t.pav + "): ENTSO-E ataskaitoje nurodytas terminas - " + t.tekstas + " (" + t.psl + " psl.).";
+    var msg = "Ilgos gamybos įranga (" + t.pav + "): ENTSO-E ataskaitoje " + (t.be ? "" : "nurodytas terminas - ") + t.tekstas + " (" + t.psl + " psl.).";
     if (!t.tikra) msg += " Įtampa pavadinime nenurodyta - terminas tinka tik 245-420 kV įrangai.";
     var o = { sev: "info", trumpai: null, msg: msg, ka: "Tikrą terminą patikslinkite rinkos konsultacijoje.", saltinis: SALTINIS };
     if (t.men === null) return o;

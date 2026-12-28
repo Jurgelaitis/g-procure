@@ -241,7 +241,7 @@
     if (!s || !Array.isArray(x.pirkimai)) return null;
     s.daugiau = sveikas(x.daugiau);
     s.operatoriai = (Array.isArray(x.operatoriai) ? x.operatoriai : []).slice(0, 40).map(function (y) { return { pav: tekstasIs(y && y.pav, 80), kiekis: sveikas(y && y.kiekis) }; }).filter(function (y) { return y.pav && y.kiekis; });
-    s.pirkimai = x.pirkimai.slice(0, 100).filter(function (y) { return y && typeof y.nr === "string" && /^\d{1,8}-\d{4}$/.test(y.nr) && tekstasIs(y.operatorius, 80); }).map(function (y) {
+    s.pirkimai = x.pirkimai.slice(0, 200).filter(function (y) { return y && typeof y.nr === "string" && /^\d{1,8}-\d{4}$/.test(y.nr) && tekstasIs(y.operatorius, 80); }).map(function (y) {
       return { nr: y.nr, data: dataIs(y.data) || "", salis: salisIs(y.salis) || "", operatorius: tekstasIs(y.operatorius, 80), pav: tekstasIs(y.pav, 200), paslepta: sveikas(y.paslepta),
         dalys: (Array.isArray(y.dalys) ? y.dalys : []).slice(0, 60).filter(function (n) { return typeof n === "number" && n >= 0 && n < 1e4; }),
         laimetojai: (Array.isArray(y.laimetojai) ? y.laimetojai : []).slice(0, 30).map(function (w) { return { pav: tekstasIs(w && w.pav, 200), salis: salisIs(w && w.salis) }; }).filter(function (w) { return w.pav; }) };

@@ -9,6 +9,9 @@
  *     -> { rodyk(), isvalyk(), perpiesk(), vieta }   // užklausa - tik paspaudus mygtuką
  *   GP_KONKURENCIJA.isvada(d) -> { apimtis: "lt" | "es", daliu, vienas, procentas, mediana, mazai } arba null (dalių mažiau kaip MIN_DALIU)
  *
+ * Operatorių pirkimus galima atsirinkti pagal žodžius pavadinime (2026-12-28, pilotas su šunto reaktorių pirkimu: BVPŽ grupėje jie sumišę su
+ * matavimo ir galios transformatoriais). Ieškoma tik tarp gautų pirkimų; kiek senesnių neįtraukta - pasakoma.
+ *
  * TAISYKLĖS: į serverį siunčiama tik BVPŽ kodo pradžia (GP_VIESOS_SUTARTYS.konkurencija). Dalis su nuliu pasiūlymų rodoma atskirai. Kai ES
  * dalių mažiau kaip 20 - BVPŽ grupė praplečiama (iki 3 skaitmenų) ir tai pasakoma. „Konkurencija maža“ - įrankio priminimas (po vieną pasiūlymą
  * gavo bent ketvirtadalis dalių arba mediana mažesnė už 2), ne teisės norma. Nepavykusi TED užklausa - pasakoma, niekada „pirkimų nėra“.
@@ -32,6 +35,8 @@
       praplesta: "Su BVPŽ {k0}… rezultatų per mažai - grupė praplėsta iki {k}….", placiau: "Platesnė BVPŽ grupė", siauriau: "Siauresnė BVPŽ grupė",
       isvada: { lt: "Lietuvoje", es: "Visoje ES (Lietuvoje panašių pirkimų dalių per mažai)" },
       isvadaT: "{kur} po vieną pasiūlymą gavo {v} iš {d} pirkimo dalių ({p} %), mediana - {m}.",
+      isvadaOp: "Kitų perdavimo operatorių pirkimuose po vieną pasiūlymą gavo {v} iš {d} dalių ({p} %), mediana - {m}.",
+      ieskoti: "Žodžiai pavadinime (originalo kalba, kelis atskirkite kableliu)", ieskotiPvz: "pvz., reactor, reaktor, drossel", rasta: "Rasta: {n} iš {v}.", rastaSenesni: " Senesnių skelbimų, kurie čia nerodomi: {s}.",
       mazaiDuom: "Dalių su paskelbtu pasiūlymų skaičiumi per mažai (mažiau kaip {n}), kad būtų galima ką nors pasakyti.",
       mazaiH: "Konkurencija maža - prieš skelbdami peržiūrėkite:",
       veiksmai: { kval: "ar kvalifikacijos reikalavimai ne griežtesni, nei būtina", dalys: "ar pirkimą galima skaidyti į dalis", term: "ar tiekėjams pakaks laiko pasiūlymui parengti", rk: "ar verta surengti rinkos konsultaciją" },
@@ -56,6 +61,8 @@
       praplesta: "Too few results with CPV {k0}… - the group was widened to {k}….", placiau: "Wider CPV group", siauriau: "Narrower CPV group",
       isvada: { lt: "In Lithuania", es: "Across the EU (too few similar lots in Lithuania)" },
       isvadaT: "{kur}, {v} of {d} lots received a single tender ({p}%); the median is {m}.",
+      isvadaOp: "In procurements of other transmission operators, {v} of {d} lots received a single tender ({p}%); the median is {m}.",
+      ieskoti: "Words in the title (original language, separate several with commas)", ieskotiPvz: "e.g. reactor, reaktor, drossel", rasta: "Found: {n} of {v}.", rastaSenesni: " Older notices not shown here: {s}.",
       mazaiDuom: "Too few lots with a published number of tenders (fewer than {n}) to say anything.",
       mazaiH: "Competition is low - before publishing, review:",
       veiksmai: { kval: "whether the qualification requirements are no stricter than necessary", dalys: "whether the procurement can be divided into lots", term: "whether suppliers will have enough time to prepare a tender", rk: "whether a market consultation would be useful" },
@@ -78,6 +85,12 @@
   function el(zyme, klase, tekstas) { var e = document.createElement(zyme); if (klase) e.className = klase; if (tekstas != null) e.textContent = tekstas; return e; }
   function sk(v, l) { return Number(v).toLocaleString(l === "en" ? "en-GB" : "lt-LT", { maximumFractionDigits: 1 }); }
 
+  // „Tlumivka, dławik“ -> ["tlumivka", "dlawik"]: be diakritikų, kad žodį būtų galima įrašyti ir lietuviška klaviatūra
+  function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/ø/g, "o").replace(/ß/g, "ss"); }
+  function atrink(pirkimai, tekstas) {
+    var z = norm(tekstas).split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return z.length ? pirkimai.filter(function (p) { var t = norm(p.pav); return z.some(function (x) { return t.indexOf(x) >= 0; }); }) : pirkimai;
+  }
   function isvada(d) {
     var ap = d && d.lt && d.lt.daliu >= MIN_DALIU ? "lt" : d && d.es && d.es.daliu >= MIN_DALIU ? "es" : null;
     if (!ap) return null;
@@ -110,6 +123,7 @@
       ".gpkk-op{list-style:none;padding:0;display:grid;gap:10px}",
       ".gpkk-op li{border-bottom:1px solid var(--color-graphite-15,#E1E2E4);padding-bottom:10px;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}",
       ".gpkk details>div{display:grid;gap:6px;margin-top:6px}.gpkk summary{cursor:pointer;font-size:13px;font-weight:600}",
+      ".gpkk label{display:grid;gap:4px;font-size:13px;font-weight:600}.gpkk input{font:inherit;font-size:14px;font-weight:400;max-width:420px;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-graphite-50,#737483);border-radius:8px;background:#fff;color:inherit}",
       ".gpkk a{color:var(--color-emerald-strong,#007554)}"
     ].join("");
     document.head.appendChild(e);
@@ -125,7 +139,7 @@
     btn.type = "button"; pag.id = "gpkk-" + Math.random().toString(36).slice(2, 9); btn.setAttribute("aria-describedby", pag.id);
     eil.appendChild(btn); box.appendChild(eil); box.appendChild(pag); box.appendChild(busena); box.appendChild(rez);
     vieta.textContent = ""; vieta.appendChild(box);
-    var dabar = null, visi = false, eile = 0;
+    var dabar = null, visi = false, eile = 0, zodziai = "";
 
     function tekstai() {
       var t = T[kalba()], V = global.GP_VIESOS_SUTARTYS;
@@ -164,6 +178,8 @@
       var i = isvada(d), b = el("div", "gpkk-isv" + (i && i.mazai ? " mazai" : ""));
       if (!i) { b.appendChild(el("p", null, fmt(t.mazaiDuom, { n: MIN_DALIU }))); return b; }
       b.appendChild(el("p", null, fmt(t.isvadaT, { kur: t.isvada[i.apimtis], v: i.vienas, d: i.daliu, p: i.procentas, m: sk(i.mediana, l) })));
+      var op = d.operatoriai;
+      if (op && op.daliu >= MIN_DALIU) b.appendChild(el("p", null, fmt(t.isvadaOp, { v: op.vienas, d: op.daliu, p: Math.round(100 * op.vienas / op.daliu), m: sk(op.mediana, l) })));
       if (!i.mazai) return b;
       b.appendChild(el("p", "gpkk-h", t.mazaiH));
       var ul = el("ul"), adr = { kval: ["PP-qual", "PP-qual/PP-QUAL.html"], rk: ["PP-ts", "PP-ts/TS_Asistentas.html"] };
@@ -217,20 +233,36 @@
       return e;
     }
 
-    function laimetojai(d) {
+    function laimetojai(pirkimai) {
       var m = {}, out = [];
-      d.operatoriai.pirkimai.forEach(function (x) { x.laimetojai.forEach(function (w) { var r = w.pav.toLowerCase(); if (!m[r]) { m[r] = 1; out.push(w.pav + (w.salis ? ", " + w.salis : "")); } }); });
+      pirkimai.forEach(function (x) { x.laimetojai.forEach(function (w) { var r = w.pav.toLowerCase(); if (!m[r]) { m[r] = 1; out.push(w.pav + (w.salis ? ", " + w.salis : "")); } }); });
       return out;
     }
 
     function operatoriuBlokas(t, l, d) {
-      var s = d.operatoriai, b = el("div", "gpkk-rez"), si = l === "en" ? 1 : 0;
+      var s = d.operatoriai, b = el("div", "gpkk-rez");
       b.appendChild(el("p", "gpkk-h", t.opH));
       if (!s) { b.appendChild(el("p", "gpkk-maz", fmt(t.klaida, { kur: t.eil.operatoriai }))); return b; }
       if (!s.pirkimai.length) { b.appendChild(el("p", "gpkk-maz", t.opNera)); return b; }
       b.appendChild(el("p", "gpkk-maz", fmt(t.opKiek, { n: s.skelbimu, s: s.operatoriai.map(function (x) { return x.pav + " - " + x.kiekis; }).join(", ") })));
+      if (s.pirkimai.length > PRADZIOJE) {
+        var lab = el("label", null, t.ieskoti), inp = el("input"); inp.type = "text"; inp.autocomplete = "off"; inp.placeholder = t.ieskotiPvz; inp.value = zodziai;
+        inp.setAttribute("data-darbas-ne", ""); lab.appendChild(inp); b.appendChild(lab);
+        inp.addEventListener("input", function () { zodziai = inp.value; visi = false; sarasas(); });
+      }
+      var kiek = el("p", "gpkk-maz"), sar = el("div", "gpkk-rez"); kiek.setAttribute("role", "status"); b.appendChild(kiek); b.appendChild(sar);
+      function sarasas() { pirkimuSarasas(t, l, s, sar, kiek, sarasas); }   // perpiešiamas tik sąrašas - įvesties laukas fokuso nepraranda
+      sarasas();
+      b.appendChild(el("p", "gpkk-maz", t.kviesti));
+      return b;
+    }
+
+    function pirkimuSarasas(t, l, s, b, kiek, perpiesti) {
+      var si = l === "en" ? 1 : 0, rasti = atrink(s.pirkimai, zodziai), ieskoma = rasti !== s.pirkimai;
+      b.textContent = "";
+      kiek.textContent = ieskoma ? fmt(t.rasta, { n: rasti.length, v: s.pirkimai.length }) + (s.daugiau ? fmt(t.rastaSenesni, { s: s.daugiau }) : "") : ""; kiek.hidden = !ieskoma;
       var ul = el("ul", "gpkk-op");
-      s.pirkimai.slice(0, visi ? undefined : PRADZIOJE).forEach(function (x) {
+      rasti.slice(0, visi ? undefined : PRADZIOJE).forEach(function (x) {
         var li = el("li"), v = el("div");
         v.appendChild(el("strong", null, x.operatorius)); v.appendChild(document.createTextNode(" (" + (SALYS[x.salis] ? SALYS[x.salis][si] : x.salis) + "), " + x.data));
         li.appendChild(v);
@@ -245,16 +277,14 @@
         h.setAttribute("aria-label", t.ted + " " + x.nr);
         e.appendChild(h); li.appendChild(e); ul.appendChild(li);
       });
-      b.appendChild(ul);
+      if (rasti.length) b.appendChild(ul);
       var m = el("div", "gpkk-eil");
-      if (s.pirkimai.length > PRADZIOJE) m.appendChild(mygtukas(visi ? t.mazaiau : fmt(t.visi, { n: s.pirkimai.length }), function () {
-        visi = !visi; piesk(); var q = rez.querySelector("[data-gpkk-visi]"); if (q) q.focus();
+      if (rasti.length > PRADZIOJE) m.appendChild(mygtukas(visi ? t.mazaiau : fmt(t.visi, { n: rasti.length }), function () {
+        visi = !visi; perpiesti(); var q = rez.querySelector("[data-gpkk-visi]"); if (q) q.focus();
       })).setAttribute("data-gpkk-visi", "");
-      if (global.GP_KOPIJA && laimetojai(d).length) m.appendChild(mygtukas(t.kopijuoti, function () { return global.GP_KOPIJA.kopijuok(laimetojai(d).join("\n"), { sekme: t.nukopijuota }); }));
+      if (global.GP_KOPIJA && laimetojai(rasti).length) m.appendChild(mygtukas(t.kopijuoti, function () { return global.GP_KOPIJA.kopijuok(laimetojai(rasti).join("\n"), { sekme: t.nukopijuota }); }));
       if (m.childNodes.length) b.appendChild(m);
-      if (s.daugiau) b.appendChild(el("p", "gpkk-maz", fmt(t.daugiau, { n: s.daugiau })));
-      b.appendChild(el("p", "gpkk-maz", t.kviesti));
-      return b;
+      if (s.daugiau && !ieskoma) b.appendChild(el("p", "gpkk-maz", fmt(t.daugiau, { n: s.daugiau })));
     }
 
     function piesk() {
@@ -277,8 +307,8 @@
     btn.addEventListener("click", function () { gauk(null); });
     if (typeof MutationObserver !== "undefined") new MutationObserver(function () { tekstai(); piesk(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     return { rodyk: function () { return gauk(null); }, vieta: box, perpiesk: function () { tekstai(); piesk(); },
-      isvalyk: function () { eile++; dabar = null; rez.textContent = ""; if (global.GP_BUSENA) global.GP_BUSENA.slepk(busena); } };
+      isvalyk: function () { eile++; dabar = null; zodziai = ""; rez.textContent = ""; if (global.GP_BUSENA) global.GP_BUSENA.slepk(busena); } };
   }
 
-  global.GP_KONKURENCIJA = { mount: mount, isvada: isvada, MIN_DALIU: MIN_DALIU, SALYS: SALYS };
+  global.GP_KONKURENCIJA = { mount: mount, isvada: isvada, atrink: atrink, MIN_DALIU: MIN_DALIU, SALYS: SALYS };
 })(typeof window !== "undefined" ? window : this);
