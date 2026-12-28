@@ -40,10 +40,10 @@
     noticePdf:  function (id) { return BASE + "/cft/downloadNoticeForAdvSearch.do?resourceId=" + id; },
     zipAll:     function (id) { return BASE + "/cft/prepareAnonymousDownload.do?resourceId=" + id + "&isContract=null"; },
     dpsDocuments: function (id) { return BASE + "/dps/listDPSContractDocuments.do?resourceId=" + id; },
-    // Organizacijos pirkimų sąrašas nuo datos (GET be sesijos veikia; displaytag prefiksas d-3680175 gali keistis).
+    // Organizacijos pirkimų sąrašas nuo datos; nenurodžius - paskutiniai 12 mėn. (iki 2026-12-28 - nuo metų pradžios: sausį sąrašas būtų beveik tuščias) (GET be sesijos veikia; displaytag prefiksas d-3680175 gali keistis).
     // Pirkimo vykdytojo laukas priima dalinį pavadinimą (2026-09-24: „Amber Grid“, „EPSO-G“, „Energy cells“ - rado).
     organizacijosSarasas: function (pavadinimas, nuo) {
-      var d = nuo || ((new Date()).getFullYear() + "-01-01");
+      var s = new Date(), d = nuo || [s.getFullYear() - 1, ("0" + (s.getMonth() + 1)).slice(-2), "01"].join("-");
       var p = d.split("-"); var ddmmyyyy = p[2] + "%2F" + p[1] + "%2F" + p[0];
       return BASE + "/viewCFTSAction.do?mode=search&isFTS=true&type=cftFTS&isPopup=false&contractAuthority=" + encodeURIComponent(String(pavadinimas || "")).replace(/%20/g, "+") + "&publicationFromDate=" + ddmmyyyy + "&d-3680175-p=1";
     },
