@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-U6MF+V+C8BZ+OS2CGb46LdJgw7FFleokBBVWcp81DD0=' 'sha256-6mm9uVht19XhnGkNIL++RXtbPwPzwNxEkjN+ZC6ijQ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2JnjiDsvYwDrojqZYLb5YuMEms1pgywuH1iCWiiUgNE=' 'sha256-6mm9uVht19XhnGkNIL++RXtbPwPzwNxEkjN+ZC6ijQ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -816,6 +816,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <script src="../shared/zaliasis-vedlys.js"></script>
 <script src="plano-grupes.js"></script>
 <script src="panasus-pirkimai.js"></script>
+<script src="ilga-gamyba.js"></script>
 <script src="bvpz-grupes.js"></script>
 
 <script>
@@ -1522,6 +1523,7 @@ const FIELD_MAP = {
   "Numatoma sutarties sudarymo data": "sutarciesData",
   "Sutarties sudarymo data": "sutarciesData",
   "Sutarties data": "sutarciesData",
+  "Reikalinga iki": "reikiaIki",
   "Planuojamos sutarties trukmė (mėn.)": "trukme",
   "Sutarties trukmė (mėn.)": "trukme",
   "Sutarties trukmė": "trukme",
@@ -2128,7 +2130,7 @@ function palyginkSuPlanu(irasai){
   const nera = DATA.procurements.filter(p => !panaudoti.has(p.id) && failoOrg.has(p.imone));
   return { nauji, pakeisti, sutampa, nera };
 }
-const IMPORTO_LAUKU_PAV = { nr: "Nr.", objektas: "objektas", verte: "vertė", rusis: "rūšis", budas: "būdas", bvpz: "BVPŽ", imone: "organizacija", istatymas: "taikomas įstatymas", sutarciesData: "sutarties data", pirkimoData: "pirkimo data", inicData: "inicijavimo data", trukme: "trukmė", ketvirtis: "ketvirtis", iniciatorius: "iniciatorius", padalinys: "padalinys", pastabos: "pastabos", grupe: "to paties tipo grupė", grupesPagrindimas: "grupės pagrindimas", objektoGrupe: "objekto grupė", nereguliarus: "nereguliarus", specialiosios: "specialiosios paslaugos" };
+const IMPORTO_LAUKU_PAV = { nr: "Nr.", objektas: "objektas", verte: "vertė", rusis: "rūšis", budas: "būdas", bvpz: "BVPŽ", imone: "organizacija", istatymas: "taikomas įstatymas", sutarciesData: "sutarties data", reikiaIki: "reikalinga iki", pirkimoData: "pirkimo data", inicData: "inicijavimo data", trukme: "trukmė", ketvirtis: "ketvirtis", iniciatorius: "iniciatorius", padalinys: "padalinys", pastabos: "pastabos", grupe: "to paties tipo grupė", grupesPagrindimas: "grupės pagrindimas", objektoGrupe: "objekto grupė", nereguliarus: "nereguliarus", specialiosios: "specialiosios paslaugos" };
 function pavyzdzioPastaba(R){ return R.pavyzdzio ? `Mokomojo pavyzdžio įrašų (duomenys išgalvoti): ${R.pavyzdzio} - į planą neįkeliami.` : ""; }
 function reikiaTaisyti(r){ return !(r.verte > 0) || !COMPANIES[r.imone] || istatymasNenurodytas(r); }
 function rodykPalyginima(R, pal){
@@ -2618,6 +2620,9 @@ function pirkimoPastabos(p, A, W){
   // Metai nežinomi - grupuojama plano (dažniausiems) metams, ir tai pasakoma (2026-11-29, audito radinys: įrašas be datos tyliai patekdavo į dažniausius metus)
   if(A && g && !pirkimoMetai(p) && g.metai != null) iss.push({ sev:"info", sritis:"datos", msg:`Pirkimo metai nežinomi (nėra datų ir ketvirčio su metais) - grupuojama ${g.metai} m. (dažniausi plano metai). Įrašykite pirkimo pradžios datą: vertė sumuojama per finansinius metus.`, teise: GP_TEISE.cit("vvm_finansiniai_metai", g.rezimas) });
   zaliejiPastabos(p).forEach(i => iss.push(i));
+  // Ilgos gamybos įranga (ilga-gamyba.js, 2026-12-28): ENTSO-E terminas ir „Reikalinga iki“
+  const ig = beProceduros(p) ? null : GP_ILGA_GAMYBA.pastaba(p, parseDate(p.sutarciesData), parseDate(p.reikiaIki));
+  if(ig) iss.push(Object.assign({ sritis:"datos" }, ig));
   if(W){
     const v = W.late.find(x => x.p.id === p.id);
     if(v) iss.push({ sev:"warn", sritis:"datos", msg:`Inicijavimo data ${fmtIfDateRaw(p.inicData)} jau praėjo prieš ${v.overdueDays} d.` });
@@ -2786,13 +2791,13 @@ function panelesHtml(p, r, A){
     ["Grupė", g ? GRUPES_PAV(g) + " · " + grupesMetai(g) + " · " + fmtMoney(g.verte) :  (beProceduros(p) ? "netaikoma - be pirkimo procedūros" : "neįtraukta")],
     ["Lygis pagal grupę", g ? LYGIO_PAV[g.lygis] + " pirkimas" + (g.items.length > 1 ? " (" + g.items.length + " pirk. kartu)" : "") : "-"],
     ...(GP_PANASUS.SPRENDIMAI[p.panSprendimas] ? [["Panašūs pirkimai", GP_PANASUS.SPRENDIMAI[p.panSprendimas].pav + (p.panGrupe ? " (" + p.panGrupe + ")" : "") + (p.panPagrindas ? " - " + p.panPagrindas : "")]] : []),
-    ["Datos", [p.inicData && "inicijavimas " + fmtIfDateRaw(p.inicData), p.pirkimoData && "pirkimas " + fmtIfDateRaw(p.pirkimoData), p.sutarciesData && "sutartis " + fmtIfDateRaw(p.sutarciesData)].filter(Boolean).join(", ") || "neįrašytos"]];
+    ["Datos", [p.inicData && "inicijavimas " + fmtIfDateRaw(p.inicData), p.pirkimoData && "pirkimas " + fmtIfDateRaw(p.pirkimoData), p.sutarciesData && "sutartis " + fmtIfDateRaw(p.sutarciesData), p.reikiaIki && "reikalinga iki " + fmtIfDateRaw(p.reikiaIki)].filter(Boolean).join(", ") || "neįrašytos"]];
   const iss = zaliejiSuKortele(p, r.iss);
   const sritys = SRITYS.map(([k, pav]) => {
     const it = iss.filter(i => i.sritis === k);
     if(!it.length) return k === "grupe" || k === "dublikatai" || k === "zalieji" ? "" : `<li class="gerai"><div class="h">${pav}</div><div class="muted">Pastabų nėra.</div></li>`;
     const lyg = it.some(i => i.sev === "err") ? "klaida" : it.some(i => i.sev === "warn") ? "tikrinti" : "";
-    return `<li class="${lyg}"><div class="h">${pav}</div><ul>${it.map(i => `<li>${i.sev === "err" ? "✕ " : i.sev === "warn" ? "⚠ " : "• "}${escapeHtml(i.msg)}${i.ka ? `<div class="ka"><strong>Ką daryti:</strong> ${escapeHtml(i.ka)}</div>` : ""}${i.teise ? `<div class="teise">${escapeHtml(i.teise)}</div>` : ""}</li>`).join("")}</ul></li>`;
+    return `<li class="${lyg}"><div class="h">${pav}</div><ul>${it.map(i => `<li>${i.sev === "err" ? "✕ " : i.sev === "warn" ? "⚠ " : "• "}${escapeHtml(i.msg)}${i.ka ? `<div class="ka"><strong>Ką daryti:</strong> ${escapeHtml(i.ka)}</div>` : ""}${i.teise ? `<div class="teise">${escapeHtml(i.teise)}</div>` : ""}${i.saltinis ? `<div class="teise">Šaltinis: <a href="${escapeHtml(i.saltinis.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(i.saltinis.pav)}</a></div>` : ""}</li>`).join("")}</ul></li>`;
   }).join("");
   return `<h3>${escapeHtml(p.nr || "")} ${escapeHtml(p.objektas || "")}</h3>${BUSENOS_ZYMA[r.lygis]}${planoSkirtumuHtml(p)}
     <dl class="faktai">${faktai.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>
@@ -2912,7 +2917,7 @@ function atnaujinkSkaitiklius(A, W){
    „Taip“ (ir naujam pirkimui), lyg tai būtų žmogaus pasirinkimai. */
 let MODAL_PRADZIA = null;
 let MODAL_SZ = null;   // sutarčių žemėlapio sutarties id naujam pirkimui
-const MODAL_LAUKAI = ["nr","imone","istatymas","ketvirtis","rusis","objektas","verte","budas","bvpz","iniciatorius","padalinys","inicData","pirkimoData","sutarciesData","trukme","cvpis","cpo","valdyba","capex","kriterijus","ekoReikalavimai","natSaugumas","esLesos","dalys","nereguliarus","grupe","grupesPagrindimas","objektoGrupe","objektoPagrindas","specialiosios","pastabos"];
+const MODAL_LAUKAI = ["nr","imone","istatymas","ketvirtis","rusis","objektas","verte","budas","bvpz","iniciatorius","padalinys","inicData","pirkimoData","sutarciesData","reikiaIki","trukme","cvpis","cpo","valdyba","capex","kriterijus","ekoReikalavimai","natSaugumas","esLesos","dalys","nereguliarus","grupe","grupesPagrindimas","objektoGrupe","objektoPagrindas","specialiosios","pastabos"];
 const TAIP_NE = [["Taip","Taip"],["Ne","Ne"]];
 function pasirinkimas(id, reiksme, variantai, tuscias){
   const r = reiksme == null ? "" : String(reiksme);
@@ -2956,6 +2961,7 @@ function openProcModal(p, pradiniai){
       <div><label>Inicijavimo data</label><input type="date" id="f_inicData" value="${fmtIfDateRaw(p.inicData)}">${failePastaba(neData(p.inicData))}</div>
       <div><label>Pirkimo data</label><input type="date" id="f_pirkimoData" value="${fmtIfDateRaw(p.pirkimoData)}">${failePastaba(neData(p.pirkimoData))}</div>
       <div><label>Sutarties data</label><input type="date" id="f_sutarciesData" value="${fmtIfDateRaw(p.sutarciesData)}">${failePastaba(neData(p.sutarciesData))}</div>
+      <div><label for="f_reikiaIki">Reikalinga iki</label><input type="date" id="f_reikiaIki" value="${fmtIfDateRaw(p.reikiaIki)}" title="Kada pirkimo objekto reikia. Neprivaloma - ilgos gamybos įrangai pagal šią datą tikrinama, ar pakanka laiko.">${failePastaba(neData(p.reikiaIki))}</div>
       <div><label for="f_ketvirtis">Planuojamas ketvirtis</label><input type="text" id="f_ketvirtis" value="${escapeHtml(p.ketvirtis||"")}" placeholder="pvz., 2027 m. II ketv." autocomplete="off"></div>
     </div>
     <div class="form-row">
@@ -4805,7 +4811,7 @@ function exportPdf(){ return eksportuok("#pdfBusena", () => window.jspdf && wind
 const EKSPORTO_LAUKAI = [
   ["Nr.", "nr"], ["Įmonė", "imone"], ["Taikomas įstatymas", "istatymas"], ["Pirkimo objektas", "objektas"], ["Vertė be PVM", "verte"], ["Rūšis", "rusis"], ["Pirkimo būdas", "budas"],
   ["BVPŽ", "bvpz"], ["BVPŽ papildomi", "bvpzExtra"], ["Iniciatorius", "iniciatorius"], ["Padalinys", "padalinys"],
-  ["Inicijavimo data", "inicData"], ["Pirkimo data", "pirkimoData"], ["Sutarties data", "sutarciesData"], ["Ketvirtis", "ketvirtis"], ["Trukmė (mėn.)", "trukme"],
+  ["Inicijavimo data", "inicData"], ["Pirkimo data", "pirkimoData"], ["Sutarties data", "sutarciesData"], ["Reikalinga iki", "reikiaIki"], ["Ketvirtis", "ketvirtis"], ["Trukmė (mėn.)", "trukme"],
   ["Per CVPIS", "cvpis"], ["Per CPO", "cpo"], ["Valdybos pritarimas", "valdyba"], ["CAPEX/OPEX", "capex"], ["Kriterijus", "kriterijus"],
   ["Sutartis", "sutartis"], ["Perkama pagal poreikį", "perkamaPoreikiui"], ["Tiekėjų skaičius", "tiekejai"], ["ES lėšos", "esLesos"], ["Pirkimo objekto dalys", "dalys"],
   ["Nacionalinio saugumo reikalavimai", "natSaugumas"], ["Aplinkosauginiai reikalavimai", "ekoReikalavimai"], ["Nenumatytas pirkimo poreikis", "nenumatytas"],

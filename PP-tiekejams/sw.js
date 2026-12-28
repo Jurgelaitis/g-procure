@@ -23,7 +23,7 @@
  * ==========================================================================*/
 "use strict";
 
-var VERSIJA = "ppt-2026-12-23-5";
+var VERSIJA = "ppt-2026-12-28-1";
 
 var SAVI = [
   "./",
@@ -36,6 +36,7 @@ var SAVI = [
   "../shared/money.js",
   "../shared/kalbu-sutikrinimas.js",
   "../shared/dokumentai.js",
+  "../shared/paslepti-nurodymai.js",
   "../shared/pdf-darbininkas.js",
   "../shared/bibliotekos.js",
   "../shared/organizacijos.js",

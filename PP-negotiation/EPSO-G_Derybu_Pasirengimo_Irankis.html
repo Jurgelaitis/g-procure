@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yjrprXedCZyedoAlrcmkmrUn2b1fBXz02EUDF/5SQNA=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-Z5vy0q2N43CMpZs8tnpngzZEWmTgAF0KohPmqYDHMYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-op5AIN+7dQ4wcpeemk6NooI0Q2uM39dbhU5P3DQjI0w=' 'sha256-8TWrPYJXG702YbgZVZUrQRaP2g97J4lrkgrNuaI3AUs=' 'sha256-Z5vy0q2N43CMpZs8tnpngzZEWmTgAF0KohPmqYDHMYI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasiūlymų analizė ir derybos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -53,6 +53,7 @@
 <!-- DOCX ir ODT lentelės langeliais - pasiūlymų importui per bendrą skaitytuvą (GP_DOK, nuo 2026-10-06); JSZip - jo dydžio patikrai -->
 <script src="../shared/vendor/jszip-3.10.1/jszip.min.js"></script>
 <script src="../shared/dokumentai.js"></script>
+<script src="../shared/paslepti-nurodymai.js"></script>
 <!-- Biblioteka neįsikėlė (nėra ryšio, o ji dar neišsaugota darbui be interneto) - priežastis žmogui (GP_BIBLIOTEKOS) -->
 <script src="../shared/bibliotekos.js"></script>
 <script src="../shared/workdays.js"></script>
@@ -4364,6 +4365,7 @@ function atpazinkTiekeja(fileName, rows, suppliers) {
 async function atpazinkFaila(file) {
   const it = { file, vardas: file.name, rez: null, tiekejas: null, sutapdinimas: null, pasirinktas: true };
   it.rez = await parseFile(file, null);
+  it.paslepti = await GP_PASLEPTI.tikrink(file);   // nurodymai DI ir nematomas tekstas tiekėjo faile (2026-12-28)
   it.tiekejas = atpazinkTiekeja(file.name, it.rez && it.rez.rows ? it.rez.rows : [], APP.state.suppliers);
   impSutapdink(it);
   if (!it.rez || !it.rez.ok) it.pasirinktas = false;
@@ -4468,11 +4470,13 @@ function importoPerziura(items) {
         <p class="muted" style="font-size: 12px; margin: 0 0 6px;" id="impDiPastaba${i}">${escapeHtml(diSiuntimoPastaba(it))}</p>
         <button class="btn btn--secondary btn--sm" type="button" data-imp-di-skaityti="${i}" aria-describedby="impDiPastaba${i}">${L('Skaityti su DI', 'Read with AI')}</button>
         <div data-imp-di-busena="${i}" class="mt-1"></div></div>` : '';
+    const pasl = GP_PASLEPTI.html(it.paslepti, LANG);
     return `<div class="card" style="margin: 0 0 10px;" data-imp-kortele="${i}"${di ? ' data-di="sugeneruota"' : ''}>
       <div class="flex justify-between items-center flex-wrap gap-1">
         <label style="font-weight:700; display:flex; gap:8px; align-items:center;"><input type="checkbox" data-imp-pasirinktas="${i}"${it.pasirinktas ? ' checked' : ''}${ok ? '' : ' disabled'}> ${escapeHtml(it.vardas)}</label>
         <span>${busena}${diZyme}${ok && r.total ? ' <strong style="margin-left:8px;">' + fmtMoney(r.total, cur) + '</strong>' : ''}</span>
       </div>
+      ${pasl}
       ${ok ? `<div class="grid grid--2 mt-1">
         <div class="field"><label class="field__label" for="impSup${i}">${L('Tiekėjas', 'Supplier')}</label>
           <select class="select" id="impSup${i}" data-imp-sup="${i}">

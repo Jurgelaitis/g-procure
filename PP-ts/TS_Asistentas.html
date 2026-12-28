@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-yP1Exr8BOp/uFkUL4OYSOBpw8bBjw+PLtGRNxyw3L2A=' 'sha256-s4Eelqe9W7/dKUmX0dJRxD+PGL2AJ0YC/6TsVIdw8sE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-oO7cpG4QntFkV4ZX8OGtEpUqpJ5TOGRokdYn4LnIn6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-0SMIs5y8z1yZ5AoOPML5eFeb0lo3GzgBQei9Av2B9Ls=' 'sha256-s4Eelqe9W7/dKUmX0dJRxD+PGL2AJ0YC/6TsVIdw8sE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-oO7cpG4QntFkV4ZX8OGtEpUqpJ5TOGRokdYn4LnIn6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2686,6 +2686,12 @@ details[open] summary {
             <div id="rkAdrBusena"></div>
             <div id="rkAdrRez"></div>
           </div>
+          <!-- Kaip tai pirko kiti operatoriai ir kiek pasiūlymų gauta (2026-12-28, shared/konkurencija.js) - pagal tą patį BVPŽ lauką -->
+          <div class="card mb-3" id="rkKonkurencija">
+            <h3 class="card-title">Kaip tai pirko kiti operatoriai ir kiek pasiūlymų gavo</h3>
+            <p class="rk-adr-pastaba mt-1">Pagal aukščiau įrašytą BVPŽ kodą: Lietuvos, visos ES ir kitų elektros perdavimo sistemos operatorių pirkimai TED per 3 metus.</p>
+            <div id="rkKonkurencijaVieta" class="mt-2"></div>
+          </div>
           <div class="rk-dok" id="rkPerziura"></div>
           <div class="wizard-footer" style="flex-wrap:wrap;gap:12px">
             <button class="btn btn-secondary" data-veiksmas="rkZingsnis" data-t="n" data-a1="2"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg> Atgal į klausimus</button>
@@ -3203,6 +3209,7 @@ details[open] summary {
 <script src="../shared/nacsaug-di.js"></script>
 <script src="../shared/busena.js"></script>
 <script src="../shared/viesos-sutartys.js"></script>
+<script src="../shared/konkurencija.js"></script>
 <script src="../shared/vpt-duomenys.js"></script>   <!-- žaliojo pirkimo vedlio „Rinka“: panašūs CVP IS pirkimai pagal BVPŽ, tik paspaudus (2026-12-22) -->
 <script src="../shared/vpt-rinka.js"></script>
 <script src="../shared/saugykla.js"></script>
@@ -3227,6 +3234,7 @@ details[open] summary {
 <!-- Rinkos konsultacijos suvestinė (2026-10-15): rinkos dalyvių atsakymų skaitymas (DOCX, PDF, ODT, TXT, ZIP) ir užkodavimas DI užklausai -->
 <script src="../shared/vendor/jszip-3.10.1/jszip.min.js"></script>
 <script src="../shared/dokumentai.js"></script>
+<script src="../shared/paslepti-nurodymai.js"></script>
 <script src="../shared/uzkodavimas.js"></script>
 <!-- docx.js: tikras .docx generavimas - iš pačios svetainės (shared/vendor/, nuo 2026-10-16; iki tol - du CDN). -->
 <script src="../shared/vendor/docx-8.5.0/index.umd.js"></script>
@@ -6162,6 +6170,7 @@ const App = (() => {
     const s = document.getElementById('rkAdrSiunciama');
     if (s && !s.textContent && V) s.textContent = V.siunciama('rinka', 'lt');
     const b = document.getElementById('rkAdrBvpz');
+    if (!rkAdr.konk && window.GP_KONKURENCIJA) rkAdr.konk = GP_KONKURENCIJA.mount('#rkKonkurencijaVieta', { kalba: () => 'lt', saknis: '../', irankis: 'PP-ts', gauk: () => ({ bvpz: b.value }) });
     if (b && !b.dataset.klauso) { b.dataset.klauso = '1'; b.addEventListener('input', () => { b.dataset.zmogus = '1'; }); }
     // BVPŽ - iš pirkimo konteksto ar TS kūrimo (juos pildo ir pirkimo kortelė); žmogaus įrašytas neperrašomas
     if (b && !b.value && !b.dataset.zmogus) {
@@ -6345,6 +6354,7 @@ const App = (() => {
     // galimi adresatai - kito pirkimo sąrašas nelieka
     rkAdr.duomenys = null; rkAdr.pazymeti = new Set(); rkAdr.filtras = { zodis: '', min: '' }; $('#rkAdrRez').innerHTML = ''; if (window.GP_BUSENA) GP_BUSENA.slepk('#rkAdrBusena');
     const adrB = $('#rkAdrBvpz'); if (adrB) { adrB.value = ''; delete adrB.dataset.zmogus; }
+    if (rkAdr.konk) rkAdr.konk.isvalyk();
     rkFormosPokytis(); rkTekstoStat(ribotiSpec('')); rkTerminoUzuomina(); rkZingsnis(1); rkAtvertas();
   }
   // ===== RINKOS KONSULTACIJOS SUVESTINĖ (2026-10-15): 4 žingsnis. Variklis - RinkosSuvestine; būsena - tik atmintyje (rk.sv) =====
@@ -6385,6 +6395,8 @@ const App = (() => {
         if (!window.GP_DOK) throw new Error('Nepavyko įkelti dokumentų skaitymo (shared/dokumentai.js).');
         const r = await GP_DOK.apdorok(files, null, 'lt', { pasilikti: ['docx'] }), out = [];
         for (const doc of r.docs) out.push(await RS().atpazink(doc, { klausimai: rkKlausimaiSv() }));
+        // Nurodymai DI ir nematomas tekstas dalyvių failuose (shared/paslepti-nurodymai.js, 2026-12-28)
+        for (const f of files) { const p = await GP_PASLEPTI.tikrink(f), e = GP_PASLEPTI.tekstai(p, 'lt'); if (e.length) out.push({ tipas: 'paslepta', failas: f.name, tekstas: [GP_PASLEPTI.antraste(p, 'lt')].concat(e).filter(Boolean).join('; ') }); }
         return out;
       } });
     if (!rez.ok) return;
@@ -6404,6 +6416,7 @@ const App = (() => {
       }
       if (a.tipas === 'susitikimas') { S.failai.push({ failas: a.failas, lygis: 'info', tekstas: 'susitikimo santrauka - neįkeliama kaip atsakymas (susitikimo eiga įrašoma skiltyje „Susitikimas su rinkos dalyviais“; darbą tęsite įkėlę vidaus ataskaitą)' }); return; }
       if (a.tipas === 'kvietimas') { const ok = rkSvKvietimas(a.kv, a.failas); S.failai.push({ failas: a.failas, lygis: 'info', tekstas: ok ? 'išsiųstas kvietimas - klausimai atkurti' : 'kvietimas - neatkurtas' }); return; }
+      if (a.tipas === 'paslepta') { S.failai.push({ failas: a.failas, lygis: 'klaida', tekstas: a.tekstas }); return; }
       if (a.tipas === 'klaida') { S.failai.push({ failas: a.failas, lygis: 'klaida', tekstas: a.pastaba || 'neperskaitytas' }); return; }
       if (a.tipas === 'tuscias') { S.failai.push({ failas: a.failas, lygis: 'klaida', tekstas: 'pastabų nerasta' + (a.pastaba ? ' (' + a.pastaba + ')' : '') }); return; }
       if (a.kv && !rk.klausimai.some(k => k.itraukta)) rkSvKvietimas(a.kv, a.failas, true);

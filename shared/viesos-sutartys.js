@@ -20,6 +20,9 @@
  *                                  duomenų: grupe - veikia / bankrotas / likvidavimas / reorganizavimas / isregistruotas / kita. Rinkinys vėluoja
  *                                  (duomenysIki - naujausia statuso data jame), todėl sąsaja rodo datą ir nuorodą JAR_PAIESKA dabartinei būklei.
  *                                  Asmens vardu pavadintų įmonių pavadinimas negrąžinamas (pavadinimasPaslepta). Tekstas žmogui - juridinioTekstas().
+ *   konkurencija(bvpz, o)         -> { ok, lt, es, operatoriai, klaidos, prefiksas, meta }   (nuo 2026-12-28, shared/konkurencija.js) kiek pasiūlymų
+ *                                  gauta panašių pirkimų dalims (TED): daliu, vienas, du, trysPlius, mediana, nulis, beSkaiciaus, elektroniniu;
+ *                                  operatoriai - ir kitų perdavimo sistemos operatorių pirkimai su laimėtojais; nepavykusi dalis - null
  *   klaida -> { ok: false, rusis }: "neidiegta" (404 - paslauga dar neįdiegta), "parametrai" (400), "uzimta" (429),
  *            "saltinis" (503 - šaltinis neatsakė), "ruosiama" (serveris vis dar ruošia), "rysys", "atsaukta".
  *   Nepavykęs įkėlimas NIEKADA nėra „sutarčių nėra“ - tekstai žmogui: klaida(rusis, kalba).
@@ -80,6 +83,8 @@
                 en: "Only the contracting entity code is sent to the G-Procure server; the server gets public contract data from the State Data Agency. Nothing is stored." },
     rinka: { lt: "Į G-Procure serverį siunčiama tik BVPŽ kodo pradžia; serveris duomenis gauna iš Valstybės duomenų agentūros ir TED. Nieko neišsaugoma.",
              en: "Only the beginning of the CPV code is sent to the G-Procure server; the server gets data from the State Data Agency and TED. Nothing is stored." },
+    konkurencija: { lt: "Į G-Procure serverį siunčiama tik BVPŽ kodo pradžia; serveris duomenis gauna iš TED. Nieko neišsaugoma.",
+                    en: "Only the beginning of the CPV code is sent to the G-Procure server; the server gets the data from TED. Nothing is stored." },
     sarasas: { lt: "Į G-Procure serverį siunčiamas tik pirkimo vykdytojo kodas - gaunamas jo viešai paskelbtų sutarčių sąrašas (Valstybės duomenų agentūros duomenys). Paieškos žodžiai lieka naršyklėje. Nieko neišsaugoma.",
                en: "Only the contracting entity code is sent to the G-Procure server - the list of its published contracts is returned (State Data Agency data). Search words stay in the browser. Nothing is stored." },
     sutartis: { lt: "Į G-Procure serverį siunčiamas tik sutarties numeris ir pirkimo vykdytojo kodas; serveris viešų sutarčių duomenis gauna iš Valstybės duomenų agentūros. Nieko neišsaugoma.",
@@ -219,6 +224,39 @@
       return { ok: true, lt: lt, ted: ted, klaidos: j.klaidos && typeof j.klaidos === "object" ? j.klaidos : {}, meta: metaIs(j), prefiksas: k };
     });
   }
+  /* Konkurencija: atsakymas - nepatikimi duomenys, todėl tik žinomi laukai, sveikieji skaičiai ir ilgio ribos */
+  function sveikas(x) { return typeof x === "number" && isFinite(x) && x >= 0 && x < 1e6 ? Math.floor(x) : 0; }
+  function konkSuvestine(x) {
+    if (!x || typeof x !== "object" || typeof x.daliu !== "number") return null;
+    var s = { apribota: x.apribota === true, mediana: typeof x.mediana === "number" && x.mediana >= 0 && x.mediana < 1e4 ? x.mediana : null, laikotarpis: null };
+    ["skelbimu", "viso", "beSkaiciaus", "elektroniniu", "daliu", "nulis", "vienas", "du", "trysPlius"].forEach(function (k) { s[k] = sveikas(x[k]); });
+    if (s.mediana === null || s.vienas + s.du + s.trysPlius !== s.daliu) s.daliu = s.vienas = s.du = s.trysPlius = 0;   // nenuoseklūs skaičiai nerodomi
+    var l = x.laikotarpis || {};
+    if (dataIs(l.nuo) && dataIs(l.iki)) s.laikotarpis = { nuo: l.nuo, iki: l.iki };
+    return s;
+  }
+  function salisIs(x) { return typeof x === "string" && /^[A-Z]{3}$/.test(x) ? x : null; }
+  function konkOperatoriai(x) {
+    var s = konkSuvestine(x);
+    if (!s || !Array.isArray(x.pirkimai)) return null;
+    s.daugiau = sveikas(x.daugiau);
+    s.operatoriai = (Array.isArray(x.operatoriai) ? x.operatoriai : []).slice(0, 40).map(function (y) { return { pav: tekstasIs(y && y.pav, 80), kiekis: sveikas(y && y.kiekis) }; }).filter(function (y) { return y.pav && y.kiekis; });
+    s.pirkimai = x.pirkimai.slice(0, 100).filter(function (y) { return y && typeof y.nr === "string" && /^\d{1,8}-\d{4}$/.test(y.nr) && tekstasIs(y.operatorius, 80); }).map(function (y) {
+      return { nr: y.nr, data: dataIs(y.data) || "", salis: salisIs(y.salis) || "", operatorius: tekstasIs(y.operatorius, 80), pav: tekstasIs(y.pav, 200), paslepta: sveikas(y.paslepta),
+        dalys: (Array.isArray(y.dalys) ? y.dalys : []).slice(0, 60).filter(function (n) { return typeof n === "number" && n >= 0 && n < 1e4; }),
+        laimetojai: (Array.isArray(y.laimetojai) ? y.laimetojai : []).slice(0, 30).map(function (w) { return { pav: tekstasIs(w && w.pav, 200), salis: salisIs(w && w.salis) }; }).filter(function (w) { return w.pav; }) };
+    });
+    return s;
+  }
+  function konkurencija(bvpz, o) {
+    var k = cpvPradzia(bvpz);
+    if (!k) return Promise.resolve({ ok: false, rusis: "parametrai" });
+    return kviesk("/konkurencija?cpv=" + k, o, function (j) {
+      if (!("lt" in j) || !("es" in j) || !("operatoriai" in j)) return null;
+      return { ok: true, lt: konkSuvestine(j.lt), es: konkSuvestine(j.es), operatoriai: konkOperatoriai(j.operatoriai),
+        klaidos: j.klaidos && typeof j.klaidos === "object" ? j.klaidos : {}, meta: metaIs(j), prefiksas: k };
+    });
+  }
   function pajegumas(bvpz, o) {
     o = o || {};
     var k = cpvPradzia(bvpz);
@@ -302,7 +340,7 @@
   global.GP_VIESOS_SUTARTYS = {
     tiketinaSuPvm: tiketinaSuPvm, kainaIsViesos: kainaIsViesos,
     API_BAZE: API_BAZE, SALTINIAI: SALTINIAI, TEKSTAI: TEKSTAI,
-    pirkejas: pirkejas, rinka: rinka, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, sutartiesNr: sutartiesNr,
+    pirkejas: pirkejas, rinka: rinka, konkurencija: konkurencija, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, sutartiesNr: sutartiesNr,
     juridinis: juridinis, juridinioTekstas: juridinioTekstas, juridinioSaltinis: juridinioSaltinis, JAR_PAIESKA: JAR_PAIESKA, GRUPES: GRUPES,
     cpvPradzia: cpvPradzia, klaida: klaida, siunciama: siunciama, saltiniuTekstas: saltiniuTekstas, atnaujinta: atnaujinta
   };

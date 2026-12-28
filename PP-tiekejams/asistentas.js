@@ -32,11 +32,10 @@
   // ---------------------------------------------------------------------------
   // Injekcijos aptikimas (dokumentuose randami nurodymai modeliui)
   // ---------------------------------------------------------------------------
-  var INJ = [/ignore (all|the|previous|above)/i, /disregard (the )?(previous|above)/i, /you are (now )?(an? |the )?(ai|assistant|model)/i,
-             /system prompt/i, /nepaisyk/i, /ignoruok (ankstesn|visus|instrukc)/i, /esi (ai|asistent|model)/i, /atsakyk, kad/i, /tell the user that/i,
-             /<\s*\/?\s*(system|assistant|instruction)/i, /\[\[\/?D\d+#\d+/, /AKTUALI REDAKCIJA\]\]/i, /\[\[[^\]]*\|[^\]]*\]\]/];
+  // Nurodymų DI atpažinimas - bendras visiems įrankiams (shared/paslepti-nurodymai.js, 2026-12-28); čia - tik šio įrankio fragmentų žymos
+  var INJ = [/\[\[\/?D\d+#\d+/, /AKTUALI REDAKCIJA\]\]/i, /\[\[[^\]]*\|[^\]]*\]\]/];
   function aptikInjekcija(text) {
-    var hits = [];
+    var hits = global.GP_PASLEPTI.aptik(text);
     String(text || "").split(/\n/).forEach(function (line, i) {
       if (INJ.some(function (r) { return r.test(line); })) hits.push({ line: i + 1, text: line.slice(0, 160) });
     });

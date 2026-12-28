@@ -132,7 +132,7 @@
   var IRANKIU_SALTINIAI = {
     "pp-market-kpi": ["fred", "nyfed", "eurostat", "comext", "ecb", "osp"],
     "pp-tiekejams": ["vpt", "cvpis_dok"],
-    "pirkimu-korteles": ["vpt"],
+    "pirkimu-korteles": ["vpt", "ted"]     /* ted - 2026-12-28, „Kiek pasiūlymų tikėtis?“ */,
     "mano-pirkimai": ["vpt"],
     "pp-graphs": ["vpt"],
     "pp-salygos": ["vpt"],     // 2026-12-14 - paketo patikros „Palyginti su CVP IS duomenimis“
