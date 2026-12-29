@@ -195,7 +195,18 @@
       var rb = grupesRibos(g.rezimas, g.darbai, g.org, g.specialiosios, g.cva);
       if (!rb) return null;
       var a = analizuok(g.items, rb, o.kategorija);
-      if (sp && !g.specialiosios) a.pastabos.push({ id: "specialiosios_misri", lygis: "tikrinti" });
+      /* BVPŽ kodas įstatymo priede, o ar tai specialiosios paslaugos, žmogus dar nenurodė (2026-12-29: 300 000 Eur socialinės paslaugos iškart gaudavo
+         klaidą pagal bendrą ribą). Kai visi grupės pirkimai pažymėti arba gali būti tokie ir su specialiųjų paslaugų riba klaidų nebūtų - ne klaida, o
+         klausimas; ribos ir lygis lieka bendri, kol žmogus nepažymi. o.galiSpecialiosios(p) - modulio funkcija (BVPŽ žodynas čia nežinomas). */
+      var gali = !g.darbai && !g.specialiosios && a.pastabos.some(function (x) { return x.lygis === "klaida"; }) && o.galiSpecialiosios
+        && g.items.every(function (p) { return p.rusis === "Paslaugos" && (taip(p.specialiosios) || o.galiSpecialiosios(p)); });
+      if (gali) {
+        var rs = grupesRibos(g.rezimas, false, g.org, true, g.cva), as = analizuok(g.items, rs, o.kategorija);
+        gali = !as.pastabos.some(function (x) { return x.lygis === "klaida"; });
+        if (gali) a.pastabos = a.pastabos.filter(function (x) { return x.lygis !== "klaida"; })
+          .concat([{ id: "gali_specialiosios", lygis: "tikrinti", riba: rs.tarptautine, items: g.items.filter(function (p) { return !taip(p.specialiosios); }) }]);
+      }
+      if (sp && !g.specialiosios && !gali) a.pastabos.push({ id: "specialiosios_misri", lygis: "tikrinti" });
       if (g.objektas && g.visuMetu && !g.pagrindas) a.pastabos.push({ id: "objekto_pagrindas", lygis: "info" });
       if (g.bePagrindimo.length) a.pastabos.push({ id: "be_pagrindimo", lygis: "tikrinti", items: g.bePagrindimo.map(function (x) { return x.p; }), kas: unikalus(g.bePagrindimo.map(function (x) { return x.kas; })) });
       var bk2 = g.objektas && !norm(g.items[0].objektoGrupe) ? g.imone + "|" + g.rezimas + "|" + (bvpzSkaitmenys(g.items[0].bvpz).slice(0, 3) || "?") : null;
