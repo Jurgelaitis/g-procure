@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7bEJ7uUiGeEhlSbHulvbbeLdZrByJve7i0lqkw3atC0=' 'sha256-GkNILaWA/RgYIeYXf1UnYgnF99PNHLi5aUyqy94ql08='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HwUMAOMrZxfjscVVyqrrFEixnlWWobYnhIkYx312dew=' 'sha256-GkNILaWA/RgYIeYXf1UnYgnF99PNHLi5aUyqy94ql08='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -541,6 +541,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
       <button type="button" class="seg-btn" data-tik="1" aria-pressed="false" data-tik="1" data-veiksmas="ribosTik">Tik su pastabomis</button></div></div>
     <p class="muted" id="ribosApimtis" style="margin:0;flex:1;min-width:240px"></p>
   </div>
+  <div class="card" id="grupiuPatarejas"></div>
   <div id="ribosRez"></div>
   <section class="card sz" id="sutZemelapis" aria-labelledby="szPav">
     <h3 id="szPav" style="margin-top:0">Sutarčių žemėlapis: kurios sutartys baigiasi</h3>
@@ -821,6 +822,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <script src="../shared/zalieji.js"></script>
 <script src="../shared/zaliasis-vedlys.js"></script>
 <script src="plano-grupes.js"></script>
+<script src="grupiu-patarejas.js"></script>
 <script src="panasus-pirkimai.js"></script>
 <script src="ilga-gamyba.js"></script>
 <script src="bvpz-grupes.js"></script>
@@ -2459,6 +2461,9 @@ GP_IVYKIAI.veiksmai({
   perjungtiGrupe: el => perjunkGrupe(el.dataset.grupe),
   atvertiIsGrupes: el => atverkIsGrupes(el.dataset.id, el.dataset.grupe),
   neplaninis: () => skaiciuokNeplanini(),
+  gptRezimas: el => GP_GRUPIU_PATAREJAS.rezimas(el.dataset.rezimas),
+  gptNaujas: el => { ["npBvpz", "npRusis"].forEach(id => { const x = document.getElementById(id); x.value = id === "npBvpz" ? el.dataset.bvpz : el.dataset.rusis; x.dispatchEvent(new Event("change")); }); document.getElementById("npRez").innerHTML = ""; document.getElementById(document.getElementById("npImone").value ? "npVerte" : "npImone").focus(); },
+  gptForma: el => { const v = GP_GRUPIU_PATAREJAS.reiksmes(); editProc(el.dataset.id); ["verte", "bvpz", "budas"].forEach(k => { const x = document.getElementById("f_" + k); if(k !== "budas" || (mapMethodNameToCode((DATA.procurements.find(p => p.id === el.dataset.id) || {}).budas) || "") !== v.budas) x.value = v[k]; }); grupesUzuomina(); },
   trukme: () => runDuration(),
   pajegumai: () => renderCapacity()
 });
@@ -2472,6 +2477,18 @@ function pasirinkImone(k, kur){
   }
   const el = kur === "ribos" ? document.getElementById("rib-" + k) : document.querySelector(`#ijMygtukai [data-imone="${k}"]`);
   if(el) el.focus();
+}
+GP_GRUPIU_PATAREJAS.prijunk({ esc: escapeHtml, procs: () => DATA.procurements, analizuok: k => analizuokPlana(k), metai: A => +document.getElementById("ribosMetai").value || A.planoMetai, apimtis: () => pasirinktaImone(),
+  imones: () => Object.keys(COMPANIES).map(k => Object.assign({ k }, COMPANIES[k])), keliosOrg: () => Object.keys(COMPANIES).length > 1, orgPav: k => COMPANIES[k] ? imonesTrumpai(k) : nenustPav(), eur: v => fmtMoney(v), pav: g => GRUPES_PAV(g), metaiPav: g => grupesMetai(g),
+  grupesVardas: k => BVPZ3(k), kategorija: p => grupesKategorija(p), budai: Object.fromEntries(Object.entries(METHODS).filter(x => x[1].cat !== "ne")), budoKodas: p => { const k = mapMethodNameToCode(p.budas); return METHODS[k] ? k : null; }, beProceduros: p => beProceduros(p), zodynas: () => ikelkBvpzZodyna(),
+  kodoNera: v => bvpzBusena(v) === "nera", specialiosios: v => galiSpecialiosios({ rusis: "Paslaugos", bvpz: v }),
+  budoPastaba: (p, A) => { const b = budoPatikra(p); return b.busena === "kliutis" && !budasPagalGrupe(p, A) ? b.tekstas : ""; } });
+/* Užuomina pirkimo formoje: su kuriais plano pirkimais sumuojama vertė (2026-12-30) */
+function grupesUzuomina(){
+  const u = document.getElementById("grupesUz"); if(!u) return;
+  const p = Object.assign({}, DATA.procurements.find(x => x.id === u.dataset.id), { id: u.dataset.id });
+  MODAL_LAUKAI.forEach(k => { const v = document.getElementById("f_" + k).value; if(v !== "__orig") p[k] = k === "verte" ? parseFloat(v) || 0 : k === "budas" ? (METHODS[v] ? METHODS[v].full : "") : v; });
+  u.textContent = beProceduros(p) ? "" : GP_GRUPIU_PATAREJAS.uzuomina(p);
 }
 /* Įmonė naujam pirkimui - tik žmogaus pasirinkta juostoje; visa grupė - nenustatyta (K4: be tylių numatytųjų). */
 function numatytojiImone(){ const cf = pasirinktaImone(); return cf !== "ALL" ? cf : vienaOrg() || ""; }
@@ -2525,11 +2542,11 @@ function planoMetai(){
 }
 function grupesKategorija(p){ const k = budoKategorija(p); return k === "mv" || k === "s" || k === "t" || k === "cpo" || k === "dps" ? k : null; }
 const GRUPAVIMAS = { skaitmenys: 3, darbai: "objektas" };
-function analizuokPlana(){
+function analizuokPlana(kopija){   // kopija - pakeista plano kopija (grupiu-patarejas.js); be jos - planas
   const PM = planoMetai(), metai = p => pirkimoMetai(p) || PM;
   const imone = p => { const c = imonesTeise(p); return c ? { kodas: p.imone, rezimas: c.law, org: c.org, cva: !!c.cva } : null; };
   const bvpzTinka = p => bvpzBusena(p.bvpz) !== "nera";
-  const visi = DATA.procurements.map(p => Object.assign({}, p, { rusis: rusisK(p.rusis) || p.rusis }));
+  const visi = (kopija || DATA.procurements).map(p => Object.assign({}, p, { rusis: rusisK(p.rusis) || p.rusis }));
   // Vidaus sandoriai ir pirkimai iš susijusių įmonių - ne grupėse (įstatymo pirkimo reikalavimai netaikomi); rodomi atskirai
   const procs = visi.filter(p => !beProceduros(p)), beProc = visi.filter(beProceduros);
   const visiMetai = [...new Set(visi.map(metai))].sort();
@@ -3010,6 +3027,7 @@ function openProcModal(p, pradiniai){
       <div><label>BVPŽ pagrindinis</label><div style="display:flex;gap:6px"><input id="f_bvpz" value="${escapeHtml(p.bvpz||"")}" placeholder="pvz., 30232130-4" style="flex:1"><button type="button" class="btn secondary sm" data-veiksmas="bvpzPaieska" title="Rasti BVPŽ kodą pagal objektą" style="flex-shrink:0" aria-label="Rasti BVPŽ kodą pagal objektą">Ieškoti</button></div></div>
       <div><label>Pirkimo būdas</label>${pasirinkimas("budas", budoKodas || p.budas, Object.entries(METHODS).map(([k, v]) => [k, `${k} - ${v.name}`]))}</div>
     </div>
+    <div class="gpt-uz" id="grupesUz" data-id="${escapeHtml(p.id)}" aria-live="polite"></div>
     <div class="form-row">
       <div><label>Numatoma sutarties data</label><input type="date" id="f_sutarciesData" value="${fmtIfDateRaw(p.sutarciesData)}">${failePastaba(neData(p.sutarciesData))}</div>
       <div><label>Padalinys, kuriam reikia</label><input id="f_padalinys" value="${escapeHtml(p.padalinys||"")}"></div>
@@ -3091,6 +3109,9 @@ function openProcModal(p, pradiniai){
   ["f_dalys", "f_verte"].forEach(id => document.getElementById(id).addEventListener("input", dalUz)); dalUz();
   // Organizacijos privalomi laukai - pažymėti (plano-taisykles.js); neįrašius - pastaba sąraše, ne kliūtis išsaugoti
   ((orgAprasas(p.imone) || {}).privalomi || []).forEach(k => { const l = document.getElementById("f_" + k).closest("div").querySelector("label"); if(l) l.append(" *"); });
+  let uzLaikas; const uz = () => { clearTimeout(uzLaikas); uzLaikas = setTimeout(grupesUzuomina, 250); };
+  ["imone", "istatymas", "rusis", "verte", "bvpz", "budas", "sutarciesData", "inicData", "pirkimoData", "ketvirtis", "grupe", "grupesPagrindimas", "nereguliarus", "specialiosios"].forEach(k => { const x = document.getElementById("f_" + k); x.addEventListener("change", uz); x.addEventListener("input", uz); });
+  grupesUzuomina();
   document.getElementById("modal").classList.add("show");
 }
 /* Pirkimo objekto dalys plane (2026-12-23): tekstas „Pavadinimas; vertė“ eilutėmis (taip pat ir Excel stulpelyje). Neperskaityta vertė - pasakoma,
@@ -3144,7 +3165,7 @@ window.addEventListener("message", e=>{
   if(!e.data || e.data.type !== "gp-bvpz-pick") return;
   const input = document.getElementById("f_bvpz");
   if(input){
-    input.value = e.data.code;
+    input.value = e.data.code; input.dispatchEvent(new Event("input"));
     input.style.transition = "background .15s";
     input.style.background = "var(--zalia-5)";
     setTimeout(()=>{ input.style.background = ""; }, 900);
@@ -3483,6 +3504,7 @@ function renderRibos(){
   const rp = document.getElementById("ribosRodyti");
   if(rp) rp.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.tik === "1") === RIBOS_TIK_PASTABOS)));
   npImones();
+  GP_GRUPIU_PATAREJAS.atnaujink();
   szInit();   // sutarčių žemėlapis veikia ir tuščiam planui (planą galima pradėti nuo baigiančių galioti sutarčių)
   if(!DATA.procurements.length){
     host.innerHTML = planoNezinomas() ? `<div class="empty">Išsaugoto plano perskaityti nepavyko - grupių suvestinė nežinoma.</div>`
@@ -3808,21 +3830,13 @@ function skaiciuokNeplanini(){
   const rb = r.ribos, law = co.law, pav = g ? GRUPES_PAV(g) : (darbai ? "naujas darbų objektas" : "grupė " + bv.slice(0, 3) + " (plane jos nėra)");
   const galima = r.galima; let ant = galima.includes("mv") ? "Galima mažos vertės pirkimas" + (galima.includes("s") ? " (arba supaprastintas)" : "") : galima.includes("s") ? "Galimas supaprastintas pirkimas" : "Reikia tarptautinio pirkimo";
   if(r.kodel.includes("paveikti_s") || r.kodel.includes("ankstesnes_virs")) ant += " - bet keičiasi jau suplanuoti pirkimai (žr. žemiau)";
-  const kl = { grupe_mv: `Grupės vertė su šiuo pirkimu - ${fmtMoney(r.verte)}, mažiau už mažos vertės ribą (${fmtMoney(rb.maza)}).`,
-    mv_dalis_galima: `Grupės vertė su šiuo pirkimu - ${fmtMoney(r.verte)} (ne mažiau už ${fmtMoney(rb.maza)}), bet mažos vertės dalių suma liktų mažesnė už ${fmtMoney(rb.maza)} (${GP_TEISE.cit("dalys_mazos_vertes", law)}).`,
-    mv_dalis_negalima: `Mažos vertės dalių suma su šiuo pirkimu būtų ne mažesnė už ${fmtMoney(rb.maza)}, todėl mažos vertės būdu pirkti negalima (${GP_TEISE.cit("dalys_mazos_vertes", law)}).`,
-    dalis_per_didele: `Grupė tarptautinės vertės (${fmtMoney(r.verte)}), o pirkimas ne mažesnis už ${fmtMoney(rb.dalis)} - dalių išimtis netaikoma (${GP_TEISE.cit("dalys_supaprastintai", law)}).`,
-    isimtys_virs: `Grupė tarptautinės vertės (${fmtMoney(r.verte)}): supaprastintų ir mažos vertės dalių suma su šiuo pirkimu (${fmtMoney(r.isimtys + V)}) viršytų 20 % (${fmtMoney(r.isimtysRiba)}; ${GP_TEISE.cit("dalys_isimtys_kartu", law)}).`,
-    isimtys_galima: `Grupė tarptautinės vertės (${fmtMoney(r.verte)}), bet pirkimas mažesnis už ${fmtMoney(rb.dalis)} ir išimčių suma (${fmtMoney(r.isimtys + V)}) neviršija 20 % (${fmtMoney(r.isimtysRiba)}; ${GP_TEISE.cit("dalys_isimtys_kartu", law)}).`,
-    tampa_tarptautine: `Dėmesio: su šiuo pirkimu grupė pasiekia tarptautinio pirkimo ribą - ir anksčiau planuoti jos pirkimai tampa dalimis, kurioms taikoma 20 % riba.`,
-    paveikti_s: `Tada jau suplanuoti supaprastinti pirkimai, ne mažesni kaip ${fmtMoney(rb.dalis)}, turi būti tarptautiniai: ${(r.paveikti || []).map(p => (p.nr || "?") + " „" + String(p.objektas || "").slice(0, 50) + "“ (" + fmtMoney(p.verte) + ")").join("; ")} (${GP_TEISE.cit("dalys_supaprastintai", law)}).`,
-    ankstesnes_virs: `Jau suplanuotų mažos vertės ir supaprastintų dalių suma (${fmtMoney(r.isimtys)}) viršytų 20 % grupės vertės (${fmtMoney(r.isimtysRiba)}) - dalį jų tektų pirkti tarptautiniu būdu (${GP_TEISE.cit("dalys_isimtys_kartu", law)}).`,
-    nereguliarus: `Nereguliarus (vienkartinis) pirkimas - jo vertė nesumuojama su kitais to paties tipo pirkimais (${GP_TEISE.cit("vvm_nereguliarios", law)}).` };
+  const kl = Object.assign(GP_GRUPIU_PATAREJAS.kodel(r, V, law, fmtMoney), {
+    nereguliarus: `Nereguliarus (vienkartinis) pirkimas - jo vertė nesumuojama su kitais to paties tipo pirkimais (${GP_TEISE.cit("vvm_nereguliarios", law)}).` });
   if(nereg) r.kodel.unshift("nereguliarus");
   if(spec) kl.spec = `Socialinės ar kitos specialiosios paslaugos - tarptautinio pirkimo riba ${fmtMoney(rb.tarptautine)} (${GP_TEISE.cit("specialiosios_paslaugos", law)}).`;
   if(spec) r.kodel.push("spec");
   if(spec && g && !g.specialiosios) kl.spec = `Pažymėta, kad perkamos socialinės ar kitos specialiosios paslaugos, bet plano grupė ${GRUPES_PAV(g)} jų nepažymėta - skaičiuojama pagal grupės (bendrą) tarptautinio pirkimo ribą ${fmtMoney(rb.tarptautine)}. Patikrinkite grupės pirkimus.`;
-  if(!g && r.lygis !== "mv") kl.mv_dalis_negalima = `Pirkimo vertė (${fmtMoney(V)}) ne mažesnė už mažos vertės ribą (${fmtMoney(rb.maza)})` + (r.lygis === "s" ? ` ir mažesnė už tarptautinio pirkimo ribą (${fmtMoney(rb.tarptautine)}).` : ".");
+  if(!g && r.lygis !== "mv") kl.mv_dalis_negalima = kl.vienas;
   const mvApr = galima.includes("mv") && !darbai ? recommendMethod(V, rusis, law, spec, co.org, co.cva) : null;
   if(rankines.length){ r.kodel.push("rankines"); kl.rankines = `Dėmesio: šio BVPŽ kodo pirkimų plane yra rankiniu būdu sudarytose grupėse (${rankines.map(x => GRUPES_PAV(x) + " - " + fmtMoney(x.verte)).join("; ")}). Jei naujas pirkimas to paties tipo kaip jie, pasirinkite tą grupę lauke „Prie kurios plano grupės pridėti“.`; }
   out.innerHTML = `<div class="np-isvada ${galima[0]}"><div class="big">${ant}</div>
