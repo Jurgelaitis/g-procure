@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-to7IdoBgNNieFf3HsoRkwIhUNkkmU7IJXWfncAs3deA=' 'sha256-gynndi27Nu1SF1Q/cEsxxcBbC5caczSB90XpbyKUEOk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dunrMizqtkPybXdiwOJTEARWq09qNrOe9Zl1hGqyZF4=' 'sha256-caf0XMVCHYd+f2gRi7u2r95RxOf3vFYpKULhUvaVtCQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -136,7 +136,7 @@ tbody tr.error{background:#fbe6ea}tbody tr.error:hover{background:#f8d3d9}
 .badge.gray{background:var(--grafitas-15);color:var(--grafitas)}
 .form-row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:12px}
 label{display:block;font-size:12px;font-weight:600;color:var(--grafitas);margin-bottom:4px}
-input:not([type]),input[type="text"],input[type="number"],input[type="date"],select,textarea{width:100%;padding:9px 11px;border:1px solid var(--grafitas-30);border-radius:7px;background:#fff;outline:0;transition:.15s}
+input:not([type]),input[type="text"],input[type="number"],input[type="date"],input[type="email"],select,textarea{width:100%;padding:9px 11px;border:1px solid var(--grafitas-30);border-radius:7px;background:#fff;outline:0;transition:.15s}
 input:focus,select:focus,textarea:focus{border-color:var(--smaragdas);box-shadow:0 0 0 3px rgba(0,160,114,.1)}
 textarea{min-height:60px;resize:vertical}
 .dropzone{border:2px dashed var(--smaragdas-50);padding:48px;text-align:center;border-radius:14px;background:linear-gradient(135deg,var(--zalia-5),#fff);cursor:pointer;transition:.2s}
@@ -697,7 +697,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 </section>
 
 <section class="section" id="sec-derinimas">
-  <h2>Derinimas<span class="h2-sub">Padalinių poreikiai, pirkimų derinimo būsena ir plano versijos. Keičiamasi failais - į serverį niekas nesiunčiama.</span></h2>
+  <h2>Derinimas<span class="h2-sub">Padalinių poreikiai, pirkimų derinimo būsena ir plano versijos. Keičiamasi nuorodomis ar failais - į serverį niekas nesiunčiama.</span></h2>
   <div id="derTurinys"></div>
 </section>
 
@@ -819,6 +819,7 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <script src="../shared/money.js"></script>
 <script src="../shared/organizacijos.js"></script>
 <script src="../shared/pranesimas.js"></script>
+<script src="../shared/kopija.js"></script>
 <script src="../shared/pavyzdys.js"></script>
 <script src="../shared/pirkimo-kortele.js"></script>
 <!-- To paties tipo pirkimų grupės ir dalių išimtys (VPT vertės skaičiavimo metodika, PĮ 13 / VPĮ 5 str.) - pertvarka 2026-11-07 -->
@@ -829,6 +830,8 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <script src="../shared/zaliasis-vedlys.js"></script>
 <script src="plano-grupes.js"></script>
 <script src="grupiu-patarejas.js"></script>
+<script src="../shared/nuorodos-kodas.js"></script>
+<script src="poreikiu-nuoroda.js"></script>
 <script src="plano-derinimas.js"></script>
 <script src="panasus-pirkimai.js"></script>
 <script src="ilga-gamyba.js"></script>
@@ -2511,6 +2514,7 @@ GP_PLANO_DERINIMAS.prijunk({ esc: escapeHtml, procs: () => DATA.procurements, pa
   metai: () => { const d = new Date(); return DATA.procurements.some(pirkimoMetai) ? planoMetai() : d.getFullYear() + (d.getMonth() >= 5 ? 1 : 0); }, siandien: () => GP_WORKDAYS.siandien(), pavyzdys: () => pavyzdyje(), zyma: () => GP_PAVYZDYS.zyma(), jszip: () => ikelkJSZip(), zodynas: () => ikelkBvpzZodyna(),
   skaityk: (buf, f) => { const { wb, kod } = failoKnyga(buf, f), R = skaitykPlanoFaila(wb, f, kod); R.irasai.forEach(normalizuokIrasa); return R; },
   nesusieti: R => { const E = R.lapai.length ? susiejimoEilutes(R.lapai) : []; return E.some(e => e.key === "objektas") ? E.filter(e => e.saltinis === null && e.duomenu > 0).map(e => e.raw) : null; },
+  naujas: r => { if(!r.imone) r.imone = importoImone(); return normalizuokIrasa(r); }, eik: () => goTab("derinimas"),
   palygink: irasai => palyginkSuPlanu(irasai), atnaujink: (p, r) => atnaujinkIrasa(p, r), klaidos: procs => analizuokPlana(procs).grupes.filter(g => g.busena === "klaida").length,
   lygiai: () => { const A = analizuokPlana(), W = computeWarnings(); return Object.fromEntries(DATA.procurements.map(p => [p.id, pirkimoPastabos(p, A, W).lygis])); } });
 /* Užuomina pirkimo formoje: su kuriais plano pirkimais sumuojama vertė (2026-12-30) */
@@ -5582,6 +5586,7 @@ load();
 populateDurationOptions();
 renderDashboard();
 { const kid = new URLSearchParams(location.search).get("kortele"); if(kid) atverkPagalKortele(kid); }
+GP_PLANO_DERINIMAS.isAdreso();   // atsakymo iš poreikių formos nuoroda (#a=)
 // kortelė pakeista kitame skirtuke - skirtumai sąraše ir panelėje atnaujinami (atviro redagavimo lango neliečiama)
 document.addEventListener("visibilitychange", () => { if(!document.hidden && document.getElementById("sec-register").classList.contains("active") && !document.getElementById("modal").classList.contains("show")) renderRegister(); });
 </script>
@@ -5615,7 +5620,7 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden && doc
       "<b>Taisykite sąraše.</b> „Pirkimų sąraše“ prie kiekvieno pirkimo - būsenos žyma su pastabų skaičiumi (užvedus pelę - pastabos trumpai); paspaudus - visos pastabos (duomenys, būdas, grupė, datos) ir ką daryti. Sąrašą galima rikiuoti ir rūšimi bei BVPŽ kodu.",
       "<b>Patikrinkite ribas.</b> „Ribos ir grupės“ sumuoja to paties tipo pirkimus kiekvienai įmonei: prekes ir paslaugas - pagal pirmus 3 BVPŽ skaitmenis, darbus - pagal objektą. Grupės rodomos tokia eile: prekės, darbai, paslaugos, kiekvienoje - pagal BVPŽ kodą. Matyti, kiek mažos vertės ir supaprastintų pirkimų planuojama, kiek galima ir kiek liko, ir kur viršijama 20 % riba.",
       "<b>Neplaninis pirkimas.</b> Toje pačioje skiltyje įrašykite naujo pirkimo BVPŽ ir vertę - skaičiuoklė pasakys, koks pirkimas galimas su jau suplanuotais.",
-      "<b>Surinkite poreikius ir derinkite.</b> „Derinimas“ - Excel forma padaliniams, užpildytų formų palyginimas su planu, kiekvieno pirkimo derinimo būsena ir plano versijos.",
+      "<b>Surinkite poreikius ir derinkite.</b> „Derinimas“ - forma padaliniams (nuoroda naršyklėje arba Excel), atsakymų palyginimas su planu, kiekvieno pirkimo derinimo būsena ir plano versijos.",
       "<b>Terminai ir krūvis.</b> Atgalinis skaičiavimas darbo dienomis su LR šventėmis (A arba B grafikas) ir pirkimų komandos krūvis per mėnesius.",
       "<b>Centralizuokite ir eksportuokite.</b> „Centralizavimas“ rodo panašius vienos įmonės pirkimus su artimomis datomis - nuspręskite, ar juos sujungti, skaidyti dalimis ar palikti atskirus, - ir kelių įmonių panašius pirkimus; antraštėje - „Eksportuoti“ (Excel, PDF). Prie pirkimo - „+ Kortelė“ perkelia jį į bendrą pirkimo kortelę."
     ],
