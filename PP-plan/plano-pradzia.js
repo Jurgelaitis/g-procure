@@ -120,7 +120,7 @@
     var h = '<section class="card pe-virsus" aria-labelledby="peAntr"><div class="pe-antr"><h3 id="peAntr">' + e(o.metai + " m. pirkimų planas") + '</h3><span class="muted">' + e(o.apimtis) + '</span></div><ol class="pe-etapai" aria-label="Plano etapai">'
       + et(1, "Poreikiai", e(kiek(o.procs.length, "pirkimas", "pirkimai", "pirkimų") + ", " + eur(o.suma)), "atlikta")
       + et(2, "Patikra", kl ? "reikia sprendimų: " + kl : "pastabų nėra", kl ? "dabar" : "atlikta", !!kl)
-      + et(3, "Derinimas", '<button type="button" class="nuor" data-veiksmas="eksportas">Excel ar PDF failas</button>', kl ? "laukia" : "dabar", !kl)
+      + et(3, "Derinimas", '<button type="button" class="nuor" data-veiksmas="skirtukas" data-tab="derinimas">' + (o.suderinta ? "Suderinta " + o.suderinta + " iš " + o.procs.length : "Poreikiai ir derinimas") + "</button>", o.suderinta === o.procs.length ? "atlikta" : kl ? "laukia" : "dabar", !kl && o.suderinta !== o.procs.length)
       + et(4, "CVP IS suvestinė", term ? "iki " + term + (d > 0 ? ", liko " + kiek(d, "diena", "dienos", "dienų") : d === 0 ? ", šiandien" : "") : "failas - „Eksportuoti“", "laukia") + "</ol></section>";
 
     var rod = vis ? sp : sp.slice(0, RODOMA);
