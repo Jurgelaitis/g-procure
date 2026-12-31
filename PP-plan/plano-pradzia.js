@@ -30,7 +30,7 @@
       : '<fieldset class="org-fs"><legend class="sr-only">Taikomas įstatymas</legend>' + o.istatymai.map(function (x) { return '<label class="org-rad"><input type="radio" name="pzIst" value="' + x[0] + '"> ' + e(x[1]) + "</label>"; }).join("") + "</fieldset>"
         + '<div id="pzKlaida" role="alert"></div><button type="submit" class="btn">Išsaugoti ir tęsti</button>';
     var planas = '<p>Įkelkite turimą lentelę arba pradėkite nuo pirmo pirkimo.</p><div class="pradzia-btn"><button type="button" class="btn' + (yra ? "" : " secondary") + '" data-veiksmas="importas">Įkelti planą (Excel, CSV)</button>'
-      + '<button type="button" class="btn secondary" data-veiksmas="tuscias">Įrašyti pirmą pirkimą</button></div>';
+      + '<button type="button" class="btn secondary" data-veiksmas="tuscias">Įrašyti pirmą pirkimą</button>' + (yra ? '<button type="button" class="btn secondary" data-veiksmas="anEik">Peržiūrėti, ką skelbėte anksčiau</button>' : "") + "</div>";
     return '<form id="pzForma" class="card pz-kort" novalidate><p class="pz-iv">Parenkite metinį pirkimų planą trimis žingsniais</p>'
       + '<ol class="pz-zings">' + zings(1, "Organizacija", yra, org) + zings(2, "Taikomas įstatymas", yra, ist) + zings(3, "Planas", false, planas) + "</ol>"
       + '<div class="pz-pavyzdziai"><p id="pzPavyzdziai"><strong>Pirma norite pamatyti, kaip atrodo planas?</strong> Pasirinkite išgalvotą pavyzdį - jūsų planas lieka nepakeistas.</p><div class="ij-mygtukai" role="group" aria-labelledby="pzPavyzdziai">'

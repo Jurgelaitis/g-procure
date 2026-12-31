@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dunrMizqtkPybXdiwOJTEARWq09qNrOe9Zl1hGqyZF4=' 'sha256-caf0XMVCHYd+f2gRi7u2r95RxOf3vFYpKULhUvaVtCQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fadERj2p9PNUK9Ipw+MLQxSuOXgNqZ1bLS25CrGP8eE=' 'sha256-gdhl9H3t6r/2U0ED+PwnmcT79KBDyr8I1MTeYsTKRIk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -697,7 +697,8 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 </section>
 
 <section class="section" id="sec-derinimas">
-  <h2>Derinimas<span class="h2-sub">Padalinių poreikiai, pirkimų derinimo būsena ir plano versijos. Keičiamasi nuorodomis ar failais - į serverį niekas nesiunčiama.</span></h2>
+  <h2>Derinimas<span class="h2-sub">Anksčiau skelbti pirkimai, padalinių poreikiai, derinimo būsena ir plano versijos. Su padaliniais keičiamasi nuorodomis ar failais - planas į serverį nesiunčiamas.</span></h2>
+  <div id="anTurinys"></div>
   <div id="derTurinys"></div>
 </section>
 
@@ -833,6 +834,8 @@ details.card > summary,details.ribos-kaip > summary{cursor:pointer;font-weight:7
 <script src="../shared/nuorodos-kodas.js"></script>
 <script src="poreikiu-nuoroda.js"></script>
 <script src="plano-derinimas.js"></script>
+<script src="../shared/vpt-duomenys.js"></script>
+<script src="anksciau-skelbta.js"></script>
 <script src="panasus-pirkimai.js"></script>
 <script src="ilga-gamyba.js"></script>
 <script src="bvpz-grupes.js"></script>
@@ -2514,7 +2517,7 @@ GP_PLANO_DERINIMAS.prijunk({ esc: escapeHtml, procs: () => DATA.procurements, pa
   metai: () => { const d = new Date(); return DATA.procurements.some(pirkimoMetai) ? planoMetai() : d.getFullYear() + (d.getMonth() >= 5 ? 1 : 0); }, siandien: () => GP_WORKDAYS.siandien(), pavyzdys: () => pavyzdyje(), zyma: () => GP_PAVYZDYS.zyma(), jszip: () => ikelkJSZip(), zodynas: () => ikelkBvpzZodyna(),
   skaityk: (buf, f) => { const { wb, kod } = failoKnyga(buf, f), R = skaitykPlanoFaila(wb, f, kod); R.irasai.forEach(normalizuokIrasa); return R; },
   nesusieti: R => { const E = R.lapai.length ? susiejimoEilutes(R.lapai) : []; return E.some(e => e.key === "objektas") ? E.filter(e => e.saltinis === null && e.duomenu > 0).map(e => e.raw) : null; },
-  naujas: r => { if(!r.imone) r.imone = importoImone(); return normalizuokIrasa(r); }, eik: () => goTab("derinimas"),
+  naujas: r => { if(!r.imone) r.imone = importoImone(); return normalizuokIrasa(r); }, eik: () => goTab("derinimas"), sarasas: () => goTab("register"), zodziai: normTokens,
   palygink: irasai => palyginkSuPlanu(irasai), atnaujink: (p, r) => atnaujinkIrasa(p, r), klaidos: procs => analizuokPlana(procs).grupes.filter(g => g.busena === "klaida").length,
   lygiai: () => { const A = analizuokPlana(), W = computeWarnings(); return Object.fromEntries(DATA.procurements.map(p => [p.id, pirkimoPastabos(p, A, W).lygis])); } });
 /* Užuomina pirkimo formoje: su kuriais plano pirkimais sumuojama vertė (2026-12-30) */
@@ -5620,7 +5623,7 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden && doc
       "<b>Taisykite sąraše.</b> „Pirkimų sąraše“ prie kiekvieno pirkimo - būsenos žyma su pastabų skaičiumi (užvedus pelę - pastabos trumpai); paspaudus - visos pastabos (duomenys, būdas, grupė, datos) ir ką daryti. Sąrašą galima rikiuoti ir rūšimi bei BVPŽ kodu.",
       "<b>Patikrinkite ribas.</b> „Ribos ir grupės“ sumuoja to paties tipo pirkimus kiekvienai įmonei: prekes ir paslaugas - pagal pirmus 3 BVPŽ skaitmenis, darbus - pagal objektą. Grupės rodomos tokia eile: prekės, darbai, paslaugos, kiekvienoje - pagal BVPŽ kodą. Matyti, kiek mažos vertės ir supaprastintų pirkimų planuojama, kiek galima ir kiek liko, ir kur viršijama 20 % riba.",
       "<b>Neplaninis pirkimas.</b> Toje pačioje skiltyje įrašykite naujo pirkimo BVPŽ ir vertę - skaičiuoklė pasakys, koks pirkimas galimas su jau suplanuotais.",
-      "<b>Surinkite poreikius ir derinkite.</b> „Derinimas“ - forma padaliniams (nuoroda naršyklėje arba Excel), atsakymų palyginimas su planu, kiekvieno pirkimo derinimo būsena ir plano versijos.",
+      "<b>Surinkite poreikius ir derinkite.</b> „Derinimas“ - ką skelbėte anksčiau (CVP IS), forma padaliniams (nuoroda naršyklėje arba Excel), atsakymų palyginimas su planu, kiekvieno pirkimo derinimo būsena ir plano versijos.",
       "<b>Terminai ir krūvis.</b> Atgalinis skaičiavimas darbo dienomis su LR šventėmis (A arba B grafikas) ir pirkimų komandos krūvis per mėnesius.",
       "<b>Centralizuokite ir eksportuokite.</b> „Centralizavimas“ rodo panašius vienos įmonės pirkimus su artimomis datomis - nuspręskite, ar juos sujungti, skaidyti dalimis ar palikti atskirus, - ir kelių įmonių panašius pirkimus; antraštėje - „Eksportuoti“ (Excel, PDF). Prie pirkimo - „+ Kortelė“ perkelia jį į bendrą pirkimo kortelę."
     ],
@@ -5637,7 +5640,7 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden && doc
         { title: "Ribos ir grupės", text: "To paties tipo pirkimų sumos, mažos vertės ir supaprastintų pirkimų galimybės, 20 % riba." },
         { title: "Terminai", text: "Atgalinis skaičiavimas darbo dienomis (A arba B grafikas)." },
         { title: "Centralizavimas", text: "Panašūs vienos įmonės ir kelių įmonių pirkimai aptinkami pagal BVPŽ ir pavadinimą; vienos įmonės pirkimams įrašomas jūsų sprendimas." },
-        { title: "Derinimas", text: "Poreikių formos padaliniams, derinimo būsenos, plano versijų palyginimas ir grąžinimas." },
+        { title: "Derinimas", text: "Anksčiau CVP IS skelbti pirkimai, poreikių formos padaliniams, derinimo būsenos, plano versijų palyginimas ir grąžinimas." },
         { title: "Eksportas", text: "Excel ir PDF ataskaitos." }
       ],
       conceptsTitle: "Pagrindinės sąvokos",

@@ -487,6 +487,7 @@
   }
   function atnaujink() {
     if (!M || !$("derTurinys")) return;
+    if (global.GP_ANKSCIAU) global.GP_ANKSCIAU.atnaujink();
     karkasas();
     var e = M.esc, im = M.imones(), s = $("derOrg"), v = s.value, a = M.apimtis(), pad = {};
     $("derOrgV").hidden = im.length < 2;
@@ -499,7 +500,7 @@
     pieskDerinima(); pieskVersijas();
   }
   /* Pavyzdžio pradžia ir pabaiga: pavyzdžio versijos laikomos tik atmintyje; ekrano likučiai nemaišomi su jūsų planu */
-  function isvalyk() { ATMINTIS = []; SUR = null; PALYG = null; NUO = null; VISI = false; FILTRAS = { busena: "visi", padalinys: "" }; if ($("derTurinys")) $("derTurinys").innerHTML = ""; }
+  function isvalyk() { if (global.GP_ANKSCIAU) global.GP_ANKSCIAU.isvalyk(); ATMINTIS = []; SUR = null; PALYG = null; NUO = null; VISI = false; FILTRAS = { busena: "visi", padalinys: "" }; if ($("derTurinys")) $("derTurinys").innerHTML = ""; }
   function pavyzdys(procs) {
     isvalyk();
     var buvo = klonas(procs).slice(0, -1); if (buvo[0]) buvo[0].verte = Math.round(buvo[0].verte * 0.8);
@@ -519,7 +520,7 @@
     derRodytiVisus: function () { VISI = true; pieskDerinima(); $("derVisi").focus(); }, derTaikyti: taikytiBusena,
     derVersija: versijaIssaugoti, derGrazinti: function (el) { grazinti(el.dataset.id); }, derTrinti: function (el) { trinti(el.dataset.id); }, derPalyginti: palyginti, derPokyciaiExcel: pokyciaiExcel
   };
-  function prijunk(a) { M = a; global.GP_IVYKIAI.veiksmai(VEIKSMAI); global.addEventListener("hashchange", isAdreso); }
+  function prijunk(a) { M = a; if (global.GP_ANKSCIAU) global.GP_ANKSCIAU.prijunk(a); global.GP_IVYKIAI.veiksmai(VEIKSMAI); global.addEventListener("hashchange", isAdreso); }
 
   global.GP_PLANO_DERINIMAS = { prijunk: prijunk, atnaujink: atnaujink, isvalyk: isvalyk, pavyzdys: pavyzdys, normalizuok: normalizuok, busena: busena, BUSENOS: BUSENOS, RAKTAS: RAKTAS,
     palygink: palygink, surink: surink, taikyk: taikyk, nustatyk: nustatyk, kurkForma: kurkForma, failai: failai, gauti: gauti, isAdreso: isAdreso, nuorodos: function () { return NUO; }, issaugok: issaugok, versijos: function () { return skaitykVersijas().v; }, pokyciuEilutes: function () { return PALYG ? pokyciuEilutes(PALYG) : null; } };

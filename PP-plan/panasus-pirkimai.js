@@ -179,5 +179,5 @@
     return h + r.grupes.map(function (g) { return korteleHtml(g, c); }).join("");
   }
 
-  global.GP_PANASUS = { rask: rask, irasyk: irasyk, pasalink: pasalink, nariai: nariai, likuciai: likuciai, normalizuok: normalizuok, html: html, datuTekstas: datuTekstas, SPRENDIMAI: SPRENDIMAI, DIENU: DIENU };
+  global.GP_PANASUS = { rask: rask, panasumas: panasumas, irasyk: irasyk, pasalink: pasalink, nariai: nariai, likuciai: likuciai, normalizuok: normalizuok, html: html, datuTekstas: datuTekstas, SPRENDIMAI: SPRENDIMAI, DIENU: DIENU };
 })(typeof window !== "undefined" ? window : this);
