@@ -114,6 +114,7 @@
     f.sutampa = a.nepakeista;
     a.pakeisti.forEach(function (x) {
       var p = rask(x); if (!p) return;
+      global.GP_PLANO_LAIKAS.pasenusios(p, x.laukai, M.parseData).forEach(function (k) { x.laukai[k] = ""; });   // pakeistas ketvirtis - ankstesnė data nebetinka
       var l = skiriasi(p, x.laukai, Object.keys(x.laukai));
       if (l.length) f.eil.push({ r: klonas(x.laukai), tipas: "keiciasi", pid: p.id, buvo: klonas(p), laukai: l, grupe: "p|" + p.id }); else f.sutampa++;
     });
@@ -213,15 +214,19 @@
     } catch (e) { console.warn("Poreikių forma be išskleidžiamų sąrašų:", e); }
     return buf;
   }
+  function suKetvirciu(p) { return global.GP_PLANO_LAIKAS.formai(p, M.parseData); }
+  /* Padalinys nenurodytas - į formą patenka visi pirkimai: tai pasakoma, kad ne savo pirkimai nebūtų išsiųsti netyčia */
+  function kiekFormoje(o) { return pirk(o.irasai.length) + " iš plano" + (o.visi ? " - visi" + (o.org ? " šios organizacijos" : "") + " pirkimai, nes padalinys nenurodytas. Jei formą siunčiate vienam padaliniui, įrašykite jo pavadinimą" : ""); }
   function formosDuomenys() {
     var org = $("derOrg") ? $("derOrg").value : "", pad = $("derPad").value.trim(), metai = parseInt($("derMetai").value, 10);
     var irasai = !$("derEsami").checked ? [] : M.procs().filter(function (p) { return (!org || p.imone === org) && (!pad || norm(p.padalinys) === norm(pad)); });
-    return { org: org ? M.orgPilnas(org) : "", padalinys: pad, metai: metai >= 2000 && metai <= 2100 ? metai : M.metai(), irasai: irasai, pavyzdys: M.pavyzdys() ? M.zyma() : "" };
+    irasai = irasai.map(suKetvirciu);
+    return { org: org ? M.orgPilnas(org) : "", padalinys: pad, visi: !pad && irasai.length > 0, metai: metai >= 2000 && metai <= 2100 ? metai : M.metai(), irasai: irasai, pavyzdys: M.pavyzdys() ? M.zyma() : "" };
   }
   function forma() {
     var o = formosDuomenys();
     return global.GP_BUSENA.vykdyk("#derFormaBusena", { tipas: "eiga", tekstas: "Kuriamas failas...", klaidosPriesdelis: "Failo sukurti nepavyko", kartoti: forma,
-      sekme: function (v) { return "Failas parengtas: " + v + (o.irasai.length ? ". Jame - " + pirk(o.irasai.length) + " iš plano." : $("derEsami").checked ? ". Šio padalinio pirkimų plane nėra, todėl forma tuščia." : "."); },
+      sekme: function (v) { return "Failas parengtas: " + v + (o.irasai.length ? ". Jame - " + kiekFormoje(o) + "." : $("derEsami").checked ? ". Šio padalinio pirkimų plane nėra, todėl forma tuščia." : "."); },
       veiksmas: async function () {
         var buf = await kurkForma(o);
         return atsisiusk(buf, global.GP_EKSPORTAS.failoVardas({ dokumentas: "Poreikiai", pavadinimas: [o.padalinys || o.org, o.metai, o.pavyzdys ? "pavyzdys" : ""].filter(Boolean).join(" "), pletinys: "xlsx" }));
@@ -233,7 +238,7 @@
   /* Grąžinti tikslinti pirkimai - padaliniui, su pastaba (derPastaba įrašoma formosObj) */
   function nuorodaGrazintiems(el) {
     var g = NUO && NUO.grazinti && NUO.grazinti[+el.dataset.i]; if (!g) return;
-    return rodykNuoroda("derDerNuoroda", { org: g.irasai[0].imone ? M.orgPilnas(g.irasai[0].imone) : "", padalinys: g.pav, metai: M.metai(), irasai: g.irasai, pavyzdys: M.pavyzdys() ? M.zyma() : "", iki: $("derIki").value, pastas: $("derPastas").value });
+    return rodykNuoroda("derDerNuoroda", { org: g.irasai[0].imone ? M.orgPilnas(g.irasai[0].imone) : "", padalinys: g.pav, metai: M.metai(), irasai: g.irasai.map(suKetvirciu), pavyzdys: M.pavyzdys() ? M.zyma() : "", iki: $("derIki").value, pastas: $("derPastas").value });
   }
   async function rodykNuoroda(vieta, o) {
     var N = U(), e = M.esc, senas = $("derNuorodaRez"); if (senas) senas.remove();
@@ -246,7 +251,7 @@
       + (telpa ? "Forma atsiveria naršyklėje:\n" + n : "Formos failas pridėtas prie laiško. Atverkite puslapį ir pasirinkite tą failą:\n" + N.adresas(N.FORMA)) + "\n\nUžpildę paspauskite „Parengti atsakymą“ ir atsiųskite man parengtą laišką.\n" };
     var mt = N.mailto("", l);
     NUO = Object.assign(NUO || {}, { nuoroda: n, laiskas: l, obj: obj, vardas: global.GP_EKSPORTAS.failoVardas({ dokumentas: "Poreikiu_forma", pavadinimas: [o.padalinys || o.org, o.metai, o.pavyzdys ? "pavyzdys" : ""].filter(Boolean).join(" "), pletinys: "json" }) });
-    $(vieta).innerHTML = '<div class="der-pran gerai" id="derNuorodaRez"><p id="derNuorodaH" tabindex="-1"><strong>Forma parengta' + (o.padalinys ? ": " + e(o.padalinys) : "") + "</strong>. " + (o.irasai.length ? "Joje - " + pirk(o.irasai.length) + " iš plano" + (gr ? ", iš jų grąžinta tikslinti: " + gr : "") + "." : $("derEsami").checked ? "Šio padalinio pirkimų plane nėra, todėl forma tuščia." : "Forma tuščia.") + "</p>"
+    $(vieta).innerHTML = '<div class="der-pran ' + (o.visi ? "demesio" : "gerai") + '" id="derNuorodaRez"><p id="derNuorodaH" tabindex="-1"><strong>Forma parengta' + (o.padalinys ? ": " + e(o.padalinys) : "") + "</strong>. " + (o.irasai.length ? "Joje - " + e(kiekFormoje(o)) + (gr ? (o.visi ? ". G" : ", iš jų g") + "rąžinta tikslinti: " + gr : "") + "." : $("derEsami").checked ? "Šio padalinio pirkimų plane nėra, todėl forma tuščia." : "Forma tuščia.") + "</p>"
       + "<p>" + (telpa ? "Išsiųskite nuorodą padaliniui." + (mt.visas ? "" : " Laiško tekstą nukopijuokite ir įklijuokite į atvertą laišką.") : "Pirkimų daug, todėl nuoroda laiške netilptų. Atsisiųskite formos failą ir pridėkite jį prie laiško.") + "</p>"
       + '<div class="gpt-veiksmai">' + (telpa ? "" : '<button type="button" class="btn" data-veiksmas="derFormosFailas">Atsisiųsti formos failą</button>') + '<a class="btn' + (telpa ? "" : " secondary") + '" href="' + e(mt.href) + '">Atverti laišką</a><button type="button" class="btn secondary" data-veiksmas="derKopLaiska">Kopijuoti laiško tekstą</button>'
       + (telpa ? '<button type="button" class="btn secondary" data-veiksmas="derKopNuoroda">Kopijuoti tik nuorodą</button>' : "") + '<a class="btn ghost" target="_blank" rel="noopener" href="' + e(n) + '">Peržiūrėti formą</a></div>'

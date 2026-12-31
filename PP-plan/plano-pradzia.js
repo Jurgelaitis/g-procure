@@ -10,10 +10,13 @@
 (function (global) {
   "use strict";
 
-  var ROMA = ["I", "II", "III", "IV"], RODOMA = 5, KETV_RODOMA = 6;
+  var ROMA = ["I", "II", "III", "IV"], RODOMA = 5, KETV_RODOMA = 6, KARTOJASI = 3;
   var IKONOS = { klaida: "✕", tikrinti: "⚠", panasus: "⧉" };
 
   function kiek(n, v, d, g) { var x = n % 10, s = n % 100; return n + " " + (x === 1 && s !== 11 ? v : x >= 2 && (s < 10 || s >= 20) ? d : g); }
+
+  function sakinys(t) { return /[.!?]$/.test(t) ? t : t + "."; }
+  function raktas(p, i) { return (i.beOrg ? "" : p.imone) + "|" + i.sev + "|" + (i.trumpai || i.msg); }
 
   /* ---- Tuščias planas ---- */
   function pradzia(o) {
@@ -22,7 +25,7 @@
       return '<li class="pz' + (atlikta ? " pz--atlikta" : "") + '"><h3><span class="pz-nr" aria-hidden="true">' + (atlikta ? "✓" : nr) + "</span>" + pav + (atlikta ? '<span class="sr-only"> - atlikta</span>' : "") + "</h3>" + turinys + "</li>";
     };
     var org = yra
-      ? "<p><strong>" + o.organizacijos.map(function (x) { return e(x.pav); }).join("<br>") + '</strong></p><button type="button" class="btn ghost sm" data-veiksmas="organizacijos">Keisti</button>'
+      ? "<p><strong>" + o.organizacijos.map(function (x) { return e(x.pav); }).join("<br>") + '</strong></p><button type="button" class="btn ghost sm" ' + (o.organizacijos.length === 1 && o.organizacijos[0].kodas ? 'data-veiksmas="orgKeisti" data-kodas="' + e(o.organizacijos[0].kodas) + '"' : 'data-veiksmas="organizacijos"') + ">Keisti</button>"
       : '<label for="pzPav">Pavadinimas</label><input type="text" id="pzPav" autocomplete="organization" placeholder="pvz., Miesto savivaldybė">'
         + '<p class="muted">EPSO-G grupės įmonė? <button type="button" class="nuor" data-veiksmas="pradziaGrupe">Rodyti grupės įmones</button></p>';
     var ist = yra
@@ -52,7 +55,7 @@
       if (!t.length) return;
       out.push({ lygis: g.busena === "klaida" ? "klaida" : "tikrinti", pav: d.grupesPav(g), txt: t.join(" "), verte: g.verte, mygt: g.busena === "klaida" ? "Spręsti" : "Patikrinti", veiksmas: "rodytiGrupe", grupe: g.id });
     });
-    var bendros = {};
+    var bendros = {}, liko = [], kartojasi = {};
     d.rez.forEach(function (x) {
       var spG = x.r.grupe && x.r.grupe.pastabos.some(function (n) { return n.id === "gali_specialiosios"; });
       // Grupės klaida „supaprastintai perkama per didelė dalis“ jau įvardija šį pirkimą - ta pati būdo pastaba nekartojama
@@ -64,16 +67,28 @@
         var k = x.p.imone + "|" + (i.trumpai || i.msg);
         (bendros[k] = bendros[k] || { i: i, ps: [] }).ps.push(x.p);
       });
+      iss.forEach(function (i) { var k = raktas(x.p, i); (kartojasi[k] = kartojasi[k] || { i: i, ps: [] }).ps.push(x.p); });
+      liko.push({ p: x.p, iss: iss });
+    });
+    /* Ta pati pastaba prie daug pirkimų (pvz., nenurodyta organizacija) - viena eilute, ne po vieną kiekvienam (2026-12-31) */
+    var bendra = function (k) { var b = kartojasi[k]; return b.ps.length >= (b.i.beOrg ? 2 : KARTOJASI); };
+    liko.forEach(function (x) {
+      var iss = x.iss.filter(function (i) { return !bendra(raktas(x.p, i)); });
       if (!iss.length) return;
       var pr = iss.filter(function (i) { return i.sev === "err"; })[0] || iss[0];
-      out.push({ lygis: pr.sev === "err" ? "klaida" : "tikrinti", pav: x.p.objektas || x.p.nr || "Pirkimas be pavadinimo", txt: (pr.trumpai || pr.msg) + (iss.length > 1 ? " Dar pastabų: " + (iss.length - 1) + "." : ""),
+      out.push({ lygis: pr.sev === "err" ? "klaida" : "tikrinti", pav: x.p.objektas || x.p.nr || "Pirkimas be pavadinimo", txt: sakinys(pr.trumpai || pr.msg) + (iss.length > 1 ? " Dar pastabų: " + (iss.length - 1) + "." : ""),
         verte: x.p.verte || 0, mygt: "Taisyti", veiksmas: "taisyti", id: x.p.id });
     });
     var kartu = function (ps) { return ps.map(function (p) { return p.objektas || p.nr || "be pavadinimo"; }).slice(0, 3).join("; ") + (ps.length > 3 ? " ir dar " + (ps.length - 3) : ""); };
     var verte = function (ps) { return ps.reduce(function (a, p) { return a + (p.verte || 0); }, 0); };
+    Object.keys(kartojasi).filter(bendra).forEach(function (k) {
+      var b = kartojasi[k], org = b.i.beOrg && d.viena;
+      out.push({ lygis: b.i.sev === "err" ? "klaida" : "tikrinti", pav: kiek(b.ps.length, "pirkimas", "pirkimai", "pirkimų") + ": " + kartu(b.ps), txt: sakinys(b.i.trumpai || b.i.msg), verte: verte(b.ps),
+        mygt: org ? "Priskirti: " + d.viena : "Rodyti", veiksmas: org ? "priskirtiOrg" : "filtras", sritis: org ? null : b.i.sritis });
+    });
     Object.keys(bendros).forEach(function (k) {
       var b = bendros[k], vienas = b.ps.length === 1;
-      out.push({ lygis: "tikrinti", pav: kartu(b.ps), txt: (b.i.trumpai || b.i.msg) + ". " + (b.i.ka || ""), verte: verte(b.ps), mygt: vienas ? "Taisyti" : "Rodyti", veiksmas: vienas ? "taisyti" : "filtras", id: vienas ? b.ps[0].id : null, sritis: vienas ? null : "grupe" });
+      out.push({ lygis: "tikrinti", pav: kartu(b.ps), txt: sakinys(b.i.trumpai || b.i.msg) + " " + (b.i.ka || ""), verte: verte(b.ps), mygt: vienas ? "Taisyti" : "Rodyti", veiksmas: vienas ? "taisyti" : "filtras", id: vienas ? b.ps[0].id : null, sritis: vienas ? null : "grupe" });
     });
     d.dublikatai.forEach(function (g) {
       out.push({ lygis: "tikrinti", pav: kartu(g.items), txt: "Galimi dublikatai: patikrinkite, ar tai ne tas pats poreikis, įrašytas kelis kartus.", verte: verte(g.items), mygt: "Rodyti", veiksmas: "filtras", sritis: "dublikatai" });
@@ -121,13 +136,13 @@
       + et(1, "Poreikiai", e(kiek(o.procs.length, "pirkimas", "pirkimai", "pirkimų") + ", " + eur(o.suma)), "atlikta")
       + et(2, "Patikra", kl ? "reikia sprendimų: " + kl : "pastabų nėra", kl ? "dabar" : "atlikta", !!kl)
       + et(3, "Derinimas", '<button type="button" class="nuor" data-veiksmas="skirtukas" data-tab="derinimas">' + (o.suderinta ? "Suderinta " + o.suderinta + " iš " + o.procs.length : "Poreikiai ir derinimas") + "</button>", o.suderinta === o.procs.length ? "atlikta" : kl ? "laukia" : "dabar", !kl && o.suderinta !== o.procs.length)
-      + et(4, "CVP IS suvestinė", term ? "iki " + term + (d > 0 ? ", liko " + kiek(d, "diena", "dienos", "dienų") : d === 0 ? ", šiandien" : "") : "failas - „Eksportuoti“", "laukia") + "</ol></section>";
+      + et(4, "CVP IS suvestinė", term ? "iki " + term + (d > 0 ? ", liko " + kiek(d, "diena", "dienos", "dienų") : d === 0 ? ", šiandien" : ", terminas praėjo") : "failas - „Eksportuoti“", "laukia") + "</ol></section>";
 
     var rod = vis ? sp : sp.slice(0, RODOMA);
     h += '<div class="pe-du"><section class="card" aria-labelledby="peSpr"><h3 id="peSpr" tabindex="-1">Reikia jūsų sprendimo' + (kl ? ' <span class="pe-sk">' + kl + "</span>" : "") + "</h3>"
       + (kl ? '<ul class="pe-spr">' + rod.map(function (x) {
         return '<li class="' + x.lygis + '"><span class="pe-ik" aria-hidden="true">' + IKONOS[x.lygis] + '</span><div><strong>' + e(x.pav) + "</strong><p>" + e(x.txt) + '</p></div><button type="button" class="btn secondary sm" data-veiksmas="' + x.veiksmas + '"'
-          + (x.grupe ? ' data-grupe="' + e(x.grupe) + '"' : "") + (x.id ? ' data-id="' + e(x.id) + '"' : "") + (x.sritis ? ' data-sritis="' + x.sritis + '"' : "") + (x.tab ? ' data-tab="' + x.tab + '"' : "") + ' aria-label="' + e(x.mygt + " - " + x.pav) + '">' + x.mygt + "</button></li>";
+          + (x.grupe ? ' data-grupe="' + e(x.grupe) + '"' : "") + (x.id ? ' data-id="' + e(x.id) + '"' : "") + (x.sritis ? ' data-sritis="' + x.sritis + '"' : "") + (x.tab ? ' data-tab="' + x.tab + '"' : "") + ' aria-label="' + e(x.mygt + " - " + x.pav) + '">' + e(x.mygt) + "</button></li>";
       }).join("") + "</ul>" + (kl > RODOMA ? '<button type="button" class="btn ghost sm" data-veiksmas="visiSprendimai" aria-expanded="' + vis + '">' + (vis ? "Rodyti tik pirmus " + RODOMA : "Rodyti visus (" + kl + ")") + "</button>" : "")
         : '<p class="muted">Įrankis pastabų, dėl kurių reikėtų spręsti, nerado.</p>') + "</section>";
 
