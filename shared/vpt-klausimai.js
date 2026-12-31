@@ -40,7 +40,7 @@
       zmogui: "Ar neskaidymo priežastys paaiškintos ir pagrįstos rinkos duomenimis, jeigu objektas neskaidomas?",
       zmoguiEn: "If the object is not divided, are the reasons explained and supported by market data?" },
     { nr: 5, lt: "Objektas aprašytas aiškiai, techninė specifikacija neriboja konkurencijos", en: "The object is described clearly and the technical specification does not restrict competition",
-      patikros: ["nuos_standartai", "nuos_kvalifikacija", "nuos_terminai"],
+      patikros: ["nuos_standartai", "nuos_kvalifikacija", "nuos_terminai", "nuos_ts_priedai"],
       zmogui: "Ar reikalavimus gali atitikti bent keli rinkoje esantys tiekėjai ir ar kiekvienas reikalavimas susijęs su poreikiu?",
       zmoguiEn: "Can at least several suppliers on the market meet the requirements, and is each requirement linked to the need?" },
     { nr: 6, lt: "Tiekėjų pašalinimo pagrindai", en: "Grounds for exclusion of suppliers",

@@ -40,7 +40,7 @@
         trukme: "Sutarties trukmė: skelbimas ir sutartis", galiojimas_skelbimas: "Pasiūlymo galiojimas: skelbimas ir pirkimo dokumentai", budas: "Pirkimo būdas: skelbimas ir SPS", vykdytojas: "Pirkimo vykdytojas: skelbimas ir SPS",
         kortele: "Kortelė ir skelbimas", punktai: "Pasikartojantys punktų numeriai", alternatyvos: "Paliktos šablono alternatyvos",
         laukai: "Neužpildyti pasirinkimo laukai", lenteles: "Nuorodos į lenteles", priedu_nuorodos: "Nuorodos į SPS priedus", kalbu_sutapimas: "Sumos, procentai, datos ir terminai lietuviškai ir angliškai", skaiciai_zodziai: "Skaičiai ir žodžiai", grafikas: "SPS grafiko datų tvarka",
-        nuos_terminai: "Pristatymo ar atlikimo terminas: TS ir sutartis", nuos_zalieji: "Žaliųjų reikalavimų vieta: SPS, TS ir sutartis", nuos_kvalifikacija: "Tiekėjo reikalavimai techninėje specifikacijoje", nuos_standartai: "Nuorodos į standartus su „arba lygiavertis“", nzia_salygos: "Poveikio klimatui neutralizavimo pramonės akto 25 straipsnio sąlygos", kiber_reikalavimai: "Kibernetinio saugumo reikalavimai SPS ir sutartyje",
+        nuos_terminai: "Pristatymo ar atlikimo terminas: TS ir sutartis", nuos_zalieji: "Žaliųjų reikalavimų vieta: SPS, TS ir sutartis", nuos_kvalifikacija: "Tiekėjo reikalavimai techninėje specifikacijoje", nuos_standartai: "Nuorodos į standartus su „arba lygiavertis“", nuos_ts_priedai: "Techninėje specifikacijoje paminėti jos priedai", nuos_sutarties_priedai: "Sutarties priedų sąrašas ir failai", nuos_kvalifikacijos_data: "Iki kada turi būti įgyta kvalifikacija", nzia_salygos: "Poveikio klimatui neutralizavimo pramonės akto 25 straipsnio sąlygos", kiber_reikalavimai: "Kibernetinio saugumo reikalavimai SPS ir sutartyje",
         vykdytojo_savoka: "Pirkimo vykdytojo sąvoka: BPS ir SPS", rezimas_salygos: "Taikomas įstatymas: skelbimas ir pirkimo sąlygos",
         rezimo_savokos: "Taikomo įstatymo sąvokos visuose dokumentuose", rezimo_nuorodos: "Kito įstatymo straipsniai dokumentuose",
         priedu_turinys: "Ar SPS priedo numeris atitinka minimą formą", darbinis_tekstas: "Po dokumento pabaigos likęs darbinis tekstas",
@@ -122,9 +122,13 @@
       nuosKvalVadybaSps: "Techninėje specifikacijoje ir SPS nustatytas tas pats tiekėjo vadybos sistemos reikalavimas (ISO {s}), bet {k} nėra žodžių „arba lygiavertis“. Palikite reikalavimą vienoje vietoje (SPS) arba suderinkite formuluotes.",
       nuosKvalPatirtis: "Techninėje specifikacijoje yra tiekėjo patirties reikalavimas. Patirties reikalavimai - tiekėjo kvalifikacijos reikalavimai, jie pateikiami pirkimo sąlygose (SPS); jei tas pats reikalavimas yra ir SPS, patikrinkite, ar jie sutampa.",
       nuosStandartai: "Techninėje specifikacijoje yra nuorodų į standartus be žodžių „arba lygiavertis“ (rasta: {n}; pvz., „{std}“), o bendros nuostatos, kad nurodytiems standartams taikomi lygiaverčiai, nėra. Kiekviena nuoroda į standartą pateikiama su žodžiais „arba lygiavertis“.",
+      nuosTsPriedas: "Techninėje specifikacijoje paminėtas jos {n} priedas{p}, tačiau tarp paketo failų ir pačioje specifikacijoje jis nerastas. Pridėkite priedą arba pataisykite nuorodą; jei priedas pateikiamas atskirai (pvz., pasirašius konfidencialumo įsipareigojimą), parašykite tai specifikacijoje.",
+      nuosSsPriedas: "Sutarties projekto priedų sąraše nurodytas {n} priedas „{p}“, tačiau pakete jis nerastas. Pridėkite priedą arba išbraukite jį iš sąrašo, jei šiam pirkimui jis netaikomas.",
+      nuosKvalData: "Pirkimo sąlygose data, iki kurios turi būti įgyta kvalifikacija ar patirtis, nurodyta skirtingai: vienur - iki paraiškų, kitur - iki pasiūlymų pateikimo termino pabaigos. Tiekėjui neaišku, kuri data taikoma - suvienodinkite.",
       nuosBe: { be_ts: "pakete nėra techninės specifikacijos", be_sutarties: "pakete nėra sutarties specialiųjų sąlygų", be_terminu: "TS ir sutartyje nerasta to paties termino (nuo užsakymo ar nuo sutarties įsigaliojimo) abiejuose dokumentuose",
         be_teiginio: "SPS nėra nuostatos, kad žalieji reikalavimai pateikti TS ar sutarties projekte", be_sps: "pakete nėra SPS", be_dokumento: "SPS nurodyto dokumento (TS ar sutarties) pakete nėra",
-        be_standartu: "techninėje specifikacijoje nuorodų į standartus nėra", neikelta: "nuoseklumo patikra neįkelta" },
+        be_standartu: "techninėje specifikacijoje nuorodų į standartus nėra", be_ts_priedu: "techninėje specifikacijoje aiškių nuorodų į jos priedus nerasta", be_ss_priedu: "sutarties projekte numeruoto priedų sąrašo („Priedas Nr. ...“), kurį būtų galima palyginti su paketo failais, nerasta",
+        archyvas: "pakete yra neišskleistas archyvas (7z, rar ar kt.) - trūkstamas priedas gali būti jame", be_kval_datos: "pirkimo sąlygose nerasta, iki kada turi būti įgyta kvalifikacija", neikelta: "nuoseklumo patikra neįkelta" },
       skaiciaiZodziai: "Skaičius ir žodžiai skiriasi: „{s}“ ir „{z}“.{k}",
       skaiciaiKitur: " Kitur ta pati nuostata parašyta vienodai - patikrinkite, kuri redakcija galioja.",
       grafikas: "SPS grafiko datos ne iš eilės: „{a}“ ({ad}) po „{b}“ ({bd}).",
@@ -176,7 +180,7 @@
         trukme: "Contract duration: notice and contract", galiojimas_skelbimas: "Tender validity: notice and procurement documents", budas: "Procedure: notice and SPS", vykdytojas: "Contracting body: notice and SPS",
         kortele: "Card and notice", punktai: "Repeated clause numbers", alternatyvos: "Template alternatives left in",
         laukai: "Unfilled choice fields", lenteles: "References to tables", priedu_nuorodos: "References to SPS annexes", kalbu_sutapimas: "Amounts, percentages, dates and periods in Lithuanian and English", skaiciai_zodziai: "Numbers and words", grafikas: "Order of SPS schedule dates",
-        nuos_terminai: "Delivery or completion period: TS and contract", nuos_zalieji: "Where the green requirements are: SPC, TS and contract", nuos_kvalifikacija: "Supplier requirements in the technical specification", nuos_standartai: "References to standards with “or equivalent”", nzia_salygos: "Article 25 Net-Zero Industry Act conditions", kiber_reikalavimai: "Cybersecurity requirements in the SPC and contract",
+        nuos_terminai: "Delivery or completion period: TS and contract", nuos_zalieji: "Where the green requirements are: SPC, TS and contract", nuos_kvalifikacija: "Supplier requirements in the technical specification", nuos_standartai: "References to standards with “or equivalent”", nuos_ts_priedai: "Annexes mentioned in the technical specification", nuos_sutarties_priedai: "List of contract annexes and files", nuos_kvalifikacijos_data: "Date by which qualification must be obtained", nzia_salygos: "Article 25 Net-Zero Industry Act conditions", kiber_reikalavimai: "Cybersecurity requirements in the SPC and contract",
         vykdytojo_savoka: "Contracting body term: BPS and SPS", rezimas_salygos: "Regime: notice and procurement conditions",
         rezimo_savokos: "Terms of the applicable law in all documents", rezimo_nuorodos: "Articles of the other law in the documents",
         priedu_turinys: "Whether the SPS annex number matches the form mentioned", darbinis_tekstas: "Working text left after the end of the document",
@@ -258,9 +262,13 @@
       nuosKvalVadybaSps: "The technical specification and the SPC set the same management system requirement for the supplier (ISO {s}), but {k} lacks the words “or equivalent”. Keep the requirement in one place (SPC) or align the wording.",
       nuosKvalPatirtis: "The technical specification contains a supplier experience requirement. Experience requirements are supplier qualification requirements and belong in the procurement conditions (SPC); if the SPC has the same requirement, check that they match.",
       nuosStandartai: "The technical specification refers to standards without the words “or equivalent” (found: {n}; e.g. “{std}”), and there is no general provision that equivalent standards are accepted. Every reference to a standard must be accompanied by the words “or equivalent”.",
+      nuosTsPriedas: "The technical specification mentions its Annex {n}{p}, but it was not found among the files of the package or in the specification itself. Add the annex or correct the reference; if the annex is provided separately (e.g. after signing a confidentiality undertaking), say so in the specification.",
+      nuosSsPriedas: "The list of annexes in the draft contract names Annex {n} “{p}”, but it was not found in the package. Add the annex or remove it from the list if it does not apply to this procurement.",
+      nuosKvalData: "The procurement conditions state the date by which qualification or experience must be obtained in two ways: in one place by the deadline for applications, in another by the deadline for tenders. Suppliers cannot tell which date applies - use one.",
       nuosBe: { be_ts: "the package has no technical specification", be_sutarties: "the package has no special conditions of the contract", be_terminu: "no period with the same reference point (from the order or from entry into force of the contract) was found in both the TS and the contract",
         be_teiginio: "the SPC does not say that the green requirements are set out in the TS or the draft contract", be_sps: "the package has no SPC", be_dokumento: "the document named in the SPC (TS or contract) is not in the package",
-        be_standartu: "the technical specification has no references to standards", neikelta: "the consistency check is not loaded" },
+        be_standartu: "the technical specification has no references to standards", be_ts_priedu: "no clear references to its annexes were found in the technical specification", be_ss_priedu: "no numbered list of annexes (“Priedas Nr. ...”) that could be compared with the files was found in the draft contract",
+        archyvas: "the package contains an archive that was not unpacked (7z, rar or similar) - the missing annex may be in it", be_kval_datos: "the procurement conditions do not say by when qualification must be obtained", neikelta: "the consistency check is not loaded" },
       skaiciaiZodziai: "The number and the words differ: “{s}” and “{z}”.{k}",
       skaiciaiKitur: " Elsewhere the same provision is written consistently - check which version applies.",
       grafikas: "SPS schedule dates are out of order: “{a}” ({ad}) after “{b}” ({bd}).",
@@ -407,12 +415,14 @@
     if (/paraiskos\s+forma|application\s+form/.test(n)) return "paraiska";
     // Sutarties projektas kitu vardu (2026-12-19, 7 iš 21 tikro paketo buvo „Kitas priedas“, todėl sutarties patikros nevyko): „3 priedas. Sutarties
     // projektas“, „Sutarties spec. sąlygos“, „Esminės sutarties sąlygos“. Trišalė sutartis dėl tiesioginio atsiskaitymo - sutarties priedas
-    if (!/trisal|tiesiogin|techni\w+\s+specifikacij/.test(n) && /sutarties\s+projekt|sutarties\s+spec\.?\s+salyg|esmines\s+(\(\w+\)\s+)?sutarties\s+salyg/.test(n)) return "sutartis";
+    if (!/trisal|tiesiogin|techni\w+\s+specifikacij/.test(n) && /sutarties\s+projekt|sutarties\s+spec(?:\.|ialios)?\s+salyg|esmines\s+(\(\w+\)\s+)?sutarties\s+salyg/.test(n)) return "sutartis";
     if (/bendrosios\s+pirkimo\s+salyg|\bbps\b/.test(n)) return "bps";
     if (/specialiosios\s+pirkimo\s+salyg/.test(n) || (/\bsps\b/.test(n) && !/\bsps\s*\d/.test(n))) return "sps";
     if (/^\s*(sps\s*)?\d{1,2}(\s*priedas|\.)?\s*(\.|\s)\s*techni\w+\s+specifikacij|^\s*(sps\s*)?\d{1,2}\s*priedas\.?\s+techni\w+\s+(specifikacij|uzduot)|^techni\w+\s+(specifikacij|uzduot)|\stu\.pdf$/.test(n)) return "ts";
     // „5_SPS 3 priedas. TS (aktuali redakcija 2026-08-26).docx“ (peržiūra 2026-12-19: buvo „Kitas priedas“, tikrinta senoji); „TS 1 priedas“ - ne
     if (/pried(as|o)\.?\s+ts(?![a-z])(?!\W*(\d|pried))/.test(n)) return "ts";
+    // „3 priedas. Mokymų TS projektas.docx“, „4 priedas. WiFi TS.docx“ (2026-12-31: 5 iš 70 paketų TS nebuvo tikrinama)
+    if (/^\s*(sps\s*)?\d{1,2}\s*(priedas|annex)(?![a-z]).*[^a-z.\d]ts(?![a-z])(?!\W*(\d{1,2}(?!\d)|pried))/.test(n)) return "ts";
     if (/techni\w+\s+specifikacij/.test(n) && !/pried(as|o)\s+nr|\d\s+priedo\s+\d/.test(n)) return "ts";
     if (/specialiosios\s+pirkimo\s+salygos/.test(pradzia)) return "sps";
     if (/bendrosios\s+pirkimo\s+salygos/.test(pradzia)) return "bps";
@@ -1212,13 +1222,13 @@
       if (zod.poru) patikra("skaiciai_zodziai", "aiskumas", zod.radiniai.length ? "radinys" : "gerai", "");
     }
     // TS, SPS ir sutarties nuoseklumas (2026-11-10, shared/nuoseklumas.js): terminai, žaliųjų reikalavimų vieta, tiekėjo reikalavimai ir standartai TS
-    var NS = global.GP_NUOSEKLUMAS, NID = ["terminai", "zalieji", "kvalifikacija", "standartai"];
+    var NS = global.GP_NUOSEKLUMAS, NID = ["terminai", "zalieji", "kvalifikacija", "standartai", "ts_priedai", "sutarties_priedai", "kvalifikacijos_data"];
     if (!NS || !global.GP_KALBU_SUTIKRINIMAS) NID.forEach(function (k) { patikra("nuos_" + k, "nuoseklumas", "nepatikrinta", X.nuosBe.neikelta); });
     else {
       // Ankstesnė tos pačios techninės specifikacijos redakcija (dauguma pastraipų tos pačios) netikrinama; kitos dalies specifikacija - tikrinama
       var tsZ = P.tsKodel && P.tsKodel !== "ilgis" ? tekstuRinkinys(P.ts) : null;
       var nsDocs = tsZ ? docs.filter(function (d) { return d === P.ts || vaid[d.id] !== "ts" || tosPaciosDalis(tsZ, tekstuRinkinys(d)) < 0.5; }) : docs;
-      var NR = NS.tikrink({ docs: nsDocs, vaidmenys: vaid });
+      var NR = NS.tikrink({ docs: nsDocs, vaidmenys: vaid, sps: P.sps, spsPriedai: sps ? sps.priedai : [] });
       var nDok = function (id) { return docs.filter(function (d) { return d.id === id; })[0]; };
       var nVieta = function (x) { var d = nDok(x.docId); return d ? docVieta(d, { loc: x.loc, t: x.citata }, l) : null; };
       var nv = function (sar) { return sar.map(nVieta).filter(Boolean); };
@@ -1240,6 +1250,16 @@
       NR.standartai.radiniai.forEach(function (x) {
         radinys({ id: "nuos_standartai", grupe: "nuoseklumas", lygis: "info", tekstas: sub(X.nuosStandartai, { n: x.n, std: x.vietos[0].standartas }),
           vietos: nv(x.vietos), teise: teise(["ts_standartai"]) });
+      });
+      // Paminėti, bet nepridėti priedai ir skirtingos kvalifikacijos datos (2026-12-31, tiekėjų klausimų tyrimas; išmatuota su 70 LITGRID paketų)
+      NR.ts_priedai.radiniai.forEach(function (x) {
+        radinys({ id: "nuos_ts_priedai", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: sub(X.nuosTsPriedas, { n: x.n, p: x.pav ? " " + kab(x.pav, l) : "" }), vietos: nv(x.vietos), teise: teise(["dokumentu_aiskumas"]) });
+      });
+      NR.sutarties_priedai.radiniai.forEach(function (x) {
+        radinys({ id: "nuos_sutarties_priedai", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: sub(X.nuosSsPriedas, { n: x.n, p: x.pav }), vietos: nv(x.vietos), teise: teise(["dokumentu_aiskumas"]) });
+      });
+      NR.kvalifikacijos_data.radiniai.forEach(function (x) {
+        radinys({ id: "nuos_kvalifikacijos_data", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: X.nuosKvalData, vietos: nv([x.paraiskos, x.pasiulymai]), teise: teise(["dokumentu_aiskumas"]) });
       });
       NID.forEach(function (k) { var y = NR[k]; patikra("nuos_" + k, "nuoseklumas", y.busena, y.busena === "nepatikrinta" ? (X.nuosBe[y.priezastis] || "") : ""); });
     }

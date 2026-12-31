@@ -18,12 +18,16 @@
  *    sertifikatas tiekėjui, patirtis „per paskutinius N metų“), kurie nustatomi pirkimo
  *    sąlygose; kai SPS mini tą patį standartą - abi vietos;
  *  - standartai: TS nuorodos į standartus be žodžių „arba lygiavertis“, kai TS nėra bendros
- *    nuostatos, kad visi standartai taikomi su „arba lygiavertis“.
+ *    nuostatos, kad visi standartai taikomi su „arba lygiavertis“;
+ *  - ts_priedai (2026-12-31): TS paminėtas jos priedas, kurio nėra nei tarp paketo failų, nei pačioje TS;
+ *  - sutarties_priedai (2026-12-31): sutarties projekto priedų sąraše nurodytas priedas, kurio pakete nėra;
+ *  - kvalifikacijos_data (2026-12-31): SPS vienur kvalifikacija ar patirtis - iki paraiškų, kitur - iki
+ *    pasiūlymų pateikimo termino pabaigos.
  * Lygis - visada „Patikrinkite“: tai požymiai, ne teisinė išvada; sprendžia žmogus.
  *
  * Reikia shared/kalbu-sutikrinimas.js (terminų reikšmės - GP_KALBU_SUTIKRINIMAS.reiksmes) ir
  * shared/money.js. Grynos funkcijos, nieko nesaugo ir nesiunčia:
- *  - tikrink({ docs, vaidmenys }) -> { terminai, zalieji, kvalifikacija, standartai }, kiekviena
+ *  - tikrink({ docs, vaidmenys, sps?, spsPriedai? }) -> { terminai, zalieji, kvalifikacija, standartai, ts_priedai, sutarties_priedai, kvalifikacijos_data }, kiekviena
  *    { busena: "gerai" | "radinys" | "nepatikrinta", priezastis, radiniai: [...] };
  *  - sakiniai(doc), terminai(doc), zaliujuTeiginys(doc), zaliujuPozymiai(doc, rusis), standartai(doc).
  * Tekstas iš dokumentų į HTML - tik per modulio ekranavimą.
@@ -154,6 +158,160 @@
     return { bendra: bendra, nuorodu: visos, beLygiaverciu: be_lyg };
   }
 
+  /* ---------------------------------------------------------------- TS priedai */
+  /* Techninėje specifikacijoje paminėti jos priedai ir failai (2026-12-31, tiekėjų klausimų tyrimas: maždaug kas septintame pirkime su klausimais
+     prašyta paminėto, bet nepridėto priedo). Skaitomos tik aiškios nuorodos: „Techninės specifikacijos 1 priede“, „TS priedas Nr. 2“,
+     „4 priedo 1 priedas“ (kai TS yra SPS 4 priedas) ir TS priedų sąrašas po antraštės „Priedai“. Vien „1 priede“ gali būti SPS ar sutarties
+     priedas - nevertinama. */
+  var TS_VARD = "(?:technin[a-z]*\\s+(?:specifikacij|uzduot)[a-z]*|(?:^|[^a-z])ts)";
+  // „TS 3 priedas“ - ir SPS priedo antraštė „Techninė specifikacija (SPS 3 priedas)“ - ne: tarp vardo ir numerio tik tarpas ar „Nr.“
+  var TS_NR = new RegExp(TS_VARD + "\\s+(?:nr\\.?\\s*)?(\\d{1,2})(?:\\s*(?:-|–|ir|,)\\s*(\\d{1,2}))?\\s*pried(?!el)", "g");
+  var TS_PR_NR = new RegExp(TS_VARD + "\\s+pried(?!el)[a-z]*\\s*nr\\.?\\s*(\\d{1,2})(?:\\s*(?:-|–|ir|,)\\s*(?:nr\\.?\\s*)?(\\d{1,2}))?", "g");
+  var SARASO_ANTR = /^(?:[\divx]{1,4}[.)]?\s*)?(?:(?:technin[a-z]*\s+(?:specifikacij|uzduot)[a-z]*|ts)\s+)?(?:pridedama|priedai|priedu sarasas)\s*[:.]?$/;
+  var PR_EIL = /^(?:(\d{1,2})\s*priedas(?![a-z])|priedas\s*(?:nr\.?\s*)?(\d{1,2})(?!\d))\s*[-–.,:_]*\s*(.*)$/;
+  var VIEN_ANTR = new RegExp("^(?:" + TS_VARD + "\\s+)?\\d{1,2}\\s*priedas\\W*$");
+  var NR_EIL = /^(\d{1,2})\s*[.)]\s*(\S.*)$/;
+  // priedas pateikiamas atskirai arba vėliau - ne trūkumas
+  var VELIAU = /(konfidencial|susipazin|kreiptis|bus\s+(pateik|perduot|suteik)|pasirasius|sudarius\s+sutart|laimejus|po\s+sutarties|pildo\s+tiekej|pildo\s+rangov|netaikom)/;
+  function eilNorm(t) { return be(t).replace(/\s+/g, " ").trim(); }
+  function failoVardas(d) { var v = String(d.name || ""); if (v.normalize) v = v.normalize("NFC"); return be(v).replace(/[_]+/g, " "); }
+  function tsPriedai(ts, nr) {
+    var P = {}, eil = [];
+    ((ts && ts.blocks) || []).forEach(function (b) {
+      if (b.loc && b.loc.stulpelis === "en") return;
+      String(b.text || "").split(/\n|\s+\|\s+/).forEach(function (t) { t = t.replace(/\s+/g, " ").trim(); if (t) eil.push({ t: t, f: eilNorm(t), loc: b.loc || null }); });
+    });
+    var zv = eil.some(function (e) { return /^\*/.test(e.f) && VELIAU.test(e.f); });   // „2 priedas. ...*“ ir išnaša „* ... susipažinti ... kreiptis“
+    function pridek(n, e, pav, veliau) {
+      n = +n; if (!n || n > 30) return;
+      var x = P[n] = P[n] || { n: n, pav: "", vietos: [], veliau: false };
+      if (pav && !x.pav) x.pav = pav;
+      if (veliau) x.veliau = true;
+      if (x.vietos.length < 2) x.vietos.push({ citata: iskarpa(e.t, 220), loc: e.loc, docId: ts.id });
+    }
+    var reVid = nr ? new RegExp("(?:^|[^\\d.])" + nr + "\\s*priedo\\s+(\\d{1,2})\\s*pried(?!el)", "g") : null;
+    // Nuorodos - visame langelyje ar pastraipoje (PDF sakinys lūžta per eilutes)
+    ((ts && ts.blocks) || []).forEach(function (b) {
+      if (b.loc && b.loc.stulpelis === "en") return;
+      String(b.text || "").split(/\s+\|\s+/).forEach(function (cel) {
+        var t = cel.replace(/\s+/g, " ").trim(), f = be(t);
+        [TS_NR, TS_PR_NR, reVid].forEach(function (re) {
+          if (!re) return;
+          var m; re.lastIndex = 0;
+          while ((m = re.exec(f))) {
+            var e = { t: t.slice(Math.max(0, m.index - 90), m.index + 130), loc: b.loc || null }, v = VELIAU.test(f.slice(Math.max(0, m.index - 160), m.index + 200));
+            pridek(m[1], e, "", v);
+            if (m[2]) for (var k = +m[1] + 1; k <= +m[2] && k - m[1] < 20; k++) pridek(k, e, "", v);
+          }
+        });
+      });
+    });
+    eil.forEach(function (e, i) {
+      if (!SARASO_ANTR.test(e.f)) return;
+      for (var j = i + 1, praleista = 0; j < eil.length && j <= i + 40 && praleista < 2; j++) {
+        var x = eil[j], m1 = PR_EIL.exec(x.f), m2 = m1 ? null : NR_EIL.exec(x.f);
+        if (m1) { pridek(m1[1] || m1[2], x, iskarpa(x.t.slice(x.t.length - m1[3].length), 120), VELIAU.test(x.f) || (zv && /\*\W*$/.test(x.f))); praleista = 0; }
+        else if (m2 && x.f.length < 200) { pridek(m2[1], x, iskarpa(m2[2] ? x.t.slice(x.t.length - m2[2].length) : "", 120), VELIAU.test(x.f) || (zv && /\*\W*$/.test(x.f))); praleista = 0; }
+        else praleista++;
+      }
+    });
+    // Priedas tame pačiame faile: antraštės eilutė, po kurios yra turinio (ne kito priedo eilutė ir ne dokumento pabaiga)
+    var antr = eil.map(function (e) { var m = e.f.length < 200 && (PR_EIL.exec(e.f) || new RegExp("^" + TS_VARD + "\\s+(\\d{1,2})\\s*priedas(?![a-z])()(.*)$").exec(e.f)); return m ? +(m[1] || m[2]) : 0; });
+    antr.forEach(function (n, i) {
+      if (!n || !P[n]) return;
+      var kiek = 0;
+      for (var j = i + 1; j < eil.length && !antr[j] && kiek < 400; j++) kiek += eil[j].t.length;
+      // vien „TS 1 priedas“ ar „1 priedas“ atskira eilute (po jos - brėžinys ar trumpas tekstas) - irgi antraštė
+      if (kiek >= 400 || VIEN_ANTR.test(eil[i].f)) P[n].viduje = true;
+    });
+    // Tas pats pavadinimas TS yra ir kitoje vietoje (priedas pridėtas kitu numeriu) - ne trūkumas
+    Object.keys(P).forEach(function (k) {
+      var pav = eilNorm(P[k].pav);
+      if (pav.length > 15 && eil.filter(function (e) { return e.f.indexOf(pav) >= 0; }).length > 1) P[k].viduje = true;
+    });
+    return Object.keys(P).map(function (k) { return P[k]; });
+  }
+  function zodziai(t) { return be(t).split(/[^a-z0-9]+/).filter(function (z) { return z.length > 3 && !/^(pried|lap[au]|technin|specifikacij|pagal|litgrid)/.test(z); }).map(function (z) { return z.slice(0, 7); }); }
+  function yraFailas(p, nr, failai, spsNr) {
+    var n = p.n, z = zodziai(p.pav);
+    var reTs = new RegExp("(?:" + TS_VARD + "\\s*(?:nr\\.?\\s*)?0?" + n + "\\s*[.]?\\s*(?:pried|annex|[-–. ]\\s*\\D|$)|" + TS_VARD + "[^/›]{0,12}pried[a-z]*\\.?\\s*(?:nr\\.?\\s*)?0?" + n + "(?!\\d)" +
+      (nr ? "|(?:^|[^\\d])0?" + nr + "\\s*pried[a-z]*[\\s.,-]*0?" + n + "(?!\\d)|(?:^|[^\\d])0?" + nr + "\\s*[.-]\\s*0?" + n + "(?!\\d)" : "") + ")");
+    var rePr = new RegExp("^(?:0?" + n + "\\s*[.]?\\s*pried|pried[a-z]*\\.?\\s*(?:nr\\.?\\s*)?0?" + n + "(?!\\d))");
+    return failai.some(function (f) {
+      var seg = f.split(/\s*[›/]\s*/), v = seg[seg.length - 1];
+      if (seg.some(function (s) { return reTs.test(s); })) return true;
+      if (/pried(ai|u)(?![a-z])/.test(v) && /technin|(^|[^a-z])ts([^a-z]|$)/.test(v)) return true;
+      if (n === 1 && /(^|[^a-z])ts\s*priedas(?!\s*(nr\.?\s*)?\d)/.test(v)) return true;      // vienintelis priedas be numerio
+      // „1 priedas ...“ - TS priedas, kai jis TS aplanke ar archyve arba kai SPS tokio numerio priedo neturi
+      if (seg.some(function (s, i) { return rePr.test(s) && (!spsNr[n] || seg.slice(0, i).some(function (a) { return /technin|(^|[^a-z])ts([^a-z]|$)/.test(a); })); })) return true;
+      if (z.length < 2) return false;
+      var fz = zodziai(v), b = z.filter(function (x) { return fz.indexOf(x) >= 0; }).length;
+      return b >= Math.max(2, Math.ceil(z.length * 0.5));
+    });
+  }
+
+  /* ---------------------------------------------------------------- sutarties priedai */
+  /* Sutarties projekto priedų sąrašas („15.4. Priedas Nr. 4 | Trišalės sutarties projektas“) ir paketo failai - pagal pavadinimą, nes numeriai
+     sutartyje ir failų varduose dažnai skiriasi. Nevertinama, kas atsiranda tik sudarant sutartį ar yra pats paketas. */
+  var SS_EIL = /^(?:\d{1,2}\s*\.\s*){1,2}\d{0,2}\s*\.?\s*\|?\s*priedas\s*nr\.?\s*(\d{1,2})[\s.|:–-]*(.*)$/;
+  var SS_NE = /pasiulym|pirkimo\s+dokument|technin[a-z]*\s+(?:specifikac|uzduot)|uztikrinim|garantij|polis|sarasas|jungtines\s+veiklos|grafik|protokol|igaliojim/;
+  var SS_TURI = [   // [priedas sutartyje, failo vardas ar antraštė]
+    { re: /trisal/, yra: /trisal|tiesiogin[a-z]*\s+atsisk|tripartite|direct\s+(?:payment|settlement)/ },
+    { re: /asmens\s+duomen/, yra: /asmens\s+duomen|personal\s+data|(?:^|[^a-z])(?:bdar|adts?)(?![a-z])/ },
+    { re: /bendrosios/, yra: /bendrosios[a-z\s]*sutarties|sutarties\s+(?:bendrosios|bs)|(?:^|[^a-z])bs(?![a-z])|general\s+(?:terms|conditions|contract)/ },
+    { re: /bank|draudim[a-z]*\s+bendrov/, yra: /bank|draudimo\s+bendrov|insurance\s+compan/, sar: true }
+  ];
+  function sutartiesPriedai(ss, docs) {
+    var eil = [], P = [], turi = {};
+    ((ss && ss.blocks) || []).forEach(function (b) { if (!(b.loc && b.loc.stulpelis === "en")) eil.push({ t: String(b.text || "").replace(/\s+/g, " ").trim(), loc: b.loc || null }); });
+    eil.forEach(function (e, i) {
+      var f = eilNorm(e.t), m = f.length < 400 && SS_EIL.exec(f);
+      if (!m || turi[m[1]]) return;
+      var likutis = e.t.slice(e.t.length - m[2].length), pav = likutis.split(/\s*\|\s*/)[0].replace(/[\s.;]+$/, ""), pf = be(pav);
+      var g = SS_TURI.filter(function (x) { return x.re.test(pf); })[0];
+      // „?“ šablono tuščia vieta ar angliškas stulpelis vietoj pavadinimo - nevertinama
+      if (pf.length < 8 || /annex/.test(pf) || (SS_NE.test(pf) && !(g && g.sar))) return;
+      turi[m[1]] = 1;
+      P.push({ n: +m[1], pav: pav, g: g || null, i: i, vietos: [{ citata: iskarpa(e.t, 220), loc: e.loc, docId: ss.id }] });
+    });
+    P.forEach(function (p) {
+      var z = zodziai(p.pav).filter(function (x) { return !/^(sutart|projekt|forma)/.test(x); });
+      var tinka = function (t) {
+        if (p.g) return p.g.yra.test(t);
+        var fz = zodziai(t), k = z.filter(function (x) { return fz.indexOf(x) >= 0; }).length;
+        return !z.length || k >= Math.max(1, Math.ceil(z.length * 0.5));
+      };
+      p.yra = (docs || []).some(function (d) {
+        if (!d) return false;
+        if (d.id !== ss.id && tinka(failoVardas(d).split(/\s*[›/]\s*/).pop())) return true;
+        // Priedas kito failo viduje ar po sutarties parašų: trumpa antraštės eilutė; kitų priedų sąrašai ir nuorodos sakinyje - ne
+        return (d.blocks || []).some(function (b, i) {
+          var t = eilNorm(b.text || "");
+          if (t.length < 8 || t.length > 140 || SS_EIL.test(t) || /^\d+\s*\.\s*\d/.test(t) || (d.id === ss.id && i <= p.i)) return false;
+          if (d.id !== ss.id && i > 6) return false;
+          return tinka(t);
+        });
+      });
+    });
+    return P;
+  }
+
+  /* ---------------------------------------------------------------- kvalifikacijos data */
+  /* Iki kada turi būti įgyta kvalifikacija ir iki kada skaičiuojamas patirties laikotarpis: iki paraiškų ar iki pasiūlymų pateikimo termino
+     pabaigos (2026-12-31; dėl tokio prieštaravimo viename pirkime po tiekėjo klausimo keistos SPS). Tik SPS ir kvalifikacijos priedas. */
+  var KV_SAK = /(kvalifikacij[a-z]*\s+(?:turi|privalo)|igyt|per\s+(?:paskutini|pastar)[a-z]*\s)/;
+  var KV_DATA = /iki\s+(?:pirmini[a-z]*\s+)?(paraisk|pasiulym)[a-z]*\s+(?:pateikimo|priemimo)\s+termin/g;
+  function kvalifikacijosDatos(doc) {
+    var out = [];
+    sakiniai(doc).forEach(function (s) {
+      var f = be(s.t), m;
+      if (!KV_SAK.test(f)) return;
+      KV_DATA.lastIndex = 0;
+      while ((m = KV_DATA.exec(f))) out.push({ data: m[1] === "paraisk" ? "paraiskos" : "pasiulymai", citata: iskarpa(s.t.slice(Math.max(0, m.index - 130)), 260), loc: s.loc, docId: doc.id });
+    });
+    return out;
+  }
+
   /* ---------------------------------------------------------------- visa patikra */
   function tikrink(o) {
     o = o || {};
@@ -238,9 +396,48 @@
       });
       r.standartai = { busena: !nuorodu ? "nepatikrinta" : st.length ? "radinys" : "gerai", priezastis: nuorodu ? "" : "be_standartu", radiniai: st };
     }
+    // TS priedai: paminėtas techninėje specifikacijoje, o pakete tokio failo ir tokios antraštės TS faile nėra
+    var archyvai = (o.docs || []).filter(function (d) { return d && /\.(7z|rar|tar|gz|tgz|bz2|xz)$/i.test(d.name || ""); });
+    if (!ts.length) r.ts_priedai = { busena: "nepatikrinta", priezastis: "be_ts", radiniai: [] };
+    else {
+      var spsNr = {}, spsTs = 0, pam = 0, tr = {};
+      (o.spsPriedai || []).forEach(function (p) { spsNr[p.n] = 1; if (/techni[a-z]*\s+(specifikacij|uzduot)/.test(be(p.pav))) spsTs = p.n; });
+      ts.forEach(function (d) {
+        var failai = (o.docs || []).filter(function (x) { return x && x.id !== d.id; }).map(failoVardas);
+        tsPriedai(d, spsTs).forEach(function (p) {
+          pam++;
+          if (p.viduje || p.veliau || tr[p.n] || yraFailas(p, spsTs, failai, spsNr)) return;
+          tr[p.n] = p;
+        });
+      });
+      var trk = Object.keys(tr).map(function (k) { return tr[k]; });
+      r.ts_priedai = !pam ? { busena: "nepatikrinta", priezastis: "be_ts_priedu", radiniai: [] }
+        : trk.length && archyvai.length ? { busena: "nepatikrinta", priezastis: "archyvas", radiniai: [] }
+        : { busena: trk.length ? "radinys" : "gerai", priezastis: "", radiniai: trk };
+    }
+
+    // Sutarties projekto priedų sąrašas
+    if (!sut.length) r.sutarties_priedai = { busena: "nepatikrinta", priezastis: "be_sutarties", radiniai: [] };
+    else {
+      var sp = [], sTr;
+      sut.forEach(function (d) { sp = sp.concat(sutartiesPriedai(d, o.docs || [])); });
+      sTr = sp.filter(function (p, i) { return !p.yra && sp.findIndex(function (x) { return !x.yra && be(x.pav) === be(p.pav); }) === i; });
+      r.sutarties_priedai = !sp.length ? { busena: "nepatikrinta", priezastis: "be_ss_priedu", radiniai: [] }
+        : sTr.length && archyvai.length ? { busena: "nepatikrinta", priezastis: "archyvas", radiniai: [] }
+        : { busena: sTr.length ? "radinys" : "gerai", priezastis: "", radiniai: sTr };
+    }
+
+    // Kvalifikacijos data: SPS (naudojama redakcija) ir kvalifikacijos reikalavimų priedas
+    var kd = [], kdDocs = (o.sps ? [o.sps] : sps).concat(docs.filter(function (d) {
+      return vaid[d.id] === "priedas" && /kvalifikacij[a-z]*[^/›]*reikalavim|kvalifikacini/.test(failoVardas(d).split(/[›/]/).pop());
+    }));
+    kdDocs.forEach(function (d) { kd = kd.concat(kvalifikacijosDatos(d)); });
+    var kPar = kd.filter(function (x) { return x.data === "paraiskos"; }), kPas = kd.filter(function (x) { return x.data === "pasiulymai"; });
+    r.kvalifikacijos_data = !kd.length ? { busena: "nepatikrinta", priezastis: kdDocs.length ? "be_kval_datos" : "be_sps", radiniai: [] }
+      : { busena: kPar.length && kPas.length ? "radinys" : "gerai", priezastis: "", radiniai: kPar.length && kPas.length ? [{ paraiskos: kPar[0], pasiulymai: kPas[0] }] : [] };
     return r;
   }
 
-  global.GP_NUOSEKLUMAS = { version: "1.0.0", tikrink: tikrink, sakiniai: sakiniai, terminai: terminai, zaliujuTeiginys: zaliujuTeiginys,
-    zaliujuPozymiai: zaliujuPozymiai, kvalifikacija: kvalifikacija, standartai: standartai };
+  global.GP_NUOSEKLUMAS = { version: "1.1.0", tikrink: tikrink, sakiniai: sakiniai, terminai: terminai, zaliujuTeiginys: zaliujuTeiginys,
+    zaliujuPozymiai: zaliujuPozymiai, kvalifikacija: kvalifikacija, standartai: standartai, tsPriedai: tsPriedai, sutartiesPriedai: sutartiesPriedai, kvalifikacijosDatos: kvalifikacijosDatos };
 })(typeof window !== "undefined" ? window : this);
