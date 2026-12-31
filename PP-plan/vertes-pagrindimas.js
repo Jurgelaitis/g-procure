@@ -8,7 +8,7 @@
  *   - įrankis perskaičiuoja PVM ir laikotarpį, gauna indeksų reikšmes (shared/osp-indeksai.js - tik rinkinio kodas ir laikotarpis),
  *     sudeda, patikrina ribas (GP_TAISYKLES.kategorija) ir parodo, kuri prielaida lemia pirkimo rūšį, sudaro Word priedą.
  * Kainų pokytis skaičiuojamas iki paskutinio paskelbto indekso mėnesio (arba iki žmogaus nurodytos datos) - prognozių nėra. DI nenaudojamas,
- * į G-Procure serverį nieko nesiunčiama; lapas saugomas tik šioje naršyklėje (RAKTAS), vertė į kortelę - tik žmogaus veiksmu (GP_KORTELE.irasykVerte).
+ * į G-Procure serverį siunčiamas tik indekso rinkinio kodas ir laikotarpis (nuo 2026-12-31, gaunant indeksus); lapas saugomas tik šioje naršyklėje (RAKTAS), vertė į kortelę - tik žmogaus veiksmu (GP_KORTELE.irasykVerte).
  *
  * 2 schema (2026-12-08, lapo bandymas su 4 pirkimais, naudotojo pasirinkimas „A + svarbiausios B“):
  *   - sutarties trukmė - VISA su pratęsimais (kaip kortelėje), pratęsimai - „iš jos“ (Word priedui); anksčiau pratęsimai buvo pridedami;
@@ -57,7 +57,7 @@
   };
   var TIPU_TVARKA = ["pasiulymas", "islaidos", "ikainiai", "konsultacija", "samata"];
 
-  /* Indeksai - Oficialiosios statistikos portalo (shared/osp-indeksai.js KATALOGAS ir PAPILDOMI); kitas rodiklis įrašomas ranka su šaltiniu.
+  /* Indeksai - Lietuvos duomenų portalo (shared/osp-indeksai.js KATALOGAS ir PAPILDOMI); kitas rodiklis įrašomas ranka su šaltiniu.
      Siūloma pagal objekto rūšį - rodoma kaip „Siūloma (nepatvirtinta)“, kol žmogus nepatvirtina. ETIKETES - trumpi pavadinimai sąraše
      (telefone ilgi statybos sąnaudų pavadinimai nesiskyrė); dokumente - pilni (rodiklioPav). */
   var RODIKLIAI = ["vki", "vmdu", "pki_viso", "pki_inz", "pki_it", "gki", "gki_be_naftos", "gki_elektros", "gki_elektronikos",
@@ -1149,7 +1149,7 @@
             var ms = baziuMenesiai(L.bazes).map(function (m) { return serijosMenuo(d.rodiklis, m); }).filter(function (m, j, a) { return m && a.indexOf(m) === j; }).sort();
             sal = ms.map(function (m) { return m + ": " + (d.reiksmes[m] ? idx(d.reiksmes[m]) : m >= d.paskutinis ? tr("naujesnis už paskutinį gautą", "later than the latest retrieved") : "-"); }).join("; ") +
               (d.paskutinis ? "; " + d.paskutinis + tr(" (paskutinis", " (latest") + (I.iki ? tr(" iki ", " up to ") + I.iki : tr(" paskelbtas", " published")) + "): " + (d.reiksmes[d.paskutinis] ? idx(d.reiksmes[d.paskutinis]) : "-") : "") +
-              ". " + (O ? O.SALTINIS[KALBA] : tr("Oficialiosios statistikos portalas", "Official Statistics Portal")) + (d.gauta ? tr(", gauta ", ", retrieved ") + data(d.gauta) : "");
+              ". " + (O ? O.SALTINIS[KALBA] : tr("Lietuvos duomenų portalas", "Lithuanian Data Portal")) + (d.gauta ? tr(", gauta ", ", retrieved ") + data(d.gauta) : "");
           }
           var pk = s.bazes.map(function (x) {
             function vienas(dl, pav) {

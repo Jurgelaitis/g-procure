@@ -1,13 +1,13 @@
 /* ============================================================================
  * PP-market-KPI  osp.js
  * ----------------------------------------------------------------------------
- * Gyva jungtis su Lietuvos statistikos departamento (VDA) atviru OSP servisu.
+ * Jungtis su Valstybės duomenų agentūros (VDA) Lietuvos duomenų portalu per G-Procure serverį.
  * Atnaujina DEŠIMT C lygmens rodiklių (SSKI ir jo dedamosios, keturi GKI pjūviai, VKI, VMDU).
  *
- * KODĖL BE SERVERIO. OSP leidžia kreiptis TIESIAI IŠ NARŠYKLĖS būtent iš mūsų
- * adreso: atsakyme yra `Access-Control-Allow-Origin: https://g-procure.com`
- * (patikrinta 2026-09-08). Todėl proxy nereikia, ir modulis lieka vienas .html
- * su vienu pagalbiniu .js.
+ * KODĖL PER SERVERĮ (nuo 2026-12-31). Iki tol kreiptasi tiesiai į osp-rs.stat.gov.lt - 2026 m. gruodį tas adresas
+ * išjungtas, o naujas portalas (api.dataportal.gov.lt) kitos svetainės naršyklės neaptarnauja (nėra CORS). Serverio
+ * maršrutas - `backend-rinka-routes.js` `/osp/:rinkinys`: tie patys rinkinių kodai ir pjūviai, ta pati SDMX-JSON sandara,
+ * kopija atmintyje 6 val. Naujas rinkinys ar pjūvis - pirma OSP_RINKINIAI serveryje (sargas - testai.html).
  *
  * KODĖL PJŪVIAI APRAŠOMI VARDAIS, NE INDEKSAIS. SDMX atsakyme stebėjimo raktas yra
  * „0:2:0:15" - dimensijų pozicijos. Pozicijos kinta, kai departamentas prideda ar
@@ -25,7 +25,7 @@
 ;(function (global) {
   "use strict";
 
-  var BAZE = global.GP_ADRESAI.osp + "/ords/ipospp/ospp/rest_json/data/";
+  var BAZE = global.GP_ADRESAI.serveris + "/api/rinka/osp/";
 
   /* Kiekvienam rodikliui - dataflow, pjūvis (dimensijų vardai) ir APRAŠAS žmogui bei sutarčiai:
      oficialus pavadinimas su baze, pjūvis žodžiais, dažnis. Tas pats aprašas naudojamas ir duomenims,

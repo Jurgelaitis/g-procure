@@ -5,7 +5,7 @@
  * Žmogus įrašo, kas pabrango, kokią Sutarties kainos dalį tai sudaro ir kiek pabrango; įrankis apskaičiuoja poveikį visai Sutarčiai,
  * palygina su viešu kainų indeksu, parodo trūkstamus įrodymus ir parengia atsakymo tiekėjui projektą. Ar prašymas pagrįstas, sprendžia žmogus.
  * Jei Sutartyje yra kainos peržiūros sąlyga, kaina perskaičiuojama pagal ją (pakeitimas „Kainos perskaičiavimas pagal indeksą“).
- * Be DI ir be serverio. Indekso reikšmės - iš Oficialiosios statistikos portalo (GP_OSP_INDEKSAI), kaip kainos perskaičiavime.
+ * Be DI ir be serverio. Indekso reikšmės - iš Lietuvos duomenų portalo (GP_OSP_INDEKSAI), kaip kainos perskaičiavime.
  * Įrašas saugomas su Sutartimi (S.prasymas); pats tiekėjo raštas niekur nekeliamas.
  *
  *   forma(p)            saugykloje laikomas įrašas (nepatikimas) -> švarus arba null

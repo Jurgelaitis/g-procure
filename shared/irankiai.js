@@ -97,13 +97,13 @@
       sumLt: "Kainų, darbo užmokesčio ir tiekimo rodikliai bei indeksavimo sąlygos sutarčiai.",
       sumEn: "Price, wage and supply indicators and indexation clauses for the contract.",
       galiLt: [
-        "Kainų, metalų, energijos, transporto ir darbo užmokesčio rodikliai su įspėjimo ribomis; atnaujinami iš viešų šaltinių - Oficialiosios statistikos portalo, Eurostat, FRED, Niujorko federalinio rezervo banko",
+        "Kainų, metalų, energijos, transporto ir darbo užmokesčio rodikliai su įspėjimo ribomis; atnaujinami iš viešų šaltinių - Lietuvos duomenų portalo, Eurostat, FRED, Niujorko federalinio rezervo banko",
         "Pirkimo rinkos apžvalga pagal pirkimo pavadinimą: diagnozė ir rekomenduojami sutartiniai veiksmai",
         "Kainos peržiūros (indeksavimo) sąlyga penkiais žingsniais - pagal VPT tipinių sutarčių sąlygų sandarą",
         "Veiksmai įrašomi į pirkimo kortelę ir rodomi rengiant pirkimo sąlygas"
       ],
       galiEn: [
-        "Price, metal, energy, transport and wage indicators with thresholds; updated from public sources - the Official Statistics Portal, Eurostat, FRED, the Federal Reserve Bank of New York",
+        "Price, metal, energy, transport and wage indicators with thresholds; updated from public sources - the Lithuanian Data Portal, Eurostat, FRED, the Federal Reserve Bank of New York",
         "A market review by procurement title: a diagnosis and recommended contract actions",
         "A price review (indexation) clause in five steps - following the structure of the VPT standard contract terms",
         "Actions are saved to the procurement card and shown when the procurement conditions are prepared"
@@ -451,13 +451,13 @@
       sumEn: "Draft amendment agreement: indexation, additional works, term - with the statutory limits.",
       galiLt: [
         "Sutartis randama tarp viešai paskelbtų LITGRID AB, AB „Amber Grid“, UAB „EPSO-G“ ir UAB „Energy cells“ sutarčių pagal pirkimo objekto pavadinimo žodį, tiekėją ar numerį - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys, o pavadinimas kilmininku ir pradinė kaina be PVM - pasiūlomi patikrinti",
-        "Kainos perskaičiavimas: indeksų reikšmės iš Oficialiosios statistikos portalo, Sutartyje nustatytos ribos ir laikotarpio patikra; taisyklė pasiūloma pagal LITGRID AB sutarčių formas, UAB „EPSO-G“ sutartims - pagal VPT tipines sąlygas",
+        "Kainos perskaičiavimas: indeksų reikšmės iš Lietuvos duomenų portalo, Sutartyje nustatytos ribos ir laikotarpio patikra; taisyklė pasiūloma pagal LITGRID AB sutarčių formas, UAB „EPSO-G“ sutartims - pagal VPT tipines sąlygas",
         "Papildomi ir atsisakomi darbai, termino pratęsimas ir kitos sąlygos - su Pirkimų įstatymo (UAB „EPSO-G“ - Viešųjų pirkimų įstatymo) ribomis ir esminio pakeitimo klausimais",
         "Patikros remiasi VPT sutarčių keitimo gairėmis ir teismų praktika - su nuorodomis į sprendimus"
       ],
       galiEn: [
         "The contract is found among the published contracts of LITGRID AB, AB Amber Grid, UAB EPSO-G and UAB Energy cells by a word of the title, the supplier or the number - the number, dates, the other party and published amendments are filled in automatically, and the title and the original price excluding VAT are suggested for checking",
-        "Price indexation: index values from the Official Statistics Portal, a check of the threshold and period set in the contract; the rule is suggested from the LITGRID AB contract forms, for UAB EPSO-G contracts - from the VPT standard terms",
+        "Price indexation: index values from the Lithuanian Data Portal, a check of the threshold and period set in the contract; the rule is suggested from the LITGRID AB contract forms, for UAB EPSO-G contracts - from the VPT standard terms",
         "Additional and withdrawn works, extension of the term and other terms - with the limits of the Law on Procurement (for UAB EPSO-G - the Law on Public Procurement) and questions on substantial modification",
         "The checks follow the VPT contract modification guidelines and case law - with links to the judgments"
       ],
@@ -468,7 +468,7 @@
         "Sutarčių sąrašas: kaina nuo pradinės, nedidelės vertės pakeitimų dalis iš ribos, artimiausi darbai ir priminimai (paskelbimas CVP IS, užtikrinimo perskaičiavimas)",
         "Tiekėjo pakeitimas: perėmimas dėl reorganizavimo, atskyrimo, restruktūrizavimo ar bankroto, pagal Sutarties sąlygą arba pirkimo vykdytojui prisiimant įsipareigojimus subtiekėjams - trišalis susitarimas su patikromis",
         "Vienašalis Sutarties nutraukimas: pretenzija ir pranešimas tiekėjui dėl esminio pažeidimo, papildomo termino ar įstatyme nurodyto pagrindo - nuostata ir įspėjimo terminas pagal Sutarties formą, nutraukimo data, pasekmės ir informavimas CVP IS",
-        "Parengto susitarimo patikra prieš pasirašant: sumos su PVM, indeksų reikšmės ir jų mėnesiai pagal Oficialiosios statistikos portalą, koeficientai ir perskaičiuota kaina pagal žiniaraščio eilutes, vartotojų kainų indekso pokytis k ir įkainiai, pagrindas, ankstesni pakeitimai ir priedai - su citata ir vieta faile",
+        "Parengto susitarimo patikra prieš pasirašant: sumos su PVM, indeksų reikšmės ir jų mėnesiai pagal Lietuvos duomenų portalą, koeficientai ir perskaičiuota kaina pagal žiniaraščio eilutes, vartotojų kainų indekso pokytis k ir įkainiai, pagrindas, ankstesni pakeitimai ir priedai - su citata ir vieta faile",
         "Sutartys saugomos tik naršyklėje, kopija - failu"
       ],
       daugiauEn: [
@@ -478,7 +478,7 @@
         "A list of contracts: the price against the original, the share of the low-value modification limit used, upcoming tasks and reminders (publication in CVP IS, recalculation of the performance security)",
         "Change of the supplier: takeover following reorganisation, separation, restructuring or bankruptcy, under a contract clause, or the buyer assuming the supplier's obligations towards subcontractors - a tripartite agreement with checks",
         "Unilateral termination of the contract: a claim and a notice to the supplier for a material breach, an additional period or a statutory ground - the clause and the notice period from the contract form, the termination date, the consequences and the CVP IS notification",
-        "A check of a prepared agreement before signing: amounts with VAT, index values and their months against the Official Statistics Portal, coefficients and the recalculated price by the rows of the bill of quantities, the consumer price index change k and unit rates, the legal basis, previous amendments and annexes - with a quotation and the place in the file",
+        "A check of a prepared agreement before signing: amounts with VAT, index values and their months against the Lithuanian Data Portal, coefficients and the recalculated price by the rows of the bill of quantities, the consumer price index change k and unit rates, the legal basis, previous amendments and annexes - with a quotation and the place in the file",
         "Contracts are stored only in the browser, with a copy as a file"
       ],
       rezLt: "susitarimo dėl sutarties pakeitimo projektas, skaičiavimas ir pagrindimas (Word)",

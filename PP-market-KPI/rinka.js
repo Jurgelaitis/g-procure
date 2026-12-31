@@ -4,9 +4,7 @@
  * Globalūs rinkos rodikliai (nafta, metalai, krovinių kainos, tiekimo grandinės) per
  * g-procure backend proxy, polimerų ir ES transporto paslaugų kainos - tiesiai iš Eurostat.
  *
- * KODĖL PER PROXY, o VDA rodikliai (osp.js) - tiesiai iš naršyklės. OSP rakto
- * nereikalauja ir leidžia mūsų kilmę, tad ten tarpininko nereikia. FRED reikalauja
- * rakto, o raktas kliento JavaScript'e matomas visiems - CLAUDE.md tai draudžia.
+ * KODĖL PER PROXY. FRED reikalauja rakto, o raktas kliento JavaScript'e matomas visiems - CLAUDE.md tai draudžia.
  * Todėl raktas lieka serveryje, o naršyklė kviečia /api/rinka. Eurostat rakto nereikalauja
  * ir leidžia bet kokią kilmę (`Access-Control-Allow-Origin: *`, patikrinta 2026-11-03), todėl
  * šie rodikliai veikia ir be serverio.

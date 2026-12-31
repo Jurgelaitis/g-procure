@@ -438,7 +438,7 @@
   /* Objekto žodžiai susitarimo tekstui: [kilmininkas dgs., „atliekamų / teikiamų / tiekiamų“]. */
   var OBJ = { darbai: ["darbų", "atliekamų darbų", "Darbų"], paslaugos: ["paslaugų", "teikiamų paslaugų", "Paslaugų"], prekes: ["prekių", "tiekiamų prekių", "Prekių"], "": ["darbų (paslaugų, prekių)", "vykdomų įsipareigojimų", "Sutarties objekto"] };
 
-  /* Indeksai, kurių reikšmes įrankis gauna pats: Oficialiosios statistikos portalo (GP_OSP_INDEKSAI.KATALOGAS) ir nuo 2026-11-30 - Eurostat
+  /* Indeksai, kurių reikšmes įrankis gauna pats: Lietuvos duomenų portalo (GP_OSP_INDEKSAI.KATALOGAS) ir nuo 2026-11-30 - Eurostat
      ES suderintas vartotojų kainų indeksas (EUROSTAT.hicp; serija - šalių grupė ir bazė, ją pasirenka žmogus pagal Sutartį). prS / pbS „osp“ - reikšmė gauta iš šaltinio. */
   function indKat(id) {
     var I = global.GP_OSP_INDEKSAI;
@@ -457,8 +457,8 @@
   function laikZ(b, m) { var I = global.GP_OSP_INDEKSAI; return metinisB(b) ? I.metuZodziais(m) : menZ(m); }
   function esKilm(id) { return "ES suderinto vartotojų kainų indekso" + (metInd(id) ? " metinio vidurkio" : ""); }
   function serijosPav(sr) { var I = global.GP_OSP_INDEKSAI; return I && I.serijosPav ? I.serijosPav(sr) : sr; }
-  /* Kilmininkas „iš ...“: Eurostat ar Oficialiosios statistikos portalo */
-  function saltinioIs(e) { return eurostatInd(e && e.indeksas) ? "Eurostat" : "Oficialiosios statistikos portalo"; }
+  /* Kilmininkas „iš ...“: Eurostat ar Lietuvos duomenų portalo */
+  function saltinioIs(e) { return eurostatInd(e && e.indeksas) ? "Eurostat" : "Lietuvos duomenų portalo"; }
   function indEilute(e) {
     var k = indKat(e[0]);
     return { indeksas: e[0], pav: k ? k.pav : "", saltinis: "", serija: "", taikoma: e[1], suSuma: !!e[2], slenksciui: !!e[3], suma: null, kiekis: null, pr: null, pb: null, prS: "", pbS: "", sumaS: "" };
@@ -1188,7 +1188,7 @@
       });
       var sal = []; b.eilutes.forEach(function (e) { if (e.indeksas && sal.indexOf(saltinioIs(e)) < 0) sal.push(saltinioIs(e)); });
       if (ranka) out.push(P("tikrinti", "Dalis indeksų reikšmių įrašyta ranka - sutikrinkite jas su šaltiniu."));
-      else if (r.eilutes.length && !r.truksta.length) out.push(P("ok", "Indeksų reikšmės gautos iš " + (sal.length ? sal.join(" ir ") : "Oficialiosios statistikos portalo") + (b.gauta ? " (" + b.gauta + ")" : "") + "."));
+      else if (r.eilutes.length && !r.truksta.length) out.push(P("ok", "Indeksų reikšmės gautos iš " + (sal.length ? sal.join(" ir ") : "Lietuvos duomenų portalo") + (b.gauta ? " (" + b.gauta + ")" : "") + "."));
       /* ES suderintas indeksas - ne LITGRID AB ar VPT formos indeksas: formos taisyklė (riba, laikotarpis, k tikslumas) parašyta vartotojų kainų indeksui (2026-12-01, savininko patikra) */
       if (b.eilutes.some(function (e) { return eurostatInd(e.indeksas); }) && turi(IND, S.sutartis.forma) && IND[S.sutartis.forma].eilutes.some(function (x) { return x[0] === "vki"; }))
         out.push(P("tikrinti", "Sutarties formos kainos peržiūros taisyklė parašyta Valstybės duomenų agentūros vartotojų kainų indeksui. Jei Sutartis remiasi ES suderintu vartotojų kainų indeksu, ribą, laikotarpį ir k tikslumą patikrinkite pagal savo Sutartį (peržiūros taisyklė).", L("slenkstis")));

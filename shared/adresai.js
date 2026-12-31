@@ -21,7 +21,6 @@
     epd: "https://epd-api.g-procure.com",              // viešo EPD įrankio Worker'is
 
     // Kitų įstaigų ir paslaugų adresai, į kuriuos kreipiasi pati naršyklė
-    osp: "https://osp-rs.stat.gov.lt",                 // Valstybės duomenų agentūra: kainų indeksai
     eurostat: "https://ec.europa.eu",                  // Eurostat
     ecb: "https://data-api.ecb.europa.eu",             // ECB valiutų kursai
     statistika: "https://eu.i.posthog.com",            // naudojimosi statistika - tik sutikus

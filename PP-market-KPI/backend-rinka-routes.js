@@ -13,9 +13,11 @@
  *
  * KODĖL PER SERVERĮ, O NE TIESIAI IŠ NARŠYKLĖS. FRED reikalauja rakto, o raktas
  * kliento JavaScript'e matomas visiems - CLAUDE.md tai draudžia. NY Fed rakto nereikalauja,
- * bet jo failo naršyklė tiesiai negauna (atsakyme nėra CORS antraštės). OSP (VDA) ir Eurostat
- * rakto nereikalauja ir kreiptis iš naršyklės leidžia, todėl tie rodikliai imami TIESIAI
- * (žr. osp.js, rinka.js), ir šio maršruto jiems nereikia.
+ * bet jo failo naršyklė tiesiai negauna (atsakyme nėra CORS antraštės). Eurostat rakto nereikalauja
+ * ir kreiptis iš naršyklės leidžia, todėl tie rodikliai imami TIESIAI (žr. rinka.js).
+ * Lietuvos statistika (VDA) iki 2026-12 buvo imama tiesiai; senasis adresas osp-rs.stat.gov.lt išjungtas, o Lietuvos
+ * duomenų portalas (api.dataportal.gov.lt) naršyklės iš kitos svetainės neaptarnauja (OPTIONS - 405, CORS antraštės
+ * nėra), todėl nuo 2026-12-31 - per šį maršrutą: GET /api/rinka/osp/<rinkinys>?startPeriod=2024-01&endPeriod=2026-12.
  *
  * KĄ GRĄŽINA: { rodikliai: [{ id, laikotarpis, reiksme, daznis, saltinis }], klaidos: [] }
  *   `laikotarpis` - ISO data (YYYY-MM-DD), tas, kurį paskelbė šaltinis.
@@ -163,6 +165,110 @@ router.get('/', limiter, async (req, res) => {
   // Trumpas kešas: rinkos duomenys keičiasi kartą per dieną, o FRED turi kvietimų ribas.
   res.set('Cache-Control', 'public, max-age=1800');
   res.json({ rodikliai, klaidos });
+});
+
+/* ---------- Lietuvos statistika: Lietuvos duomenų portalas (Valstybės duomenų agentūra), nuo 2026-12-31 ----------
+   Leidžiami tik šie rinkiniai ir pjūviai (ne tarpininkas bet kokiai užklausai). Lentelių vardai - tie patys, kaip buvo
+   Oficialiosios statistikos portale, su priesaga „_lt“; reikšmės sutampa (patikrinta 2026-12-31: SSKI 2024-10 126,868,
+   2026-09 135,4079). `st` - stulpeliai, pagal kuriuos atrenkama, `pj` - jų reikšmės kiekvienam pjūviui.
+   ATSAKYMAS - tos pačios sandaros kaip senosios sąsajos (SDMX-JSON: structure.dimensions.observation, dataSets[0].observations),
+   todėl PP-market-KPI/osp.js ir shared/osp-indeksai.js skaitymo logika nepakito. */
+const OSP_URL = 'https://api.dataportal.gov.lt/v1/data/organizations/188600177/tables/';
+const EVRK = 'ekonomines_veiklos_rusis_evrk_2_red';
+const OSP_RINKINIAI = {
+  S7R287_M2020423_2: { st: ['statiniu_pagal_tipa_klasifikatorius_cc'], pj: [['Inžineriniai statiniai']] },
+  S7R287_M2020424_2: { st: ['pagrindine_statybos_sanaudu_grupe'],
+    pj: [['Visos statybos sąnaudos'], ['Medžiagos ir gaminiai'], ['Mašinų ir mechanizmų darbas'], ['Darbo užmokestis ir pridėtinės išlaidos']] },
+  S7R130_M2020330: { st: [EVRK, 'rinka'],
+    pj: [['Pramonė', 'Visa rinka'], ['Pramonės produkcija išskyrus rafinuotus naftos produktus', 'Visa rinka'], ['Elektros įrangos gamyba', 'Visa rinka'],
+         ['Kompiuterinių, elektroninių ir optinių gaminių gamyba', 'Visa rinka']] },
+  S7R330_M2020121_2: { st: ['europos_individualaus_vartojimo_islaidu_pagal_paskirti_klasifikatorius_ecoicop2'], pj: [['Visos vartojimo prekės ir paslaugos']] },
+  S3R0050_M3060322: { st: ['tipas', 'administracine_teritorija', 'sektorius', 'lytis'],
+    pj: [['Bruto', 'Lietuvos Respublika', 'Šalies ūkis su individualiosiomis įmonėmis', 'Vyrai ir moterys']] },
+  S7R290_M2020910_1: { st: [EVRK],
+    pj: [['Iš viso pagal ekonomines veiklos rūšis'], ['Architektūros ir inžinerijos veikla; techninis tikrinimas ir analizė'],
+         ['Kompiuterių programavimo, konsultacinė ir susijusi veikla']] }
+};
+const OSP_KESAS_MS = 6 * 3600 * 1000;    // tiek laiko šaltinio iš naujo neklausiama
+const OSP_KLAIDA_MS = 60 * 1000;         // nepavykus - pauzė, kad naudotojų užklausos neapkrautų sutrikusio šaltinio
+const OSP_SENA_MS = 30 * 24 * 3600 * 1000;   // tiek ilgiausiai rodoma paskutinė sėkminga kopija (senumą seka stebėsena pagal `gauta`)
+const ospKesas = {};    // rinkinys -> { laikas, eil: [[{ laikotarpis, reiksme }] kiekvienam pjūviui], bandyta, klaida, dabar: Promise }
+
+/* „2026M11“, „2026K3“ -> „2026-11“, „2026-09“ (paskutinis ketvirčio mėnuo) */
+function ospMenuo(p) {
+  const m = /^(\d{4})M(\d{2})$/.exec(p), k = /^(\d{4})K([1-4])$/.exec(p);
+  return m ? m[1] + '-' + m[2] : k ? k[1] + '-' + ('0' + k[2] * 3).slice(-2) : null;
+}
+
+async function imkOspPjuvi(rinkinys, st, pj) {
+  const stulpelis = rinkinys.split('_')[0].toLowerCase();   // reikšmės stulpelis - rodiklio kodas mažosiomis („s7r287“)
+  const r = await fetch(OSP_URL + rinkinys + '_lt/query', {
+    method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'G-Procure (+https://g-procure.com)' },
+    body: JSON.stringify({ select: 'laikotarpis,' + stulpelis, filter: st.map((s, i) => s + "='" + pj[i] + "'").join('&'), sort: 'laikotarpis', limit: 5000 })
+  });
+  if (!r.ok) throw new Error('duomenų portalas HTTP ' + r.status);
+  const d = await r.json();
+  if (!d || !Array.isArray(d.data)) throw new Error('netikėta atsakymo sandara');
+  if (d.total > d.data.length) throw new Error('atsakymas nepilnas');
+  const eil = d.data.filter(e => e && ospMenuo(e.laikotarpis) && typeof e[stulpelis] === 'number' && isFinite(e[stulpelis]))
+    .map(e => ({ laikotarpis: e.laikotarpis, reiksme: e[stulpelis] }));
+  // Pervadinus pjūvį ar stulpelį portalas atsako 200 be eilučių - tai klaida, ne „reikšmių nėra“
+  if (!eil.length) throw new Error('pjūvis „' + pj.join(', ') + '“ be reikšmių');
+  // Tas pats laikotarpis du kartus - filtras nebeatrenka vieno pjūvio; geriau klaida nei svetima reikšmė
+  if (new Set(eil.map(e => e.laikotarpis)).size !== eil.length) throw new Error('pjūvis „' + pj.join(', ') + '“ nevienareikšmis');
+  return eil;
+}
+
+async function imkOsp(rinkinys) {
+  const k = ospKesas[rinkinys] || (ospKesas[rinkinys] = {});
+  const dabar = Date.now();
+  if (k.eil && dabar - k.laikas < OSP_KESAS_MS) return k;
+  if (!k.dabar && !(k.bandyta && dabar - k.bandyta < OSP_KLAIDA_MS)) {
+    const c = OSP_RINKINIAI[rinkinys];
+    k.dabar = Promise.all(c.pj.map(pj => imkOspPjuvi(rinkinys, c.st, pj)))
+      .then(eil => { k.eil = eil; k.laikas = Date.now(); k.bandyta = 0; k.klaida = null; },
+            e => { k.bandyta = Date.now(); k.klaida = (e && e.message) || String(e); })
+      .then(() => { k.dabar = null; });
+  }
+  if (k.dabar) await k.dabar;
+  if (k.eil && Date.now() - k.laikas < OSP_SENA_MS) return k;
+  throw new Error(k.klaida || 'duomenų nėra');
+}
+
+/* Kopija -> SDMX-JSON sandara: kiekvienas atrankos stulpelis - matmuo, paskutinis - laikotarpis */
+function ospAtsakymas(rinkinys, k, nuo, iki) {
+  const c = OSP_RINKINIAI[rinkinys], laikai = [];
+  const matmenys = c.st.map((s, i) => [...new Set(c.pj.map(p => p[i]))]);
+  k.eil.forEach(eil => eil.forEach(e => {
+    const m = ospMenuo(e.laikotarpis);
+    if (m >= nuo && m <= iki && !laikai.includes(e.laikotarpis)) laikai.push(e.laikotarpis);
+  }));
+  laikai.sort();
+  const vieta = new Map(laikai.map((l, i) => [l, i])), observations = {};
+  c.pj.forEach((pj, n) => k.eil[n].forEach(e => {
+    if (vieta.has(e.laikotarpis)) observations[pj.map((v, i) => matmenys[i].indexOf(v)).concat(vieta.get(e.laikotarpis)).join(':')] = [e.reiksme];
+  }));
+  return {
+    saltinis: 'Valstybės duomenų agentūra, Lietuvos duomenų portalas (dataportal.gov.lt), ' + rinkinys + '_lt',
+    gauta: new Date(k.laikas).toISOString(), klaida: k.klaida || null,
+    structure: { dimensions: { observation: c.st.map((s, i) => ({ id: s, name: s, values: matmenys[i].map(v => ({ name: v })) }))
+      .concat({ id: 'LAIKOTARPIS', name: 'Laikotarpis', values: laikai.map(l => ({ id: l, name: l })) }) } },
+    dataSets: [{ observations }]
+  };
+}
+
+router.get('/osp/:rinkinys', limiter, async (req, res) => {
+  const rinkinys = String(req.params.rinkinys || ''), nuo = String(req.query.startPeriod || ''), iki = String(req.query.endPeriod || '');
+  if (!Object.prototype.hasOwnProperty.call(OSP_RINKINIAI, rinkinys)) return res.status(404).json({ klaida: 'tokio rinkinio nėra' });
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(nuo) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(iki) || nuo > iki) return res.status(400).json({ klaida: 'netinkamas laikotarpis' });
+  try {
+    const k = await imkOsp(rinkinys);
+    res.set('Cache-Control', 'public, max-age=1800');
+    res.json(ospAtsakymas(rinkinys, k, nuo, iki));
+  } catch (e) {
+    res.status(502).json({ klaida: (e && e.message) || String(e) });
+  }
 });
 
 module.exports = router;

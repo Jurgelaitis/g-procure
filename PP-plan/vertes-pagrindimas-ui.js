@@ -958,7 +958,7 @@
       B.rodyk($("vpIndeksuBusena"), { tipas: "tuscia", tekstas: tr("Nėra rodiklių, kurių reikšmes būtų galima gauti - visi įrašyti ranka.", "There are no indicators whose values can be retrieved - all are entered manually.") });
       return Promise.resolve(null);
     }
-    return B.vykdyk($("vpIndeksuBusena"), { tipas: "eiga", tekstas: tr("Gaunamos indeksų reikšmės iš Oficialiosios statistikos portalo", "Retrieving index values from the Official Statistics Portal"), atsaukiama: true,
+    return B.vykdyk($("vpIndeksuBusena"), { tipas: "eiga", tekstas: tr("Gaunamos indeksų reikšmės iš Lietuvos duomenų portalo", "Retrieving index values from the Lithuanian Data Portal"), atsaukiama: true,
       kartoti: function () { gaukIndeksus(); },
       veiksmas: function (signal) { return V.gaukIndeksus(L, { signal: signal }); },
       sekme: function (r) {
@@ -1113,7 +1113,7 @@
         "<b>Užfiksuokite vertę</b>, atsisiųskite Word priedą ir įrašykite vertę į kortelę."
       ],
       noteTitle: "Kaip skaičiuojama",
-      note: "Skaičiuoja <b>jūsų naršyklė</b>: dirbtinis intelektas nenaudojamas, lapas niekur nesiunčiamas ir saugomas tik šioje naršyklėje. Gaunant indeksų reikšmes į Oficialiosios statistikos portalą siunčiamas tik rinkinio kodas ir laikotarpis. Kainų pokytis skaičiuojamas iki paskutinio paskelbto mėnesio (ar jūsų nurodytos datos) - prognozių nėra. Bazes, svorius, rezervą ir galutinę vertę pasirenka žmogus; kai vertė nuo apskaičiuotos skiriasi daugiau nei " + Math.round(V.NUOKRYPIS * 100) + " % ar lemia kitą pirkimo rūšį, nurodoma priežastis."
+      note: "Skaičiuoja <b>jūsų naršyklė</b>: dirbtinis intelektas nenaudojamas, lapas niekur nesiunčiamas ir saugomas tik šioje naršyklėje. Gaunant indeksų reikšmes į Lietuvos duomenų portalą (per G-Procure serverį) siunčiamas tik rinkinio kodas ir laikotarpis. Kainų pokytis skaičiuojamas iki paskutinio paskelbto mėnesio (ar jūsų nurodytos datos) - prognozių nėra. Bazes, svorius, rezervą ir galutinę vertę pasirenka žmogus; kai vertė nuo apskaičiuotos skiriasi daugiau nei " + Math.round(V.NUOKRYPIS * 100) + " % ar lemia kitą pirkimo rūšį, nurodoma priežastis."
     }, en: {
       title: "What it is and how to use it",
       purpose: "Calculation of the estimated procurement value with sources - so that the value can be explained and checked.",
@@ -1126,7 +1126,7 @@
         "<b>Record the value</b>, download the Word annex and write the value to the card."
       ],
       noteTitle: "How it is calculated",
-      note: "<b>Your browser</b> does the calculation: no artificial intelligence is used, the sheet is not sent anywhere and is stored only in this browser. When retrieving index values, only the data set code and the period are sent to the Official Statistics Portal. The price change is calculated up to the latest published month (or the date you set) - there are no forecasts. A person chooses the bases, weights, reserve and final value; when the value differs from the calculated value by more than " + Math.round(V.NUOKRYPIS * 100) + "% or leads to another type of procurement, a reason is given."
+      note: "<b>Your browser</b> does the calculation: no artificial intelligence is used, the sheet is not sent anywhere and is stored only in this browser. When retrieving index values, only the data set code and the period are sent to the Lithuanian Data Portal (via the G-Procure server). The price change is calculated up to the latest published month (or the date you set) - there are no forecasts. A person chooses the bases, weights, reserve and final value; when the value differs from the calculated value by more than " + Math.round(V.NUOKRYPIS * 100) + "% or leads to another type of procurement, a reason is given."
     } }
   });
   verskStatinius();

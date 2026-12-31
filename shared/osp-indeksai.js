@@ -1,9 +1,9 @@
 /* ==========================================================================
  * shared/osp-indeksai.js - kainų indeksų reikšmės sutarties kainos perskaičiavimui (GP_OSP_INDEKSAI)
  *
- * Valstybės duomenų agentūros Oficialiosios statistikos portalo (osp.stat.gov.lt) atvirų duomenų sąsaja,
- * kreipiamasi tiesiai iš naršyklės (be slapukų). Siunčiamas tik duomenų rinkinio kodas ir laikotarpis -
- * jokių sutarties duomenų.
+ * Valstybės duomenų agentūros Lietuvos duomenų portalo (dataportal.gov.lt) atviri duomenys per G-Procure serverį
+ * (PP-market-KPI/backend-rinka-routes.js `/osp/:rinkinys`, be slapukų). Siunčiamas tik duomenų rinkinio kodas ir laikotarpis -
+ * jokių sutarties duomenų. Iki 2026-12-31 kreiptasi tiesiai į Oficialiosios statistikos portalą (osp-rs.stat.gov.lt) - jis išjungtas.
  *
  * Katalogas - tik indeksai, kuriais remiasi LITGRID sutarčių formų kainos peržiūros nuostatos:
  *   sski_visos - Statybos sąnaudų elementų kainų indeksas „Visos statybos sąnaudos“ (sutartyse - Bendras Indeksas);
@@ -41,8 +41,8 @@
 ;(function (global) {
   "use strict";
 
-  var BAZE = global.GP_ADRESAI.osp + "/ords/ipospp/ospp/rest_json/data/";
-  var SALTINIS = { lt: "Valstybės duomenų agentūra, Oficialiosios statistikos portalas (osp.stat.gov.lt)", en: "State Data Agency, Official Statistics Portal (osp.stat.gov.lt)" };
+  var BAZE = global.GP_ADRESAI.serveris + "/api/rinka/osp/";
+  var SALTINIS = { lt: "Valstybės duomenų agentūra, Lietuvos duomenų portalas (dataportal.gov.lt)", en: "State Data Agency, Lithuanian Data Portal (dataportal.gov.lt)" };
   var SSKI = "Statybos sąnaudų elementų kainų indeksas (2021 m. - 100)";
 
   var KATALOGAS = {
@@ -284,8 +284,8 @@
       if (E[rusis]) return E[rusis][en ? 1 : 0];
     }
     var T = {
-      rysys: ["Indekso reikšmių gauti nepavyko: nėra ryšio su Oficialiosios statistikos portalu. Bandykite dar kartą arba įrašykite reikšmę ranka.", "The index values could not be fetched: no connection to the Official Statistics Portal. Try again or enter the value by hand."],
-      saltinis: ["Oficialiosios statistikos portalas reikšmių nepateikė. Bandykite vėliau arba įrašykite reikšmę ranka.", "The Official Statistics Portal returned no values. Try later or enter the value by hand."],
+      rysys: ["Indekso reikšmių gauti nepavyko: nėra ryšio su Lietuvos duomenų portalu. Bandykite dar kartą arba įrašykite reikšmę ranka.", "The index values could not be fetched: no connection to the Lithuanian Data Portal. Try again or enter the value by hand."],
+      saltinis: ["Lietuvos duomenų portalas reikšmių nepateikė. Bandykite vėliau arba įrašykite reikšmę ranka.", "The Lithuanian Data Portal returned no values. Try later or enter the value by hand."],
       pjuvis: ["Šaltinyje toks indeksas nerastas - gali būti, kad pasikeitė duomenų rinkinys. Įrašykite reikšmę ranka.", "The index was not found at the source - the dataset may have changed. Enter the value by hand."],
       laikotarpis: ["Nurodykite laikotarpio pradžios ir pabaigos mėnesį.", "Enter the first and the last month of the period."],
       indeksas: ["Šio indekso reikšmės automatiškai negaunamos - įrašykite jas ranka.", "The values of this index are not fetched automatically - enter them by hand."],

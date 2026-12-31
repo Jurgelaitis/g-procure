@@ -13,6 +13,9 @@
 # tikra užklausa, kurią serveris atiduoda iš talpyklos (iš anksto paruoštas pirkimo vykdytojo sąrašas, šaltinio neapkrauna). Klaida - kai sąrašo nėra
 # (503) ar jis neatsinaujino SUTARCIU_MAX_VAL; įspėjimas - kai paskutinė serverio klaida per paskutinę valandą, sąrašas dar ruošiamas, atsakymas lėtas
 # (vienas lėtas atsakymas - ne klaida) ar naujausias viešas įrašas senesnis nei SUTARCIU_NAUJAUSIA_D (šaltinis gali būti nustojęs atsinaujinti).
+# Rinkos rodiklių šaltiniai (nuo 2026-12-31: 2026 m. gruodį Oficialiosios statistikos portalo sąsaja išjungta, o sužinojome iš naudotojo): kiekvienas
+# Lietuvos statistikos rinkinys - ar yra visi pjūviai, ar kopija atnaujinta ir ar šaltinis tebeskelbia naujus laikotarpius; FRED, Eurostat, ECB - ar
+# atsako. Šaltinis nebeturi rinkinio (HTTP 4xx) ar nustojo skelbti - klaida, trumpas kitos įstaigos sutrikimas - tik įspėjimas.
 # Tik Python standartinė biblioteka, tik GET užklausos, jokių duomenų nesiunčia. Vietoje: python3 .github/stebesena/tikrink.py
 import hashlib, json, os, socket, subprocess, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
@@ -27,6 +30,19 @@ SUTARTYS_SARASAS = "/api/sutartys/sarasas/303090867"
 SUTARCIU_MAX_VAL = 24
 SUTARCIU_KLAIDA_VAL = 1
 SUTARCIU_NAUJAUSIA_D = 45
+# Lietuvos statistikos rinkiniai (PP-market-KPI/backend-rinka-routes.js OSP_RINKINIAI): kiek pjūvių ir kiek dienų nuo naujausio laikotarpio
+# pradžios (ketvirčio - paskutinio mėnesio) dar normalu. Mėnesiniai skelbiami per ~2 mėn., ketvirtiniai - per ~3 mėn. nuo ketvirčio pabaigos.
+RINKOS_RINKINIAI = {"S7R287_M2020423_2": (1, 110), "S7R287_M2020424_2": (4, 110), "S7R130_M2020330": (4, 110), "S7R330_M2020121_2": (1, 110),
+                    "S3R0050_M3060322": (1, 215), "S7R290_M2020910_1": (3, 215)}
+RINKOS_KOPIJA_MAX_VAL = 24
+# Šaltiniai, į kuriuos kreipiasi naršyklė (PP-market-KPI/rinka.js, shared/osp-indeksai.js) - mažos užklausos tiems patiems rinkiniams.
+# Šeši laikotarpiai: naujausiam mėnesiui ar ketvirčiui ES bendra reikšmė dažnai dar nepaskelbta (2026-12-31: 2026-11 ir 2026-Q3 tušti)
+_ES = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
+TIESIOGINIAI = {
+    "Eurostat gamintojų kainos (sts_inpp_m)": _ES + "sts_inpp_m?format=JSON&lang=EN&geo=EU27_2020&nace_r2=C2016&s_adj=NSA&unit=I21&indic_bt=PRC_PRR&lastTimePeriod=6",
+    "Eurostat paslaugų kainos (sts_sepp_q)": _ES + "sts_sepp_q?format=JSON&lang=EN&geo=EU27_2020&nace_r2=H50&indic_bt=PRC_PRR&s_adj=NSA&unit=I21&lastTimePeriod=6",
+    "Eurostat vartotojų kainos (prc_hicp_minr)": _ES + "prc_hicp_minr?format=JSON&lang=EN&coicop18=TOTAL&geo=EU27_2020&unit=I15&lastTimePeriod=6",
+    "ECB euro kursas (EXR)": "https://data-api.ecb.europa.eu/service/data/EXR/M.USD.EUR.SP00.A?format=jsondata&detail=dataonly&lastNObservations=1"}
 # Serverio klaidų rūšys (serveris/viesos-sutartys-logika.js KLAIDU_RUSYS)
 SUTARCIU_KLAIDOS = {"rysys": "nepavyko prisijungti prie šaltinio", "saltinis-500": "šaltinis atsakė klaida (HTTP 5xx)", "saltinis-kita": "šaltinis atsakė netikėtai",
                     "per-didelis": "atsakymas didesnis už leidžiamą", "netiketa-sandara": "šaltinio atsakymo sandara netikėta", "laikas": "šaltinis neatsakė laiku",
@@ -143,6 +159,61 @@ def tikrink_sutartis(b, kb, s, ks, dabar=None):
     return kl, isp, eil
 
 
+def tikrink_rinkini(vardas, d, k, dabar=None):
+    """Vienas Lietuvos statistikos rinkinys iš G-Procure serverio. Grąžina (klaida arba None, naujausias laikotarpis)."""
+    dabar = dabar or datetime.now(timezone.utc)
+    pjuviu, dienu = RINKOS_RINKINIAI[vardas]
+    if k: return "%s negautas: %s" % (vardas, k), None
+    try:
+        dims = d["structure"]["dimensions"]["observation"]
+        laikai = [v["name"] for v in dims[-1]["values"]]
+        turi = {}
+        for raktas in d["dataSets"][0]["observations"]:
+            pj, _, l = raktas.rpartition(":")
+            turi[pj] = max(turi.get(pj, ""), laikai[int(l)])
+    except Exception:
+        return "%s: netikėta atsakymo sandara" % vardas, None
+    if len(turi) < pjuviu: return "%s: gauta pjūvių %d iš %d" % (vardas, len(turi), pjuviu), None
+    a = amzius_val(d.get("gauta"), dabar)
+    if a is None or a > RINKOS_KOPIJA_MAX_VAL:
+        return "%s neatsinaujina%s (paskutinė klaida: %s)" % (vardas, "" if a is None else " %.0f val." % a, d.get("klaida") or "nėra"), None
+    seniausias = min(turi.values())   # „2026M11“, „2026K3“
+    men = int(seniausias[5:]) * (3 if seniausias[4] == "K" else 1)
+    if (dabar - datetime(int(seniausias[:4]), men, 1, tzinfo=timezone.utc)).days > dienu:
+        return "%s: naujausias laikotarpis %s - šaltinis gali būti nustojęs skelbti" % (vardas, seniausias), None
+    return None, seniausias
+
+
+def tikrink_rinka(dabar=None):
+    dabar = dabar or datetime.now(timezone.utc)
+    blogi, geri = [], []
+    for vardas in RINKOS_RINKINIAI:
+        d, k = gauk(API + "/api/rinka/osp/%s?startPeriod=%d-01&endPeriod=%d-12" % (vardas, dabar.year - 1, dabar.year))
+        kl, naujausias = tikrink_rinkini(vardas, d, k, dabar)
+        blogi.append(kl) if kl else geri.append(naujausias)
+    if blogi:
+        klaidos.append("Lietuvos kainų indeksai (rinkos rodikliai, sutarties kainos perskaičiavimas, vertės pagrindimas): %s. Šaltinis - api.dataportal.gov.lt; "
+                       "serverio maršrutas - PP-market-KPI/backend-rinka-routes.js" % "; ".join(blogi))
+    else: eilutes.append("Lietuvos kainų indeksai - atnaujinti (%d rinkiniai, naujausi %s)" % (len(geri), ", ".join(sorted(set(geri)))))
+
+    d, k = gauk(API + "/api/rinka", laikas=45)
+    if k or not isinstance(d, dict) or not isinstance(d.get("rodikliai"), list): klaidos.append("Pasaulinių kainų rodiklių paslauga neatsako: " + (k or "netinkamas atsakymas"))
+    else:
+        nepavyko = ["%s (%s)" % (x.get("id"), x.get("priezastis")) for x in d.get("klaidos") or [] if isinstance(x, dict)]
+        if not d["rodikliai"]: klaidos.append("Pasaulinių kainų rodiklių negauta nė vieno: " + "; ".join(nepavyko))
+        elif any("HTTP 4" in x and "HTTP 429" not in x for x in nepavyko): klaidos.append("Pasaulinių kainų rodikliai: šaltinis atmeta užklausą - " + "; ".join(nepavyko))
+        elif nepavyko: ispejimai.append("Pasaulinių kainų rodikliai negauti: " + "; ".join(nepavyko))
+        else: eilutes.append("Pasaulinių kainų rodikliai - gauti (%d)" % len(d["rodikliai"]))
+
+    geru = 0
+    for vardas, url in TIESIOGINIAI.items():
+        d, k = gauk(url)
+        if not k and isinstance(d, dict) and (d.get("value") or d.get("dataSets")): geru += 1
+        elif (k or "").startswith("HTTP 4") and k != "HTTP 429": klaidos.append("%s: %s - šaltinis pakeitė ar panaikino rinkinį" % (vardas, k))
+        else: ispejimai.append("%s: %s" % (vardas, k or "atsakymas be reikšmių"))
+    if geru: eilutes.append("Eurostat ir ECB - atsako (%d iš %d)" % (geru, len(TIESIOGINIAI)))
+
+
 def tikrink():
     _, k = gauk(SVETAINE, json_atsakymas=False)
     if k: klaidos.append("Svetainė g-procure.com neatsako: " + k)
@@ -192,6 +263,7 @@ def tikrink():
     if k or not isinstance(d, dict) or not isinstance(d.get("irasu"), int): klaidos.append("Trumpų nuorodų paslauga neatsako: " + (k or "netinkamas atsakymas"))
     else: eilutes.append("Trumpų nuorodų paslauga - veikia (%d nuorodų)" % d["irasu"])
 
+    tikrink_rinka()
     tikrink_antrastes()
 
 
