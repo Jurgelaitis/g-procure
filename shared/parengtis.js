@@ -124,6 +124,7 @@
       nuosStandartai: "Techninėje specifikacijoje yra nuorodų į standartus be žodžių „arba lygiavertis“ (rasta: {n}; pvz., „{std}“), o bendros nuostatos, kad nurodytiems standartams taikomi lygiaverčiai, nėra. Kiekviena nuoroda į standartą pateikiama su žodžiais „arba lygiavertis“.",
       nuosTsPriedas: "Techninėje specifikacijoje paminėtas jos {n} priedas{p}, tačiau tarp paketo failų ir pačioje specifikacijoje jis nerastas. Pridėkite priedą arba pataisykite nuorodą; jei priedas pateikiamas atskirai (pvz., pasirašius konfidencialumo įsipareigojimą), parašykite tai specifikacijoje.",
       nuosSsPriedas: "Sutarties projekto priedų sąraše nurodytas {n} priedas „{p}“, tačiau pakete jis nerastas. Pridėkite priedą arba išbraukite jį iš sąrašo, jei šiam pirkimui jis netaikomas.",
+      nuosSsPriedasBe: "Sutarties projekto priedų sąraše nurodytas priedas „{p}“, tačiau pakete jis nerastas. Pridėkite priedą arba išbraukite jį iš sąrašo, jei šiam pirkimui jis netaikomas.",
       nuosKvalData: "Pirkimo sąlygose data, iki kurios turi būti įgyta kvalifikacija ar patirtis, nurodyta skirtingai: vienur - iki paraiškų, kitur - iki pasiūlymų pateikimo termino pabaigos. Tiekėjui neaišku, kuri data taikoma - suvienodinkite.",
       nuosBe: { be_ts: "pakete nėra techninės specifikacijos", be_sutarties: "pakete nėra sutarties specialiųjų sąlygų", be_terminu: "TS ir sutartyje nerasta to paties termino (nuo užsakymo ar nuo sutarties įsigaliojimo) abiejuose dokumentuose",
         be_teiginio: "SPS nėra nuostatos, kad žalieji reikalavimai pateikti TS ar sutarties projekte", be_sps: "pakete nėra SPS", be_dokumento: "SPS nurodyto dokumento (TS ar sutarties) pakete nėra",
@@ -264,6 +265,7 @@
       nuosStandartai: "The technical specification refers to standards without the words “or equivalent” (found: {n}; e.g. “{std}”), and there is no general provision that equivalent standards are accepted. Every reference to a standard must be accompanied by the words “or equivalent”.",
       nuosTsPriedas: "The technical specification mentions its Annex {n}{p}, but it was not found among the files of the package or in the specification itself. Add the annex or correct the reference; if the annex is provided separately (e.g. after signing a confidentiality undertaking), say so in the specification.",
       nuosSsPriedas: "The list of annexes in the draft contract names Annex {n} “{p}”, but it was not found in the package. Add the annex or remove it from the list if it does not apply to this procurement.",
+      nuosSsPriedasBe: "The list of annexes in the draft contract names “{p}”, but it was not found in the package. Add the annex or remove it from the list if it does not apply to this procurement.",
       nuosKvalData: "The procurement conditions state the date by which qualification or experience must be obtained in two ways: in one place by the deadline for applications, in another by the deadline for tenders. Suppliers cannot tell which date applies - use one.",
       nuosBe: { be_ts: "the package has no technical specification", be_sutarties: "the package has no special conditions of the contract", be_terminu: "no period with the same reference point (from the order or from entry into force of the contract) was found in both the TS and the contract",
         be_teiginio: "the SPC does not say that the green requirements are set out in the TS or the draft contract", be_sps: "the package has no SPC", be_dokumento: "the document named in the SPC (TS or contract) is not in the package",
@@ -1256,7 +1258,7 @@
         radinys({ id: "nuos_ts_priedai", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: sub(X.nuosTsPriedas, { n: x.n, p: x.pav ? " " + kab(x.pav, l) : "" }), vietos: nv(x.vietos), teise: teise(["dokumentu_aiskumas"]) });
       });
       NR.sutarties_priedai.radiniai.forEach(function (x) {
-        radinys({ id: "nuos_sutarties_priedai", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: sub(X.nuosSsPriedas, { n: x.n, p: x.pav }), vietos: nv(x.vietos), teise: teise(["dokumentu_aiskumas"]) });
+        radinys({ id: "nuos_sutarties_priedai", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: sub(x.n ? X.nuosSsPriedas : X.nuosSsPriedasBe, { n: x.n, p: x.pav }), vietos: nv(x.vietos), teise: teise(["dokumentu_aiskumas"]) });
       });
       NR.kvalifikacijos_data.radiniai.forEach(function (x) {
         radinys({ id: "nuos_kvalifikacijos_data", grupe: "nuoseklumas", lygis: "tikrinti", tekstas: X.nuosKvalData, vietos: nv([x.paraiskos, x.pasiulymai]), teise: teise(["dokumentu_aiskumas"]) });

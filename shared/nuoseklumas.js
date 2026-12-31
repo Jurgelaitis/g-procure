@@ -211,6 +211,7 @@
       for (var j = i + 1, praleista = 0; j < eil.length && j <= i + 40 && praleista < 2; j++) {
         var x = eil[j], m1 = PR_EIL.exec(x.f), m2 = m1 ? null : NR_EIL.exec(x.f);
         if (m1) { pridek(m1[1] || m1[2], x, iskarpa(x.t.slice(x.t.length - m1[3].length), 120), VELIAU.test(x.f) || (zv && /\*\W*$/.test(x.f))); praleista = 0; }
+        else if (/^\d{1,2}\s*\.\s*\d/.test(x.f)) praleista++;   // „16.1. AGS priedai“ - punkto, ne priedo numeris
         else if (m2 && x.f.length < 200) { pridek(m2[1], x, iskarpa(m2[2] ? x.t.slice(x.t.length - m2[2].length) : "", 120), VELIAU.test(x.f) || (zv && /\*\W*$/.test(x.f))); praleista = 0; }
         else praleista++;
       }
@@ -259,8 +260,37 @@
     { re: /trisal/, yra: /trisal|tiesiogin[a-z]*\s+atsisk|tripartite|direct\s+(?:payment|settlement)/ },
     { re: /asmens\s+duomen/, yra: /asmens\s+duomen|personal\s+data|(?:^|[^a-z])(?:bdar|adts?)(?![a-z])/ },
     { re: /bendrosios/, yra: /bendrosios[a-z\s]*sutarties|sutarties\s+(?:bendrosios|bs)|(?:^|[^a-z])bs(?![a-z])|general\s+(?:terms|conditions|contract)/ },
-    { re: /bank|draudim[a-z]*\s+bendrov/, yra: /bank|draudimo\s+bendrov|insurance\s+compan/, sar: true }
+    { re: /bank|draudim[a-z]*\s+bendrov/, yra: /bank[a-z]*[a-z\s\/,]*(?:saras|draudim)|(?:saras|reikalavim|priimtin)[a-z\s\/,]*bank|draudimo\s+bendrov|list[a-z\s]*bank|insurance\s+compan/, sar: true }
   ];
+  /* Projektavimo ir rangos sutartys (2026-12-31): po antraštės „Sutarties priedai“ ar „Sutarties dokumentai ir priedai“ - viena pastraipa
+     („1 priedas. ...;2 priedas. ...“) arba eilutės be numerių. Čia sąrašai ir formos pridedami, todėl netinka tik tai, kas atsiranda sudarant sutartį. */
+  var SR_ANTR = /^(?:\d{1,2}\s*[.)]\s*)?sutarties\s+(?:dokumentai\s+ir\s+)?priedai\s*[:.]?$/;
+  var SR_GALAS = /^(?:jeigu\s|salys\s|tai\s+patvirtin|(?:\d{1,2}\s*[.)]\s*)?saliu\s|uzsakov\w*\s+vardu)/;
+  var SR_NE = /pasiulym|pirkimo\s+(?:dokument|salyg)|technin[a-z]*\s+(?:specifikac|uzduot)|uztikrinim|polis|draudimo\s+liudijim|(?:subrangov|subtiekej|specialist)[a-z,\s]*(?:\(|\)|sarasas)|vadovu\s|darbu\s+etapai|kiti\s+priedai|sudaroma|specialiosios|nurodyti\s+dokument|nurodytais\s+dokument/;
+  var SR_TURI = [
+    { re: /saugaus\s+darb/, yra: /saug[a-z]*\s+darb/ },
+    { re: /darb[a-z]*\s+organizavimo\s+ir\s+vykdymo/, yra: /darb[a-z]*\s+organizav/, ne: /saug[a-z]*\s+darb/ },
+    { re: /objekt[a-z]*\s+statybos.*dokumentacij/, yra: /stat.*rekonstr|statyb.*dokumentac/ },
+    { re: /ziniaras/, yra: /ziniaras/ },
+    { re: /grafik/, yra: /grafik/ },
+    { re: /ivertinimo\s+komisij/, yra: /ivertinimo\s+komisij|(?:^|[^a-z])tik(?![a-z])/ }
+  ];
+  function rangosPriedai(eil) {
+    var P = [];
+    for (var i = 0; i < eil.length && !SR_ANTR.test(eilNorm(eil[i].t)); i++);
+    for (var j = i + 1; j < eil.length && j <= i + 60; j++) {
+      var t = eil[j].t, f = eilNorm(t);
+      if (j > i + 1 && SR_GALAS.test(f)) break;
+      var dal = t.split(/[;\s]*(?=(?:^|;|\d{0,2})\s*\d{1,2}\s*\.?\s*priedas\s*[.:–-])/i).filter(function (x) { return /^\W*\d{1,2}\s*\.?\s*priedas/i.test(x); });
+      if (!dal.length && (t.length > 230 || /:$/.test(t))) continue;
+      (dal.length ? dal : [t]).forEach(function (x) {
+        var m = /^\W*(\d{1,2})\s*\.?\s*priedas\s*[.:–-]*\s*(.*)$/i.exec(x), pav = (m ? m[2] : x).replace(/[\s.;]+$/, ""), pf = be(pav);
+        if (pf.length < 8 || SR_NE.test(pf)) return;
+        P.push({ n: m ? +m[1] : 0, pav: pav, i: j, g: SS_TURI.concat(SR_TURI).filter(function (y) { return y.re.test(pf); })[0] || null, e: eil[j] });
+      });
+    }
+    return P;
+  }
   function sutartiesPriedai(ss, docs) {
     var eil = [], P = [], turi = {};
     ((ss && ss.blocks) || []).forEach(function (b) { if (!(b.loc && b.loc.stulpelis === "en")) eil.push({ t: String(b.text || "").replace(/\s+/g, " ").trim(), loc: b.loc || null }); });
@@ -274,12 +304,23 @@
       turi[m[1]] = 1;
       P.push({ n: +m[1], pav: pav, g: g || null, i: i, vietos: [{ citata: iskarpa(e.t, 220), loc: e.loc, docId: ss.id }] });
     });
+    if (!P.length && !eil.some(function (e) { return SS_EIL.test(eilNorm(e.t)); }))
+      P = rangosPriedai(eil).map(function (p) { return { n: p.n, pav: p.pav, g: p.g, i: p.i, vietos: [{ citata: iskarpa(p.pav, 220), loc: p.e.loc, docId: ss.id }] }; });
+    // Eilutės be numerių: kitas sąrašo priedas - ne šio priedo antraštė, todėl savo faile žiūrima tik po viso sąrašo
+    var galas = P.reduce(function (m, p) { return p.n ? m : Math.max(m, p.i); }, -1);
     P.forEach(function (p) {
-      var z = zodziai(p.pav).filter(function (x) { return !/^(sutart|projekt|forma)/.test(x); });
-      var tinka = function (t) {
-        if (p.g) return p.g.yra.test(t);
-        var fz = zodziai(t), k = z.filter(function (x) { return fz.indexOf(x) >= 0; }).length;
-        return !z.length || k >= Math.max(1, Math.ceil(z.length * 0.5));
+      var z = zodziai(p.pav).filter(function (x) { return !/^(sutart|projekt(?!av)|forma)/.test(x); });
+      p.z = z.filter(function (x) { return !/^(saras|apras|tvark|sablon)/.test(x); });   // „sąrašas“ yra dešimtyje failų vardų
+      if (!p.z.length) p.z = z;
+    });
+    var dalis = function (z, fz) { return z.length ? z.filter(function (x) { return fz.indexOf(x) >= 0; }).length / z.length : 0; };
+    P.forEach(function (p) {
+      var z = p.z;
+      var tinka = function (t, viduje) {
+        if (p.g) return p.g.yra.test(t) && !(p.g.ne && p.g.ne.test(t));
+        var fz = zodziai(t), k = dalis(z, fz);
+        // Failas, kurio vardas labiau tinka kitam to paties sąrašo priedui, šio neatstoja („... paslaugų teikimui“ ir „... projektavimui ir diegimui“)
+        return !z.length || (k >= (viduje ? 0.8 : 0.5) && !P.some(function (q) { return q !== p && !q.g && dalis(q.z, fz) > k; }));
       };
       p.yra = (docs || []).some(function (d) {
         if (!d) return false;
@@ -287,9 +328,9 @@
         // Priedas kito failo viduje ar po sutarties parašų: trumpa antraštės eilutė; kitų priedų sąrašai ir nuorodos sakinyje - ne
         return (d.blocks || []).some(function (b, i) {
           var t = eilNorm(b.text || "");
-          if (t.length < 8 || t.length > 140 || SS_EIL.test(t) || /^\d+\s*\.\s*\d/.test(t) || (d.id === ss.id && i <= p.i)) return false;
+          if (t.length < 8 || t.length > 140 || SS_EIL.test(t) || /^\d+\s*\.\s*\d/.test(t) || (d.id === ss.id && i <= Math.max(p.i, galas))) return false;
           if (d.id !== ss.id && i > 6) return false;
-          return tinka(t);
+          return tinka(t, true);
         });
       });
     });
