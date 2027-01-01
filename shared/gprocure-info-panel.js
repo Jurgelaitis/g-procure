@@ -103,6 +103,9 @@
     vda_sutartys: { t: ["data.gov.lt", "data.gov.lt"], kaip: "serveris", nuoroda: "https://data.gov.lt/",
       lt: ["Valstybės duomenų agentūra (data.gov.lt) - viešųjų pirkimų sutartys", "CVP IS registruotos sutartys: pirkėjai, tiekėjai, vertės, datos (licencija CC BY 4.0)"],
       en: ["State Data Agency (data.gov.lt) - public procurement contracts", "Contracts registered in CVP IS: buyers, suppliers, values, dates (licence CC BY 4.0)"] },
+    vpt_sutartys: { t: ["VPT", "VPT"], kaip: "serveris", nuoroda: "https://vpt.lrv.lt/",
+      lt: ["Viešųjų pirkimų tarnyba - sutarčių duomenų failai", "Naujausių sutarčių tiekėjai ir pirkimo vykdytojai bei sutarčių ir jų pakeitimų ryšiai; kopija serveryje atnaujinama, kai tarnyba paskelbia naujus failus"],
+      en: ["Public Procurement Office - contract data files", "Suppliers and buyers of the latest contracts and links between contracts and their amendments; the server copy is updated when the Office publishes new files"] },
     vda_pirkimai: { t: ["data.gov.lt", "data.gov.lt"], kaip: "serveris", nuoroda: "https://data.gov.lt/",
       lt: ["Valstybės duomenų agentūra (data.gov.lt) - VPT pirkimų ataskaitų duomenys", "Pirkimo vykdytojo sudarytos sutartys ir jų tiekėjai (tiekėjams importuoti)"],
       en: ["State Data Agency (data.gov.lt) - Public Procurement Office procurement report data", "Contracts concluded by the contracting authority or entity and their suppliers (to import suppliers)"] },
@@ -141,6 +144,7 @@
     "pp-qual": ["vda_sutartys", "ted", "rc"],
     "pp-ts": ["vpt", "vda_sutartys", "ted"],     // vpt - 2026-12-22, žaliojo pirkimo vedlio „Rinka“
     "pp-sutartys": ["vda_sutartys", "osp", "eurostat_hicp", "rc_statusas"],
+    "pp-viesos-sutartys": ["vda_sutartys", "vpt_sutartys", "rc_statusas"],
     "pp-report": ["rc_statusas"],
     "pp-esg": ["sank_es", "sank_jt", "sank_ofac", "sank_jk", "vda_pirkimai"]
   };

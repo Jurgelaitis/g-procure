@@ -105,6 +105,12 @@
     { id: "pakeitimas", irankis: "pp-sutartys", href: "PP-sutartys/index.html",
       lt: "Parengti susitarimą dėl sutarties pakeitimo", en: "Prepare a contract amendment agreement",
       kw: "sutarties pakeitimas keitimas susitarimas subtiekėjas subrangovas atsakingi asmenys papildomas susitarimas contract amendment modification subcontractor" },
+    { id: "viesos-sutartys", irankis: "pp-viesos-sutartys", href: "PP-viesos-sutartys/index.html",
+      lt: "Rasti panašias viešas sutartis ir jų vertes", en: "Find similar public contracts and their values",
+      kw: "viešos sutartys paieška panašūs pirkimai vertė kaina tiekėjas kas laimėjo rinkos žvalgymas public contracts search similar supplier winner value" },
+    { id: "tiekejo-sutartys", irankis: "pp-viesos-sutartys", href: "PP-viesos-sutartys/index.html",
+      lt: "Peržiūrėti tiekėjo viešas sutartis", en: "Review a supplier's public contracts",
+      kw: "tiekėjo sutartys patirtis pirkėjai įmonės kodas viešos sutartys supplier contracts experience" },
     { id: "tiekejams", irankis: "tiekejams", href: "PP-tiekejams/index.html",
       lt: "Tiekėjui: suprasti pirkimo dokumentus ir užduoti klausimą", en: "For suppliers: understand procurement documents and ask a question",
       kw: "tiekėjas pasiūlymas klausimas CVP IS dokumentai kontrolinis sąrašas supplier bid question checklist" }

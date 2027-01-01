@@ -38,6 +38,7 @@
     "pp-report": '<path d="M3 21h18"/><rect x="6" y="13" width="3" height="6"/><rect x="11" y="9" width="3" height="10"/><rect x="16" y="5" width="3" height="14"/>',
     "pp-carbon": '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>',
     "pp-sutartys": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M12 10v6"/><path d="M9 18h6"/>',
+    "pp-viesos-sutartys": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M7.5 9h6M7.5 12h4"/>',
     "tiekejams": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>',
     "epd": '<path d="M8 3h8l4 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M16 3v4h4"/><path d="M10.5 17c0-3 1.6-5 5-5.5 0 3.4-1.8 5.5-5 5.5Z"/>'
   };
@@ -483,6 +484,37 @@
       ],
       rezLt: "susitarimo dėl sutarties pakeitimo projektas, skaičiavimas ir pagrindimas (Word)",
       rezEn: "a draft amendment agreement, the calculation and the justification (Word)"
+    },
+    {
+      id: "pp-viesos-sutartys", code: "PP-Viesos-Sutartys", stage: 1, cat: "analysis",
+      badgeLt: "Rinkos žvalgymas", badgeEn: "Market research",
+      maturity: "kuriamas",
+      nameLt: "Viešų sutarčių paieška", nameEn: "Public contract search",
+      href: "PP-viesos-sutartys/index.html",
+      sumLt: "Visų Lietuvos viešųjų pirkimų sutarčių ir tiekėjų paieška: kas pirko, iš ko, už kiek ir kada.",
+      sumEn: "Search of all Lithuanian public procurement contracts and suppliers: who bought, from whom, for how much and when.",
+      galiLt: [
+        "Paieška pagal sutarties objektą (bet kuria žodžio forma), tiekėją, pirkimo vykdytoją, BVPŽ kodą, datą ir vertę",
+        "Suvestinė: bendra ir vidurinė vertė, didžiausi tiekėjai ir pirkimo vykdytojai, sutartys pagal metus",
+        "Įmonės puslapis: kam ir ką tiekia ar iš ko perka, naujausios sutartys ir teisinis statusas"
+      ],
+      galiEn: [
+        "Search by contract subject (any word form), supplier, buyer, CPV code, date and value",
+        "Summary: total and median value, largest suppliers and buyers, contracts by year",
+        "Company page: whom and what it supplies or from whom it buys, latest contracts and legal status"
+      ],
+      daugiauLt: [
+        "Sąrašas CSV failu (iki 2 000 sutarčių) ir nuoroda su paieškos sąlygomis kolegai",
+        "Tikėtinos vertės įvedimo klaidos pažymėtos ir į sumas neįskaičiuojamos",
+        "Duomenys - iš oficialių Valstybės duomenų agentūros ir Viešųjų pirkimų tarnybos failų, be DI ir be tiekėjų vertinimų; sąsaja lietuvių kalba"
+      ],
+      daugiauEn: [
+        "The list as a CSV file (up to 2,000 contracts) and a link with the search terms for a colleague",
+        "Probable value entry errors are labelled and not included in the totals",
+        "Data from the official files of the State Data Agency and the Public Procurement Office, no AI and no supplier ratings; interface in Lithuanian"
+      ],
+      rezLt: "sutarčių sąrašas ir suvestinė, įmonės viešų sutarčių apžvalga",
+      rezEn: "a list and summary of contracts, an overview of a company's public contracts"
     }
   ];
 

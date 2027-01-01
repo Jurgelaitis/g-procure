@@ -125,17 +125,17 @@ def dienu_nuo(diena, dabar):
 
 
 def tikrink_istrauka(k, dabar):
-    """Sutarčių ištrauka iš failų (serveris/viesos-sutartys-kopija.js, nuo 2027-01-01): kiekvieno šaltinio sustojimas atskirai. Grąžina įspėjimus."""
+    """Sutarčių bazė iš failų (serveris/sutarciu_baze.py, nuo 2027-01-01): kiekvieno šaltinio sustojimas atskirai. Grąžina įspėjimus."""
     isp = []
     if not isinstance(k, dict):
         return isp
     kk = k.get("klaida") if isinstance(k.get("klaida"), dict) else None
     a = amzius_val(k.get("patikrinta") or k.get("atnaujinta"), dabar)
     if not k.get("naudojama"):
-        isp.append("Viešų sutarčių ištraukos serveryje nėra arba ji per sena (%s) - atsakoma užklausomis šaltiniui; journalctl -u g-procure-sutartys"
+        isp.append("Viešų sutarčių bazės serveryje nėra arba ji per sena (%s) - atsakoma užklausomis šaltiniui; journalctl -u g-procure-baze-atnaujinimas"
                    % (("paskutinė klaida: " + SUTARCIU_KLAIDOS.get(kk.get("rusis"), str(kk.get("rusis")))) if kk else "dar renkama"))
     elif kk and (a is None or a > KOPIJOS_KLAIDA_VAL):
-        isp.append("Viešų sutarčių ištraukos nepavyksta atnaujinti ilgiau nei %d val. (%s) - naudojama ankstesnė; journalctl -u g-procure-sutartys"
+        isp.append("Viešų sutarčių bazės nepavyksta atnaujinti ilgiau nei %d val. (%s) - naudojama ankstesnė; journalctl -u g-procure-baze-atnaujinimas"
                    % (KOPIJOS_KLAIDA_VAL, SUTARCIU_KLAIDOS.get(kk.get("rusis"), str(kk.get("rusis")))))
     for laukas, riba, tekstas in (
             ("sutartysPakeistos", VDA_SUTARTYS_D, "Valstybės duomenų agentūros sutarčių lentelė nesikeitė nuo %s (%d d.) - naujausių sutarčių įrankiuose nėra"),
