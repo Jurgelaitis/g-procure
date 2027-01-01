@@ -240,6 +240,23 @@
       el.textContent = t + ".";
     }
     kortelesSkirtumai();
+    if (PANASIOS) PANASIOS.perpiesk();
+  }
+  /* Kortelėje pažymėtos panašios sutartys (2027-01-01, shared/panasios-sutartys.js). Savo ankstesnė sutartis viena paspaudimu tampa baze: šaltinis ir
+     paskelbta vertė (lubos). Laimėjusio pasiūlymo kaina, kainų mėnuo ir laikotarpis lieka tušti - viešuose duomenyse jų nėra. */
+  var PANASIOS = null;
+  function panasiosSaltinis(x) { return (x.nr ? tr("Sutartis Nr. ", "Contract No. ") + x.nr : tr("Sutartis „", "Contract “") + x.pav.slice(0, 120) + tr("“", "”")) + (x.sudaryta ? ", " + x.sudaryta : "") + tr(" (viešai paskelbta)", " (published)"); }
+  function panasiaIBaze(x) {
+    var salt = panasiosSaltinis(x), yra = L.bazes.filter(function (b) { return b.saltinis === salt; })[0], V2 = global.GP_VIESOS_SUTARTYS;
+    if (!yra) {
+      var k = !x.abejotina && V2 ? V2.kainaIsViesos(x.verte) : null, b = { id: V.naujasId("b"), tipas: "pasiulymas", apimtis: V.TIPAI.pasiulymas.apimtis, itraukti: true, eilutes: [], kainos: [], saltinis: salt };
+      if (k) { b.lubos = x.verte; b.lubosSuPvm = /^su/.test(k.kaip); }
+      L.bazes.push(b);
+      if (L.bazes.length === 2) L.pagrindine = "";
+      L = V.forma(L); pieskBazes(); pieskDedamasias(); pakeista();
+      yra = L.bazes[L.bazes.length - 1];
+    }
+    fokusuok("vpB-" + yra.id + "-suma");
   }
   /* Lapo ir kortelės skirtumai (lapo bandymas: lapas neatnaujindavo trukmės ir objekto, kai kortelė pakeista) */
   function skirtumai() { var k = kortele(ID); return k ? V.kortelesSkirtumai(L, k) : []; }
@@ -1074,6 +1091,8 @@
   [].forEach.call(doc.querySelectorAll(".lang-switch__btn"), function (b) { b.addEventListener("click", function () { setLang(b.getAttribute("data-lang")); }); });
 
   /* ---------------------------------------------------------------- paleidimas */
+  if (global.GP_PANASIOS) PANASIOS = global.GP_PANASIOS.iklotine("#vpPanasios", { kalba: function () { return V.kalba(); }, saknis: "../", irankis: "PP-plan", kortele: function () { return L ? kortele(ID) : null; },
+    veiksmas: { tekstas: function () { return tr("Naudoti kaip bazę", "Use as a base"); }, tinka: function (x) { return x.sava; }, fn: panasiaIBaze } });
   if (global.GP_IVYKIAI) global.GP_IVYKIAI.veiksmai(VEIKSMAI);
   var main = $("vpTurinys");
   main.addEventListener("input", function (ev) { if (ev.target.matches("input:not([type=radio]):not([type=checkbox]),textarea")) ivedimas(ev); });

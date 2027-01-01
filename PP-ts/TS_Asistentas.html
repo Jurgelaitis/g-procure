@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-QaEHYkXGLvvjhwVDk2Y5aErAfFt8shThQgqAYWxnld0=' 'sha256-s4Eelqe9W7/dKUmX0dJRxD+PGL2AJ0YC/6TsVIdw8sE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-oO7cpG4QntFkV4ZX8OGtEpUqpJ5TOGRokdYn4LnIn6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-g4dBudsXj6/VLFzJGSphoEdSH5+nO8IYnNqr8Dv5wPM=' 'sha256-s4Eelqe9W7/dKUmX0dJRxD+PGL2AJ0YC/6TsVIdw8sE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-sOh74wjXaa8Rx3Mw1//abFC43GXTOX4hWBMmhROYI7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -2686,6 +2686,7 @@ details[open] summary {
             <div id="rkAdrBusena"></div>
             <div id="rkAdrRez"></div>
           </div>
+          <div class="card mb-3" id="rkPanasios" hidden></div>   <!-- kortelėje pažymėtų panašių sutarčių tiekėjai (shared/panasios-sutartys.js) -->
           <!-- Kaip tai pirko kiti operatoriai ir kiek pasiūlymų gauta (2026-12-28, shared/konkurencija.js) - pagal tą patį BVPŽ lauką -->
           <div class="card mb-3" id="rkKonkurencija">
             <h3 class="card-title">Kaip tai pirko kiti operatoriai ir kiek pasiūlymų gavo</h3>
@@ -3209,6 +3210,7 @@ details[open] summary {
 <script src="../shared/nacsaug-di.js"></script>
 <script src="../shared/busena.js"></script>
 <script src="../shared/viesos-sutartys.js"></script>
+<script src="../shared/panasios-sutartys.js"></script>
 <script src="../shared/konkurencija.js"></script>
 <script src="../shared/vpt-duomenys.js"></script>   <!-- žaliojo pirkimo vedlio „Rinka“: panašūs CVP IS pirkimai pagal BVPŽ, tik paspaudus (2026-12-22) -->
 <script src="../shared/vpt-rinka.js"></script>
@@ -6170,6 +6172,8 @@ const App = (() => {
     const s = document.getElementById('rkAdrSiunciama');
     if (s && !s.textContent && V) s.textContent = V.siunciama('rinka', 'lt');
     const b = document.getElementById('rkAdrBvpz');
+    if (rkAdr.pan) rkAdr.pan.perpiesk();
+    else if (window.GP_PANASIOS) rkAdr.pan = GP_PANASIOS.iklotine('#rkPanasios', { kalba: () => 'lt', saknis: '../', irankis: 'PP-ts', kortele: () => { const k = window.KORTELE && KORTELE.pasirinkta(); return k ? GP_KORTELE.gauk(k.id) || k : null; } });
     if (!rkAdr.konk && window.GP_KONKURENCIJA) rkAdr.konk = GP_KONKURENCIJA.mount('#rkKonkurencijaVieta', { kalba: () => 'lt', saknis: '../', irankis: 'PP-ts', gauk: () => ({ bvpz: b.value }) });
     if (b && !b.dataset.klauso) { b.dataset.klauso = '1'; b.addEventListener('input', () => { b.dataset.zmogus = '1'; }); }
     // BVPŽ - iš pirkimo konteksto ar TS kūrimo (juos pildo ir pirkimo kortelė); žmogaus įrašytas neperrašomas
@@ -6832,7 +6836,7 @@ const App = (() => {
     // kibernetinio saugumo reikalavimai (2026-11-19)
     kiberAtnaujink, kiberSkyrius,
     // žaliojo pirkimo vedlys (2026-12-21)
-    zaliasisSkyrius, zaliasisKortele: () => { if (zaliasis) zaliasis.kortelePasikeite(); }, zaliasisVedlys: () => zaliasis,
+    zaliasisSkyrius, zaliasisKortele: () => { if (zaliasis) zaliasis.kortelePasikeite(); }, zaliasisVedlys: () => zaliasis, rkPanasios: () => { if (rkAdr.pan) rkAdr.pan.perpiesk(); },
   };
 })();
 
@@ -10846,7 +10850,7 @@ window.CVPISClient = CVPISClient;
   window.KORTELE = GP_KORTELE.mount({
     modulis: 'PP-ts',
     klaustiKitoPirkimo: true,
-    onPasirinkta: function () { App.zaliasisKortele(); },   // žaliojo pirkimo sprendimas iš kortelės (2026-12-21)
+    onPasirinkta: function () { App.zaliasisKortele(); if (App.rkPanasios) App.rkPanasios(); },   // žaliojo pirkimo sprendimas iš kortelės (2026-12-21)
     laukai: [
       { kortele: 'pavadinimas', gauk: function () { return skaityk(['genTitle', 'metaTitle']); }, dek: function (v) { rasyk(['genTitle', 'metaTitle'], v); } },
       { kortele: 'objektas', gauk: function () { return ($i('genType') || {}).value || ''; },

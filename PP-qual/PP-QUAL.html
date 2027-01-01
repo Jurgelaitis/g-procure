@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-69yLnfgzf7Bsgj1CKsyIBRdBBbTyckzUE9LAIPijK7U=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VjE+NbtQapAj8ZONved3n2MZxHeHRakCZs4cv4rVDXg=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -38,6 +38,7 @@
 <!-- Vienodos būsenos (Q3): AI eiga su „Atšaukti“, klaida su „Bandyti dar kartą“ -->
 <script src="../shared/busena.js"></script>
 <script src="../shared/viesos-sutartys.js"></script>
+<script src="../shared/panasios-sutartys.js"></script>
 <script src="../shared/konkurencija.js"></script>
 <script src="../shared/vedlys.js"></script>
 <script src="../shared/docx-stiliai.js"></script>
@@ -497,6 +498,8 @@ footer .container{display:flex;justify-content:space-between;gap:var(--space-2);
         <div id="rp-busena"></div>
         <div id="rp-rez"></div>
       </div>
+      <!-- Kortelėje pažymėtos panašios sutartys (2027-01-01, shared/panasios-sutartys.js) -->
+      <div class="rp" id="panasiosVieta" hidden></div>
       <!-- Kiek pasiūlymų gauta panašiuose pirkimuose (2026-12-28, shared/konkurencija.js) - pagal tą patį BVPŽ lauką -->
       <div class="rp" id="konkurencija">
         <h3>Kiek pasiūlymų tikėtis?</h3>
@@ -1267,7 +1270,7 @@ function jungiKortele(){
       return klauskDelKorteles(k);
     },
     onPasirinkta:k=>{ PPQ.kortele=k ? k.id : null; if($('p-zaliasis-kort')) $('p-zaliasis-kort').innerHTML=zaliasisKortelesHtml(false);
-      if($('view-calc') && $('view-calc').classList.contains('active')){ calcIsKorteles(k); runCalc(); } },   // skaičiuoklė - pagal kortelę (2026-12-07)
+      if($('view-calc') && $('view-calc').classList.contains('active')){ calcIsKorteles(k); runCalc(); } if(RP.pan) RP.pan.perpiesk(); },   // skaičiuoklė - pagal kortelę (2026-12-07)
     poTaikymo:()=>{   // po „Pradėti naują“ formos tuščios - nupiešiamos iš būsenos
       const v=aktyviForma();
       if(v==='p' && !$('wizard-body').innerHTML.trim()) renderWizard();
@@ -2300,6 +2303,7 @@ function rpInit(){
   const s=$('rp-siunciama');
   if(s && !s.textContent && window.GP_VIESOS_SUTARTYS) s.textContent=GP_VIESOS_SUTARTYS.siunciama('pajegumas','lt');
   RP_LAUKAI.forEach(id=>{ const el=$(id); if(el && !el.dataset.klauso){ el.dataset.klauso='1'; el.addEventListener('input',()=>{ RP.paliesta[id]=true; if(el.getAttribute('aria-invalid')) rpLaukoKlaida(id,''); }); } });
+  if(RP.pan) RP.pan.perpiesk(); else if(window.GP_PANASIOS) RP.pan=GP_PANASIOS.iklotine('#panasiosVieta',{ kalba:()=>'lt', saknis:'../', irankis:'PP-qual', kortele:()=>PPQ.kortele && window.GP_KORTELE ? GP_KORTELE.gauk(PPQ.kortele) : null });
   if(!RP.konk && window.GP_KONKURENCIJA) RP.konk=GP_KONKURENCIJA.mount('#konkurencijaVieta',{ kalba:()=>'lt', saknis:'../', irankis:'PP-qual', gauk:()=>({ bvpz:$('rp-bvpz').value }) });
   const t=$('rp-teise'); if(t) t.textContent=GP_TEISE.cit('met_tikslas', rezimas());
   rpPrefill();

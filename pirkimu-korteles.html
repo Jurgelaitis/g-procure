@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PS8iNk3rmVKY21LkYo/xaCQ5C++KGSGii3LMnBuWDWw=' 'sha256-nDnrdya1hFscNQ8vxx1i8IuCj3VIMr+NS15t5FAvqx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oD9eHnvER2v3IKw2cVeUm90+6gTVkP6FQkfu8puZRTY=' 'sha256-bJLWKXQ8oKiHr23PzBclzVX7zRsZ81PpPtTY/oAg0HE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pirkimų kortelės · G-Procure</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
@@ -615,6 +615,12 @@
       <div id="rinkaVieta"></div>
     </section>
 
+    <!-- Panašios viešos sutartys (2027-01-01): shared/panasios-sutartys.js - tik paspaudus; pažymėtos išsaugomos su kortele (panasiosSutartys) -->
+    <section class="taisykles" id="panasios" aria-labelledby="panasiosH">
+      <h3 id="panasiosH" data-lt="Panašios sutartys" data-en="Similar contracts">Panašios sutartys</h3>
+      <div id="panasiosVieta"></div>
+    </section>
+
     <!-- Kiek pasiūlymų gauta panašiuose pirkimuose ir kaip pirko kiti operatoriai (2026-12-28): shared/konkurencija.js - tik paspaudus, į serverį - BVPŽ kodo pradžia -->
     <section class="taisykles" id="konkurencija" aria-labelledby="konkurencijaH">
       <h3 id="konkurencijaH" data-lt="Kiek pasiūlymų tikėtis?" data-en="How many tenders to expect?">Kiek pasiūlymų tikėtis?</h3>
@@ -739,6 +745,7 @@
 <script src="shared/vpt-duomenys.js"></script>
 <script src="shared/vpt-rinka.js"></script>
 <script src="shared/viesos-sutartys.js"></script>
+<script src="shared/panasios-sutartys.js"></script>
 <script src="shared/konkurencija.js"></script>
 <!-- Vyriausybės nacionalinio saugumo BVPŽ sąrašas (2026-12-07): užuomina prie „Susijęs su nacionaliniu saugumu“ -->
 <script src="shared/nacsaugumo-bvpz.js"></script>
@@ -1226,6 +1233,7 @@
       return { pavadinimas: w.querySelector(".dal-pav").value.trim(), verte: vv ? GP_MONEY.sumaLauke(vv) : null, _t: vv };
     });
     else k.dalys = null;
+    if (typeof PANASIOS !== "undefined" && PANASIOS) k.panasiosSutartys = PANASIOS.reiksme();
     return k;
   }
   function parasas() { try { var k = surink(); delete k.id; delete k.sukurta; delete k.atnaujinta; return JSON.stringify(k); } catch (e) { return String(Math.random()); } }
@@ -1700,6 +1708,7 @@
     $("archyvuoti").textContent = redaguojama && redaguojama.archyvuota ? tx("grazinti") : tx("archyvuoti");
     var pradine = redaguojama || K.tuscia(duom || null);
     uzpildyk(pradine);
+    if (typeof PANASIOS !== "undefined" && PANASIOS) PANASIOS.nustatyk(pradine.panasiosSutartys);
     KF = {};
     if (!redaguojama && duom && isModulio) Object.keys(duom).forEach(function (lk) {
       if (pradine[lk] !== null && pradine[lk] !== undefined && pradine[lk] !== "")
@@ -1979,6 +1988,10 @@
       tipas: { prekes: "Supplies", paslaugos: "Services", paslaugos_it: "Services", darbai: "Works" }[ob] || null };
   } }) : null;
 
+  var PANASIOS = window.GP_PANASIOS ? GP_PANASIOS.mount("#panasiosVieta", { kalba: function () { return L; }, saknis: "", gauk: function () {
+    return { pavadinimas: f.elements.pavadinimas.value, bvpz: f.elements.bvpz.value, vykdytojas: f.elements.vykdytojas.value };
+  } }) : null;
+
   var KONKURENCIJA = window.GP_KONKURENCIJA ? GP_KONKURENCIJA.mount("#konkurencijaVieta", { kalba: function () { return L; }, saknis: "", gauk: function () { return { bvpz: f.elements.bvpz.value }; } }) : null;
 
   /* ---------- organizacijos pirkimai CVP IS (2026-10-18b) ----------
@@ -2093,6 +2106,7 @@
     var kl = kliutys(k);
     if (kl.length) { rodykKlaidas(kl); return; }
     delete k._verteTekstas;
+    if (k.panasiosSutartys && !k.panasiosSutartys.sudaryta) k.panasiosSutartys = Object.assign({}, k.panasiosSutartys, { sudaryta: new Date().toISOString() });
     if (Array.isArray(k.dalys)) k.dalys.forEach(function (d) { delete d._t; });
     var pries = redaguojama && redaguojama.id ? K.gauk(redaguojama.id) : null;      // kortelė iki šio išsaugojimo (poveikiui - pirkimo rūšis pagal vertę)
     var r = K.issaugok(k, { saltinis: "korteliu-puslapis", laukoSaltinis: "ranka", kilme: kilmesIrasymui(k) });
@@ -2631,7 +2645,7 @@
       "<b>Kortelės nebereikia:</b> archyvuokite. Ji nebesiūloma įrankiuose, bet nedingsta."
     ],
     noteTitle: "Kur saugoma ir kas naudoja",
-    note: "Kortelės saugomos <b>tik šioje naršyklėje</b> ir patenka į atsarginę kopiją (nuoroda portalo poraštėje). Kortelės į serverį nesiunčiamos; paspaudus „Užpildyti iš CVP IS duomenų (VPT)“ į G-Procure serverį siunčiamas tik pirkimo numeris, „Rodyti CVP IS pirkimus“ - organizacijos pavadinimas ir filtrai, „Rodyti rinkos duomenis (CVP IS)“ - BVPŽ kodo pradžia ir objektas. Kortelę naudoja: <b>Pirkimų grafikų generatorius</b>, <b>Kvalifikaciniai reikalavimai</b>, <b>TS asistentas</b>, <b>Pirkimo sąlygų generatorius</b>, <b>Protokolų generatorius</b>, <b>Derybų pasirengimo įrankis</b>, <b>Tiekėjų apklausos pažyma</b>, abi <b>Kaštų ir naudos analizės</b> dalys ir <b>skelbimo parengties patikra</b>. Esamą kortelę įrankiai keičia tik jums patvirtinus ir tik savo lauką (pirkimo grafikas, vertinimo metodika, rinkos apžvalgos veiksmai, derybų apimtis); kitaip jie tik naudoja jos duomenis ir parodo skirtumus; naują kortelę galima sukurti ir tiesiai įrankyje. Atsisiųstas pirkimo bylos failas sudaromas naršyklėje ir niekur nesiunčiamas; jame - visi kortelės duomenys, tarp jų asmenų vardai ir numatoma vertė. Pildant kortelę, formoje tikrinamos taisyklės: pirkimo rūšis pagal vertę, ar būdas tinka vertei ir ar terminas ne trumpesnis už nustatytą įstatyme - su teisės nuoroda. Skiltis „Rinkos duomenys CVP IS“ pagal BVPŽ kodą parodo, kiek panašių pirkimų paskelbta per 24 mėn., kiek iš tikrųjų trukdavo pasiūlymų teikimas jūsų pasirinktu pirkimo būdu ir kiek laiko praeidavo iki sprendimo ir sutarties sudarymo - tai faktai, ne teisės normos."
+    note: "Kortelės saugomos <b>tik šioje naršyklėje</b> ir patenka į atsarginę kopiją (nuoroda portalo poraštėje). Kortelės į serverį nesiunčiamos; paspaudus „Užpildyti iš CVP IS duomenų (VPT)“ į G-Procure serverį siunčiamas tik pirkimo numeris, „Rodyti CVP IS pirkimus“ - organizacijos pavadinimas ir filtrai, „Rodyti rinkos duomenis (CVP IS)“ - BVPŽ kodo pradžia ir objektas, „Rasti panašias sutartis“ - pirkimo pavadinimas, BVPŽ kodas ir organizacijos kodas. Kortelę naudoja: <b>Pirkimų grafikų generatorius</b>, <b>Kvalifikaciniai reikalavimai</b>, <b>TS asistentas</b>, <b>Pirkimo sąlygų generatorius</b>, <b>Protokolų generatorius</b>, <b>Derybų pasirengimo įrankis</b>, <b>Tiekėjų apklausos pažyma</b>, abi <b>Kaštų ir naudos analizės</b> dalys ir <b>skelbimo parengties patikra</b>. Esamą kortelę įrankiai keičia tik jums patvirtinus ir tik savo lauką (pirkimo grafikas, vertinimo metodika, rinkos apžvalgos veiksmai, derybų apimtis); kitaip jie tik naudoja jos duomenis ir parodo skirtumus; naują kortelę galima sukurti ir tiesiai įrankyje. Atsisiųstas pirkimo bylos failas sudaromas naršyklėje ir niekur nesiunčiamas; jame - visi kortelės duomenys, tarp jų asmenų vardai ir numatoma vertė. Pildant kortelę, formoje tikrinamos taisyklės: pirkimo rūšis pagal vertę, ar būdas tinka vertei ir ar terminas ne trumpesnis už nustatytą įstatyme - su teisės nuoroda. Skiltis „Rinkos duomenys CVP IS“ pagal BVPŽ kodą parodo, kiek panašių pirkimų paskelbta per 24 mėn., kiek iš tikrųjų trukdavo pasiūlymų teikimas jūsų pasirinktu pirkimo būdu ir kiek laiko praeidavo iki sprendimo ir sutarties sudarymo - tai faktai, ne teisės normos."
   }, en: {
     title: "What it is and how to use it",
     purpose: "A procurement card is one record per procurement: title, value, procedure, contracting body and regime, lots, dates and responsible persons. The tools read it, so this data does not have to be entered in each of them again.",
@@ -2644,7 +2658,7 @@
       "<b>The card is no longer needed:</b> archive it. Tools no longer offer it, but it is not lost."
     ],
     noteTitle: "Where it is stored and who reads it",
-    note: "Cards are stored <b>only in this browser</b> and are included in the backup (link in the portal footer). Cards are not sent to a server; when you press “Fill in from CVP IS data (VPT)”, only the procurement number is sent to the G-Procure server, with “Show CVP IS procurements” - the organisation name and the filters, and with “Show market data (CVP IS)” - the start of the CPV code and the subject. The card is read by the <b>Procurement schedule generator</b>, <b>Qualification requirements</b>, <b>TS assistant</b>, <b>Procurement conditions generator</b>, <b>Protocol generator</b>, <b>Negotiation preparation tool</b>, <b>Supplier survey report</b>, both parts of the <b>Cost-benefit analysis</b> and the <b>readiness check before publication</b>. Tools change an existing card only after you confirm and only their own field (the procurement schedule, the evaluation methodology, market review actions, the negotiation scope); otherwise they read it and show the differences; a new card can also be created directly in a tool. A downloaded procurement file is made in the browser and is never sent anywhere; it contains all the card data, including names of people and the estimated value. While the card is filled in, the form checks the rules: the type of procurement by value, whether the procedure fits the value and whether the deadline is not shorter than the law allows - with a legal reference. The section “Market data from CVP IS” shows, by CPV code, how many similar procurements were published over 24 months and how long the tender period under your procedure, the award decision and the contract actually took - facts, not legal rules."
+    note: "Cards are stored <b>only in this browser</b> and are included in the backup (link in the portal footer). Cards are not sent to a server; when you press “Fill in from CVP IS data (VPT)”, only the procurement number is sent to the G-Procure server, with “Show CVP IS procurements” - the organisation name and the filters, and with “Show market data (CVP IS)” - the start of the CPV code and the subject, with “Find similar contracts” - the procurement title, the CPV code and the organisation code. The card is read by the <b>Procurement schedule generator</b>, <b>Qualification requirements</b>, <b>TS assistant</b>, <b>Procurement conditions generator</b>, <b>Protocol generator</b>, <b>Negotiation preparation tool</b>, <b>Supplier survey report</b>, both parts of the <b>Cost-benefit analysis</b> and the <b>readiness check before publication</b>. Tools change an existing card only after you confirm and only their own field (the procurement schedule, the evaluation methodology, market review actions, the negotiation scope); otherwise they read it and show the differences; a new card can also be created directly in a tool. A downloaded procurement file is made in the browser and is never sent anywhere; it contains all the card data, including names of people and the estimated value. While the card is filled in, the form checks the rules: the type of procurement by value, whether the procedure fits the value and whether the deadline is not shorter than the law allows - with a legal reference. The section “Market data from CVP IS” shows, by CPV code, how many similar procurements were published over 24 months and how long the tender period under your procedure, the award decision and the contract actually took - facts, not legal rules."
   } };
   GProcureInfoPanel.mount({
     target: "#infoPanelMount",

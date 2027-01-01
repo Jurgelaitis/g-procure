@@ -26,6 +26,8 @@
  *   paieska(sąlygos, o)           -> { ok, viso, apribota, sutartys, suvestine, saltiniai, meta }   (nuo 2027-01-01) visų Lietuvos viešųjų sutarčių
  *                                  paieška serverio bazėje: zodziai, pirkejas, tiekejas (kodai), cpv, nuo, iki, verteNuo, verteIki, zodines, kiek (25 / 500), psl.
  *                                  suvestine - tik pirmam puslapiui. Čia paieškos žodžiai į serverį siunčiami (siunciama("paieska"))
+ *   panasios(sąlygos, o)          -> { ok, savos, kitos, savuViso, kituViso, saltiniai, meta } - panašios į perkamą objektą sutartys (shared/panasios-sutartys.js):
+ *                                  pavadinimas (būtinas), pirkejas (kodas), cpv, nuo; eilutėje dar panasumas 0-1, savose - pakeitimu
  *   imone(kodas, o)               -> { ok, rasta, paslepta, kodas, pav, tiekejas, pirkejas, saltiniai, meta } - įmonės viešų sutarčių suvestinė
  *   siulymai(tekstas, kas, o)     -> { ok, imones: [{ kodas, pav, n }] } - įmonės pavadinimo siūlymai rašant (kas: tiekejas | pirkejas)
  *   klaida -> { ok: false, rusis }: "neidiegta" (404 - paslauga dar neįdiegta), "parametrai" (400), "uzimta" (429),
@@ -96,6 +98,8 @@
                 en: "Only the contract number and the contracting entity code are sent to the G-Procure server; the server gets public contract data from the State Data Agency. Nothing is stored." },
     paieska: { lt: "Į G-Procure serverį siunčiamos tik paieškos sąlygos (žodžiai, rašomas įmonės pavadinimas, kodai, datos ir vertės). Atsako pats serveris iš savo viešų sutarčių bazės; paieškos sąlygos neišsaugomos.",
                en: "Only the search terms (words, the company name being typed, codes, dates and values) are sent to the G-Procure server. The server answers from its own database of public contracts; the search terms are not stored." },
+    panasios: { lt: "Į G-Procure serverį siunčiama tik pirkimo pavadinimas, BVPŽ kodas ir organizacijos kodas. Atsako pats serveris iš savo viešų sutarčių bazės; užklausa neišsaugoma.",
+                en: "Only the procurement title, the CPV code and the organisation code are sent to the G-Procure server. The server answers from its own database of public contracts; the query is not stored." },
     juridinis: { lt: "Į G-Procure serverį siunčiamas tik juridinio asmens kodas; serveris teisinį statusą gauna iš Registrų centro atvirųjų duomenų. Nieko neišsaugoma.",
                  en: "Only the company code is sent to the G-Procure server; the server gets the legal status from the Centre of Registers open data. Nothing is stored." },
     pajegumas: { lt: "Į G-Procure serverį siunčiama tik BVPŽ kodo pradžia ir ribos eurais; serveris grąžina tik skaičius (be įmonių pavadinimų). Nieko neišsaugoma.",
@@ -405,6 +409,23 @@
           beTiekejo: kiekIs(s.beTiekejo), abejotinuVerciu: kiekIs(s.abejotinuVerciu), tiekejai: sarIs(s.tiekejai, 10, suSumomis), pirkejai: sarIs(s.pirkejai, 10, suSumomis), metai: metaiIs(s.metai) } : null };
     });
   }
+  /* Panašios sutartys: pavadinimas trumpinamas ties žodžiu (serverio riba - 300 ženklų) */
+  function panasios(p, o) {
+    p = p || {};
+    var t = String(p.pavadinimas == null ? "" : p.pavadinimas).replace(/\s+/g, " ").trim(), d;
+    if (t.length > 300) t = t.slice(0, 300).replace(/\s\S*$/, "");
+    if (t.length < 3) return Promise.resolve({ ok: false, rusis: "parametrai" });
+    d = ["q=" + encodeURIComponent(t)];
+    if (kodasIs(p.pirkejas)) d.push("pirkejas=" + p.pirkejas);
+    var c = /\d{3,8}/.exec(String(p.cpv || "")); if (c) d.push("cpv=" + c[0]);
+    if (dataIs(p.nuo)) d.push("nuo=" + p.nuo);
+    function eil(y) { var x = sutEilute(y); x.panasumas = typeof y.panasumas === "number" && y.panasumas >= 0 && y.panasumas <= 1 ? y.panasumas : 0; x.pakeitimu = kiekIs(y.pakeitimu); return x; }
+    return kviesk("/panasios?" + d.join("&"), o, function (j) {
+      var x = j.panasios;
+      if (!x || typeof x !== "object" || !Array.isArray(x.savos) || !Array.isArray(x.kitos)) return null;
+      return { ok: true, savos: sarIs(x.savos, 30, eil), kitos: sarIs(x.kitos, 30, eil), savuViso: kiekIs(x.savuViso), kituViso: kiekIs(x.kituViso), saltiniai: saltiniaiIs(j), meta: metaIs(j) };
+    });
+  }
   function imone(kodas, o) {
     kodas = String(kodas == null ? "" : kodas).replace(/\s+/g, "");
     if (!kodasIs(kodas)) return Promise.resolve({ ok: false, rusis: "parametrai" });
@@ -433,7 +454,7 @@
 
   global.GP_VIESOS_SUTARTYS = {
     imonesNuoroda: function (kodas) { return kodasIs(String(kodas || "")) ? "../PP-viesos-sutartys/index.html#imone=" + kodas : null; },   // iš įrankių aplankų
-    paieska: paieska, imone: imone, siulymai: siulymai, paieskosKelias: paieskosKelias,
+    paieska: paieska, panasios: panasios, imone: imone, siulymai: siulymai, paieskosKelias: paieskosKelias,
     tiketinaSuPvm: tiketinaSuPvm, kainaIsViesos: kainaIsViesos,
     API_BAZE: API_BAZE, SALTINIAI: SALTINIAI, TEKSTAI: TEKSTAI,
     pirkejas: pirkejas, rinka: rinka, konkurencija: konkurencija, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, papildymasIs: papildymasIs, papildymoTekstas: papildymoTekstas, saltiniaiIs: saltiniaiIs, kilmesTekstas: kilmesTekstas, CVPIS_SUTARTYS: CVPIS_SUTARTYS, sutartiesNr: sutartiesNr,
