@@ -129,10 +129,19 @@
     return '<section class="vs-kort"><h3>' + esc(pav) + "</h3>" + (uz ? '<p class="vs-uz">' + esc(uz) + "</p>" : "") + '<table><thead><tr><th scope="col">Įmonė</th><th scope="col" class="vs-d">Sutarčių</th><th scope="col" class="vs-d">Vertė</th></tr></thead><tbody>' +
       sar.map(function (x) { return "<tr><td>" + imNuoroda(x) + '</td><td class="vs-d">' + sk(x.n) + '</td><td class="vs-d">' + trumpai(x.suma) + "</td></tr>"; }).join("") + "</tbody></table></section>";
   }
+  /* „Rengti pakeitimą“ - tik rašytinei grupės įmonės sutarčiai su numeriu: tokias turi pakeitimų dalies sąrašas (PP-sutartys/is-paieskos.js). */
+  function pakeitimoNuoroda(x) {
+    var k = x.pirkejas && String(x.pirkejas.kodas || ""), G = global.GP_ORG;
+    if (!k || !x.nr || x.zodine || !G || !G.ORGANIZACIJOS.some(function (o) { return o.jarKodas === k && (o.rezimasTiketinas === "PI" || o.rezimasTiketinas === "VPI"); })) return null;
+    var u = new URLSearchParams(); u.set("sutartis", x.nr); u.set("pirkejas", k); if (x.sudaryta) u.set("sudaryta", x.sudaryta);
+    return "../PP-sutartys/index.html#" + u.toString();
+  }
   function sutEil(x) {
+    var pk = pakeitimoNuoroda(x);
     var zym = (x.zodine ? ' <span class="vs-zyme vs-zyme--pilka">žodinė</span>' : "") + (x.pagalPaskyra ? ' <span class="vs-zyme vs-zyme--pilka">pirkėjas - pagal CVP IS paskyrą</span>' : "");
     var t = x.tiekejai.length ? x.tiekejai.slice(0, 4).map(function (y) { return "<div>" + imNuoroda(y, true) + "</div>"; }).join("") + (x.tiekejai.length > 4 ? '<span class="vs-sub">ir dar ' + (x.tiekejai.length - 4) + "</span>" : "") : '<span class="vs-uz">šaltinis dar nenurodo</span>';
-    return "<tr><td><b>" + esc(x.pav || "be pavadinimo") + "</b>" + zym + '<span class="vs-sub">' + [x.nr ? "Nr. " + esc(x.nr) : "", x.pirkimoNr ? "pirkimas " + esc(x.pirkimoNr) : "", x.cpv.length ? "BVPŽ " + esc(x.cpv.join(", ")) : ""].filter(Boolean).join(" · ") + "</span></td><td>" + imNuoroda(x.pirkejas, true) +
+    return "<tr><td><b>" + esc(x.pav || "be pavadinimo") + "</b>" + zym + '<span class="vs-sub">' + [x.nr ? "Nr. " + esc(x.nr) : "", x.pirkimoNr ? "pirkimas " + esc(x.pirkimoNr) : "", x.cpv.length ? "BVPŽ " + esc(x.cpv.join(", ")) : ""].filter(Boolean).join(" · ") + "</span>" +
+      (pk ? '<a class="vs-pakeisti" href="' + esc(pk) + '" aria-label="Rengti pakeitimą: sutartis Nr. ' + esc(x.nr) + '">Rengti pakeitimą</a>' : "") + "</td><td>" + imNuoroda(x.pirkejas, true) +
       "</td><td>" + t + '</td><td class="vs-d">' + (x.verte == null ? "nenurodyta" : eur(x.verte)) + (x.abejotina ? '<br><span class="vs-zyme">galima įvedimo klaida</span>' : "") + "</td><td>" + esc(x.sudaryta || "-") + (x.galioja ? '<span class="vs-sub">iki ' + esc(x.galioja) + "</span>" : "") + "</td></tr>";
   }
   function sutLentele(sar) {
@@ -145,7 +154,8 @@
   function pieskRez(r, s) {
     REZ = { r: r, s: s, psl: 0 };
     if (!r.viso) {
-      $("vsTurinys").innerHTML = '<section class="vs-kort vs-tuscia"><h2 tabindex="-1" id="vsAntraste">Tokių sutarčių nerasta</h2><p>Pabandykite mažiau žodžių arba kitą jų formą, praplėskite datas ar vertę' + (s.zodines ? "" : ", įtraukite žodines sutartis") + ".</p>" + kilme(r) + "</section>";
+      $("vsTurinys").innerHTML = '<section class="vs-kort vs-tuscia"><h2 tabindex="-1" id="vsAntraste">Tokių sutarčių nerasta</h2><p>Pabandykite mažiau žodžių arba kitą jų formą, praplėskite datas ar vertę' + (s.zodines ? "" : ", įtraukite žodines sutartis") + '.</p><div id="vsGal"></div>' + kilme(r) + "</section>";
+      if (s.zodziai) galImone(s.zodziai, EILE);
       return;
     }
     var v = r.suvestine, past = [VERTES_PASTABA];
@@ -159,6 +169,15 @@
       (v ? '<div class="vs-du">' + (s.tiekejas ? "" : imoniuLentele(v.tiekejai, v.tiekeju > v.tiekejai.length ? "Tiekėjai: " + v.tiekejai.length + " didžiausių pagal vertę" : "Tiekėjai")) + (s.pirkejas ? "" : imoniuLentele(v.pirkejai, v.pirkeju > v.pirkejai.length ? "Pirkimo vykdytojai: " + v.pirkejai.length + " didžiausių pagal vertę" : "Pirkimo vykdytojai")) + metuLentele(v.metai, "Sutartys pagal metus") + "</div>" : "") +
       '<section class="vs-kort"><h2>Sutartys, naujausios pirmos</h2>' + sutLentele(r.sutartys) + '<div class="vs-mygt" id="vsDar"></div></section>';
     pieskDar();
+  }
+  /* Į objekto lauką įrašytas įmonės pavadinimas („Elmova“): vietoj tuščio atsakymo pasiūloma ta įmonė. Nepavykus - lieka tik „nerasta“. */
+  function galImone(t, mano) {
+    return Promise.all(["tiekejas", "pirkejas"].map(function (k) { return V.siulymai(t, k, { fetch: O.fetch }); })).then(function (rr) {
+      var e = $("vsGal"), sar = [], buvo = {}; if (mano !== EILE || !e) return;
+      rr.forEach(function (r) { (r.ok ? r.imones : []).forEach(function (x) { if (!buvo[x.kodas]) { buvo[x.kodas] = x; sar.push(x); } else buvo[x.kodas].n = Math.max(buvo[x.kodas].n, x.n); }); });
+      sar.sort(function (a, b) { return b.n - a.n; });
+      if (sar.length) e.innerHTML = "<p><b>Gal ieškote įmonės?</b> Jos sutartys:</p><ul class=\"vs-past\">" + sar.slice(0, 5).map(function (x) { return "<li>" + imNuoroda(x, true) + " · " + esc(x.kodas) + "</li>"; }).join("") + "</ul>";
+    });
   }
   function pieskDar() {
     var yra = $("vsEil").rows.length;
@@ -288,19 +307,19 @@
 
   var INFO = { lt: { title: "Kas tai ir kaip naudotis",
     purpose: "Viešai paskelbtų Lietuvos viešųjų pirkimų sutarčių paieška: kas panašų objektą jau pirko, iš ko ir už kiek, ir kokias sutartis turi konkretus tiekėjas ar pirkimo vykdytojas. Duomenys - iš oficialių Valstybės duomenų agentūros ir Viešųjų pirkimų tarnybos failų.",
-    stepsTitle: "Kaip naudotis", steps: ["<b>Ieškokite.</b> Įrašykite sutarties objekto žodžius bet kuria forma, tiekėją, pirkimo vykdytoją arba BVPŽ kodo pradžią. Sąlygas galima derinti; datas, vertę ir žodines sutartis rasite po formos laukais.",
+    stepsTitle: "Kaip naudotis", steps: ["<b>Ieškokite.</b> Įrašykite sutarties objekto žodžius bet kuria forma arba sutarties ar pirkimo numerį, tiekėją, pirkimo vykdytoją arba BVPŽ kodo pradžią. Sąlygas galima derinti; datas, vertę ir žodines sutartis rasite po formos laukais.",
       "<b>Peržiūrėkite suvestinę.</b> Bendra ir vidurinė vertė, didžiausi tiekėjai ir pirkimo vykdytojai, sutartys pagal metus.",
       "<b>Atverkite įmonę.</b> Paspaudus pavadinimą, rodomos visos jos viešos sutartys: kam ir ką tiekia ar iš ko perka, kiek ir kada, ir teisinis statusas.",
-      "<b>Panaudokite.</b> Sąrašą atsisiųskite CSV failu (iki 2 000 sutarčių) arba nukopijuokite nuorodą su paieškos sąlygomis kolegai."],
+      "<b>Panaudokite.</b> Prie EPSO-G grupės įmonės sutarties spauskite „Rengti pakeitimą“ - ji atsivers pakeitimų dalyje su viešais duomenimis. Sąrašą atsisiųskite CSV failu (iki 2 000 sutarčių) arba nukopijuokite nuorodą su paieškos sąlygomis kolegai."],
     noteTitle: "Duomenys ir ribos", note: "DI nenaudojamas. Rodomi tik paskelbti faktai, tiekėjai nevertinami. Vertės - sutarčių, dažniausiai su PVM, ne sumokėtos sumos. Dalies naujausių sutarčių tiekėjo šaltinis dar nenurodo, o įvedimo klaidų pasitaiko - prieš remdamiesi konkrečia sutartimi, pasitikrinkite ją CVP IS. Paieškos sąlygos siunčiamos į G-Procure serverį ir neišsaugomos." } };
   INFO.en = INFO.lt;
   function pradek() {
     $("vsSiunciama").textContent = V.siunciama("paieska", "lt");
-    if (global.GProcureInfoPanel && $("infoPanelMount")) global.GProcureInfoPanel.mount({ target: "#infoPanelMount", moduleId: "pp-viesos-sutartys", getLang: function () { return "lt"; }, content: global.GP_SUTARCIU_PAIESKA.INFO });
+    if (global.GProcureInfoPanel && $("infoPanelMount")) global.GProcureInfoPanel.mount({ target: "#infoPanelMount", moduleId: "pp-viesos-sutartys", irankis: "pp-sutartys", getLang: function () { return "lt"; }, content: global.GP_SUTARCIU_PAIESKA.INFO });
     global.addEventListener("hashchange", pagalNuoroda);
     pagalNuoroda();
   }
-  global.GP_SUTARCIU_PAIESKA = { INFO: INFO, isNuorodos: isNuorodos, iNuoroda: iNuoroda, isFormos: isFormos, iForma: iForma, pagalNuoroda: pagalNuoroda, ieskok: ieskok, rodykImone: rodykImone, siulyk: siulyk, csv: csv, pavad: pavad, surinkVisas: surinkVisas, grupiuVardai: grupiuVardai, sk: sk, eur: eur, kiek: kiek,
+  global.GP_SUTARCIU_PAIESKA = { INFO: INFO, isNuorodos: isNuorodos, iNuoroda: iNuoroda, pakeitimoNuoroda: pakeitimoNuoroda, isFormos: isFormos, iForma: iForma, pagalNuoroda: pagalNuoroda, ieskok: ieskok, rodykImone: rodykImone, siulyk: siulyk, csv: csv, pavad: pavad, surinkVisas: surinkVisas, galImone: galImone, grupiuVardai: grupiuVardai, sk: sk, eur: eur, kiek: kiek,
     naudokFetch: function (f) { O.fetch = f; } };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", pradek); else pradek();
 })(typeof window !== "undefined" ? window : this);

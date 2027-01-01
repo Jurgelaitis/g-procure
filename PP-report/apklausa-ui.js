@@ -324,6 +324,36 @@
       '<td class="ea-su-lauku" data-e="Kvietimo kalba"><select data-t="kalba" aria-label="' + (i + 1) + ' tiekėjo kvietimo kalba" data-veiksmas-change="eaTiekejoKalba"><option value="lt"' + (t.kalba !== "en" ? " selected" : "") + '>Lietuvių</option><option value="en"' + (t.kalba === "en" ? " selected" : "") + '>Anglų</option></select></td>' +
       '<td><button type="button" class="ea-btn ea-btn--maz ea-btn--tylus" data-veiksmas="eaTkSalink" data-i="' + i + '" aria-label="Pašalinti ' + (i + 1) + ' tiekėją">✕</button></td></tr>';
   }
+  /* Nauja apklausa iš pirkimo kortelės (2027-01-01): žmogus pasirenka kortelę, užpildomi tik tušti laukai, kitokie - pasakomi ir neperrašomi.
+     Prieigos prie sistemų ir žaliojo pirkimo atsakymai neperkeliami - į juos atsako žmogus. Apklausa kortelės nekeičia. */
+  function kortelesSarasas() {
+    var K = global.GP_KORTELE; if (!K || !K.aktyvios) return [];
+    var s = K.aktyvios(); return s.busena === "sugadinta" || s.busena === "neprieinama" ? [] : s.korteles;
+  }
+  function kortelesHtml(a) {
+    var sar = kortelesSarasas(); if (!sar.length) return "";
+    var juostoje = global.KORTELE && global.KORTELE.pasirinkta ? global.KORTELE.pasirinkta() : null;   // jau pasirinkta puslapyje (pvz., iš „Mano pirkimai“)
+    var b = S.kort && S.kort.apklausa === a.id ? S.kort : { id: juostoje ? juostoje.id || juostoje : "", zinute: "" };
+    return '<section class="ea-card" aria-labelledby="ea-kort-h"><h3 id="ea-kort-h">Turite pirkimo kortelę?</h3><div class="ea-laukas ea-laukas--visas"><label for="ea-kort">Užpildyti tuščius laukus iš kortelės (neprivaloma)</label>' +
+      '<select id="ea-kort"><option value="">- Pasirinkite -</option>' + sar.map(function (k) {
+        return '<option value="' + esc(k.id) + '"' + (k.id === b.id ? " selected" : "") + '>' + esc(k.pavadinimas + (k.numeris ? " (" + k.numeris + ")" : "")) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="ea-eile" style="margin-top:8px"><button type="button" class="ea-btn ea-btn--maz" id="ea-kort-pildyk" data-veiksmas="eaIsKorteles">Užpildyti</button></div>' +
+      '<div class="ea-uzuomina" role="status" id="ea-kort-zin" style="margin-top:8px">' + esc(b.zinute) + '</div></section>';
+  }
+  function isKorteles(a, k) {
+    var kv = a.kvietimas, vd = a.vidaus, yra = [], kita = [], K = global.GP_KORTELE;
+    if (k.vykdytojas && k.vykdytojas !== "litgrid") return "Neužpildyta: kortelės pirkimo vykdytojas - " + ((K.vykdytojas(k.vykdytojas) || {}).pavadinimas || k.vykdytojas) + ", o apklausa rengiama LITGRID AB.";
+    var n = function (x) { return String(x || "").trim().replace(/\s+/g, " ").toLowerCase(); }, k8 = function (x) { return (/\d{8}/.exec(String(x || "")) || [""])[0]; };
+    var dek = function (pav, yraReiksme, tuscia, sutampa, rasyk) { if (!yraReiksme) return; if (tuscia) { yra.push(pav); rasyk(); } else if (!sutampa) kita.push(pav); };
+    dek("pavadinimas", k.pavadinimas, !n(kv.pavadinimas), n(kv.pavadinimas) === n(k.pavadinimas), function () { kv.pavadinimas = k.pavadinimas; });
+    var tv = typeof vd._verte === "string" ? !vd._verte : vd.verte === null;
+    dek("numatoma vertė", k.verte > 0, tv, vd.verte === k.verte, function () { vd.verte = k.verte; delete vd._verte; });
+    dek("BVPŽ kodas", k.bvpz, !n(vd.bvpz), !!k8(k.bvpz) && k8(vd.bvpz) === k8(k.bvpz), function () { vd.bvpz = k.bvpz; });
+    var i = String(k.iniciatorius || ""), c = i.indexOf(","), vardas = (c < 0 ? i : i.slice(0, c)).trim(), pad = c < 0 ? "" : i.slice(c + 1).trim();
+    dek("vardas ir pavardė", vardas, !n(kv.kontaktas.vardas), n(kv.kontaktas.vardas) === n(vardas), function () { kv.kontaktas.vardas = vardas; if (pad && !n(vd.padalinys)) { vd.padalinys = pad; yra.push("padalinys"); } });
+    return (yra.length ? "Iš kortelės užpildyta: " + yra.join(", ") + "." : "Užpildyti nebuvo ko - tuščių laukų, kurių reikšmės yra kortelėje, nėra.") +
+      (kita.length ? " Skiriasi nuo kortelės ir neperrašyta: " + kita.join(", ") + "." : "");
+  }
   function kurimoHtml() {
     var a = S.darbinis, k = a.kvietimas, vd = a.vidaus;
     if (!k.pozicijos.length) k.pozicijos = [{ pav: "", mat: "", kiekis: null, pastaba: "" }];
@@ -331,7 +361,7 @@
     var en = reikiaEn(a);
     var s = '<div class="ea-virsus"><div><h2>' + (gauk(a.id) ? "Apklausos juodraštis" : "Nauja apklausa") + '</h2><p class="ea-sub">' + esc(a.id) + ' · tiekėjai matys 1 ir 3 dalis, jūsų vardą, el. paštą ir telefoną. Numatomos vertės ir kitų tiekėjų jie nematys.</p></div>' +
       '<div class="ea-eile"><button type="button" class="ea-btn" data-veiksmas="eaISarasa">&larr; Apklausų sąrašas</button></div></div>';
-    s += '<div id="ea-klaidos" tabindex="-1">' + klaiduHtml() + '</div>';
+    s += '<div id="ea-klaidos" tabindex="-1">' + klaiduHtml() + '</div>' + kortelesHtml(a);
     s += '<section class="ea-card" aria-labelledby="ea-h1"><h3 id="ea-h1">1. Ką perkate</h3><p class="ea-sub">Šią dalį matys tiekėjai.</p><div class="ea-laukai">' +
       lauk("ea-pav", "Pirkimo pavadinimas", k.pavadinimas, { privaloma: true, pakeitus: "eaZalKontekstas", visas: true, max: 200, pvz: "pvz., Biuro kėdžių pirkimas" }) +
       (en ? lauk("ea-pav-en", "Pirkimo pavadinimas anglų kalba (neprivaloma)", k.pavadinimasEn || "", { visas: true, max: 200, pvz: "pvz., Purchase of office chairs",
@@ -1140,6 +1170,20 @@
     }).then(function (baigta) { issaugok(a); return baigta; });
   }
   function uzbaik(a) { a.busena = "uzbaigta"; return irasas(a, "uzbaigta", "").then(function () { return true; }); }
+  /* Kvietimai pažymoje (2027-01-01): išsiųsti - tik tie, kuriuos žmogus pažymėjo išsiųstais; laikas - jei pažymėta iki pasiūlymų termino (vėliau pažymėjus
+     tai būtų pažymėjimo, ne išsiuntimo laikas). Kiti - atskiru sakiniu, kurį atpažįsta pažymos patikra („Apklausoje nepažymėta, kad kvietimas išsiųstas“). */
+  function nepazymeti(a) { return a.tiekejai.filter(function (t) { return !t.issiusta; }); }
+  function kvietimuSakinys(a) {
+    var yra = a.tiekejai.filter(function (t) { return t.issiusta; }), ne = nepazymeti(a);
+    return [yra.length ? "Kvietimai pateikti pasiūlymus išsiųsti el. paštu " + kiek(yra.length, "tiekėjui", "tiekėjams", "tiekėjų") + ": " +
+        yra.map(function (t) { return t.pav + (t.issiusta < a.kvietimas.terminas ? " (" + A.rodykLaika(t.issiusta) + ")" : ""); }).join("; ") + "." : "",
+      ne.length ? "Apklausoje nepažymėta, kad kvietimas išsiųstas: " + ne.map(function (t) { return t.pav + (pasiulymas(a, t.t) ? " (pasiūlymą pateikė)" : ""); }).join("; ") + "." : ""].filter(Boolean).join("\n");
+  }
+  /* Prieš atveriant ar fiksuojant „negauta“: vėliau kvietimo pažymėti nebegalima */
+  function nepazymetuIspejimas(a) {
+    var ne = nepazymeti(a);
+    return ne.length ? "\n\nNepažymėta, kad kvietimas išsiųstas: " + ne.map(function (t) { return t.pav; }).join(", ") + ". Jei išsiuntėte, pirmiausia pažymėkite skiltyje „Kvietimai“ - po to pažymėti nebegalima, o pažymoje bus įrašyta, kad išsiuntimas nepažymėtas." : "";
+  }
   function pazymosDuomenys(a) {
     var v = vertink(a), sp = a.sprendimas, k = a.kvietimas, tar = tarifas(), st = function (n) { return typeof n === "number" ? String(Math.round(n * 100) / 100) : ""; };
     /* 2026-12-01 (iniciatoriaus patikra K1): eilutės - apklausos eilės tvarka (pirma eilėje esantys pagal vietą), kad vienodų kainų atveju pažyma
@@ -1152,7 +1196,7 @@
         neatitikimas: e.busena === "pavėluotas" ? "Pasiūlymas gautas pasibaigus pasiūlymų pateikimo terminui (" + A.rodykLaika(e.gauta) + ")" : e.busena === "nepilnas" ? "Nepateiktos visų pozicijų kainos" : e.busena === "neatitinka" ? e.priezastis : "" };
     });
     var info = ["Pirkimas atliktas elektronine apklausa (G-Procure, apklausos Nr. " + a.id + ", kvietimo antspaudas " + A.trumpas(a.antspaudas) + ").",
-      "Kvietimai pateikti pasiūlymus išsiųsti el. paštu " + kiek(a.tiekejai.length, "tiekėjui", "tiekėjams", "tiekėjų") + ": " + a.tiekejai.map(function (t) { return t.pav + (t.issiusta ? " (" + A.rodykLaika(t.issiusta) + ")" : ""); }).join("; ") + ".",
+      kvietimuSakinys(a),
       "Pasiūlymų terminas - " + A.rodykLaika(k.terminas) + ". Gauta pasiūlymų: " + gauta.length + ". Pasiūlymai atverti " + A.rodykLaika(a.atverta) + (a.atvertaAnksciau ? " (anksčiau termino, pasiūlymus pateikus visiems kviestiems tiekėjams)" : "") + "."];
     if (gauta.length) info.push("Pasiūlymų antspaudai: " + gauta.map(function (e) { return e.tiekejas + " - " + A.trumpas(pasiulymas(a, e.t).h); }).join("; ") + ".");
     info.push("Pasiūlymų eilė sudaryta automatiškai pagal kainą be PVM (taisyklėmis, dirbtinis intelektas nenaudotas); atitiktį poreikiui įvertino ir sprendimą " + A.rodykLaika(sp.patvirtinta) + " patvirtino pirkimo iniciatorius.");
@@ -1462,6 +1506,11 @@
       if (a.busena === "juodrastis") { S.darbinis = a; S.klaidos = []; if (global.GP_DARBAS) { global.GP_DARBAS.stebek(); global.GP_DARBAS.atskaita(); } rodyk("kurimas"); } else { S.patikra = null; rodyk("apklausa", a.id); }
     },
     eaEik: function (el) { var t = $(el.getAttribute("data-id")); if (t) { t.scrollIntoView({ block: "center" }); var f = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) ? t : t.querySelector("input, textarea, select") || t; f.focus(); } return false; },
+    eaIsKorteles: function () {
+      var id = $("ea-kort").value, k = kortelesSarasas().filter(function (x) { return x.id === id; })[0], a = skaitykKurima(); if (!a) return;
+      S.kort = { apklausa: a.id, id: id, zinute: k ? isKorteles(a, k) : "Pasirinkite kortelę." };
+      var z = S.kort.zinute; perpieskKurima("#ea-kort-pildyk"); $("ea-kort-zin").textContent = ""; global.setTimeout(function () { var e = $("ea-kort-zin"); if (e) e.textContent = z; }, 50);
+    },
     eaVerte: function () { vertesPastaba(); },
     eaBvpz: function () { nacsaugPastaba(); },
     /* Ekrano skaitytuvui pastabos pranešamos baigus rašyti, ne kiekvienu klavišu */
@@ -1557,13 +1606,13 @@
       if (f.length) ikelkFailus(f); else if (t) ikelk(t);
     },
     eaAtverkPasiulymus: function (el) {
-      var anks = el.getAttribute("data-anksciau") === "1";
-      if (!global.confirm(anks ? "Atverti pasiūlymus anksčiau termino?\n\nPasiūlymus pateikė visi kviesti tiekėjai. Atvėrus tiekėjai nebegalės pateikti pakeistų pasiūlymų, nors terminas dar nepasibaigęs. Atvėrimas bus įrašytas į žurnalą." : "Atverti pasiūlymus?\n\nAtvėrus naujų pasiūlymų įkelti nebegalima.")) return;
+      var anks = el.getAttribute("data-anksciau") === "1", a = gauk(S.id); if (!a) return;
+      if (!global.confirm((anks ? "Atverti pasiūlymus anksčiau termino?\n\nPasiūlymus pateikė visi kviesti tiekėjai. Atvėrus tiekėjai nebegalės pateikti pakeistų pasiūlymų, nors terminas dar nepasibaigęs. Atvėrimas bus įrašytas į žurnalą." : "Atverti pasiūlymus?\n\nAtvėrus naujų pasiūlymų įkelti nebegalima.") + nepazymetuIspejimas(a))) return;
       atverkPasiulymus(anks).then(function (ok) { if (ok) perpiesk("ea-vt-h"); });
     },
     eaNegauta: function () {
       var a = gauk(S.id); if (!a || a.busena !== "paskelbta" || !praejo(a) || a.pasiulymai.length) return;
-      if (!global.confirm("Užfiksuoti, kad pasiūlymų negauta? Po to pasiūlymų įkelti nebegalima.")) return;
+      if (!global.confirm("Užfiksuoti, kad pasiūlymų negauta? Po to pasiūlymų įkelti nebegalima." + nepazymetuIspejimas(a))) return;
       a.atverta = dabarIso(); a.busena = "ivertinta"; a.sprendimas = { rezultatas: "negauta", laimetojas: "", neatitinka: {}, atitinka: {}, pastaba: "", patvirtinta: dabarIso() };
       irasas(a, "negauta", "").then(function () { issaugok(a); perpiesk("ea-hero-h"); });
     },

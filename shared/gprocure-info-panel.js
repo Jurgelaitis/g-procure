@@ -416,13 +416,13 @@
           '<div class="gpi-steps">' + steps + '</div>' + noteHtml + saltiniuHtml(cfg.moduleId, lang, ui) + vaizdoHtml(cfg.moduleId, ui) +
           '<div class="gpi-trust">' + ICON_SHIELD + '<span>' + esc(ui.trust) + '</span><a href="' +
             // ?irankis=<moduleId> (2026-11-15): DI valdymo puslapis atveria šio įrankio DI funkcijas su savarankiškumo lygiu (shared/di-funkcijos.js)
-            esc(SAKNIS + "ai-valdymas.html" + (cfg.moduleId ? "?irankis=" + encodeURIComponent(cfg.moduleId) : "")) + '">' + esc(ui.ai) +
+            esc(SAKNIS + "ai-valdymas.html" + (cfg.irankis || cfg.moduleId ? "?irankis=" + encodeURIComponent(cfg.irankis || cfg.moduleId) : "")) + '">' + esc(ui.ai) +
             '</a><a href="' + esc(SAKNIS + "privatumas.html") + '">' + esc(ui.privacy) + '</a>' +
             // Slapukų nustatymai (2026-10-16): su shared/sutikimas.js atveria nustatymų langą, be jo - slapukų politiką
             '<a href="' + esc(SAKNIS + "slapukai.html#nustatymai") + '" data-gp-slapukai aria-haspopup="dialog">' + esc(ui.cookies) + '</a></div>' +
           // Pasiūlymai (2026-11-28): „Kontaktai“ puslapio laiško ruošinys su pažymėtu šiuo įrankiu (shared/pasiulymai.js)
           '<div class="gpi-fb">' + ICON_FB + '<span>' + esc(ui.fb) + '</span><a href="' +
-            esc(SAKNIS + "G-Procure_About.html" + (cfg.moduleId ? "?irankis=" + encodeURIComponent(cfg.moduleId) : "") + "#pasiulymai") + '">' + esc(ui.fbLink) + '</a></div>' +
+            esc(SAKNIS + "G-Procure_About.html" + (cfg.irankis || cfg.moduleId ? "?irankis=" + encodeURIComponent(cfg.irankis || cfg.moduleId) : "") + "#pasiulymai") + '">' + esc(ui.fbLink) + '</a></div>' +
         '</div></div>' +
       '</div>';
 

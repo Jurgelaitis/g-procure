@@ -47,7 +47,7 @@
     { id: "pp-cost-benefit-kna", lt: "Kaštų ir naudos analizė", en: "Cost-benefit analysis", be: true },
     { id: "pp-protocol", lt: "Pirkimo komisijos protokolai ir pranešimai", en: "Procurement committee minutes and notices", be: true },
     { id: "pp-report", lt: "Mažos vertės pirkimo apklausa ir pažyma", en: "Low-value procurement survey and record", be: true },
-    { id: "pp-sutartys", lt: "Sutarties pakeitimai", en: "Contract amendments", be: true },
+    { id: "pp-sutartys", lt: "Sutarčių paieška ir pakeitimai", en: "Contract search and amendments", be: true },
     { id: "pp-report-pasiulymas", lt: "Pasiūlymo pateikimas (elektroninė apklausa)", en: "Submit a quotation (electronic request for quotation)", be: true },
     { id: "pirkimu-korteles", lt: "Pirkimų kortelės", en: "Procurement cards", be: true },
     { id: "mano-pirkimai", lt: "Mano pirkimai (darbo stalas)", en: "My procurements (desk)", be: true }

@@ -241,6 +241,30 @@
   var RE_PARASAS = /(?:^|[^a-z])(pasirasyt\w*|pasirasom\w*)[^.|\n]{0,80}(elektronin\w+ paras\w*|e-paras\w*)|(elektronin\w+ paras\w*)[^.|\n]{0,80}[^a-z](pasirasyt\w*|privalo|turi buti)/;
 
   /* ---------------- Faktų ir klausimų surinkimas ---------------- */
+  /* Ką tiekėjas teikia iki pirmojo termino: "paraiska", "pirminis" (pasiūlymas), "pasiulymas" arba "" (sąlygos nepasako).
+     Skelbimo laukas to nepasako: eForms „Dalyvavimo prašymų terminas“ rašomas ir pirkimuose be paraiškų, todėl sprendžia sąlygų sakinys,
+     formos pavadinimas ir žodžiai. 2027-01-01 išmatuota su 14 kitų pirkimo vykdytojų derybų paketų: kur pirmas teikiamas pirminis pasiūlymas,
+     sąlygose paraiškos minimos 0-3 kartus, kur paraiška - 50 ir daugiau; „Skelbiamos derybos be paraiškų“ kartojama puslapių antraštėse
+     ir iki tol buvo skaičiuojama kaip paraiškos. */
+  var RE_DER_NE = /derybos nebus vykdomos|nebus vykdomos derybos|derybos nevykdomos|derybos nevyks|nebus deramasi|pirkimas vykdomas be derybu/,
+      RE_DER_NE_DEL = /nebus vykdomos del|del kuriu|nebus deramasi del/;
+  var RE_PRIVALO = /privalo pateikti\s+(paraisk|pirmin\w+ pasiulym|pasiulym)/;
+  function kaTeikti(g) {
+    function kiek(docs, re) { var n = 0; docs.forEach(function (d) { d.chunks.forEach(function (ch) { var m = foldF(ch).match(re); if (m) n += m.length; }); }); return n; }
+    var salygos = g.sprendimai.concat(g.bps);
+    var r = rask(g.sprendimai, RE_PRIVALO), ka = r ? r.m[1].slice(0, 4) : "";       // „Tiekėjai privalo pateikti ...“ - tiksliausias
+    if (ka === "para") return "paraiska";
+    if (ka === "pirm" || kiek(salygos, /(?:deryb|apklaus)\w* be paraisk/g)) return "pirminis";
+    var derNe = rask(g.sprendimai, RE_DER_NE, { ne: RE_DER_NE_DEL });
+    var par = kiek(salygos, /paraisk/g), pirm = kiek(salygos, /pirmin\w+ pasiulym/g);
+    if (!ka) {
+      if (g.formos.concat(g.sps).some(function (d) { return /paraiskos form|application form/.test(fold(vardas(d))); }) || kiek(g.sprendimai, /paraisk/g) >= 10) return "paraiska";
+    }
+    if (!derNe && pirm >= 10 && par <= 3) return "pirminis";
+    return ka ? "pasiulymas" : !derNe && kiek(g.sprendimai, /pirmin\w+ pasiulym/g) >= 10 ? "pirminis" : "";
+  }
+  function pirmasEtapas(docs) { return kaTeikti(grupes(docs)); }
+
   function siulyk(o) {
     o = o || {};
     var kalba = o.kalba === "en" ? "en" : "lt", dabar = o.dabar || new Date(), meta = o.meta || {};
@@ -312,20 +336,15 @@
     // „derybos nebus vykdomos dėl:“ ir „dėl kurių nebus deramasi“ - derybų objekto apribojimas, ne „derybų nebus“;
     // „nebus vykdomos derybos“ - ne „bus“. Kai pats pirkimo būdas yra derybos, faktas „Ne“ nerodomas (2026-11-04, tiekėjo patikra).
     var derBudas = /deryb|negotiat/i.test(String(o.procedura || "") + " " + String((meta.procedure && meta.procedure.value) || ""));
-    var derNe = rask(deryboDok, /derybos nebus vykdomos|nebus vykdomos derybos|derybos nevykdomos|derybos nevyks|nebus deramasi|pirkimas vykdomas be derybu/, { ne: /nebus vykdomos del|del kuriu|nebus deramasi del/ });
+    var derNe = rask(deryboDok, RE_DER_NE, { ne: RE_DER_NE_DEL });
     var derTaip = rask(deryboDok, /(?:^|[^a-z])bus vykdomos derybos|derybos bus vykdomos|negotiations will take place/);
     if (derNe && derBudas && !derTaip) q("derybos", 20, L("Dėl ko bus deramasi ir kaip vyks derybos?", "What will be negotiated and how will the negotiations run?"), derNe);
     else if (derTaip) q("derybos", 20, L("Dėl ko bus deramasi ir kaip vyks derybos?", "What will be negotiated and how will the negotiations run?"), derTaip);
     else if (derNe) faktas("derybos", L("Ar bus derybos?", "Will there be negotiations?"), NE, derNe, /deryb/, L("Ar šiame pirkime bus derybos?", "Will there be negotiations in this procurement?"), 20);
 
-    // Ar teikiama paraiška, ar iškart pasiūlymas. Skelbimo laukas to nepasako: eForms „Dalyvavimo prašymų
-    // terminas“ matytas ir pirkimuose be paraiškų (9 iš 21) - sako sąlygų žodžiai ir formos pavadinimas.
-    function kiek(docs, re) { var n = 0; docs.forEach(function (d) { d.chunks.forEach(function (ch) { var m = (foldF(ch)).match(re); if (m) n += m.length; }); }); return n; }
-    var paraiskosForma = g.formos.concat(g.sps).filter(function (d) { return /paraiskos form|application form/.test(fold(vardas(d))); })[0];
-    var rDok1 = rask(g.sprendimai, /privalo pateikti\s+(paraisk|pirmin\w+ pasiulym|pasiulym)/);
-    var kaTeikia = rDok1 ? rDok1.m[1].slice(0, 4) : "";       // sąlygų sakinys „Tiekėjai privalo pateikti ...“ - tiksliausias
-    var paraiska = kaTeikia === "para" || (!kaTeikia && (!!paraiskosForma || kiek(g.sprendimai, /paraisk/g) >= 10));
-    var pirminis = kaTeikia === "pirm" || (!kaTeikia && !paraiska && !derNe && kiek(g.sprendimai, /pirmin\w+ pasiulym/g) >= 10);
+    // Ar teikiama paraiška, pirminis pasiūlymas ar iškart pasiūlymas - iš sąlygų (kaTeikti)
+    var rDok1 = rask(g.sprendimai, RE_PRIVALO), pirmas = kaTeikti(g);
+    var paraiska = pirmas === "paraiska", pirminis = pirmas === "pirminis";
     // Būdas žinomas iš CVP IS - nespėjame iš bendros nuostatos apie dinaminę pirkimo sistemą
     var dps = rask(g.sprendimai.concat(g.formos, g.kita), /dinamin\w+ pirkimo sistem/);
     if (dps && !meta.procedure && (!o.procedura || /dynamic purchasing/i.test(o.procedura))) q("dps", 21, L("Kaip prisijungti prie dinaminės pirkimo sistemos ir kada kviečiama teikti pasiūlymą?", "How do I join the dynamic purchasing system and when am I invited to bid?"), dps);
@@ -753,5 +772,5 @@
     };
   }
 
-  global.GP_KLAUSIMAI = { siulyk: siulyk, kontrolinis: kontrolinis, terminas: terminas, prasymoSalyga: prasymoSalyga, fold: fold, grupes: grupes, svarusVardas: svarusVardas };
+  global.GP_KLAUSIMAI = { siulyk: siulyk, kontrolinis: kontrolinis, terminas: terminas, prasymoSalyga: prasymoSalyga, pirmasEtapas: pirmasEtapas, fold: fold, grupes: grupes, svarusVardas: svarusVardas };
 })(typeof window !== "undefined" ? window : this);

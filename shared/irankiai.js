@@ -38,7 +38,6 @@
     "pp-report": '<path d="M3 21h18"/><rect x="6" y="13" width="3" height="6"/><rect x="11" y="9" width="3" height="10"/><rect x="16" y="5" width="3" height="14"/>',
     "pp-carbon": '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>',
     "pp-sutartys": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M12 10v6"/><path d="M9 18h6"/>',
-    "pp-viesos-sutartys": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M7.5 9h6M7.5 12h4"/>',
     "tiekejams": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>',
     "epd": '<path d="M8 3h8l4 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M16 3v4h4"/><path d="M10.5 17c0-3 1.6-5 5-5.5 0 3.4-1.8 5.5-5 5.5Z"/>'
   };
@@ -446,23 +445,30 @@
       badgeLt: "Sutartys", badgeEn: "Contracts",
       /* 2026-12-01 - bandomas (naudotojo sprendimas: pagrindiniai darbai baigti, patikra su 50 paskelbtų LITGRID AB susitarimų) */
       maturity: "bandomasis",
-      nameLt: "Sutarties pakeitimai", nameEn: "Contract amendments",
-      href: "PP-sutartys/index.html",
-      sumLt: "Susitarimo projektas: indeksavimas, papildomi darbai, terminas - su įstatymo ribomis.",
-      sumEn: "Draft amendment agreement: indexation, additional works, term - with the statutory limits.",
+      nameLt: "Sutarčių paieška ir pakeitimai", nameEn: "Contract search and amendments",
+      /* 2027-01-01 (naudotojo sprendimas): vienas įrankis, du puslapiai su skirtukais - PP-viesos-sutartys (paieška, atsiveria pirma) ir PP-sutartys (pakeitimai) */
+      href: "PP-viesos-sutartys/index.html",
+      sumLt: "Viešų sutarčių ir tiekėjų paieška visoje Lietuvoje ir susitarimo dėl sutarties pakeitimo projektas su įstatymo ribomis.",
+      sumEn: "Search of public contracts and suppliers across Lithuania, and a draft contract amendment agreement with the statutory limits.",
       galiLt: [
+        "Paieška pagal sutarties objektą (bet kuria žodžio forma), tiekėją, pirkimo vykdytoją, BVPŽ kodą, datą ir vertę",
         "Sutartis randama tarp viešai paskelbtų LITGRID AB, AB „Amber Grid“, UAB „EPSO-G“ ir UAB „Energy cells“ sutarčių pagal pirkimo objekto pavadinimo žodį, tiekėją ar numerį - numeris, datos, kita Šalis ir paskelbti pakeitimai užpildomi patys, o pavadinimas kilmininku ir pradinė kaina be PVM - pasiūlomi patikrinti",
         "Kainos perskaičiavimas: indeksų reikšmės iš Lietuvos duomenų portalo, Sutartyje nustatytos ribos ir laikotarpio patikra; taisyklė pasiūloma pagal LITGRID AB sutarčių formas, UAB „EPSO-G“ sutartims - pagal VPT tipines sąlygas",
-        "Papildomi ir atsisakomi darbai, termino pratęsimas ir kitos sąlygos - su Pirkimų įstatymo (UAB „EPSO-G“ - Viešųjų pirkimų įstatymo) ribomis ir esminio pakeitimo klausimais",
-        "Patikros remiasi VPT sutarčių keitimo gairėmis ir teismų praktika - su nuorodomis į sprendimus"
+        "Papildomi ir atsisakomi darbai, termino pratęsimas ir kitos sąlygos - su Pirkimų įstatymo (UAB „EPSO-G“ - Viešųjų pirkimų įstatymo) ribomis ir esminio pakeitimo klausimais"
       ],
       galiEn: [
+        "Search by contract subject (any word form), supplier, buyer, CPV code, date and value",
         "The contract is found among the published contracts of LITGRID AB, AB Amber Grid, UAB EPSO-G and UAB Energy cells by a word of the title, the supplier or the number - the number, dates, the other party and published amendments are filled in automatically, and the title and the original price excluding VAT are suggested for checking",
         "Price indexation: index values from the Lithuanian Data Portal, a check of the threshold and period set in the contract; the rule is suggested from the LITGRID AB contract forms, for UAB EPSO-G contracts - from the VPT standard terms",
-        "Additional and withdrawn works, extension of the term and other terms - with the limits of the Law on Procurement (for UAB EPSO-G - the Law on Public Procurement) and questions on substantial modification",
-        "The checks follow the VPT contract modification guidelines and case law - with links to the judgments"
+        "Additional and withdrawn works, extension of the term and other terms - with the limits of the Law on Procurement (for UAB EPSO-G - the Law on Public Procurement) and questions on substantial modification"
       ],
       daugiauLt: [
+        "Suvestinė: bendra ir vidurinė vertė, didžiausi tiekėjai ir pirkimo vykdytojai, sutartys pagal metus",
+        "Įmonės puslapis: kam ir ką tiekia ar iš ko perka, naujausios sutartys ir teisinis statusas",
+        "Sąrašas CSV failu (iki 2 000 sutarčių) ir nuoroda su paieškos sąlygomis kolegai",
+        "Tikėtinos vertės įvedimo klaidos pažymėtos ir į sumas neįskaičiuojamos",
+        "Duomenys - iš oficialių Valstybės duomenų agentūros ir Viešųjų pirkimų tarnybos failų, be DI ir be tiekėjų vertinimų; sąsaja lietuvių kalba",
+        "Patikros remiasi VPT sutarčių keitimo gairėmis ir teismų praktika - su nuorodomis į sprendimus",
         "Vienas susitarimas gali jungti kelis pakeitimus; susitarimo projektas, skaičiavimas ir pagrindimas derinimui (Word)",
         "Papildomi darbai su techninės užduoties nauja redakcija, sustabdyto vykdymo atnaujinimu, įvykdymo terminais, mokėjimo etapais procentais ir apskaičiuota užtikrinimo suma",
         "Kitos Šalies žiniaraštis: kiekviena eilutė perskaičiuojama su koeficientu pagal Sutarties formą, parodomi skirtumai, o perskaičiuotas žiniaraštis (Excel) pridedamas prie susitarimo - kaina sutampa su jo eilutėmis",
@@ -473,6 +479,12 @@
         "Sutartys saugomos tik naršyklėje, kopija - failu"
       ],
       daugiauEn: [
+        "Summary: total and median value, largest suppliers and buyers, contracts by year",
+        "Company page: whom and what it supplies or from whom it buys, latest contracts and legal status",
+        "The list as a CSV file (up to 2,000 contracts) and a link with the search terms for a colleague",
+        "Probable value entry errors are labelled and not included in the totals",
+        "Data from the official files of the State Data Agency and the Public Procurement Office, no AI and no supplier ratings; interface in Lithuanian",
+        "The checks follow the VPT contract modification guidelines and case law - with links to the judgments",
         "One agreement can combine several changes; a draft agreement, the calculation and a justification for internal approval (Word)",
         "Additional works with a new version of the technical assignment, resumption of suspended performance, completion deadlines, payment stages in percent and a calculated performance security amount",
         "The other party's bill of quantities: each line is recalculated with the coefficient set by the contract form, the differences are shown, and the recalculated bill (Excel) is attached to the agreement - the price matches its lines",
@@ -482,39 +494,8 @@
         "A check of a prepared agreement before signing: amounts with VAT, index values and their months against the Lithuanian Data Portal, coefficients and the recalculated price by the rows of the bill of quantities, the consumer price index change k and unit rates, the legal basis, previous amendments and annexes - with a quotation and the place in the file",
         "Contracts are stored only in the browser, with a copy as a file"
       ],
-      rezLt: "susitarimo dėl sutarties pakeitimo projektas, skaičiavimas ir pagrindimas (Word)",
-      rezEn: "a draft amendment agreement, the calculation and the justification (Word)"
-    },
-    {
-      id: "pp-viesos-sutartys", code: "PP-Viesos-Sutartys", stage: 1, cat: "analysis",
-      badgeLt: "Rinkos žvalgymas", badgeEn: "Market research",
-      maturity: "kuriamas",
-      nameLt: "Viešų sutarčių paieška", nameEn: "Public contract search",
-      href: "PP-viesos-sutartys/index.html",
-      sumLt: "Visų Lietuvos viešųjų pirkimų sutarčių ir tiekėjų paieška: kas pirko, iš ko, už kiek ir kada.",
-      sumEn: "Search of all Lithuanian public procurement contracts and suppliers: who bought, from whom, for how much and when.",
-      galiLt: [
-        "Paieška pagal sutarties objektą (bet kuria žodžio forma), tiekėją, pirkimo vykdytoją, BVPŽ kodą, datą ir vertę",
-        "Suvestinė: bendra ir vidurinė vertė, didžiausi tiekėjai ir pirkimo vykdytojai, sutartys pagal metus",
-        "Įmonės puslapis: kam ir ką tiekia ar iš ko perka, naujausios sutartys ir teisinis statusas"
-      ],
-      galiEn: [
-        "Search by contract subject (any word form), supplier, buyer, CPV code, date and value",
-        "Summary: total and median value, largest suppliers and buyers, contracts by year",
-        "Company page: whom and what it supplies or from whom it buys, latest contracts and legal status"
-      ],
-      daugiauLt: [
-        "Sąrašas CSV failu (iki 2 000 sutarčių) ir nuoroda su paieškos sąlygomis kolegai",
-        "Tikėtinos vertės įvedimo klaidos pažymėtos ir į sumas neįskaičiuojamos",
-        "Duomenys - iš oficialių Valstybės duomenų agentūros ir Viešųjų pirkimų tarnybos failų, be DI ir be tiekėjų vertinimų; sąsaja lietuvių kalba"
-      ],
-      daugiauEn: [
-        "The list as a CSV file (up to 2,000 contracts) and a link with the search terms for a colleague",
-        "Probable value entry errors are labelled and not included in the totals",
-        "Data from the official files of the State Data Agency and the Public Procurement Office, no AI and no supplier ratings; interface in Lithuanian"
-      ],
-      rezLt: "sutarčių sąrašas ir suvestinė, įmonės viešų sutarčių apžvalga",
-      rezEn: "a list and summary of contracts, an overview of a company's public contracts"
+      rezLt: "viešų sutarčių sąrašas ir įmonės sutarčių apžvalga; susitarimo dėl sutarties pakeitimo projektas, skaičiavimas ir pagrindimas (Word)",
+      rezEn: "a list of public contracts and an overview of a company's contracts; a draft amendment agreement, the calculation and the justification (Word)"
     }
   ];
 

@@ -1611,7 +1611,7 @@
    *              el: "#f-budas",              // modulio laukas (arba gauk()/dek())
    *              i: v => v,                   // kortelė -> modulio reikšmė (null - šiame modulyje neįmanoma)
    *              is: s => s,                  // modulio reikšmė -> kortelės (kortelei kurti ir palyginti)
-   *              numatyta: kortele => bool,   // dabartinė reikšmė - tik numatytoji (ne žmogaus)
+   *              numatyta: kortele => bool,   // dabartinė reikšmė - tik numatytoji (ne žmogaus); kuriant kortelę - {}
    *              lygu: (modulio, korteles) => bool, // savas lyginimas, kai lauko forma kita
    *              neimanoma: "..." | kv => "...", // kodėl reikšmė šiame modulyje neįrašoma (kai i() grąžina null)
    *              pastaba: "..." }],           // rodoma prie skirtumo (pvz., kas bus perskaičiuota)
@@ -1760,6 +1760,7 @@
       ".gpk--tuscia:not(.gpk--laisva) .gpk-zin{flex:1 1 320px;min-width:0;margin:0;padding:0;border:0;background:none;color:#5B6470}",
       ".gpk--tuscia:not(.gpk--laisva) .gpk-mygt{order:1}",
       "@media (max-width:640px){.gpk-sel{flex:1 1 100%;width:100%}.gpk-sant{flex-basis:100%}}",   // U4: procentinis plotis - sąrašo pločio neapsprendžia ilgiausias pavadinimas
+      ".gpk[hidden]{display:none!important}",   // .gpk--tuscia turi display:flex - be šios eilutės paslėpta juosta liktų matoma
       "@media print{.gpk{display:none!important}}",
       /* Kortelės kūrimo langas modulyje */
       ".gpk-dlg{margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:0;border-radius:14px;padding:0;color:var(--color-graphite,#2E3641);",
@@ -2128,7 +2129,7 @@
       var duom = {};
       laukai.forEach(function (b) {
         var dab = modulioReiksme(b);
-        if (dab === undefined || dab === "" || dab === null || (b.numatyta && b.numatyta())) return;
+        if (dab === undefined || dab === "" || dab === null || (b.numatyta && b.numatyta({}))) return;   // kortelės dar nėra - tuščia (2027-01-01)
         var v = b.is ? b.is(dab) : dab;
         if (v !== undefined && v !== null && v !== "") duom[b.kortele] = v;
       });
