@@ -230,6 +230,18 @@
     })[0] || null;
   }
   var BUSENU_T = { galioja: "Galioja", baigiasi: "Baigiasi", baigesi: "Galiojimas baigėsi", nezinoma: "Galiojimo data nepaskelbta" };
+  function cvpisNuoroda() {
+    var V = global.GP_VIESOS_SUTARTYS;
+    return V && V.CVPIS_SUTARTYS ? '<a href="' + esc(V.CVPIS_SUTARTYS) + '" target="_blank" rel="noopener noreferrer">Ieškoti CVP IS sutarčių puslapyje</a>' : "";
+  }
+  /* Kitos Šalies šaltinis dar nenurodė: faktas, nuoroda ir (jei yra) to paties pirkimo tiekėjas kaip siūlymas - įrašomas tik patvirtinus */
+  function saliuNeraHtml(s) {
+    if (!s.saliuNera || s.tiekejoPav) return "";
+    var t = s.siulTiekejas;
+    return '<div id="psSaliuNera" class="ps-pastaba"><p>Šaltinis tiekėjo dar nenurodo. Kitą Šalį įrašykite iš Sutarties arba pasitikrinkite: ' + cvpisNuoroda() + ".</p>" +
+      (t ? "<p><b>Siūloma (nepatvirtinta):</b> " + esc(t.pav) + " (" + esc(t.kodas) + ") - to paties pirkimo " + (t.pagalNr ? "sutarties Nr. " + esc(t.pagalNr) : "kitos sutarties") + " tiekėjas. Jei pirkimas turi kelias dalis, tiekėjas gali būti kitas.</p>" +
+        '<button type="button" class="ps-btn" data-veiksmas="psTvirtinkTiekeja">Patvirtinti tiekėją</button>' : "") + "</div>";
+  }
   function rezEilute(r, i, zod) {
     var x = r.x, bs = G.viesosBusena(x, siandien()), pr = pradeta(x), n = x.pakeitimai.filter(function (p) { return !p.bendras && !p.panasus; }).length;
     var bz = bs.kodas === "baigiasi" ? (bs.liko === 0 ? "Galioja iki šiandien" : "Baigiasi po " + bs.liko + " d. (" + x.galiojaV + ")") : bs.kodas === "galioja" ? "Galioja iki " + x.galiojaV
@@ -237,12 +249,34 @@
     var kitur = r.kur.filter(function (k) { return k !== "pav"; }).map(function (k) { return { tiekejas: "tiekėjas", nr: "numeris", pirkimoNr: "pirkimo numeris" }[k]; }).filter(Boolean);
     return '<li class="ps-rz-el"><button type="button" class="ps-rz" data-veiksmas="psPasirink" data-i="' + i + '">' +
       '<span class="ps-rz-k"><span class="ps-rz-p">' + (x.pav ? zymek(x.pav, zod) : "Sutartis be pavadinimo") + "</span>" +
-      '<span class="ps-rz-d">' + [x.nr ? "Nr. " + zymek(x.nr, zod) : "", x.tiekejas ? zymek(x.tiekejas.pav, zod) : x.tiekejasNerodomas ? "kita Šalis viešuose duomenyse neatskleista" : "", x.sudaryta ? "sudaryta " + esc(x.sudaryta) : ""].filter(Boolean).join(' <span aria-hidden="true">·</span> ') + "</span>" +
+      '<span class="ps-rz-d">' + [x.nr ? "Nr. " + zymek(x.nr, zod) : "", x.tiekejas ? zymek(x.tiekejas.pav, zod) + (x.tiekejasIsFailo ? " (iš įkelto failo)" : "") : x.tiekejasNerodomas ? "kita Šalis viešuose duomenyse neatskleista"
+        : x.saliuNera ? "šaltinis tiekėjo dar nenurodo" + (x.siulomasTiekejas ? " (siūloma: " + zymek(x.siulomasTiekejas.pav, zod) + ")" : "") : "šaltinis tiekėjo nenurodo", x.sudaryta ? "sudaryta " + esc(x.sudaryta) : ""].filter(Boolean).join(' <span aria-hidden="true">·</span> ') + "</span>" +
       '<span class="ps-zymos"><span class="ps-zyme ps-zyme--' + (bs.kodas === "galioja" ? "ok" : bs.kodas === "baigiasi" ? "reng" : "pilka") + '">' + esc(bz) + "</span>" +
       (n ? '<span class="ps-zyme">paskelbtų pakeitimų: ' + n + "</span>" : "") + (pr ? '<span class="ps-zyme ps-zyme--pagr">jau pradėta šioje naršyklėje</span>' : "") +
       (kitur.length && zod.length ? '<span class="ps-zyme ps-zyme--tyli">rasta pagal: ' + esc(kitur.join(", ")) + "</span>" : "") + "</span></span>" +
       '<span class="ps-rz-s"><span class="ps-rz-v">' + (x.verte != null ? esc(G.eur(x.verte)) + " Eur" : "vertė nepaskelbta") + '</span><span class="ps-rz-vp">' + (x.verte != null ? "paskelbta vertė" : "") + "</span>" +
       '<span class="ps-rz-t">' + (pr ? "Tęsti" : "Pasirinkti") + " " + IKONOS.rodykle + "</span></span></button></li>";
+  }
+  /* Tiekėjai iš žmogaus atsisiųsto CVP IS sutarčių failo (cvpis-eksportas.js) - tik kai sąraše yra sutarčių be tiekėjo */
+  function failoHtml(d) {
+    if (!global.GP_CVPIS_EKSPORTAS || (!d.failas && !d.sutartys.some(function (x) { return x.saliuNera; }))) return "";
+    return '<div class="ps-rez-failas"><p class="ps-uz">Trūkstamus tiekėjus galima papildyti iš CVP IS sutarčių puslapyje eksportuoto CSV failo. Failas skaitomas tik šioje naršyklėje ir niekur nesiunčiamas.</p>' +
+      '<button type="button" class="ps-btn ps-btn--maz" data-veiksmas="psCvpisImportas">Įkelti CVP IS sutarčių failą</button>' +
+      '<input type="file" id="psCvpisFailas" accept=".csv,text/csv" hidden aria-label="CVP IS sutarčių failas (CSV)" data-veiksmas-change="psCvpisFailas">' +
+      '<p class="ps-uz" id="psCvpisRez" role="status">' + esc(d.failas || "") + "</p></div>";
+  }
+  function ikelkCvpis(f) {
+    var E = global.GP_CVPIS_EKSPORTAS, org = P.org, d = P.sar[org], oi = orgIrasas(org);
+    if (!f || !d) return Promise.resolve(null);
+    return E.isFailo(f).catch(function () { return { ok: false, rusis: "skaitymas", rasti: [] }; }).then(function (r) {
+      if (r.ok) {
+        var x = E.pritaikyk(d.sutartys, r.eilutes, oi ? oi.jarKodas : "", G.viesaSutartis);
+        d.sutartys = x.sutartys;
+        d.failas = "Iš failo papildyta tiekėjų: " + x.papildyta + "; sutarčių be tiekėjo liko: " + x.liko + ".";
+      } else d.failas = E.klaidosTekstas(r);
+      if (!S && P.org === org) { pieskRez(); var m = doc.querySelector('[data-veiksmas="psCvpisImportas"]'); if (m) m.focus(); }
+      return r;
+    });
   }
   function rezHtml() {
     var d = P.sar[P.org];
@@ -264,9 +298,11 @@
       h += '<ul class="ps-rz-sar">' + rodoma.map(function (r, i) { return rezEilute(r, i, R.zodziai); }).join("") + "</ul>";
       if (R.rasta.length > rodoma.length) h += '<div class="ps-rez-d"><button type="button" class="ps-btn" data-veiksmas="psDaugiau">Rodyti daugiau (liko ' + (R.rasta.length - rodoma.length) + ")</button></div>";
     }
-    h += '<p class="ps-uz ps-rez-salt">' + (V ? esc(V.saltiniuTekstas(["vda"], "lt")) : "") + (kada ? " Sąrašas atnaujintas " + esc(kada) + "." : "") + (d.iki ? ' <span class="ps-rez-iki">' + esc(G.duomenuIkiTekstas(d.iki, siandien())) + "</span>" : "") + " Galiojimas rodomas pagal paskelbtą datą - pratęsta sutartis gali būti tarp pasibaigusių." + (d.apribota ? " Rodomos tik naujausios sutartys - sąrašas apribotas." : "") +
+    h += '<p class="ps-uz ps-rez-salt">' + (V ? esc((V.kilmesTekstas && V.kilmesTekstas(d.saltiniai)) || V.saltiniuTekstas(["vda"], "lt")) : "") + (kada ? " Sąrašas atnaujintas " + esc(kada) + "." : "") + (d.iki ? ' <span class="ps-rez-iki">' + esc(G.duomenuIkiTekstas(d.iki, siandien())) + "</span>" : "") + " Galiojimas rodomas pagal paskelbtą datą - pratęsta sutartis gali būti tarp pasibaigusių." + (d.apribota ? " Rodomos tik naujausios sutartys - sąrašas apribotas." : "") +
       (d.meta && d.meta.klaida ? " Naujesnio sąrašo gauti nepavyko - rodomas ankstesnis." : "") + "</p>";
-    return h;
+    var pap = V && V.papildymoTekstas ? V.papildymoTekstas(d.papildymas) : "";
+    if (pap) h += '<p class="ps-uz ps-rez-pap">' + esc(pap) + (d.papildymas.klaida ? "" : " " + cvpisNuoroda()) + "</p>";
+    return h + failoHtml(d);
   }
   function pieskRez() {
     var v = $("psRez");
@@ -298,7 +334,7 @@
       if (!rez || !rez.ok) return rez;
       var r = rez.reiksme;
       var sar = G.viesasSarasas(r.sutartys);
-      P.sar[org] = { sutartys: sar, viso: r.viso, apribota: r.apribota, meta: r.meta, iki: G.duomenuIki(sar, siandien()) };
+      P.sar[org] = { sutartys: sar, viso: r.viso, apribota: r.apribota, meta: r.meta, papildymas: r.papildymas || null, saltiniai: r.saltiniai || null, iki: G.duomenuIki(sar, siandien()) };
       if (!S && P.org === org) pieskRez();
       return rez;
     });
@@ -492,7 +528,7 @@
         uz: "Nuo jo priklauso pakeitimų vertės ribos (prekėms ir paslaugoms - 10, darbams - 15 procentų)." + (s.bvpz && s.objektas && s.objektas === G.objektasIsBvpz(s.bvpz) ? " Įrašyta pagal paskelbtą BVPŽ kodą " + s.bvpz + "." : "") }) +
       lauk({ k: "s.pirkimoRusis", pav: "Koks buvo pirkimas", v: s.pirkimoRusis, parinktys: [["", "- nepasirinkta -"], ["tarptautinis", "Tarptautinis"], ["supaprastintas", "Supaprastintas"], ["mazos", "Mažos vertės"]],
         uz: "Pakeitimais negalima peržengti pirkimo rūšies ribos; po tarptautinio pirkimo kai kuriuos pakeitimus reikia paskelbti per 3 darbo dienas." }) + "</div>", !isViesu) + "</section>";
-    h += '<section class="ps-card" aria-labelledby="psZ1b"><h2 id="psZ1b">Šalys</h2>' +
+    h += '<section class="ps-card" aria-labelledby="psZ1b"><h2 id="psZ1b">Šalys</h2>' + saliuNeraHtml(s) +
       dalis("salys", "Šalių duomenys", saliuSantrauka(s), '<div class="ps-tink">' +
       lauk({ k: "s.vykdytojas", pav: "Pirkimo vykdytojas", v: s.vykdytojas, parinktys: orgs, perpiesk: true }) +
       lauk({ k: "s.istatymas", pav: "Taikomas įstatymas", v: s.istatymas, perpiesk: true, parinktys: [["", rv ? "pagal pirkimo vykdytoją - " + (rv === "VPI" ? "Viešųjų pirkimų įstatymas (VPĮ)" : "Pirkimų įstatymas (PĮ)") : "- nepasirinkta (laikomas PĮ) -"],
@@ -1473,7 +1509,8 @@
       issaugok(); piesk();
       busena(sel, "gerai", "Rasta: „" + (S.sutartis.viesaPav || nr) + "“. " + (x.pildyta.length ? "Užpildyta: " + x.pildyta.join(", ") + ". " : "Jau įrašyti laukai nepakeisti. ") +
         (x.pakeitimu ? "Į sąrašą įtraukta paskelbtų pakeitimų: " + x.pakeitimu + " - įrašykite, dėl ko jie sudaryti ir kaip keitėsi kaina." : "Naujų paskelbtų pakeitimų nerasta.") + iki +
-        (r.keliosSutartys ? " Šis pirkimas turi kelias sutartis - patikrinkite, kurie pakeitimai priklauso šiai." : ""));
+        (r.keliosSutartys ? " Šis pirkimas turi kelias sutartis - patikrinkite, kurie pakeitimai priklauso šiai." : "") +
+        (rv.vykdytojasNepatvirtintas === true ? " Šaltinis šios sutarties pirkimo vykdytojo dar nenurodo - patikrinkite, ar tai tikrai to paties vykdytojo sutartis." : ""));
       var m = doc.querySelector('[data-veiksmas="psRask"]'); if (m) m.focus();
       return rez;
     });
@@ -1588,6 +1625,8 @@
       var m = doc.querySelector('[data-veiksmas="psAtlikta"]') || doc.querySelector('[data-veiksmas="psNauja"]'); if (m) m.focus();
     },
     psEksportas: function (el) { eksportas(el.getAttribute("data-id")); },
+    psCvpisImportas: function () { var f = $("psCvpisFailas"); if (f) f.click(); },
+    psCvpisFailas: function (el) { return ikelkCvpis(el.files && el.files[0]); },
     psImportas: function () { var f = $("psFailas"); if (f) f.click(); },
     psFailas: function (el) {
       var f = el.files && el.files[0];
@@ -1634,6 +1673,10 @@
       S.ankstesni.splice(+el.getAttribute("data-i"), 1);
       if (auto) S.rengiamas.nr = String(S.ankstesni.length + 1);
       issaugok(); piesk('[data-veiksmas="psPridekAnkstesni"]');
+    },
+    psTvirtinkTiekeja: function () {
+      if (!G.patvirtinkTiekeja(S)) return;
+      ATVERTA.salys = true; issaugok(); piesk("#" + lid("s.tiekejoPav"));
     },
     psPridekNari: function () {
       var n = S.sutartis.nariai = S.sutartis.nariai || [];

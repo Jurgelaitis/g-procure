@@ -197,9 +197,37 @@
     return kviesk("/sarasas/" + kodas, oo, function (j) {
       var x = j.sarasas;
       if (!x || typeof x !== "object" || !Array.isArray(x.sutartys)) return null;
-      return { ok: true, sutartys: x.sutartys, viso: typeof x.viso === "number" ? x.viso : x.sutartys.length, apribota: x.apribota === true, meta: metaIs(j) };
+      return { ok: true, sutartys: x.sutartys, viso: typeof x.viso === "number" ? x.viso : x.sutartys.length, apribota: x.apribota === true, papildymas: papildymasIs(x), saltiniai: saltiniaiIs(x), meta: metaIs(j) };
     });
   }
+  /* Naujausios sutartys, kurių šalių šaltinis dar nenurodė (serveris nuo 2027-01-01 randa jas pagal paskelbusią CVP IS paskyrą).
+     Senesnė serverio versija šių laukų nesiunčia - null. */
+  function papildymasIs(x) {
+    var p = x && x.papildymas && typeof x.papildymas === "object" ? x.papildymas : null;
+    function d(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; }
+    if (x && x.klaidos && typeof x.klaidos === "object" && x.klaidos.papildymas) return { klaida: true, saliuIki: null, iki: null, sutarciu: 0 };
+    return p ? { klaida: false, saliuIki: d(p.saliuIki), iki: d(p.iki), sutarciu: typeof p.sutarciu === "number" && p.sutarciu > 0 ? Math.floor(p.sutarciu) : 0 } : null;
+  }
+  function papildymoTekstas(p) {
+    if (!p) return "";
+    if (p.klaida) return "Naujausių sutarčių, kurių šalių šaltinis dar nenurodė, gauti nepavyko - čia jų nėra.";
+    if (!p.sutarciu || !p.saliuIki) return "";
+    return "Dalies naujausių sutarčių (" + p.sutarciu + ") pirkėjo ir tiekėjo vieši šaltiniai dar nenurodo: jos rastos pagal paskelbusią CVP IS paskyrą, " +
+      "todėl kai kurių naujausių sutarčių čia gali nebūti.";
+  }
+  /* Kilmė (nuo 2027-01-01): kada pasikeitė VDA sutarčių ir šalių lentelės, iki kada - VPT duomenys; null - serveris jos nenurodė */
+  function saltiniaiIs(x) {
+    var s = x && x.saltiniai && typeof x.saltiniai === "object" ? x.saltiniai : null, o = {}, yra = false;
+    ["sutartys", "salys", "vpt"].forEach(function (k) { o[k] = s && typeof s[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s[k]) ? s[k] : null; if (o[k]) yra = true; });
+    return yra ? o : null;
+  }
+  function kilmesTekstas(s) {
+    if (!s) return "";
+    var d = [s.sutartys ? "sutartys - " + s.sutartys : "", s.salys ? "pirkėjai ir tiekėjai - " + s.salys : ""].filter(Boolean).join(", ");
+    return "Šaltiniai: " + [d ? "Valstybės duomenų agentūra (atnaujinta: " + d + ")" : "", s.vpt ? "Viešųjų pirkimų tarnybos sutarčių failai (duomenys iki " + s.vpt + ")" : ""].filter(Boolean).join("; ") + ".";
+  }
+  /* CVP IS viešas sutarčių puslapis žmogui (automatiškai neskaitomas): tiekėjui pasitikrinti */
+  var CVPIS_SUTARTYS = "https://eviesiejipirkimai.lt/index.php?option=com_vptpublic&task=sutartys&Itemid=109";
   /* Sutarties numeris užklausai: raidės be diakritikų, skaitmenys ir - / . _ (kaip serveryje); kitoks - null */
   function sutartiesNr(s) { s = String(s == null ? "" : s).trim(); return /^[0-9A-Za-z][0-9A-Za-z\-\/._]{2,59}$/.test(s) ? s : null; }
   function sutartis(numeris, o) {
@@ -340,7 +368,7 @@
   global.GP_VIESOS_SUTARTYS = {
     tiketinaSuPvm: tiketinaSuPvm, kainaIsViesos: kainaIsViesos,
     API_BAZE: API_BAZE, SALTINIAI: SALTINIAI, TEKSTAI: TEKSTAI,
-    pirkejas: pirkejas, rinka: rinka, konkurencija: konkurencija, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, sutartiesNr: sutartiesNr,
+    pirkejas: pirkejas, rinka: rinka, konkurencija: konkurencija, pajegumas: pajegumas, sutartis: sutartis, sarasas: sarasas, papildymasIs: papildymasIs, papildymoTekstas: papildymoTekstas, saltiniaiIs: saltiniaiIs, kilmesTekstas: kilmesTekstas, CVPIS_SUTARTYS: CVPIS_SUTARTYS, sutartiesNr: sutartiesNr,
     juridinis: juridinis, juridinioTekstas: juridinioTekstas, juridinioSaltinis: juridinioSaltinis, JAR_PAIESKA: JAR_PAIESKA, GRUPES: GRUPES,
     cpvPradzia: cpvPradzia, klaida: klaida, siunciama: siunciama, saltiniuTekstas: saltiniuTekstas, atnaujinta: atnaujinta
   };

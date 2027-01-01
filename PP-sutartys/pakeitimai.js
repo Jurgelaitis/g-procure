@@ -637,6 +637,17 @@
   }
   /* Viešuose duomenyse nurodytas Sutarties tiekėjų skaičius (tiekėjų grupė - daugiau kaip 1) */
   function viesiTiekeju(n) { return typeof n === "number" && Math.floor(n) === n && n >= 1 && n <= 50 ? n : null; }
+  function siulTiekejas(t) {
+    var pav = t && typeof t === "object" && typeof t.pav === "string" ? imonesPav(eilute1(t.pav, 200)) : "";
+    return pav && typeof t.kodas === "string" && /^\d{7,9}$/.test(t.kodas) ? { pav: pav, kodas: t.kodas, pagalNr: eilute1(t.pagalNr, 60) } : null;
+  }
+  /* Žmogus patvirtina siūlomą kitą Šalį; ranka įrašytas pavadinimas nekeičiamas */
+  function patvirtinkTiekeja(S) {
+    var s = S && S.sutartis, t = s && siulTiekejas(s.siulTiekejas);
+    if (!t || s.tiekejoPav) return false;
+    s.tiekejoPav = t.pav; s.tiekejoKodas = t.kodas; s.siulTiekejas = null;
+    return true;
+  }
   function sutartiesForma(S) {
     if (!S || typeof S !== "object") return null;
     var s = S.sutartis && typeof S.sutartis === "object" ? S.sutartis : {}, r = S.rengiamas && typeof S.rengiamas === "object" ? S.rengiamas : {};
@@ -653,7 +664,9 @@
         istatymas: s.istatymas === "PI" || s.istatymas === "VPI" ? s.istatymas : "",
         verS: ["su", "su-tiketina", "be", "be-negali", "be-apvali"].indexOf(s.verS) >= 0 ? s.verS : "", formaS: s.formaS === "siuloma" ? "siuloma" : "",
         nariai: (Array.isArray(s.nariai) ? s.nariai : []).slice(0, RIBOS.nariu).map(function (n) { n = n && typeof n === "object" ? n : {}; return { pav: laukas(n, "pav", 200), kodas: laukas(n, "kodas", 20), adresas: laukas(n, "adresas", 200) }; }),
-        viesiTiekejai: viesiTiekeju(s.viesiTiekejai) },
+        viesiTiekejai: viesiTiekeju(s.viesiTiekejai),
+        /* 2027-01-01: kitos Šalies viešas šaltinis dar nenurodė; siulTiekejas - to paties pirkimo kitos sutarties tiekėjas, tik siūlymas (tvirtina žmogus) */
+        saliuNera: s.saliuNera === true, siulTiekejas: siulTiekejas(s.siulTiekejas) },
       ankstesni: (Array.isArray(S.ankstesni) ? S.ankstesni : []).slice(0, RIBOS.ankstesniu).map(ankstesnioForma),
       nutraukimas: nutraukimoForma(S.nutraukimas),
       /* 2026-12-04: Sutarties įvykdymo užtikrinimo patikra (shared/garantija.js) ir tiekėjo prašymo pakeisti kainą patikra (prasymas.js).
@@ -2266,6 +2279,7 @@
     var tp = v.tiekejas ? imonesPav(eilute1(v.tiekejas.pav, 200)) : "";
     if (tp && (!s.tiekejoPav || s.tiekejoPav === tp)) { dek("tiekejoPav", tp, "kita Šalis"); dek("tiekejoKodas", eilute1(v.tiekejas.kodas, 20), "kitos Šalies kodas"); }
     s.viesaPav = eilute1(v.pav, 300); s.viesaVerte = teig(v.verte); s.viesiTiekejai = viesiTiekeju(v.tiekeju);
+    s.saliuNera = !tp && v.saliuNera === true; s.siulTiekejas = s.saliuNera && !s.tiekejoPav ? siulTiekejas(v.siulomasTiekejas) : null;
     var yra = {}, nauju = 0;
     /* tas pats numeris su kita data - kitas pakeitimas (dalis paskelbtų pakeitimų pažymėti pačios sutarties numeriu) */
     S.ankstesni.forEach(function (a) { if (a.regNr) yra[pakRaktas(a.regNr, a.data)] = 1; });
@@ -2334,8 +2348,9 @@
     var o = { nr: nr, pav: pav, sudaryta: dataISO(x.sudaryta), galioja: gal, galiojaV: galV, pirkimoNr: eilute1(x.pirkimoNr, 40), verte: teig(x.verte), verteV: verteV,
       bvpz: typeof x.bvpz === "string" && /^\d{8}$/.test(x.bvpz) ? x.bvpz : "",
       tiekejas: tp ? { pav: tp, kodas: typeof t.kodas === "string" && /^\d{7,9}$/.test(t.kodas) ? t.kodas : "" } : null,
-      tiekejasNerodomas: !tp && !!t, tiekeju: viesiTiekeju(x.tiekeju), pakeitimai: pak, keliosSutartys: x.keliosSutartys === true };
-    o._p = norm(pav) + santrumpos(norm(pav)); o._t = norm(tp); o._n = norm([nr].concat(pak.map(function (p) { return p.nr; })).join(" ")); o._k = norm(o.pirkimoNr);
+      tiekejasNerodomas: !tp && !!t, tiekeju: viesiTiekeju(x.tiekeju), pakeitimai: pak, keliosSutartys: x.keliosSutartys === true,
+      saliuNera: !t && x.saliuNera === true, siulomasTiekejas: !t && x.saliuNera === true ? siulTiekejas(x.siulomasTiekejas) : null };
+    o._p = norm(pav) + santrumpos(norm(pav)); o._t = norm(tp || (o.siulomasTiekejas ? o.siulomasTiekejas.pav : "")); o._n = norm([nr].concat(pak.map(function (p) { return p.nr; })).join(" ")); o._k = norm(o.pirkimoNr);
     return o;
   }
   /* Sąrašas. Paskelbtas pakeitimas, kurį šaltinis priskiria kelioms to paties pirkimo sutartims (susiejama tik pagal pirkimo numerį ir tiekėją),
@@ -2606,7 +2621,7 @@
   function isSaraso(S, x, o) {
     o = o || {};
     if (!S || !x) return { ok: false };
-    var r = isViesu(S, { sutartis: { nr: x.nr, sudaryta: x.sudaryta, galioja: x.galiojaV || x.galioja, pirkimoNr: x.pirkimoNr, pav: x.pav, verte: x.verte, tiekejas: x.tiekejas, tiekeju: x.tiekeju }, pakeitimai: x.pakeitimai, keliosSutartys: x.keliosSutartys });
+    var r = isViesu(S, { sutartis: { nr: x.nr, sudaryta: x.sudaryta, galioja: x.galiojaV || x.galioja, pirkimoNr: x.pirkimoNr, pav: x.pav, verte: x.verte, tiekejas: x.tiekejas, tiekeju: x.tiekeju, saliuNera: x.saliuNera, siulomasTiekejas: x.siulomasTiekejas }, pakeitimai: x.pakeitimai, keliosSutartys: x.keliosSutartys });
     if (!r.ok) return r;
     papildyk(S, x, r.pildyta);
     var s = S.sutartis;
@@ -2659,7 +2674,7 @@
     susitarimas: susitarimas, skaiciavimoDok: skaiciavimoDok, blokoPagrindas: blokoPagrindas, skaiciuokPap: skaiciuokPap, skaiciuokTer: skaiciuokTer, skaiciuokUzt: skaiciuokUzt, mokejimuSuma: mokejimuSuma,
     patikslinta: patikslinta, ribos: ribos, ZIN_KAT: ZIN_KAT, zinForma: zinForma, zinExcel: zinExcel, zinKoefTekstas: zinKoefTekstas, zinIsTekstu: zinIsTekstu, zinSumos: zinSumos, zinPav: zinPav, objektas: objektas, apzvalga: apzvalga, artimiausi: artimiausi, pazymekAtlikta: pazymekAtlikta, PRAKTIKA: PRAKTIKA, LITEKO: LITEKO, blokoPraktika: blokoPraktika, praktikosEilute: praktikosEilute, ESM: ESM, ESM_PAAISK: ESM_PAAISK, OBJ: OBJ, TERMINAI: TERMINAI, SALTINIAI: SALTINIAI, saltiniaiSusitarimui: saltiniaiSusitarimui, pagrindimoDok: pagrindimoDok, terminai: terminai, esme: esme, uzbaik: uzbaik, isViesu: isViesu, paskutinisInd: paskutinisInd,
     lygink: lygink, norm: norm, viesaSutartis: viesaSutartis, viesasSarasas: viesasSarasas, viesosBusena: viesosBusena, paieskosZodziai: paieskosZodziai, ieskok: ieskok, zymiuVietos: zymiuVietos,
-    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, VPT_TIPINES: VPT_TIPINES, vptTipines: vptTipines, vptRedakcija: vptRedakcija, formaAutomatiskai: formaAutomatiskai, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
+    objektasIsBvpz: objektasIsBvpz, siulomaForma: siulomaForma, senaForma: senaForma, FORMU_NUO: FORMU_NUO, VPT_TIPINES: VPT_TIPINES, vptTipines: vptTipines, vptRedakcija: vptRedakcija, formaAutomatiskai: formaAutomatiskai, viesosPvm: viesosPvm, viesiPokyciai: viesiPokyciai, papildyk: papildyk, laikotarpioMatas: laikotarpioMatas, kamienai: kamienai, pridekViesaPakeitima: pridekViesaPakeitima, patvirtinkTiekeja: patvirtinkTiekeja, budvardziai: budvardziai, pavadinimasKilmininku: pavadinimasKilmininku, isSaraso: isSaraso, trukstaSutarciai: trukstaSutarciai, pvmTarifas: pvmTarifas, tiketinaSuPvm: tiketinaSuPvm,
     BUDAI: BUDAI, naujas: naujas, subVardas: subVardas, jarKodai: jarKodai, jarPastabos: jarPastabos, JAR_PRIEZASTIS: JAR_PRIEZASTIS,
     rezimas: rezimas, rezimasPagalVykdytoja: rezimasPagalVykdytoja, nustatykRezima: nustatykRezima, santrumpa: santrumpa, istatymoPav: istatymoPav, vykdytojoSav: vykdytojoSav,
     pagrindas: pagrindas, PAGRINDAI_VPI: PAGRINDAI_VPI, sutartiesZodis: sutartiesZodis, cpoSutartis: cpoSutartis, kainaIsViesos: kainaIsViesos, pavadinimasKabutese: pavadinimasKabutese, lietuviskaDalis: lietuviskaDalis,

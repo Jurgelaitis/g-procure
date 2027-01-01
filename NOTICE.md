@@ -12,6 +12,7 @@
 | BVPŽ (CPV) kodų žodynas | `shared/cpv-data.js` | Reglamentas (EB) Nr. 2195/2002 |
 | BVPŽ paieškos žodžiai (žodis ir kodai, be pirkimų pavadinimų) | `PP-plan/bvpz-zodziai.js` | Apibendrinta iš viešų CVP IS duomenų (Viešųjų pirkimų tarnyba) |
 | eForms SDK 1.16.0 ištraukos: laukų id ir pavadinimai (`fields/fields.json`), kodų sąrašų kodai (`codelists/`); ne visas SDK | `shared/eforms-susiejimas.js` | Europos Sąjungos leidinių biuras, Creative Commons Attribution 4.0 International (CC BY 4.0), šaltinis - https://github.com/OP-TED/eForms-SDK/tree/1.16.0 |
+| Viešų sutarčių ištrauka: sutarties numeris CVP IS, pirkėjo ir tiekėjo kodai bei juridinių asmenų pavadinimai | `serveris/vpt-sutartys.json` (svetainėje neskelbiama) | Viešųjų pirkimų tarnybos atvirieji sutarčių duomenys |
 | Teisės aktų ištraukos ir nuorodos | moduliai, `shared/teises-nuorodos.js` | e-tar, EUR-Lex |
 
 LITGRID AB dokumentai, kuriuos savininkas pažymėjo kaip vidinius (neskelbiamų derybų LT/EN specialiųjų pirkimo sąlygų šablonas, priimtinų

@@ -46,7 +46,7 @@ TIESIOGINIAI = {
 # Serverio klaidų rūšys (serveris/viesos-sutartys-logika.js KLAIDU_RUSYS)
 SUTARCIU_KLAIDOS = {"rysys": "nepavyko prisijungti prie šaltinio", "saltinis-500": "šaltinis atsakė klaida (HTTP 5xx)", "saltinis-kita": "šaltinis atsakė netikėtai",
                     "per-didelis": "atsakymas didesnis už leidžiamą", "netiketa-sandara": "šaltinio atsakymo sandara netikėta", "laikas": "šaltinis neatsakė laiku",
-                    "saltinis": "šaltinis neatsakė"}
+                    "saltinis": "šaltinis neatsakė", "nepilnas": "failas atsiųstas nepilnas", "vieta": "serveryje trūksta laisvos vietos"}
 # Viešų failų kopijos DI serveryje (šablonų aplanke _teises-nuorodos.js, _organizacijos.js): GET /api/di/busena -> kopijos { kelias: sha256 }
 KOPIJOS = ["shared/teises-nuorodos.js", "shared/organizacijos.js"]
 KOPIJU_LAUKIMAS_VAL = 6
@@ -110,12 +110,50 @@ def naujausia_data(sutartys, siandien):
     return geriausia
 
 
+KOPIJOS_KLAIDA_VAL = 72        # tiek valandų vietinė ištrauka gali būti nesutikrinta su šaltiniu
+VDA_SUTARTYS_D = 21            # tiek dienų gali nesikeisti VDA sutarčių lentelė
+VDA_SALYS_D = 45               # tiek dienų - VDA šalių (pirkėjų ir tiekėjų) lentelė
+VPT_FAILAI_D = 270             # VPT žada atnaujinti ne rečiau kaip kas pusmetį
+
+
+def dienu_nuo(diena, dabar):
+    """Kiek dienų praėjo nuo datos (YYYY-MM-DD); None - nežinoma."""
+    try:
+        return (dabar.date() - datetime.strptime(diena, "%Y-%m-%d").date()).days
+    except (TypeError, ValueError):
+        return None
+
+
+def tikrink_istrauka(k, dabar):
+    """Sutarčių ištrauka iš failų (serveris/viesos-sutartys-kopija.js, nuo 2027-01-01): kiekvieno šaltinio sustojimas atskirai. Grąžina įspėjimus."""
+    isp = []
+    if not isinstance(k, dict):
+        return isp
+    kk = k.get("klaida") if isinstance(k.get("klaida"), dict) else None
+    a = amzius_val(k.get("patikrinta") or k.get("atnaujinta"), dabar)
+    if not k.get("naudojama"):
+        isp.append("Viešų sutarčių ištraukos serveryje nėra arba ji per sena (%s) - atsakoma užklausomis šaltiniui; journalctl -u g-procure-sutartys"
+                   % (("paskutinė klaida: " + SUTARCIU_KLAIDOS.get(kk.get("rusis"), str(kk.get("rusis")))) if kk else "dar renkama"))
+    elif kk and (a is None or a > KOPIJOS_KLAIDA_VAL):
+        isp.append("Viešų sutarčių ištraukos nepavyksta atnaujinti ilgiau nei %d val. (%s) - naudojama ankstesnė; journalctl -u g-procure-sutartys"
+                   % (KOPIJOS_KLAIDA_VAL, SUTARCIU_KLAIDOS.get(kk.get("rusis"), str(kk.get("rusis")))))
+    for laukas, riba, tekstas in (
+            ("sutartysPakeistos", VDA_SUTARTYS_D, "Valstybės duomenų agentūros sutarčių lentelė nesikeitė nuo %s (%d d.) - naujausių sutarčių įrankiuose nėra"),
+            ("salysPakeistos", VDA_SALYS_D, "Valstybės duomenų agentūros šalių lentelė nesikeitė nuo %s (%d d.) - naujausių sutarčių tiekėjai tik iš VPT failų arba nežinomi"),
+            ("vptIki", VPT_FAILAI_D, "VPT sutarčių failų ištrauka - iki %s (%d d.): patikrinkite, ar VPT paskelbė naujus, ir paleiskite serveris/vpt-sutartys.py")):
+        d = dienu_nuo(k.get(laukas), dabar)
+        if d is not None and d > riba:
+            isp.append(tekstas % (k[laukas], d))
+    return isp
+
+
 def tikrink_sutartis(b, kb, s, ks, dabar=None):
     """Viešų sutarčių paslauga: būsena (b, kb) ir tikras sąrašas iš talpyklos (s, ks). Grąžina (klaidos, įspėjimai, eilutės)."""
     dabar = dabar or datetime.now(timezone.utc)
     kl, isp, eil = [], [], []
     if kb or not isinstance(b, dict):
         return ["Viešų sutarčių paslauga neatsako: " + (kb or "netinkamas atsakymas")], isp, eil
+    isp.extend(tikrink_istrauka(b.get("kopija"), dabar))
     pk = b.get("paskutineKlaida") if isinstance(b.get("paskutineKlaida"), dict) else None
     pa = amzius_val(pk.get("laikas"), dabar) if pk else None
     if pa is not None and pa <= SUTARCIU_KLAIDA_VAL:
@@ -154,6 +192,8 @@ def tikrink_sutartis(b, kb, s, ks, dabar=None):
     if dienos is None or dienos > SUTARCIU_NAUJAUSIA_D:
         isp.append("Viešuose sutarčių duomenyse naujausias įrašas - %s%s: šaltinis (Valstybės duomenų agentūra) gali būti nustojęs atsinaujinti; "
                    "naudotojams rodoma „Duomenys iki ...“" % (nd or "nėra datos", "" if dienos is None else " (prieš %d d.)" % dienos))
+    if isinstance(sar.get("klaidos"), dict) and sar["klaidos"].get("papildymas"):
+        isp.append("Viešų sutarčių sąrašo papildyti naujausiomis sutartimis nepavyko (%s) - naudotojams tai pasakoma" % SUTARCIU_KLAIDOS.get(sar["klaidos"]["papildymas"], sar["klaidos"]["papildymas"]))
     if not kl:
         eil.append("Viešų sutarčių paslauga - veikia; sąrašas atnaujintas prieš %.1f val. (%d sutarčių), naujausias įrašas %s" % (a, len(sut), nd or "-"))
     return kl, isp, eil

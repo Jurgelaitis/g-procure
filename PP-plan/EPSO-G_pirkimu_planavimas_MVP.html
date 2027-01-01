@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MUlOXmi3XuFxL13SMDa3T1H2yG8zSxbpTruQrk4ZZ58=' 'sha256-6Bxw95fUq+JZrLMzGxTtOY/SeapZqWZtZ2spKipV2PI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZEj+9LyyrD4gpaRH0kLyKPD4Caogwa6YhsELT+bXrGc=' 'sha256-6Bxw95fUq+JZrLMzGxTtOY/SeapZqWZtZ2spKipV2PI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimų planas ir vertės ribos · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3711,7 +3711,11 @@ const SZ_PASLEPTA = {
   "nezinomas": "tiekėjas viešuose duomenyse neatskleistas"
 };
 function szTiekejas(c){
-  if(!c.tiekejas) return '<span class="muted">tiekėjas dar nepaskelbtas</span>';
+  if(!c.tiekejas){
+    // siūlomas - to paties pirkimo kitos sutarties tiekėjas (serveris nuo 2027-01-01); faktas - tik iš šaltinio
+    const t = c.siulomasTiekejas && typeof c.siulomasTiekejas === "object" && typeof c.siulomasTiekejas.pav === "string" ? c.siulomasTiekejas : null;
+    return '<span class="muted">šaltinis tiekėjo dar nenurodo</span>' + (t ? `<br><span class="muted">Siūloma (nepatvirtinta): ${escapeHtml(t.pav)} - to paties pirkimo ankstesnė sutartis</span>` : "");
+  }
   if(c.tiekejas.paslepta) return '<span class="muted">' + (SZ_PASLEPTA[c.tiekejas.priezastis] || "tiekėjo duomenys nerodomi") + '</span>';
   return escapeHtml(c.tiekejas.pav) + (c.tiekejas.kodas ? ` <span class="muted">${escapeHtml(c.tiekejas.kodas)}</span>` : "");
 }
@@ -3744,9 +3748,13 @@ function piesSutarciuZemelapi(){
   let html = `<p class="sz-suvestine">${escapeHtml(COMPANIES[k].name)}: sutarčių, kurios baigiasi per ${men} mėn., - <strong>${viso}</strong> (BVPŽ grupių: ${grupes.length}). Duomenys gauti ${escapeHtml(atn)}.</p>`;
   if(SZ.meta && SZ.meta.pasenusi) html += `<p class="alert warn" style="margin:6px 0"><span class="alert-body">Šaltinis šiuo metu neatsako - rodomi ankstesni duomenys (${escapeHtml(atn)}).</span></p>`;
   const pst = [];
-  if(z.beTiekejo) pst.push(`sutarčių be paskelbto tiekėjo - ${z.beTiekejo} (tiekėjų duomenys šaltinyje vėluoja 1-2 mėn.)`);
+  if(z.beTiekejo) pst.push(`sutarčių be paskelbto tiekėjo - ${z.beTiekejo} (tiekėjų duomenys šaltinyje vėluoja)`);
   if(z.datuKlaidu) pst.push(`sutarčių su neįmanoma galiojimo data (pvz., 2525 m.) - ${z.datuKlaidu}, jos nerodomos`);
   if(pst.length) html += `<p class="muted sz-pastaba">Duomenų kokybė: ${pst.join("; ")}.</p>`;
+  const pap = V.papildymoTekstas && V.papildymasIs ? V.papildymoTekstas(V.papildymasIs(z)) : "";
+  if(pap) html += `<p class="muted sz-pastaba sz-papildymas">${escapeHtml(pap)} <a href="${escapeHtml(V.CVPIS_SUTARTYS)}" target="_blank" rel="noopener noreferrer">CVP IS sutarčių puslapis</a></p>`;
+  const kilme = V.kilmesTekstas && V.saltiniaiIs ? V.kilmesTekstas(V.saltiniaiIs(z)) : "";
+  if(kilme) html += `<p class="muted sz-pastaba sz-kilme">${escapeHtml(kilme)}</p>`;
   if(!grupes.length){
     html += `<div class="empty">Viešuose duomenyse ${escapeHtml(COMPANIES[k].name)} sutarčių, kurios baigiasi per ${men} mėn., nerasta.</div>`;
   } else {
