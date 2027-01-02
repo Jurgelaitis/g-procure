@@ -65,7 +65,7 @@
           archyvasKitas: "Archyvas .{e} naršyklėje neišskleidžiamas. Išskleiskite jį kompiuteryje ir įkelkite failus (arba ZIP archyvą).",
           senas: "Senas formatas .{e} naršyklėje neskaitomas. Atidarykite jį programa ir, jei reikia, išsaugokite kaip {naujas} arba PDF.",
           konteinerisTuscias: "El. parašo konteineryje dokumento nerasta.",
-          neperskaityta: "Neperskaityta: {e}", kelias: "Failo vieta archyve nesaugi - failas praleistas.", failuLimitas: "Pakete per daug failų (daugiau kaip {n}) - failas praleistas.",
+          neperskaityta: "Neperskaityta: {e}", archyvas: "Archyvo atidaryti nepavyko - jis sugadintas arba tai ne ZIP failas.", kelias: "Failo vieta archyve nesaugi - failas praleistas.", failuLimitas: "Pakete per daug failų (daugiau kaip {n}) - failas praleistas.",
           dydis: "Išskleistas failas per didelis - praleistas (apsauga nuo kenkėjiškų archyvų).", gilus: "Archyvas įdėtas per giliai (per daug archyvų vienas kitame) - neišskleistas.", perDidelis: "Failas per didelis (riba {mb} MB).",
           bendrasLimitas: "Viršytas leistinas viso paketo dydis - failas praleistas." },
     en: { skenuotas: "PDF without a text layer (scanned) - OCR required; text not extracted.", beTeksto: "{n} page(s) without a text layer.",
@@ -75,7 +75,7 @@
           archyvasKitas: "Archive .{e} cannot be extracted in the browser. Extract it on your computer and upload the files (or a ZIP archive).",
           senas: "Legacy format .{e} cannot be read in the browser. Open it in its application and, if needed, save it as {naujas} or PDF.",
           konteinerisTuscias: "No document found in the e-signature container.",
-          neperskaityta: "Not read: {e}", kelias: "Unsafe path in archive - skipped.", failuLimitas: "File limit exceeded ({n}) - skipped.",
+          neperskaityta: "Not read: {e}", archyvas: "The archive could not be opened - it is damaged or is not a ZIP file.", kelias: "Unsafe path in archive - skipped.", failuLimitas: "File limit exceeded ({n}) - skipped.",
           dydis: "Size limit exceeded - skipped (ZIP bomb protection).", gilus: "Nested archive too deep - not extracted.", perDidelis: "File too large (limit {mb} MB).",
           bendrasLimitas: "Total package limit exceeded - skipped." }
   };
@@ -1035,7 +1035,11 @@
       var buf;
       try { buf = await f.arrayBuffer(); } catch (err) { klaida(f, pran(ctx.lang, "neperskaityta", { e: (err && err.message ? err.message : String(err)) })); docs[docs.length - 1].neperskaitytas = true; continue; }   // failo nepavyko paimti (pvz., debesyje, neatsisiųstas; PP-salygos T4-V5) - ne „teksto nėra“
       ctx.failu++; ctx.darbo += buf.byteLength;
-      if (arch) docs = docs.concat(await isZip(f.name, buf, ctx, 0, onProgress, KONTEINERIAI[e] ? e : null));
+      // Sugadintas archyvas tarp kelių failų - pažymimas jis vienas, kiti skaitomi toliau; kai jis vienintelis, priežastį pasako įrankis
+      if (arch) {
+        try { docs = docs.concat(await isZip(f.name, buf, ctx, 0, onProgress, KONTEINERIAI[e] ? e : null)); }
+        catch (err) { if (files.length === 1) throw err; klaida(f, pran(ctx.lang, "archyvas")); }
+      }
       else { ctx.baitu += buf.byteLength; if (onProgress) onProgress(f.name); docs.push(await apdorokFaila(f.name, buf, ctx)); }
     }
     // Komplektiškumas: visi perskaityti / iš dalies / nepavyko
@@ -1064,6 +1068,7 @@
     versijosPozymiai: versijosPozymiai,
     rusis: rusis,
     rusisPagalTurini: rusisPagalTurini,
+    skaitykPdf: isPdf,
     pdfTekstas: pdfTekstas,
     pdfBlokai: pdfBlokai,
     dvikalbiaiStulpeliai: dvikalbiaiStulpeliai,

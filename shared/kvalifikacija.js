@@ -22,7 +22,7 @@
     var v = global.GP_MONEY ? global.GP_MONEY.parseEUR(sk) : parseFloat(String(sk).replace(/\s/g, "").replace(",", "."));
     return v == null || !isFinite(v) ? null : mln ? v * 1e6 : v;
   }
-  var SUMA = "(po )?((?:\\d{1,3}(?:[ .]\\d{3})+|\\d+)(?:,\\d{1,2})?)\\s*(mln\\.?\\s*)?(eur|euru)";
+  var SUMA = "(po )?((?:\\d{1,3}(?:[ .]\\d{3})+|\\d+)(?:,\\d{1,2})?)\\s*(mln\\.?\\s*)?\\(?(eur|euru)";
   /* Metų skaičius skaitmenimis arba žodžiu („trejus“, „vieneriais“) */
   var SK = "(\\d{1,2}|vien|dvej|trej|ketver|penker)";
   var ZODZIAI = { vien: 1, dvej: 2, trej: 3, ketver: 4, penker: 5 };

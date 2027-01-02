@@ -650,6 +650,17 @@
         if (r2.every((x, q) => Math.abs(x - ribos[q]) < 0.5)) break;
         ribos = r2;
       }
+      // Numeriai, lygiuoti dešinėje prie pat reikalavimų teksto (2027-01-02, LITGRID darbų SPS): platesnis tarpas yra į kairę nuo numerių, todėl
+      // riba atsidurdavo prieš juos ir visi reikalavimai susiliedavo į vieną. Iš eilės einantys numeriai (1, 2, 3 ...) lieka numerių stulpelyje.
+      if (A.inkarai[0].k === 'nr'){
+        let n = 0, kr = 0, tk = Infinity;
+        kunas.forEach(l => {
+          const a = l.items[0], b = l.items[1], m = /^\s*(\d{1,2})\.?\s*$/.exec(a.s);
+          if (!m || +m[1] !== n + 1 || !b || a.x < ribos[0] || a.x + a.w > A.inkarai[1].x || b.x >= (ribos[1] || Infinity)) return;
+          n++; kr = Math.max(kr, a.x + a.w); tk = Math.min(tk, b.x);
+        });
+        if (n && kr <= tk + 0.5) ribos[0] = Math.max(tk - 0.5, kr - 0.5);
+      }
       const stulp = it => { let q = 0; while (q < ribos.length && it.x >= ribos[q]) q++; return A.inkarai[q].k; };
       const kerta = l => kertaR(ribos, l);
       // stulpelio dešinysis kraštas (trumpos eilutės atpažinimui) - pagal visas lentelės eilutes
@@ -658,6 +669,25 @@
       const M = { failas: vardas || '', lentele: nr, dvikalbe: A.inkarai.some(a => a.k === 'reikEn'), eilutes: [], neVisa: null,
         ispejimai: ['Iš PDF perkeliamas tik tekstas - pusjuodžio, kursyvo ir pabraukimo PDF faile nėra. Jei jų reikia, įkelkite Word failą.'], saltinioNumeriai: [], pdf: true };
       let eil = null, grupe = null, antraste = null, neVisa = false, baigta = false;
+      // Lentelė be „Eil. Nr.“ stulpelio (2027-01-02): numeris parašytas reikalavimo tekste. Nauja eilutė - kai reikalavimų stulpelio eilutė prasideda kitu iš eilės numeriu („2. Darbams ...“) toje pačioje
+      // vietoje kaip pirmasis; „2.1.“ ir kitur prasidedantys sąrašai - to paties reikalavimo tekstas. Iki tol visi reikalavimai susiliedavo į vieną.
+      const beNr = !A.inkarai.some(a => a.k === 'nr');
+      let tNr = 0, tX = 0;
+      const teksteNr = its => {
+        const m = its && its.length && /^\s*(\d{1,2})\.(?!\d)\s*(?=\p{Lu}|$)/u.exec(sujunk(its));
+        if (!m) return null;
+        const n = +m[1];
+        // pirmas numeris - „1.“, kol reikalavimo teksto dar nėra (dokumentų stulpelis gali prasidėti eilute aukščiau)
+        if (!tNr ? n !== 1 || (eil && (eil.c.reikLt || eil.c.reikEn)) : n !== tNr + 1 || Math.abs(its[0].x - tX) > 12) return null;
+        let liko = m[0].replace(/\s/g, '').length;                                    // numerio ženklai pašalinami iš teksto gabalų
+        const be = its.map(it => {
+          if (!liko) return it;
+          let q = 0; while (q < it.s.length && (liko || /\s/.test(it.s[q]))){ if (!/\s/.test(it.s[q])) liko--; q++; }
+          const d = it.s.length ? it.w * q / it.s.length : 0;
+          return Object.assign({}, it, { s: it.s.slice(q), x: it.x + d, w: it.w - d });
+        }).filter(it => it.s.trim());
+        return { n, x: its[0].x, be };
+      };
       // „... ne visa apimtimi“: antraštė rasta (nvAntraste), jos rėmelis (nvR), turinio eilutės (nvEil); nvNezinoma - kitame puslapyje rėmelių neperskaityta
       let nvAntraste = false, nvR = null, nvEil = null, nvNezinoma = false;
       const uzdaryk = () => {
@@ -703,7 +733,11 @@
         }
         const pagal = {};
         l.items.forEach(it => { (pagal[stulp(it)] ??= []).push(it); });
-        const nrT = pagal.nr ? sujunk(pagal.nr) : '';
+        const tn = beNr ? teksteNr(pagal.reikLt || pagal.reikEn) : null;
+        if (tn){ tNr = tn.n; tX = tn.x; pagal[pagal.reikLt ? 'reikLt' : 'reikEn'] = tn.be; }
+        const pirmas = tn && tn.n === 1 && eil;      // eilutė jau pradėta dokumentų tekstu - tik įrašomas numeris
+        if (pirmas) M.saltinioNumeriai[M.saltinioNumeriai.length - 1] = '1';
+        const nrT = pirmas ? '' : tn ? String(tn.n) : pagal.nr ? sujunk(pagal.nr) : '';
         if (/^\d+(\.\d+)*\.?$/.test(nrT) || (!eil && Object.keys(pagal).length)){ uzdaryk(); eil = { c: {} }; M.saltinioNumeriai.push(nrT.replace(/\.$/, '') || null); }
         Object.entries(pagal).forEach(([st, its]) => {
           if (st === 'nr') return;

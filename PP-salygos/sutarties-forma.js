@@ -849,7 +849,7 @@
       variantai: [{ id: "uzsakymai", tekstas: "Pagal atskirus Užsakovo užsakymus - lieka 2 skyrius „Užsakymai“ ir 4.4 punktas (Sutarties kaina - maksimali suma)" },
                   { id: "grafikas", tekstas: "Vienkartinio pobūdžio darbai pagal Grafiką - lieka 3.2-3.4 punktai ir 4.3 punktas (Sutarties kaina - fiksuota suma)" },
                   { id: "be_grafiko", tekstas: "Vienkartinio pobūdžio darbai be Grafiko - lieka 3.4 punktas (delspinigiai) ir 4.3 punktas (fiksuota suma), 3.2 ir 3.3 punktai netaikomi" }],
-      uzuomina: "Šablone šios dalys pažymėtos nurodymais rengėjui „[... pasirenkama, kai ...]“ - nurodymai pašalinami. Netaikomame punkte įrašoma „Punktas netaikomas.“ (2 skyriuje - „Skyrius netaikomas.“), todėl punktų numeriai visose sutartyse tie patys. Trečiasis atvejis šablone nepažymėtas: jame 3.4 ir 4.3 punktai taikomi, nors šablono nurodymai juos sieja su Grafiku." },
+      uzuomina: "Šablone šios dalys pažymėtos nurodymais rengėjui „[... pasirenkama, kai ...]“ - nurodymai pašalinami. Netaikomame punkte įrašoma „Punktas netaikomas.“ (2 skyriuje - „Skyrius netaikomas.“), todėl punktų numeriai visose sutartyse tie patys. Trečiasis atvejis šablone nepažymėtas: jame 3.4 ir 4.3 punktai taikomi, nors šablono nurodymai juos sieja su Grafiku. Pasirinkus mišrią kainodarą (4.1 punktas), visais atvejais lieka 4.4, o ne 4.3 punktas." },
     { id: "dm_aktas", grupe: "Sutarties dalykas ir darbų vykdymas", tipas: "variantai", privalomas: true,
       klausimas: "Kokį dokumentą pasirašius darbai laikomi atliktais (SS 1.2 punktas)?",
       variantai: [{ id: "aktas", tekstas: "Atliktų darbų aktą - „Darbai bus laikomi atliktais, kai abi Šalys pasirašys Atliktų darbų aktą.“" },
@@ -883,8 +883,11 @@
 
     { id: "dm_kaina", grupe: "Kaina", tipas: "variantai", privalomas: true,
       klausimas: "Koks Sutarties kainos apskaičiavimo būdas (SS 4.1 punktas)?",
-      variantai: [{ id: "fiksuotas_ikainis", tekstas: "Fiksuotas įkainis" }, { id: "fiksuota_kaina", tekstas: "Fiksuota kaina" }, { id: "kintamas_ikainis", tekstas: "Kintamas įkainis" }],
-      uzuomina: "Šablono sąrašo „Kainos apskaičiavimo būdas“ variantai. Sąrašo variantas „yra:“ (be tęsinio) nesiūlomas.",
+      variantai: [{ id: "fiksuotas_ikainis", tekstas: "Fiksuotas įkainis" }, { id: "fiksuota_kaina", tekstas: "Fiksuota kaina" }, { id: "kintamas_ikainis", tekstas: "Kintamas įkainis" },
+                  { id: "misri", tekstas: "Mišri - dalis darbų už fiksuotą kainą, dalis pagal fiksuotą įkainį" }],
+      uzuomina: "Šablono sąrašo „Kainos apskaičiavimo būdas“ variantai ir mišri kainodara. Mišrios kainodaros šablono sąraše nėra - ji įrašoma tekstu, kaip paskelbtuose pirkimuose: 4.1 punkte nurodoma, kam taikoma fiksuota kaina, o kam - įkainis. Tada Sutarties kaina yra maksimali suma (lieka 4.4 punktas, 4.3 punktas netaikomas) ir mokama tik už faktiškai atliktus Darbus; Grafiko punktai (3.2-3.4) lieka pagal atsakymą, kaip vykdomi darbai.",
+      laukai: [{ id: "dm_misri_kaina", tipas: "formuluote", uzrasas: "Kam taikoma fiksuota kaina (po žodžių „Fiksuota kaina taikoma“, pvz., „atliekamiems darbams ir įrangai“)", kada: "misri" },
+               { id: "dm_misri_ikainis", tipas: "formuluote", uzrasas: "Kam taikomas fiksuotas įkainis (po žodžių „Fiksuotas įkainis taikomas“, pvz., „papildomoms brigados darbo valandoms“)", kada: "misri" }],
       siuloma: function (c, R) { return R.dm_vykdymas === "grafikas" || R.dm_vykdymas === "be_grafiko"
         ? { reiksme: "fiksuota_kaina", kilme: "vienkartinio pobūdžio darbai - pagal 4.3 punktą Sutarties kaina yra fiksuota suma" } : null; } },
 
@@ -1787,8 +1790,8 @@
                  reiksme: "LITGRID AB" + (rek ? ", " + rek.adresas + ", įmonės kodas " + rek.kodas + ", PVM kodas " + rek.pvmKodas + ", sąskaita " + rek.saskaita + ", " + rek.bankas + ", banko kodas " + rek.bankoKodas + ", " + rek.telefonas + ", " + rek.elPastas : ""),
                  kilme: "LITGRID AB rekvizitai (kaip prekių, paslaugų ir rangos sutarčių formose); formoje šios lentelės eilutės tuščios", truksta: rek ? "" : "organizacijų sąrašo" });
       var p2 = dmPriedoNr(Z, /^Techninė specifikacija/), p3 = dmPriedoNr(Z, /^Rangovo pasiūlymas/);
-      out.push({ kas: "Priedų numeriai tekste (1.1 punktas" + (R.dm_vykdymas === "uzsakymai" ? " ir 4.4 punktas" : "") + ")",
-                 reiksme: "Techninė specifikacija - " + p2 + " priedas" + (R.dm_vykdymas === "uzsakymai" ? "; įkainiai (Rangovo pasiūlymas) - " + p3 + " priedas" : ""),
+      out.push({ kas: "Priedų numeriai tekste (1.1 punktas" + (R.dm_vykdymas === "uzsakymai" || R.dm_kaina === "misri" ? " ir 4.4 punktas" : "") + ")",
+                 reiksme: "Techninė specifikacija - " + p2 + " priedas" + (R.dm_vykdymas === "uzsakymai" || R.dm_kaina === "misri" ? "; įkainiai (Rangovo pasiūlymas) - " + p3 + " priedas" : ""),
                  kilme: "to paties šablono priedų sąrašas", truksta: "" });
     } else if (AG(ctx)) {
       var cvpA = cvpNr(ctx), bA = AG_BUDAS[ctx.budas], rA = agRusis(ctx.budas);
@@ -1940,6 +1943,9 @@
     return m ? m[1].trim() : "";
   }
   function dmPriedoNr(Z, re){ var q = ((Z && Z.priedai) || []).filter(function (x) { return re.test(x.tekstas); })[0]; return q ? q.nr : ""; }
+  /* 4.4 p. atkarpa „... pagal Užsakovo pateiktus užsakymus, kurių įkainiai yra nurodyti Sutarties [...] priede“ - mišriai kainodarai be užsakymų */
+  var DM_MISRI_FRAG = "Užsakovo pateiktus užsakymus, kurių įkainiai yra nurodyti Sutarties [...] priede",
+      DM_MISRI_TEKSTAS = "Sutarties [...] priede nurodytas Darbų kainas ir įkainius";
   function sprendimaiDM(Z, ctx, A){
     var V = global.GP_SUTARCIU_GEN.vietos(Z), R = efektyvus(ctx, A, Z).R, S = {}, perspejimai = [], derinimas = derinkDM(ctx, R);
     var truksta = trukstami(klausimai(Z, ctx, A));
@@ -1971,13 +1977,15 @@
     irasyk(pild("1.1", /^\[\.\.\.\]$/), dmPriedoNr(Z, /^Techninė specifikacija/));
     var va = vald("1.2"), ka = { aktas: /^Atliktų darbų aktą$/, paskutinis: /^paskutinį Atliktų darbų aktą$/ }[R.dm_aktas];
     if (va && ka) nust(va, { elementas: el(va, ka) });
+    // Mišri kainodara (naudotojo sprendimas 2027-01-02): Sutarties kaina - maksimali suma (4.4 p.) ir tada, kai darbai vykdomi ne užsakymais
+    var maks = m === "uzsakymai" || R.dm_kaina === "misri";
     // 2 skyrius, 3.2-3.4, 4.3, 4.4 - pagal darbų vykdymo atvejį; netaikomame punkte - „Punktas netaikomas.“ (numeriai nesikeičia)
     if (m) {
       nust(blok("užsakymai"), m === "uzsakymai" ? { taikoma: true } : { taikoma: false, lieka: [0], vietoje: { 1: SKYRIUS_NETAIKOMAS } });
       nust(blok("grafikas"), m === "grafikas" ? { taikoma: true }
         : m === "be_grafiko" ? { taikoma: false, vietoje: { 0: NETAIKOMAS, 1: NETAIKOMAS }, lieka: [2] } : { taikoma: false, vietoje: { 0: NETAIKOMAS, 1: NETAIKOMAS, 2: NETAIKOMAS } });
-      nust(blok("fiksuota_kaina"), m === "uzsakymai" ? { taikoma: false, vietoje: { 0: NETAIKOMAS } } : { taikoma: true });
-      nust(blok("maksimali_kaina"), m === "uzsakymai" ? { taikoma: true } : { taikoma: false, vietoje: { 0: NETAIKOMAS } });
+      nust(blok("fiksuota_kaina"), maks ? { taikoma: false, vietoje: { 0: NETAIKOMAS } } : { taikoma: true });
+      nust(blok("maksimali_kaina"), maks ? { taikoma: true } : { taikoma: false, vietoje: { 0: NETAIKOMAS } });
     }
     if (m === "uzsakymai") {
       // 2.1 „elektroniniu paštu“ - šablono reikšmė lieka (pažymėta tik kaip keičiama vieta), 2.2, 2.3
@@ -1988,8 +1996,12 @@
       else if (R.dm_uzsakymu_terminai === "priede") ut = t("dm_uzsakymu_priedas") && dal[1] ? dal[1].replace(/\s*\[[\s\u00a0]*\]/, " " + t("dm_uzsakymu_priedas").replace(/^Nr\.?\s*/i, "").replace(/\.$/, "")) : "";
       else if (R.dm_uzsakymu_terminai === "kita") ut = t("dm_uzsakymu_terminai_f").replace(/[.\s]+$/, "");
       irasyk(x23, ut);
-      irasyk(pild("4.4", /^\[\.\.\.\]$/), dmPriedoNr(Z, /^Rangovo pasiūlymas/));
     }
+    if (maks) irasyk(pild("4.4", /^\[\.\.\.\]$/), dmPriedoNr(Z, /^Rangovo pasiūlymas/));
+    // Mišri kainodara be užsakymų: 4.4 p. atkarpa apie užsakymus pakeičiama nuoroda į pasiūlymo kainas ir įkainius
+    if (maks && m && m !== "uzsakymai")
+      S["tx:dm_misri"] = { vieta: "4.4", frag: DM_MISRI_FRAG, tekstas: DM_MISRI_TEKSTAS.replace("[...]", dmPriedoNr(Z, /^Rangovo pasiūlymas/)),
+                           kodel: "mišri kainodara, darbai vykdomi ne pagal atskirus užsakymus" };
     // 3.1 sakinio pradžia pagal atvejį, terminas (galininkas: „per 6 mėnesius“, „teikiami 12 mėnesių“), pratęsimo sakinys
     var pora = pild("3.1", /^\[Rangovas įsipareigoja/), pr = pora ? pora.tekstas.split(/\]\s*\/\s*\[/).map(be) : [];
     if (pora && m && pr.length === 2) nust(pora, { tekstas: m === "uzsakymai" ? pr[1] : pr[0] });
@@ -2003,6 +2015,11 @@
     // 4.1 kainos apskaičiavimo būdas (sąrašo variantas „yra:“ nesiūlomas), 6.3 užtikrinimas
     var vk = vald("4.1"), kk = { fiksuotas_ikainis: /^fiksuotas įkainis/, fiksuota_kaina: /^fiksuota kaina/, kintamas_ikainis: /^kintamas įkainis/ }[R.dm_kaina];
     if (vk && kk) nust(vk, { elementas: el(vk, kk) });
+    else if (vk && R.dm_kaina === "misri") {
+      var mk = t("dm_misri_kaina").replace(/[.\s]+$/, ""), mi = t("dm_misri_ikainis").replace(/[.\s]+$/, "");
+      nust(vk, mk && mi ? { laisvas: true, tekstas: "mišri kainodara, sudaryta iš fiksuotos kainos ir fiksuoto įkainio. Fiksuota kaina taikoma " + mk
+        + ". Fiksuotas įkainis taikomas " + mi + "." } : { palikti: "neatsakyta" });
+    }
     var vu = vald("6.3");
     if (vu && R.dm_uztikrinimas === "ne") nust(vu, { elementas: el(vu, /^netaikoma/) });
     else if (vu && R.dm_uztikrinimas === "taip") {
@@ -2675,5 +2692,7 @@
                                  _prieduEilutes: prieduEilutes, _kainaProjekte: kainaProjekte, _prieduSarasas: prieduSarasas, _etapuSprendimas: etapuSprendimas,
                                  // „tx:“ atkarpos (ketvirtas pilotas 2026-12-07) - tikrinimas.js jas priima kaip pasirenkamą formos dalį (tikrinant be generavimo paso)
                                  ATKARPOS: [{ vieta: "12.2.3", re: A1223_LT, tekstas: "Punktas netaikomas." }, { vieta: "12.2.3", re: A1223_EN, tekstas: "The clause does not apply." },
-                                            { vieta: "12.2.4", re: A1224_LT, tekstas: "" }, { vieta: "12.2.4", re: A1224_EN, tekstas: "" }] };
+                                            { vieta: "12.2.4", re: A1224_LT, tekstas: "" }, { vieta: "12.2.4", re: A1224_EN, tekstas: "" }],
+                                 // atkarpa su pildoma vieta griežtai lyginamoje pastraipoje (darbų SS 4.4 p., mišri kainodara): šablono arba pakeistas tekstas
+                                 VIETU_ATKARPOS: [{ frag: DM_MISRI_FRAG, tekstas: DM_MISRI_TEKSTAS }] };
 })(typeof window !== "undefined" ? window : this);

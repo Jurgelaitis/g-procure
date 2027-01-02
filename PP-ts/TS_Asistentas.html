@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-g4dBudsXj6/VLFzJGSphoEdSH5+nO8IYnNqr8Dv5wPM=' 'sha256-s4Eelqe9W7/dKUmX0dJRxD+PGL2AJ0YC/6TsVIdw8sE=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-sOh74wjXaa8Rx3Mw1//abFC43GXTOX4hWBMmhROYI7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-UDRblDmVBCxH3r5i6FCpEyyuPXQe8Sya+T2YlW8V5ks=' 'sha256-PUrhY3mrwEM+jlKaGg9KBS/IZmpY9yEKiX6oS8f/At8=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-sOh74wjXaa8Rx3Mw1//abFC43GXTOX4hWBMmhROYI7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3530,28 +3530,10 @@ const App = (() => {
 
   async function extractPdfText(file) {
     const buf = await file.arrayBuffer();
-    const pdf = await GP_PDF_DARBININKAS.atidaryk(buf);   // pdf.js įkeliamas tik prireikus (shared/pdf-darbininkas.js)
-    let txt = '';
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const c = await page.getTextContent();
-      // Surinkti tekstą paisant items eilučių (hasEOL nustatomas pagal y pozicijas)
-      let pageText = '';
-      let lastY = null;
-      for (const it of c.items) {
-        if (typeof it.str !== 'string') continue;
-        const y = it.transform ? it.transform[5] : null;
-        // Jei pozicija labai pasikeitė (nauja eilutė) - pridėti newline
-        if (lastY !== null && y !== null && Math.abs(y - lastY) > 5) {
-          pageText += '\n';
-        } else if (pageText && !pageText.endsWith(' ') && !pageText.endsWith('\n')) {
-          pageText += ' ';
-        }
-        pageText += it.str;
-        lastY = y;
-      }
-      txt += pageText + '\n\n';
-    }
+    // Bendras skaitymas (shared/dokumentai.js, 2027-01-02): žodžio gabalai jungiami pagal tarpus, ne tarpu („technin į“); skenuotas PDF - klaida, ne tuščias laukas
+    const r = await GP_DOK.skaitykPdf(buf, 'lt'), txt = r.blocks.map(b => b.text).join('\n\n');
+    if (!txt.trim()) throw new Error(r.warnings.join(' ') || 'PDF faile teksto nerasta.');
+    if (r.warnings.length) toast(r.warnings.join(' '), 'error');
     return normalizeExtractedText(txt);
   }
 
@@ -7581,6 +7563,7 @@ const RuleEngine = (() => {
            buvo zymima kaip pazeidimas (dabar PI 50 str. 5 d.) - klaidingas kaltinimas, o butent siai
            taisyklei tikslumas svarbiausias. Rasta 2026-09-09 rasant testu rinkini. */
         const hasEquivalent = /lygiaver[tč]/i.test(window) || /equivalen/i.test(window) || /arba\s+(lygiaver|panaš|alternat)/i.test(window);
+        if (!hasEquivalent && GP_TS_PATIKRA.neReikalavimas(text.slice(Math.max(0, pos - 120), pos), po.slice(0, 40))) continue;   // failo formatas ar esama įranga
         if (!hasEquivalent && darboPriemone(text, pos, brand, meta)) continue;   // R-7: bendravimo ar darbo priemonė, ne pirkimo objektas
         if (!hasEquivalent) {
           const ctx = getContext(text, pos, pos + brand.length);

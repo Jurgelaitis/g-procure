@@ -112,7 +112,8 @@
                       { id: "uzsakovas", tekstas: "Ne, Užsakovas pateikia parengtą projektą", seima: "STATYBOS_RANGOS" }] },
     K2: { tekstas: "Kokie tai darbai?",
           paaiskinimas: "Pavadinime nėra aiškių požymių (pastatas ar teritorija, perdavimo tinklo objektas, projektavimas, eksploatacija), " +
-                        "todėl darbų rūšį nurodote jūs.",
+                        "todėl darbų rūšį nurodote jūs. Darbų pirkimo-pardavimo („mažąją“) sutartį galima rinktis ir tada, kai rangovas rengia projektą, " +
+                        "nors tokia praktika nėra dažna.",
           atsakymai: [{ id: "mazoji", tekstas: "Smulkūs darbai pastatuose, teritorijoje, inžinerinėse sistemose ar įrangos keitimas be statinio projekto", seima: "DARBAI_MAZOJI" },
                       { id: "statybos", tekstas: "Darbai perdavimo tinklo objekte pagal Užsakovo parengtą projektą", seima: "STATYBOS_RANGOS" },
                       { id: "projektavimo_statybos", tekstas: "Darbai perdavimo tinklo objekte, kai rangovas rengia projektą", seima: "PROJEKTAVIMO_STATYBOS" },
@@ -206,6 +207,23 @@
       while (a > 0 && /[a-z0-9]/.test(t.charAt(a - 1))) a--;
       while (b < t.length && /[a-z0-9]/.test(t.charAt(b))) b++;
       return orig.slice(a, b);
+    }
+    return null;
+  }
+
+  /* Ar techninėje specifikacijoje parašyta, kad projektą turi parengti tiekėjas (2027-01-02): K1 ir K2 klausimams parodoma citata - faktas, ne
+     atsakymas (sutartį renkasi žmogus). Sakiniai apie užsakovo rengiamą projektą netinka. docs: [{ vardas, blokai: [{ text }] }] -> { vardas, citata } | null */
+  var PROJEKTUOJA = /(?:^|[^\p{L}])(?:parengti|parengs|paruošti|paruoš)(?!\p{L})[^.;]{0,220}?\s(?:techninį\s+darbo|darbo|techninį|statinio|supaprastintą)\s+projektą(?!\p{L})/iu;
+  function projektuojaRangovas(docs) {
+    for (var i = 0; i < (docs || []).length; i++) for (var j = 0; j < (docs[i].blokai || []).length; j++) {
+      var t = String(docs[i].blokai[j].text || "").replace(/\s+/g, " "), nuo = 0, m;
+      while ((m = PROJEKTUOJA.exec(t.slice(nuo)))) {
+        var p = nuo + m.index, b = p + m[0].length, t1 = t.lastIndexOf(". ", p), t2 = t.lastIndexOf("; ", p), a = Math.max(t1, t2);
+        a = a < 0 ? 0 : a + 2;
+        if (b - a > 320) a = p + (/^\p{L}/u.test(m[0]) ? 0 : 1);
+        if (!/užsakov\p{L}*\s+(?:\p{L}+\s+){0,4}(?:parengti|parengs|paruošti|paruoš)(?!\p{L})/iu.test(t.slice(a, b))) return { vardas: docs[i].vardas, citata: t.slice(a, b) };
+        nuo = b;
+      }
     }
     return null;
   }
@@ -366,6 +384,6 @@
              sutampa: !!(rez && rez.seima === seima && (rez.variantas || null) === (variantas || null)) };
   }
 
-  global.GP_SUTARTYS = { versija: "S4-AG-2026-11-06", ATKURTA_PASTABA: ATKURTA_PASTABA, SEIMOS: SEIMOS, KLAUSIMAI: KLAUSIMAI, NERENGIAMA: NERENGIAMA, parink: parink, palygink: palygink, kodai: kodai, normalizuok: be,
+  global.GP_SUTARTYS = { projektuojaRangovas: projektuojaRangovas, versija: "S4-AG-2026-11-06", ATKURTA_PASTABA: ATKURTA_PASTABA, SEIMOS: SEIMOS, KLAUSIMAI: KLAUSIMAI, NERENGIAMA: NERENGIAMA, parink: parink, palygink: palygink, kodai: kodai, normalizuok: be,
                          UZTIKRINIMO_VIETA: UZTIKRINIMO_VIETA, uztikrinimoVieta: uztikrinimoVieta };
 })(typeof window !== "undefined" ? window : this);

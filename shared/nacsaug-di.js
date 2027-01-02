@@ -134,7 +134,7 @@
   function priezastis() { return NUTRAUKTA || tx().v.neatsakyta; }
 
   /* ---- Langas ---- */
-  var STILIUS = ".gpns-dlg{border:1px solid var(--color-graphite-15,#d5d7da);border-radius:12px;padding:20px;max-width:min(520px,calc(100vw - 32px));"
+  var STILIUS = ".gpns-dlg{margin:auto;border:1px solid var(--color-graphite-15,#d5d7da);border-radius:12px;padding:20px;max-width:min(520px,calc(100vw - 32px));"
     + "color:var(--color-graphite,#2e3641);background:#fff;font-family:var(--font-base,inherit);box-shadow:0 12px 40px rgba(0,0,0,.2)}"
     + ".gpns-dlg::backdrop{background:rgba(20,24,30,.45)}"
     + ".gpns-dlg h2{font-size:18px;line-height:1.3;margin:0 0 8px;font-weight:700}"

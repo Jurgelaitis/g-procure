@@ -205,13 +205,15 @@
 
     function klausimoHtml(kodas, pasirinkta) {
       var K = G.KLAUSIMAI[kodas], id = "sb-" + kodas;
+      var P = (kodas === "K1" || kodas === "K2") && o.dokumentai ? G.projektuojaRangovas(o.dokumentai()) : null;
       return '<fieldset class="sb-kl" aria-describedby="' + id + '-pa">' +
         '<legend class="sb-kl-t">' + esc(K.tekstas) + "</legend>" +
         GP_PAAISKINIMAS.html({ id: id + "-pa", etikete: K.tekstas, turinys: esc(K.paaiskinimas) }) +
         '<div class="opts sb-opts">' + K.atsakymai.map(function (a) {
           return '<label class="opt"><input type="radio" name="' + id + '" id="' + id + "-" + esc(a.id) + '" value="' + esc(a.id) + '" data-sb-kl="' + kodas + '"' +
                  (pasirinkta === a.id ? " checked" : "") + "> " + esc(a.tekstas) + "</label>";
-        }).join("") + "</div></fieldset>";
+        }).join("") + "</div>" +
+        (P ? '<div class="sb-kodel" id="' + id + '-dok">Dokumente „' + esc(P.vardas) + "“ parašyta: „" + esc(P.citata) + "“. Įvertinkite tai rinkdamiesi sutartį.</div>" : "") + "</fieldset>";
     }
 
     /* Kokie sutarties dokumentai atsiras pakete (2026-11-06: AB „Amber Grid“ statybos rangos - atkurta specialiųjų sąlygų forma, bendrosios sąlygos - jos PDF) */

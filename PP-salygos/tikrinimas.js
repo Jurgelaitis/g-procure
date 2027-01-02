@@ -359,6 +359,9 @@
         uzimta.forEach(function (u) { src += rf(t.slice(pos, u[0])) + vietosRe(u[2]); fiks += t.slice(pos, u[0]); pos = u[1]; });
         src += rf(t.slice(pos)); fiks += t.slice(pos);
         if (fiks.replace(/[^A-Za-zĄ-ž0-9]/g, "").length < 15) return;
+        ((global.GP_SUTARTIES_FORMA && global.GP_SUTARTIES_FORMA.VIETU_ATKARPOS) || []).forEach(function (a) {
+          if (t.indexOf(a.frag) >= 0) src = "(?:" + src + "|" + t.replace(a.frag, a.tekstas).split("[...]").map(rf).join("[\\s\\S]*?") + ")";
+        });
         try { leidziami[i] = new RegExp("^\\s*" + src + "\\s*$"); variantai[i] = [{ t: t.trim(), n: P_NORM(t) }]; } catch (e) { /* netinkamas šablonas - lieka vieta */ }
       });
     }

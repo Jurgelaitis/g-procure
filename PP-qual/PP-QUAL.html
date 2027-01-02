@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VjE+NbtQapAj8ZONved3n2MZxHeHRakCZs4cv4rVDXg=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kUfcx7hGRPQWz5g+QbRof5jsZ6GW+q0q/4M0TThE48c=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -56,6 +56,8 @@
 <!-- Pinigų sumų skaitymas (JAV ir ES formatai) - GP_MONEY -->
 <script src="../shared/money.js"></script>
 <script src="../shared/pdf-darbininkas.js"></script>
+<script src="../shared/dokumentai.js"></script>
+<script src="skaidymas.js"></script>
 <!-- Biblioteka neįsikėlė (nėra ryšio, o ji dar neišsaugota darbui be interneto) - priežastis žmogui (GP_BIBLIOTEKOS) -->
 <script src="../shared/bibliotekos.js"></script>
 <!-- Bendra pirkimo kortelė (A1): modulis ją tik SKAITO - pats nieko nesaugo -->
@@ -1896,6 +1898,7 @@ GP_IVYKIAI.veiksmai({
   zaliasisVadyba: () => zaliasisVadyba(),
   pilnaPatikra: () => runFullAudit(),
   pradetiPatikra: () => startAudit(),
+  patikraBeDi: () => startAudit(true),
   taikytiPasiulymus: () => taikytiPasiulymus(),
   auditoIvestis: () => renderAuditInput(),
   eksportoKalba: el => setExportLang(el.dataset.lang),
@@ -2254,7 +2257,7 @@ function calcKortelesZyma(){
   if(!S.length){ host.hidden=true; host.innerHTML=''; return; }
   const r=l=>l.id==='calc-value' ? fmtEur(vertesLaukas(l.id).verte) : l.id==='calc-men' ? $(l.id).value+' mėn.' : '„'+$(l.id).value+'“';
   host.hidden=false;
-  host.innerHTML=`<strong>Siūloma (nepatvirtinta)</strong> - iš pirkimo kortelės${CALC_KORT.pav?' „'+esc(CALC_KORT.pav)+'“':''}: ${S.map(l=>esc(pav[l.id])+' '+esc(r(l))).join(', ')}. Patikrinkite; pakeitus lauką skaičiuojama pagal jūsų reikšmę. <button type="button" class="btn btn-secondary btn-sm" data-veiksmas="calcPatvirtinti">Patvirtinti</button>`;
+  host.innerHTML=`<strong>Siūloma (nepatvirtinta)</strong> - iš pirkimo kortelės${CALC_KORT.pav?' „'+esc(CALC_KORT.pav)+'“':''}: ${S.map(l=>esc(pav[l.id])+' '+esc(r(l))).join(', ').replace(/\.$/,'')}. Patikrinkite; pakeitus lauką skaičiuojama pagal jūsų reikšmę. <button type="button" class="btn btn-secondary btn-sm" data-veiksmas="calcPatvirtinti">Patvirtinti</button>`;
 }
 /* Skaičiuoklė ir pirkimo dalys (2026-12-23, vieno pirkimo kelio patikra: ribos buvo skaičiuojamos tik visai pirkimo vertei): kai pasirinkta kortelė
    ar pirkimo duomenys turi dalis su vertėmis, kiekvienos dalies ribos rodomos atskirai pagal tą patį objekto tipą ir trukmę. */
@@ -2504,9 +2507,10 @@ function renderAuditInput(){
     <div class="btn-row">
       <button class="btn btn-secondary" data-view="home" data-veiksmas="vaizdas">Atgal</button>
       <button class="btn btn-primary" id="aud-start" data-veiksmas="pradetiPatikra"><span>Patikrinti reikalavimus</span></button>
+      <button class="btn btn-secondary" id="aud-be-di" data-veiksmas="patikraBeDi"><span>Tikrinti tik taisyklėmis (be DI)</span></button>
     </div>
     <div id="audBusena" hidden></div>
-    <div class="cite-ai">Patikrinant reikalavimų tekstas ir pirkimo kontekstas (su numatoma verte) siunčiami per G-Procure serverį į Claude API. Nesiųskite įslaptintos informacijos.</div>
+    <div class="cite-ai">Patikrinant reikalavimų tekstas ir pirkimo kontekstas (su numatoma verte) siunčiami per G-Procure serverį į Claude API. Nesiųskite įslaptintos informacijos. Tikrinant tik taisyklėmis niekas nesiunčiama: reikalavimai išskaidomi pagal numerius ar tuščias eilutes.</div>
   </div>`;
   kategorijaNumatyta('a');
 }
@@ -2531,11 +2535,13 @@ function perrasytiLeista(){
   const n=PPQ.requirements.filter(r=>patvirtintas(r) || (r.rev||1)>1 || r.zmogaus).length;
   return !n || confirm('Rinkinyje yra '+n+' patvirtintų ar redaguotų reikalavimų. Naujas rinkinys juos pakeis - tęsti?');
 }
-async function startAudit(){
+async function startAudit(beDi){
   const raw=($('a-paste').value||'').trim();
   if(!raw){ toast('Įklijuokite reikalavimus',true); return; }
+  const D=beDi===true ? GP_QUAL_SKAIDYMAS.dalis(raw) : null;
+  if(D && D.dokumentas){ toast('Įklijuotas visas dokumentas, bet kvalifikacijos reikalavimų lentelės jame nerasta. Įklijuokite tik reikalavimus.',true); $('a-paste').focus(); return; }
   if(!perrasytiLeista()) return;
-  const r = ribotiTeksta(raw);
+  const r = ribotiTeksta(D ? D.tekstas : raw);
   const txt = r.tekstas;
   rodykKirpima('aud-kirpimas', r);
   const V=vertesLaukas('a-value'), verte=V.verte;
@@ -2549,6 +2555,15 @@ async function startAudit(){
   PPQ.procurement.koefRankinis=!!$('a-valuecat').dataset.rankinis;
   surinkKonteksta('a');
   PPQ.sourceText=txt;
+  if(beDi===true){
+    // Be DI (2027-01-02): skaidoma naršyklėje (skaidymas.js), patikra - tik taisyklėmis; rezultatas „dalinis“, ne „be pastabų“
+    PPQ.requirements=GP_QUAL_SKAIDYMAS.skaidyk(txt).map(d=>reikalavimas(d,'review')); GP_LYGIAVERTIS.isvalyk();
+    PPQ.ui.pasalinti=[]; salinimoJuosta();
+    PPQ.generavimas={ nutruko:false, praleistos:praleistosEilutes(txt, PPQ.requirements) };
+    PPQ.audit=naujasAuditas(); PPQ.vertimoKlaida='';
+    await runFullAudit(D.lentele ? 'lentele' : true);
+    return;
+  }
   const btn=$('aud-start');
   btn.disabled=true;
   const rez = await aiVeiksmas('#audBusena', 'DI skaido tekstą į atskirus reikalavimus', 'Reikalavimų išskaidyti nepavyko', startAudit, () => parseRequirementsFromText(txt));
@@ -2644,7 +2659,7 @@ function parseEur(text){
   // Daugikliai „tūkst.“ ir „mln.“ (iki 2026-09-23 „1,5 mln. EUR“ ir „4 mln. EUR“ nebuvo atpažįstami),
   // suma žodžiais skliaustuose („100 000 (vienas šimtas tūkstančių) eurų“), „Europos“ - ne euras.
   const out=[];
-  const re=/(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)?)\s*(tūkst\.?|tūkstanči[a-ząčęėįšųūž]*|mln\.?|milijon[a-ząčęėįšųūž]*)?\s*(?:\([^)]{0,80}\)\s*)?(?:eur(?!op)|€)/gi;
+  const re=/(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)?)\s*(tūkst\.?|tūkstanči[a-ząčęėįšųūž]*|mln\.?|milijon[a-ząčęėįšųūž]*)?\s*(?:\([^)]{0,80}\)\s*)?\(?(?:eur(?!op)|€)/gi;
   let m;
   while((m=re.exec(text))){
     let v=GP_MONEY.parseEUR(m[1]);
@@ -3042,13 +3057,13 @@ function aiPastaba(f, revs){
     action, proposedText, proposedEvidence, fix:noDash(f.fix||'') };
 }
 
-async function runFullAudit(){
+async function runFullAudit(beDi){
   if(!PPQ.requirements.length){ toast('Nėra reikalavimų patikrai.',true); return; }
   const A=PPQ.audit;
   A.busena='vykdoma'; A.klaida='';
   switchView('audit');
-  $('audit-body').innerHTML=`<div class="card"><div class="loading-wrap"><span class="spinner spinner-dark"></span> Vykdoma audito patikra (taisyklės + DI vertinimas)...</div></div>`;
-  try{ await vykdykAudita(A); }
+  $('audit-body').innerHTML=`<div class="card"><div class="loading-wrap"><span class="spinner spinner-dark"></span> Vykdoma audito patikra (${beDi?'tik taisyklės':'taisyklės + DI vertinimas'})...</div></div>`;
+  try{ await vykdykAudita(A, beDi); }
   catch(e){
     // Netikėta klaida neturi palikti būsenos „vykdoma“ visam laikui.
     if(A.busena==='vykdoma') Object.assign(A,{ busena:'nepavyko', klaida:(e&&e.message)||String(e), laikas:new Date().toISOString() });
@@ -3063,7 +3078,7 @@ function statistika(veiksmas){
   const objektas = /^Prek/.test(t) ? 'prekes' : /^Paslaug/.test(t) ? 'paslaugos' : /^Darb/.test(t) ? 'darbai' : undefined;
   try{ GP_ANALITIKA.ivykis('modulio_veiksmas', { veiksmas, objektas }); }catch(e){}
 }
-async function vykdykAudita(A){
+async function vykdykAudita(A, beDi){
   const parasas=auditoParasas();
   const revs={}; PPQ.requirements.forEach(r=>{ revs[r.id]=r.rev||1; });
 
@@ -3091,8 +3106,8 @@ async function vykdykAudita(A){
   }
 
   // 2) AI kontekstinis sluoksnis. Nepavykus ar nutrūkus - patikra DALINĖ, ne „be pastabų“.
-  let aiFindings=[], aiKlaida='';
-  try{
+  let aiFindings=[], aiKlaida=beDi?'Pasirinkta tikrinti be DI: sąsaja su pirkimo objektu ir proporcingumas pagal aplinkybes neįvertinti.'+(beDi==='lentele'?' Iš įklijuoto dokumento patikrinta tik kvalifikacijos reikalavimų lentelė.':''):'';
+  if(!beDi) try{
     const p=PPQ.procurement;
     // Tas pats pirkimo kontekstas kaip generuojant, o prie reikalavimų - ir įrodymai, rengimo ir
     // pirkimo vykdytojo pagrindimai (anksčiau AI matė tik tekstą ir žinomus duomenis spėliodavo).
@@ -3121,7 +3136,7 @@ async function vykdykAudita(A){
   A.parasas=parasas;
   A.laikas=new Date().toISOString();
   A.busena=aiKlaida?'daline':'atlikta';
-  A.klaida=aiKlaida;
+  A.klaida=aiKlaida; A.beDi=!!beDi;
   // Reikalavimų žymos. Patvirtinimas BE pagrindimo, kai šiai redakcijai yra rimta pastaba,
   // atšaukiamas: tokiam reikalavimui pagrindimas būtinas nepriklausomai nuo veiksmų eilės.
   // Atšaukti patvirtinimai įsimenami ir pasakomi (pilotas 2026-11-10, Q-6: iki tol patvirtinimas dingdavo be pranešimo).
@@ -3351,7 +3366,7 @@ function renderAuditResults(){
   </div>
   ${yra?`<div class="card card-pad-lg">
     <div class="toolbar" style="margin-bottom:var(--space-2)"><h3 style="color:var(--color-graphite);margin:0">Pastabos (${findings.length})</h3>${taikyti}</div>
-    <p class="muted" style="margin-bottom:var(--space-2);font-size:13px">Patikra taisyklėmis ir DI. DI pasiūlymai tekstą keičia tik jums pažymėjus ir paspaudus „Pritaikyti“; ankstesnė redakcija lieka istorijoje.</p>
+    <p class="muted" style="margin-bottom:var(--space-2);font-size:13px">Patikra ${A.beDi?'tik taisyklėmis, be DI':'taisyklėmis ir DI'}. ${A.beDi?'P':'DI p'}asiūlymai tekstą keičia tik jums pažymėjus ir paspaudus „Pritaikyti“; ankstesnė redakcija lieka istorijoje.</p>
     ${pastabuGrupesHtml(findings,kiek) || (ab==='atlikta' ? '<div class="info-block">Automatinė patikra pastabų nerado.</div>' : '<p class="muted">Taisyklių patikra pastabų nerado.</p>')}
     ${taikyti?'<div class="btn-row" style="margin-top:var(--space-2)">'+taikyti+'</div>':''}
   </div>`:''}
@@ -3415,29 +3430,11 @@ async function extractFileText(file){
 }
 
 async function readPdf(file){
-  const buf=await file.arrayBuffer();
-  const pdf=await GP_PDF_DARBININKAS.atidaryk(buf);   // pdf.js įkeliamas tik prireikus (shared/pdf-darbininkas.js)
-  let full='';
-  for(let pn=1; pn<=pdf.numPages; pn++){
-    const page=await pdf.getPage(pn);
-    const tc=await page.getTextContent();
-    // grupuoti pagal Y koordinatę (transform[5]) į eilutes
-    const lines={};
-    tc.items.forEach(it=>{
-      const y=Math.round(it.transform[5]);
-      const x=it.transform[4];
-      if(!lines[y]) lines[y]=[];
-      lines[y].push({x,str:it.str});
-    });
-    const ys=Object.keys(lines).map(Number).sort((a,b)=>b-a); // viršus -> apačia
-    ys.forEach(y=>{
-      const row=lines[y].sort((a,b)=>a.x-b.x).map(o=>o.str).join(' ');
-      full+=row+'\n';
-    });
-    full+='\n';
-  }
-  // normalizacija: keli tarpai -> vienas, pašalinti pertekliniai newlines
-  return full.replace(/[ \t]{2,}/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+  // Bendras skaitymas (shared/dokumentai.js, 2027-01-02): žodžio gabalai jungiami pagal tarpus, ne tarpu; skenuotas PDF - klaida, ne tuščias laukas
+  const r=await GP_DOK.skaitykPdf(await file.arrayBuffer(),'lt'), txt=r.blocks.map(b=>b.text).join('\n\n').trim();
+  if(!txt) throw new Error(r.warnings.join(' ') || 'PDF faile teksto nerasta.');
+  if(r.warnings.length) toast(r.warnings.join(' '),true);
+  return txt;
 }
 
 /* ============================================================
