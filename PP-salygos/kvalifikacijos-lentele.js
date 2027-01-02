@@ -340,7 +340,7 @@
       const enReik = dvikalbe === 'stulpeliai' ? s.reikEn : null, enDok = dvikalbe === 'stulpeliai' && s.dokEn !== ltDok ? s.dokEn : null;
       const kurisLang = (c, stulp) => stulp && c.find(x => x.nuo <= stulp.nuo && x.iki >= stulp.nuo);
       const M = { failas: vardas || '', lentele: ti + 1, dvikalbe: !!dvikalbe, eilutes: [], neVisa: null, ispejimai: [], saltinioNumeriai: [], pastabuEilutes: [] };
-      let dabar = null, antraste = null, neVisa = false;
+      let dabar = null, antraste = null, neVisa = false, laukiaTesinio = null;
       for (let k = a.k + 1; k < eil.length; k++){
         const c = langeliai(eil[k]).filter(x => !x.tesinys);
         const sutekstu = c.filter(x => x.tekstas);
@@ -386,11 +386,24 @@
         const rt = pTekstas(reik);
         if (neVisaTekstas(norm(rt)) && !pTekstas(dok)){ M.neVisa = { lt: reik, en: reikEN }; continue; }
         const nrT = nrL ? nrL.tekstas.replace(/\.$/, '').trim() : '';
+        // Reikalavimo antraštės eilutė su numeriu („2. | Specialistams keliami kvalifikaciniai reikalavimai |“), po kurios eilutėje be numerio - pats
+        // reikalavimas („2.1. Tiekėjas turi turėti ...“): tai vienas reikalavimas, ne du (tarptautinio pirkimo patikra 2027-01-02: antraštė tapdavo
+        // atskiru reikalavimu be dokumentų, o kitų numeriai pasislinkdavo). Jungiama tik kai kita eilutė be numerio ir su dokumentais.
+        const antr = laukiaTesinio; laukiaTesinio = null;
+        if (antr && !nrT && antr.e === M.eilutes[M.eilutes.length - 1] && !pTekstas(antr.e.dok) && pTekstas(reik) && pTekstas(dok)){
+          const e = antr.e, rt2 = pTekstas(reik), sp2 = specialistas(pTekstas(e.reik) + ' ' + rt2);
+          e.reik = e.reik.concat(reik); e.dok = dok;
+          e.reikEN = e.reikEN || reikEN ? (e.reikEN || []).concat(reikEN || []) : null; e.dokEN = dokEN;
+          if (!dabar){ const g2 = grupe(rt2); if (g2.grupe){ e.grupe = g2.grupe; e.grupesKilme = 'tekstas'; e.grupesPagrindas = g2.pagrindas || ''; } }
+          e.specialistas = sp2.taip; e.specPagrindas = sp2.pagrindas || '';
+          continue;
+        }
         M.saltinioNumeriai.push(nrT || null);
         const gs = dabar ? { grupe: dabar, kilme: 'antraste' } : Object.assign({ kilme: 'tekstas' }, grupe(rt));
         const sp = specialistas(rt);
         M.eilutes.push({ reik, dok, reikEN, dokEN, grupe: gs.grupe, grupesKilme: gs.grupe ? gs.kilme : null, grupesPagrindas: gs.pagrindas || '',
           antraste: dabar === 'kita' ? antraste : null, specialistas: sp.taip, specPagrindas: sp.pagrindas || '' });
+        if (nrL && !pTekstas(dok) && rt.length <= 120 && !/[.;!?]\s*$/.test(rt)) laukiaTesinio = { e: M.eilutes[M.eilutes.length - 1] };
       }
       if (!M.eilutes.length) return;
       if (st.isnasos) M.ispejimai.push(`Lentelėje ${st.isnasos} išnašos nuorod${st.isnasos === 1 ? 'a' : 'os'} - išnašų tekstas neperkeliamas, įrašykite jį Word programoje.`);

@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-14pO/TeYrA5x2gml4spEm7ELe9IPPmmoYimAv48J3JQ=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+nXjBoeTmir/04cYdDski5Q7haA5/VT/iHfBWyAZR3U=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimo sąlygos ir sutarties projektas · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3346,6 +3346,8 @@ const baigiasiRusimi = (pavU, tip) => {
   const be = pavU.replace(/\s*\([^)]*\)\s*$/, '');            // „... PASLAUGŲ (II ETAPAS)“ - rusis pries patikslinima
   return !!tip && Object.values(TIPAI_LT).some(r => be === r || be.endsWith(' ' + r));
 };
+const beImonesPradzioje = (pavU, pastraipa) => { const a = IMONE.toUpperCase() + ' ', p = String(pastraipa || '').toUpperCase();
+  return pavU.toUpperCase().startsWith(a) && pavU.length > a.length + 3 && (p.startsWith(a) || p.startsWith('ĮMONĖS PAVADINIMAS')) ? pavU.slice(a.length) : pavU; };
 const suRusimiPav = (pavU, tip) => (!tip || baigiasiRusimi(pavU, tip)) ? pavU : pavU + ' ' + tip;
 /* Angliška formos antraštė „FOR PROCUREMENT OF (object of procurement) GOODS / SERVICES / WORKS BY ...“: angliškai rūšis po pavadinimo be
    linksnio skamba kaip pavadinimo dalis („... SPARE PARTS GOODS“, T7-M4, 2026-10-24; redakcinė korekcija), todėl - skliaustuose, o kai
@@ -9552,6 +9554,9 @@ function formosPernumeravimas(doc, pre, dvikalbis){
   // nuorodos tekste
   const raudonas = t => { const r = t.parentNode, rp = r && GPDocx.els(r, 'rPr')[0], c = rp && GPDocx.els(rp, 'color')[0];
     return !!c && FORMOS_RAUDONA.test(c.getAttributeNS(W, 'val') || c.getAttribute('w:val') || ''); };
+  // tos pačios nuorodos kai kuriose formose pažymėtos raudonu fonu (2027-01-02, AK, AKV, MVP, ND, DPS, TSD) - žyma nuimama kartu
+  const raudonasFonas = t => { const r = t.parentNode, rp = r && GPDocx.els(r, 'rPr')[0], h = rp && GPDocx.els(rp, 'highlight')[0];
+    return h && /^(red|darkRed)$/.test(h.getAttributeNS(W, 'val') || h.getAttribute('w:val') || '') ? h : null; };
   for (const p of P){
     const ts = GPDocx.els(p, 't'), t = ts.map(x => x.textContent).join(''), keit = [], pajuodinti = new Set();
     if (!/\d+\.\d+/.test(t)) continue;
@@ -9565,7 +9570,7 @@ function formosPernumeravimas(doc, pre, dvikalbis){
           if (nn !== L){ keit.push([s0, s0 + L.length, nn]); nuorodos.push({ buvo: L, tapo: nn, tekstas: t.slice(Math.max(0, m.index - 40), m.index + m[0].length + 30).trim() }); }
         }
         // raudona nuorodos vieta (šablone „numeracija patikslinama“) - pajuodinama, jei pastraipoje yra juodo teksto (tiekėjo nurodymai lieka)
-        ts.forEach((x, k) => { if (rib[k] >= m.index && rib[k + 1] <= m.index + m[0].length && x.textContent && raudonas(x)) pajuodinti.add(x); });
+        ts.forEach((x, k) => { if (rib[k] >= m.index && rib[k + 1] <= m.index + m[0].length && x.textContent){ if (raudonas(x)) pajuodinti.add(x); const h = raudonasFonas(x); if (h) h.parentNode.removeChild(h); } });
       }
     }
     if (keit.length) keiskAtkarpas(ts, keit);
@@ -10011,7 +10016,8 @@ async function generuotiViena(d, REZ){
       // PIRKIMUI"), o pavadinimas, jau besibaigiantis rusimi („... paslaugų“), jos nebekartoja.
       const raudT = (n.raudonas||'').trim();
       const tipLT = TIPAI_LT[$('input[name=tipas]:checked').value] || '';
-      const PAVU = rusiesKilmininku(GP_LAUKAI.antrasteDidziosiomis(pav), tipLT);   // matavimo vienetai lieka kaip parašyti („110 kV“; 2026-10-20)
+      // prieš rezervą jau įrašytas įmonės pavadinimas - pavadinimas, prasidedantis juo („LITGRID AB valdomų ... paslaugos“), jo nebekartoja (2027-01-02)
+      const PAVU = beImonesPradzioje(rusiesKilmininku(GP_LAUKAI.antrasteDidziosiomis(pav), tipLT), n.text);   // matavimo vienetai lieka kaip parašyti („110 kV“; 2026-10-20)
       if (/^\(pirkimo objektas\)/i.test(raudT)){
         const suRusimi = TIPU_SARASAS_RE.test(raudT);
         // gale paliekamas tarpas - uz raudono fragmento juodas tekstas ("PIRKIMUI") prasideda be tarpo
@@ -10213,6 +10219,12 @@ async function generuotiViena(d, REZ){
   // šablonuose žyma buvo „/ĮMONĖS PAVADINIMAS/“. Tik didžiosiomis: „Darbuotojo įmonės pavadinimas“ - tiekėjo laukas.
   GPDocx.replaceText(doc, '/ĮMONĖS PAVADINIMAS/', IMONE);
   GPDocx.replaceText(doc, 'ĮMONĖS PAVADINIMAS', IMONE);
+  // SPS 3.7 p. šablone - daugiskaita („X, X ir X punktų“); kai specialistų reikalavimas vienas - vienaskaita (2027-01-02)
+  const kvM = /SPS/.test(String(d.trumpas)) ? kvlModelis() : null;
+  if (kvM){
+    const sp = GP_KVAL_LENTELE.numeriai(kvM, KVL.pakeitimai).filter(e => e.specialistas).map(e => e.nr);
+    if (sp.length === 1) GPDocx.replaceText(doc, `lentelės ${sp[0]} punktų reikalavim`, `lentelės ${sp[0]} punkto reikalavim`);
+  }
   // DPS sąlygų antraštės žymos - tik su kabutėmis: be jų keitimas palietė ir jau įrašytą pavadinimą didžiosiomis (pasiūlymo
   // formos antraštėje angliškas „... PROCUREMENT TITLE“ virsdavo „... Procurement title“; rasta testu 2026-10-05)
   if (pav){
@@ -13750,6 +13762,11 @@ function spsTiesioginis(){
   const k = Object.keys(ATS).find(k => /^kai taikomas tiesioginis atsiskaitymas su subtiekejais/.test(k));
   return k ? (ATS[k] === true ? true : ATS[k] === false ? false : null) : null;
 }
+/* SPS 11.1 p. „Kam bus lygi sutarties kaina?“ atsakymas (tarptautinio pirkimo patikra 2027-01-02) - sutarties 5.2 p. klausimui: 'pasiulymas' / 'projektas' / null */
+function spsSutartiesKaina(){
+  const v = Object.entries(ATS).filter(([r, x]) => /^JA_.*\|kaina\|/.test(r) && (x === 0 || x === 1)).map(([, x]) => x);
+  return v.length ? (v[0] === 1 ? 'projektas' : 'pasiulymas') : null;
+}
 function sutartiesKriterijus(){ const k = window.__K ? kriterijus(window.__K) : null; return k ? (GP_LAUKAI.UZT_PAGAL_KRITERIJU[k] || null) : null; }
 function sutartiesZaliasis(){
   const I = kortelesZaliasis();
@@ -13767,7 +13784,7 @@ function sutartiesKontekstas(){
            pavadinimas: pavClean(($('#pavadinimas').value || '').trim()), pavadinimasEN: (($('#pavadinimasEN') || {}).value || '').trim(),
            numeris: k.numeris || '', cvpis: k.cvpis || '', budas: ($('#budas') || {}).value || '', trukmeMen: k.trukmeMen || null, verte: verteEUR() || null,
            uztikrinimas: sutartiesUztikrinimas(), kriterijus: sutartiesKriterijus(), nacsaug: nacsaugTaip(), zaliejiSPS: spsZalieji(), tiesioginis: spsTiesioginis(),
-           socialiniaiSPS: spsSocialiniai(), di: sutartiesDiAts(),
+           socialiniaiSPS: spsSocialiniai(), spsKaina: spsSutartiesKaina(), di: sutartiesDiAts(),
            // pirkimo kortelės sprendimas „Žaliasis pirkimas“ (2026-11-09) - SS 13.1 p. siūlymui, kai SPS žaliųjų dalis jo nelemia
            zaliasisKortele: k.zaliasis === 'taip' || k.zaliasis === 'ne' ? k.zaliasis : null, korteleKilme: k.id ? kortelesKilme(k) : '',
            zaliasisSprendimas: sutartiesZaliasis(),   // kelias ir sutarčiai skirti kriterijai (2026-12-21)

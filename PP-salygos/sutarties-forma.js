@@ -65,6 +65,11 @@
   /* Pradinė sutarties vertė lygi maksimaliai pirkimui skirtai lėšų sumai (5.2 punkto variantas): įkainiai be įsipareigojimo išpirkti visą kiekį,
      mišri kainodara ir vykdymo išlaidų atlyginimas (ketvirtas pilotas 2026-12-07: mišriai kainodarai suma nebuvo klausiama, SS 5.2 likdavo „[...]“) */
   var maksSuma = function (R) { return (ikainiai(R) && R.kiekis === "ne") || R.kainodara === "misri" || R.kainodara === "islaidu"; };
+  var SPS_KAINA = { projektas: "SPS 11.1 punkte sutarties kaina lygi sutarties projekte nurodytai sumai", pasiulymas: "SPS 11.1 punkte sutarties kaina lygi laimėjusio tiekėjo pasiūlymo kainai" };
+  /* 11.1.2 p. ilgiausias teikimo terminas: paslaugoms - 4.1 p. bendras paslaugų teikimo terminas, kai jis nustatytas (sutarties trukmė gali būti ilgesnė
+     dėl atsiskaitymo; 2027-01-02: 4.1 p. buvo 24 mėn., o 11.1.2 p. siūlyta 25), kitaip - sutarties trukmė */
+  var teikimoMen = function (c, R) { var b = paslaugos(c) && R.bendras_taikomas === "taip" ? skaicius(R.bendras) : null;
+    return b ? { n: b, kilme: "bendras paslaugų teikimo terminas (4.1 punktas)" } : { n: skaicius(R.trukme), kilme: "sutarties trukmė" }; };
   /* Mišrios kainodaros sudėtis SS 5.1 punkte (ketvirtas pilotas 2026-12-07: paskelbtame LITGRID projekte po „Mišri kainodara.“ - trys sakiniai, kas
      mokama fiksuota kaina, kas - pagal įkainius). Pavyzdys - pagal paskelbtą projektą, be pirkimo objekto. */
   var MISRI_PVZ = "Sutarčiai taikoma mišri kainodara susideda iš dviejų dalių: fiksuotos kainos ir fiksuoto įkainio. Fiksuota kaina Tiekėjui mokama už ... pagal Tiekėjo pasiūlymą. Kitos paslaugos užsakomos pagal Pirkėjo poreikį, vadovaujantis Specialiųjų pirkimo sąlygų ... priede nurodytomis preliminariomis apimtimis, apmokant už jas pagal Tiekėjo pasiūlytus įkainius.";
@@ -382,7 +387,11 @@
                Object.assign(en("misri_sudetisEN", "Sudėtis angliškai"), { kada: "misri" })] },
     { id: "kiekis", grupe: "Kaina ir atsiskaitymas", tipas: "taipne", privalomas: true, rodoma: function (c, R) { return ikainiai(R); },
       klausimas: "Ar Pirkėjas įsipareigoja nupirkti visą (maksimalų) kiekį (5.2 punktas)?",
-      uzuomina: "„Taip“ - pradinė sutarties vertė lygi pasiūlymo kainai už maksimalų kiekį; „Ne“ - maksimaliai pirkimui skirtai lėšų sumai, Pirkėjas neįsipareigoja išpirkti viso kiekio." },
+      uzuomina: "„Taip“ - pradinė sutarties vertė lygi pasiūlymo kainai už maksimalų kiekį; „Ne“ - maksimaliai pirkimui skirtai lėšų sumai, Pirkėjas neįsipareigoja išpirkti viso kiekio.",
+      // SPS 11.1 p. jau pasakyta, kam lygi sutarties kaina (tarptautinio pirkimo patikra 2027-01-02: SPS - „Sutarties projekte nurodytai sumai“, o SS 5.2 -
+      // „Tiekėjo pasiūlymo kainai“, ir sumos projekte nebūdavo)
+      siuloma: function (c) { return c.spsKaina ? { reiksme: c.spsKaina === "projektas" ? "ne" : "taip", kilme: SPS_KAINA[c.spsKaina] } : null; },
+      pastaba: function (c, R) { return c.spsKaina && R.kiekis && (R.kiekis === "ne") !== (c.spsKaina === "projektas") ? "Nesutampa su pirkimo sąlygomis. " + SPS_KAINA[c.spsKaina] + ". Pakeiskite šį atsakymą arba atsakymą pirkimo sąlygose." : ""; } },
     KL_KAINA("Kaina ir atsiskaitymas", "5.2 punktas", function (c, R) { return maksSuma(R); }),
     { id: "uzsakymai", grupe: "Kaina ir atsiskaitymas", tipas: "taipne", privalomas: true, rodoma: prekes,
       klausimas: "Ar prekės tiekiamos užsakymais (4.3 punktas - užsakymų teikimo tvarka)?",
@@ -466,9 +475,9 @@
       laukai: [{ id: "iki_tekstas", tipas: "tekstas", uzrasas: "Iki (pvz., 2028-12-31)", kada: "iki" },
                { id: "galiojimas_kita", tipas: "tekstas", uzrasas: "Formuluotė (be taško gale)", kada: "kita",
                  // trukmė ne iš formos sąrašo (pilotas su tikru pirkimu 2026-11-10: 5 mėn. sutarčiai formuluotę tekdavo rašyti ranka)
-                 siuloma: function (c, R) { var n = skaicius(R.trukme); return n && [6, 12, 24, 36].indexOf(n) < 0 ? { reiksme: n + " " + forma(n, "mėnuo", "mėnesiai", "mėnesių"), kilme: "sutarties trukmė" } : null; } },
+                 siuloma: function (c, R) { var t = teikimoMen(c, R), n = t.n; return n && [6, 12, 24, 36].indexOf(n) < 0 ? { reiksme: n + " " + forma(n, "mėnuo", "mėnesiai", "mėnesių"), kilme: t.kilme } : null; } },
                { id: "galiojimas_kitaEN", tipas: "tekstas", uzrasas: "Formuluotė angliškai", kada: "kita", tikLTEN: true }],
-      siuloma: function (c, R) { var n = skaicius(R.trukme); return n ? ([6, 12, 24, 36].indexOf(n) >= 0 ? { reiksme: String(n), kilme: "sutarties trukmė" } : { reiksme: "kita", kilme: "sutarties trukmė " + n + " mėn. - formos sąraše tokios nėra" }) : null; } },
+      siuloma: function (c, R) { var t = teikimoMen(c, R), n = t.n; return n ? ([6, 12, 24, 36].indexOf(n) >= 0 ? { reiksme: String(n), kilme: t.kilme } : { reiksme: "kita", kilme: t.kilme + " " + n + " mėn. - formos sąraše tokios nėra" }) : null; } },
     { id: "pratesimas", grupe: "Esminės sąlygos, galiojimas, pratęsimas", tipas: "taipne", privalomas: true,
       klausimas: "Ar sutarties galiojimo terminą galima pratęsti (11.2 punktas)?",
       uzuomina: "„Ne“ - „Netaikoma“. „Taip“ - lieka VPT nuostata su pasirenkamomis sąlygomis ir šablono nurodymais; jas sutvarkykite Word programoje (patikra jas išvardys)." },
