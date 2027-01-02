@@ -52,7 +52,7 @@
  *       "pr:<nr>"        priedų sąrašo priedas (žemėlapio `priedai`; 2026-10-13, priedų sąrašas 2 žingsnyje): { netaikoma: true } - priedo eilutė
  *                        lieka su žodžiu „netaikoma“ („Rizikų valdymo planas - netaikoma;“, anglų stulpelyje „- not applicable“): kitų priedų
  *                        numeriai ir nuorodos į juos nesikeičia; { po: [tekstas, ...] } - papildomi priedai naujomis to paties sąrašo eilutėmis
- *                        po šios (paskutinės) eilutės, jos gale taškas keičiamas kabliataškiu; be sprendimo priedas lieka (tai šablono tekstas)
+ *                        po šios (paskutinės) eilutės, jos gale taškas keičiamas kabliataškiu (prekių ir paslaugų SS lentelėje - po: [{ lt, en }]); be sprendimo priedas lieka (tai šablono tekstas)
  *       "tx:<id>"        šablono teksto atkarpa be žemėlapio vietos (ketvirtas pilotas 2026-12-07, paslaugų SS 12.2.3 ir 12.2.4): { vieta, frag,
  *                        tekstas, fragEN, tekstasEN, kodel } - `frag` (žemėlapio pastraipose lygiai vieną kartą) pakeičiama `tekstas` ('' -
  *                        pašalinama); pildoma ar nurodymo vieta atkarpos viduje šalinama kartu; ataskaitoje `ka: 'atkarpa'` su `kodel`
@@ -1037,6 +1037,7 @@ const GP_SUTARCIU_GEN = (() => {
       R[i] = R[i].slice(0, r - 1) + naujas + R[i].slice(r);
       return true;
     };
+    const prieduPunktai = [];
     for (const x of V.filter(x => x.rusis === 'priedas')){
       const s = sp(x);
       if (!s || typeof s !== 'object') continue;
@@ -1048,6 +1049,8 @@ const GP_SUTARCIU_GEN = (() => {
         }
         if (gerai) A.pakeista.push({ raktas: x.raktas, vieta: x.vieta, ka: 'priedas', buvo: x.aprasas, tapo: 'netaikoma' });
       }
+      // lentelės formos sąrašas (prekių ir paslaugų SS 15 skyrius; 2027-01-02): po: [{ lt, en }] - nauji punktai po šio priedo (8b žingsnis)
+      if (x.lt.antraste != null){ if ((s.po || []).length) prieduPunktai.push({ x, po: s.po }); continue; }
       const po = (s.po || []).map(tarpai).filter(Boolean);
       // s.kabliataskis === false (AB „Amber Grid“ SS, 2026-11-06): sąrašo eilutės baigiasi tašku - paskutinės eilutės galas nekeičiamas
       if (po.length && !istrinti.has(x.lt.i) && (s.kabliataskis === false || galoKeitimas(x.lt.i, c => c === '.' ? ';' : c, x.vieta))) prieduEilutes[x.lt.i] = { eilutes: po, x };
@@ -1134,6 +1137,24 @@ const GP_SUTARCIU_GEN = (() => {
         po.parentNode.insertBefore(np, po.nextSibling); po = np;
         A.pakeista.push({ raktas: k.x.raktas, vieta: k.x.vieta, ka: 'papildyta', tapo: eil });
       }
+    }
+
+    // 8b. Papildomi priedai lentelės formoje (2027-01-02): priedo eilutė (LT/EN - antraštės ir pavadinimo eilutės) klonuojama po paskutinio
+    //     formos priedo - „15.7. Priedas Nr. 7“ / „15.7. Annex 7“ ir pavadinimai; tolesni skyriai nesikeičia
+    for (const { x, po } of prieduPunktai){
+      const tr = [...new Set([x.lt.antraste, x.lt.i].concat(x.en ? [x.en.i] : []).map(i => P[i] && P[i].parentNode && tevas(P[i], 'tr')))];
+      if (tr.some(e => !e || !e.parentNode)){ A.klaidos.push(`${x.vieta}: priedo eilutė lentelėje nerasta - papildomi priedai neįrašyti`); continue; }
+      let paskui = tr[tr.length - 1];
+      po.forEach((e, k) => tr.forEach(t => {
+        const n = klonas(t), senos = visi(t, 'p');
+        visi(n, 'p').forEach((q, j) => {
+          const i = P.indexOf(senos[j]), m = /^(\d+)\.(\d+)\.(.*?)(\d+)\s*$/.exec(Z.pastraipos[i] || '');
+          const tekstas = i === x.lt.i ? e.lt : x.en && i === x.en.i ? e.en || e.lt : m ? `${m[1]}.${+m[2] + k + 1}.${m[3]}${+m[4] + k + 1}` : null;
+          if (tekstas != null && !perrasyk(q, tekstas)) A.klaidos.push(`${x.vieta}: priedo eilutė be teksto - papildomas priedas neįrašytas`);
+        });
+        paskui.parentNode.insertBefore(n, paskui.nextSibling); paskui = n;
+      }));
+      po.forEach(e => A.pakeista.push({ raktas: x.raktas, vieta: x.vieta, ka: 'papildyta', tapo: e.lt }));
     }
 
     // 9. Patikra: nepaliestos pastraipos - kaip šablone; paliestos - laukiamas tekstas; liko tik palikti valdikliai ir nurodymai

@@ -222,6 +222,9 @@
     });
     // priedų sąrašas be eilutės kitiems priedams (eksploatavimo darbų SS): kiti priedai - naujos eilutės po paskutinio formos priedo
     if (!Z.kiti_priedai && (Z.priedai || []).length && Z.priedai.every(function (q) { return q.antraste == null; })) vietaPo[Z.priedai[Z.priedai.length - 1].i] = 1;
+    // prekių ir paslaugų SS (2027-01-02): papildomi priedai - nauji punktai po paskutinio formos priedo pavadinimo (LT ir EN)
+    var pas = (Z.priedai || []).slice(-1)[0];
+    if (pas && pas.antraste != null) { vietaPo[pas.i] = 1; if (pas.en != null) vietaPo[pas.en] = 1; }
     // Priedų sąrašo eilutė kitiems priedams (žemėlapio „kiti_priedai“, 2026-10-13): jos vietoje ir po jos - rengėjo įrašyti priedai
     if (Z.kiti_priedai) { vieta[Z.kiti_priedai.i] = 1; vietaPo[Z.kiti_priedai.i] = 1; }
     // šablono teksto atkarpa, taikoma ne visada (žemėlapio „fragmentai“): pastraipa su ja - pildoma vieta
@@ -563,7 +566,8 @@
       } else {
         var ir = indeksas.formos[x.forma];
         var naujos = {}; (ir.sutartis ? ir.naujos || [] : []).forEach(function (h) { naujos[h] = 1; });   // formu-versijos.json „naujos“ - pagal versijas
-        x.rez = P().lygink(f.ps, ir.imone && x.psOrg ? x.psOrg : x.ps, { zemelapis: f.zem, kitosVersijos: P().kitosVersijos(ir.sutartis ? ir.kitos : ir), sutartis: !!ir.sutartis, naujos: naujos,
+        var dps = ir.imone && x.psOrg ? x.psOrg : x.ps;   // pasirašymas per CVP IS (2027-01-02) - ne nukrypimas nuo formos
+        x.rez = P().lygink(!ir.sutartis && global.GP_PASIRASYMAS ? global.GP_PASIRASYMAS.formai(f.ps, dps, P().norm) : f.ps, dps, { zemelapis: f.zem, kitosVersijos: P().kitosVersijos(ir.sutartis ? ir.kitos : ir), sutartis: !!ir.sutartis, naujos: naujos,
                                                                          versijos: formosRedakcijos(ir) });
       }
       x.pagalPasa = pagalPasa;

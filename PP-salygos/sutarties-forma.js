@@ -341,6 +341,8 @@
 
   /* Papildomi priedai prekių sutarties 15.4-15.5 punktuose (tušti formos laukai) */
   var laisviPriedai = function (Z) { return ((Z && Z.priedai) || []).filter(function (p) { return p.laisvas; }); };
+  // prekių ir paslaugų SS: priedų sąrašas - lentelėje; papildomi priedai - nauji punktai po paskutinio formos priedo (2027-01-02)
+  var lentelesPriedas = function (Z) { var p = ((Z && Z.priedai) || []).slice(-1)[0]; return p && p.antraste != null ? p : null; };
 
   var KLAUSIMAI = [
     { id: "trukme", grupe: "Sutarties trukmė ir terminai", tipas: "skaicius", privalomas: true,
@@ -523,15 +525,16 @@
       klausimas: "Kokiu adresu skelbiami pirkimo dokumentai (15.2 punktas)?",
       uzuomina: "CVP IS pirkimo adresas. Neįrašius - lieka šablono teksto laukas." },
     KL_PRIEDAI("Sutarties priedai (15 skyrius)"),
-    { id: "papildomi_priedai", grupe: "Sutarties priedai (15 skyrius)", tipas: "taipne", privalomas: false, rodoma: function (c, R, Z) { return laisviPriedai(Z).length > 0; },
-      klausimas: "Ar prie Sutarties pridedami papildomi priedai (15.4 ir 15.5 punktai)?",
-      uzuomina: "Neprivaloma. Formoje šie du punktai palikti tušti; neatsakius ar atsakius „Ne“ abiejuose įrašoma „Netaikoma“. Paskelbtuose LITGRID prekių projektuose čia dažniausiai pridedamas trišalės sutarties dėl tiesioginio atsiskaitymo projektas (3 iš 4), o reikalaujant banko garantijos - priimtinų bankų ir draudimo bendrovių sąrašas. Pavadinimai - kiekvienas atskiroje eilutėje, ne daugiau kaip du.",
-      siuloma: function (c, R) { var p = papildomiSiulomi(c, R); return p.length ? { reiksme: "taip", kilme: p.map(function (x) { return x.kodel; }).join("; ") } : null; },
+    { id: "papildomi_priedai", grupe: "Sutarties priedai (15 skyrius)", tipas: "taipne", privalomas: false, rodoma: function (c, R, Z) { return laisviPriedai(Z).length > 0 || lentelesPriedas(Z) != null; },
+      klausimas: "Ar prie Sutarties pridedami papildomi priedai, kurių formos 15 skyriuje nėra?",
+      uzuomina: function (c) { return paslaugos(c) ? "Neprivaloma. Formoje - šeši priedai; kiekvienas jūsų įrašytas priedas tampa nauju punktu po jų (15.7, 15.8 ...). Neatsakius ar atsakius „Ne“ sąrašas lieka kaip formoje. Pavadinimai - kiekvienas atskiroje eilutėje."
+        : "Neprivaloma. Formoje 15.4 ir 15.5 punktai palikti tušti; neatsakius ar atsakius „Ne“ abiejuose įrašoma „Netaikoma“. Paskelbtuose LITGRID prekių projektuose čia dažniausiai pridedamas trišalės sutarties dėl tiesioginio atsiskaitymo projektas (3 iš 4), o reikalaujant banko garantijos - priimtinų bankų ir draudimo bendrovių sąrašas. Pavadinimai - kiekvienas atskiroje eilutėje; trečias ir tolesni tampa naujais punktais (15.6 ...)."; },
+      siuloma: function (c, R, Z) { var p = laisviPriedai(Z).length ? papildomiSiulomi(c, R) : []; return p.length ? { reiksme: "taip", kilme: p.map(function (x) { return x.kodel; }).join("; ") } : null; },
       laukai: [{ id: "papildomi_priedai_f", tipas: "formuluote", uzrasas: "Papildomų priedų pavadinimai - kiekvienas atskiroje eilutėje", kada: "taip",
-                 siuloma: function (c, R) { var p = papildomiSiulomi(c, R); return p.length ? { reiksme: p.map(function (x) { return x.lt; }).join("\n"), kilme: p.map(function (x) { return x.kodel; }).join("; ") } : null; } },
+                 siuloma: function (c, R, Z) { var p = laisviPriedai(Z).length ? papildomiSiulomi(c, R) : []; return p.length ? { reiksme: p.map(function (x) { return x.lt; }).join("\n"), kilme: p.map(function (x) { return x.kodel; }).join("; ") } : null; } },
                { id: "papildomi_priedai_fEN", tipas: "formuluote", uzrasas: "Tie patys pavadinimai angliškai - ta pačia tvarka", kada: "taip", tikLTEN: true,
                  // angliškai - tik kai lietuviškai liko siūlomi pavadinimai (įrašius savus - angliškus įrašote patys)
-                 siuloma: function (c, R) { var p = papildomiSiulomi(c, R); return p.length && String(R.papildomi_priedai_f || "").trim() === p.map(function (x) { return x.lt; }).join("\n")
+                 siuloma: function (c, R, Z) { var p = laisviPriedai(Z).length ? papildomiSiulomi(c, R) : []; return p.length && String(R.papildomi_priedai_f || "").trim() === p.map(function (x) { return x.lt; }).join("\n")
                    ? { reiksme: p.map(function (x) { return x.en; }).join("\n"), kilme: "tie patys priedai angliškai" } : null; } }] }
   ];
 
@@ -1601,13 +1604,15 @@
     prieduSprendimai(Z, ctx, R, V, nust);
     var lauk15 = V.filter(function (x) { return x.rusis === "laukas" && /^15\.[45]\./.test(x.aprasas); });
     var be15 = function (t) { return prieduEilutes(t).map(function (x) { return x.replace(/[;.]$/, ""); }); };
-    if (lauk15.length) {      // neprivaloma (2026-10-15): neatsakyta - kaip „Ne“, „Netaikoma“ (sąraše „Įrašoma automatiškai“)
+    var lentP = lentelesPriedas(Z);
+    if (lauk15.length || lentP) {      // neprivaloma (2026-10-15): neatsakyta - kaip „Ne“, „Netaikoma“ (sąraše „Įrašoma automatiškai“)
       var pp = R.papildomi_priedai === "taip" ? be15(R.papildomi_priedai_f) : [], ppEN = R.papildomi_priedai === "taip" ? be15(R.papildomi_priedai_fEN) : [];
       var klP = KLAUSIMAI.filter(function (q) { return q.id === "papildomi_priedai"; })[0].klausimas;
       if (R.papildomi_priedai === "taip" && !pp.length && String(R.papildomi_priedai_f || "").trim()) truksta.push(klP + " - Papildomų priedų pavadinimai - kiekvienas atskiroje eilutėje");
-      if (pp.length > lauk15.length) truksta.push(klP + " - formoje vietos " + lauk15.length + " papildomiems priedams, įrašyta " + pp.length + " (kitus pridėkite Word programoje)");
       if (LTEN(ctx) && pp.length && ppEN.length !== pp.length) truksta.push(klP + " - angliškų pavadinimų turi būti tiek pat, kiek lietuviškų (" + pp.length + ")");
       lauk15.forEach(function (x, k) { nust(x, pp[k] ? { tekstas: pp[k], tekstasEN: ppEN[k] || pp[k] } : { tekstas: "Netaikoma", tekstasEN: "Not applicable" }); });
+      var virs = pp.slice(lauk15.length).map(function (x, k) { return { lt: x, en: ppEN[lauk15.length + k] || x }; });
+      if (virs.length && lentP) { var rp = "pr:" + lentP.nr; S[rp] = Object.assign({}, S[rp] || {}, { po: virs }); }
     }
 
     Object.keys(S).forEach(function (k) { var s = S[k]; if (s && typeof s === "object" && ((s.elementas != null && s.elementas < 0) || (s.variantas != null && s.variantas < 0)))
@@ -2548,6 +2553,7 @@
           : '<div class="lk-kilme"><span class="lk-kilme-t">Siūloma: <b>' + esc(rodyk(q.reiksme)) + "</b> - " + esc(q.siuloma.kilme) + ".</span></div>";
         h += '<button type="button" class="sec lk-patv" data-sf-patv="' + q.id + '">Patvirtinti</button>';
       }
+      if (global.GP_SUTARTIES_PRIEDAI) h += global.GP_SUTARTIES_PRIEDAI.html(q, (q.laukai[0] || {}).reiksme, paslaugos(ctx));
       q.laukai.forEach(function (l) { if (q.reiksme === l.kada || (l.kada === "*" && String(q.reiksme || "").trim())) h += laukoHtml(q, l); });
       return h + "</div>";
     }
@@ -2634,6 +2640,19 @@
     vieta.addEventListener("click", function (e) {
       if (e.target.closest && e.target.closest("[data-sf-zal-kopija]")) {
         if (global.GP_KOPIJA) global.GP_KOPIJA.kopijuok(ctx.zaliasisSprendimas.kriterijai.map(function (x) { return "- " + x; }).join("\n"), { sekme: "Nukopijuota - įklijuokite į sutartį." });
+        return;
+      }
+      var si = e.target && e.target.closest && e.target.closest("[data-sf-siul]");
+      if (si) {
+        // siūlomas priedas: atsakymas „Taip“ ir pavadinimas sąraše (LT/EN sutartyje - ir angliškas); siūlomos reikšmės lieka, tik patvirtinamos
+        var sd = si.getAttribute("data-sf-siul").split(":"), sx = global.GP_SUTARTIES_PRIEDAI.siulomi(paslaugos(ctx)).filter(function (x) { return x.id === sd[1]; })[0];
+        var sq = klausimai(Z, ctx, A).filter(function (q) { return q.id === sd[0]; })[0];
+        if (!sx || !sq) return;
+        var buvo = sq.reiksme === "taip";
+        A[sq.id] = { reiksme: "taip", patvirtinta: true };
+        sq.laukai.forEach(function (l) { A[l.id] = { reiksme: global.GP_SUTARTIES_PRIEDAI.pridek(buvo || (A[l.id] && A[l.id].reiksme) ? l.reiksme : "", /EN$/.test(l.id) ? sx.en : sx.lt, l.tipas === "tekstas"), patvirtinta: true }; });
+        keista();
+        var sl = doc.getElementById("sf-" + sq.laukai[0].id); if (sl) sl.focus();
         return;
       }
       var ei = e.target && e.target.closest && e.target.closest("[data-sf-eiti],[data-sf-eiti-kitur]");

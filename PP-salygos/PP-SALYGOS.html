@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+nXjBoeTmir/04cYdDski5Q7haA5/VT/iHfBWyAZR3U=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-A1fQTSdHySlqAQKW7ZWmHkwWvMNSOyea/8h79kNlmGc=' 'sha256-G3BhD3Q++Iafzd3u7GD/2LVxIRgVOTtC4TeMypk7kZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pirkimo sąlygos ir sutarties projektas · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -1486,6 +1486,7 @@
 <script src="nacsaug-aplinkybes.js"></script>   <!-- nacionalinio saugumo aplinkybės ir deklaracija, kai BVPŽ kodas ne sąraše (2027-01-02) -->
 <script src="dalys.js"></script>   <!-- pirkimo objekto dalys iš kortelės ir dokumentų (2026-10-19, tobulinimo planas D1) -->
 <script src="metodika.js"></script>
+<script src="pasirasymas.js"></script>   <!-- pasiūlymas ir paraiška pasirašomi pateikiant per CVP IS (2027-01-02) -->
 <script src="../shared/vertinimo-priedas.js"></script>   <!-- vertinimo metodikos priedas iš pirkimo kortelės (2026-11-13; turinį įrašo Ekonominio naudingumo skaičiuoklė) -->   <!-- pasiūlymų vertinimo metodika iš dokumentų (2026-10-20, tobulinimo planas D3) -->
 <script src="variklis.js"></script>
 <script src="../shared/specialistas.js"></script>   <!-- specialisto (personalo) reikalavimo atpažinimas - bendras su PP-qual (2026-11-10) -->
@@ -1496,6 +1497,7 @@
 <script src="sutarciu-generatorius.js"></script>   <!-- sutarties projekto generavimas iš šablono ir žemėlapio (S4, 2026-10-08) -->
 <script src="sutarciu-nuorodos.js"></script>   <!-- sutarties nuorodų į punktus ir priedus patikra (sutarčių planas 4.5, 2026-10-09) -->
 <script src="vidaus-riba.js"></script>   <!-- vidaus taisyklių užtikrinimo riba: įveda naudotojas, saugoma tik naršyklėje (2026-10-12) -->
+<script src="sutarties-priedai.js"></script>   <!-- siūlomi papildomi sutarties priedai (2027-01-02) -->
 <script src="sutarties-forma.js"></script>   <!-- sutarties klausimai (žingsnis „Sutarties projektas“) ir sprendimai generatoriui (S4, 2026-10-08) -->
 <script src="juodrastis.js"></script>   <!-- pirkimo sąlygų juodraštis šioje naršyklėje: automatinis išsaugojimas, tęsimas, failas (2026-10-15) -->
 <script src="paraiska-extract.js"></script>
@@ -10356,6 +10358,10 @@ async function generuotiViena(d, REZ){
   // 9d. Tikrinami tik pašalinimo pagrindai (2026-11-12, G-D4): SPS ir formų tekstai be kvalifikacijos ir kvazisubtiekėjų; prieš numeraciją
   const beKval = beKvalifikacijosTekstai(doc, d);
   if (beKval) beKval.pakeista.forEach(x => doc.log.push('be kvalifikacijos: ' + x.tapo.slice(0, 80)));
+  // 9e. Pasiūlymas ir paraiška pasirašomi pateikiant per CVP IS (naudotojo sprendimas 2027-01-02; pasirasymas.js); vykdant el. paštu - kaip šablone
+  const perCvpis = /_SPS$/.test(d.trumpas) && !kanaloElPastas() ? GPDocx.els(doc.parts['word/document.xml'], 'p').reduce((n, p) =>
+    n + GP_PASIRASYMAS.keitimai.reduce((k, x) => k + pastraiposTekstas(p, x.re, x.v), 0), 0) : 0;
+  if (perCvpis) doc.log.push('pasirašymas per CVP IS: ' + perCvpis);
   const numeracija = await GPNum.sutvarkyti(doc, { dvikalbis: Z.kalba === 'LTEN', forma });
   // 10g. Pasiūlymo ir paraiškos formos: punktai iš eilės ir nuorodos į juos - po formų autorių taisyklių (žemėlapių blokai F*; 2026-10-23)
   const formosNum = formosSabNr ? formosPernumeravimas(doc, formosSabNr, Z.kalba === 'LTEN') : null;
@@ -10442,7 +10448,7 @@ async function generuotiViena(d, REZ){
            stats:{ trinta:nt, juodinta:nj, pildyta, intTrinta, intTeksto, lenteliu:lenteliuIstrinta(), prieduIstrinta, prieduNr: prNr, juodosAlt, eiluciuIstrinta:ntEil, sukurtaDaliu:dautaDaliu, sukurtaKvalif, sukurtaZal, sukurtaKainu, numeriuPerkelta, logotipas: logoSablone ? 'sablono' : (logoDetas ? 'iterptas' : 'nera'),
                    numeracija: numeracija.numeriu, numeriuPataisyta: numeracija.pakeitimai.length, nuorodosTekstu, salintos, salintiAtsakymu, skyriausNr, tusciPuslapiai, turinioEilutes, sulietiPunktai, logoIdetinis, pirmasPsl, pasoPastraipu, esminiu,
                    kvalIsDokumento: kvalIsDok, neVisaPasalinta, zalIsDokumento: zalIsDok, kainuLentele: kainos, grafikas, antrasciuNr, formosAntraste: formosNr, punktuNuorodos: punktuNuor, lenteliuNr: lentNr, spec37, kvalPunktai, antrastesLent: antrLent.dalys, eilNuorodos, raudAlt, apzDatos, pavyzdziaiLiko, uztIrasyta, eilNumeriai,
-                   formosNumeracija: formosNum, formosTaisykles, mvpPirminis: mvpPirm, ukioForma, beKval, kitiDok,
+                   formosNumeracija: formosNum, formosTaisykles, mvpPirminis: mvpPirm, ukioForma, beKval, perCvpis, kitiDok,
                    esminiuNuorodos: esminiuNuor.map(x => ({ buvo: x.buvo, tapo: skyriausNr ? x.tapo.split(SKYRIAUS_ZYMA).join(skyriausNr) : x.tapo.split(SKYRIAUS_ZYMA).join('___') })) } };
 }
 
@@ -11087,6 +11093,7 @@ function rodykRezultata(rez){
     ${bk.map(r => { const k = r.stats.beKval, L = k.pakeista.map(x => { const ii = skirtumoIstrauka(String(x.buvo).replace(/\s+/g, ' '), String(x.tapo).replace(/\s+/g, ' ')); return `„${esc(ii.buvo)}“ → „${esc(ii.tapo)}“`; });
       if (k.eilutes) L.push('pašalinta eilutė „Kvalifikaciją pagrindžiantys dokumentai“');
       return esc(dokumentoPavadinimas(r.d)) + ' - ' + L.join('; '); }).join('. ')}.${bk.some(r => r.d && /SPS$/.test(r.d.trumpas)) && sekaAtsakymas('zalieji') ? ' Ūkio subjektai, kurių pajėgumais remiamasi, palikti - pirkimo sąlygose nustatyti žalieji reikalavimai.' : ''}</div>`;
+  if (rez.some(r => r.stats && r.stats.perCvpis)) h += `<div class="audit ok" id="perCvpis" style="margin-top:10px"><b>Pasirašymas:</b> specialiosiose sąlygose nurodyta, kad pasiūlymo${rez.some(r => r.d && /^TSD_/.test(r.d.trumpas)) ? ' ir paraiškos' : ''} formos atskirai pasirašyti nereikia - pasirašymu laikomas pateikimas CVP IS priemonėmis (kaip naujausiose LITGRID skelbiamose sąlygose).</div>`;
   // šablono pavyzdinės reikšmės pasirinktoje šakoje (T4-K1, 2026-10-22) - paliktos raudonos
   const pvz = rez.filter(r => r.stats && r.stats.pavyzdziaiLiko && r.stats.pavyzdziaiLiko.length);
   if (pvz.length) h += `<div class="audit no" id="pavyzdziaiPatikra" style="margin-top:10px"><b>Šablono pavyzdinės reikšmės - įrašykite savo:</b> ${pvz.map(r => `${esc(dokumentoPavadinimas(r.d))} - ${r.stats.pavyzdziaiLiko.map(x => `„${esc(x)}“`).join(', ')}`).join('; ')}.
