@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kUfcx7hGRPQWz5g+QbRof5jsZ6GW+q0q/4M0TThE48c=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Igt1ORTkQjBUetkn0rWrhU7NItyNlRH2L3z5Ju6DbAU=' 'sha256-d/i+DBFskSS6qxP5KjjlPa2NDVsF8QTDdKLi8S9F1WU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kvalifikacijos reikalavimai · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -30,7 +30,6 @@
 <script src="../shared/vendor/docx-8.5.0/index.umd.js"></script>
 <!-- PDF skaitymas -->
 <!-- DOCX skaitymas -->
-<script src="../shared/vendor/mammoth-1.13.0/mammoth.browser.min.js"></script>
 <!-- Bendras AI proxy transportas (shared) - GP_AI_PROXY. Turi buti pries modulio inline scripta. -->
 <script src="../shared/adresai.js"></script>
 <script src="../shared/ai-proxy.js"></script>
@@ -56,6 +55,7 @@
 <!-- Pinigų sumų skaitymas (JAV ir ES formatai) - GP_MONEY -->
 <script src="../shared/money.js"></script>
 <script src="../shared/pdf-darbininkas.js"></script>
+<script src="../shared/vendor/jszip-3.10.1/jszip.min.js"></script>
 <script src="../shared/dokumentai.js"></script>
 <script src="skaidymas.js"></script>
 <!-- Biblioteka neįsikėlė (nėra ryšio, o ji dar neišsaugota darbui be interneto) - priežastis žmogui (GP_BIBLIOTEKOS) -->
@@ -2539,7 +2539,7 @@ async function startAudit(beDi){
   const raw=($('a-paste').value||'').trim();
   if(!raw){ toast('Įklijuokite reikalavimus',true); return; }
   const D=beDi===true ? GP_QUAL_SKAIDYMAS.dalis(raw) : null;
-  if(D && D.dokumentas){ toast('Įklijuotas visas dokumentas, bet kvalifikacijos reikalavimų lentelės jame nerasta. Įklijuokite tik reikalavimus.',true); $('a-paste').focus(); return; }
+  if(D && D.dokumentas){ toast(D.netikrinama ? 'Dokumente nurodyta, kad tiekėjų kvalifikacija šiame pirkime netikrinama - tikrinti nėra ko. Jei reikalavimų vis dėlto yra, įklijuokite tik juos.' : 'Įklijuotas visas dokumentas, bet kvalifikacijos reikalavimų lentelės jame nerasta. Įklijuokite tik reikalavimus.',true); $('a-paste').focus(); return; }
   if(!perrasytiLeista()) return;
   const r = ribotiTeksta(D ? D.tekstas : raw);
   const txt = r.tekstas;
@@ -3325,7 +3325,7 @@ function praleistuHtml(yra){
   if(!L.length) return '';
   const n=L.reduce((s,x)=>s+x.n,0);
   return `<div class="warn-block praleistos" style="margin-top:var(--space-2)"><strong>Į reikalavimus nepateko įklijuoto teksto eilučių: ${n}.</strong>
-    Šių eilučių DI išskirtų reikalavimų tekste ir pateikiamuose dokumentuose pažodžiui nėra (DI jas praleido arba perrašė kitaip), todėl DI jų nevertino${yra?'; taisyklėmis patikrintas visas įklijuotas tekstas':''}.
+    ${yra && PPQ.audit.beDi ? 'Skaidant tekstą be DI, šios eilutės nepriskirtos nė vienam reikalavimui.' : `Šių eilučių DI išskirtų reikalavimų tekste ir pateikiamuose dokumentuose pažodžiui nėra (DI jas praleido arba perrašė kitaip), todėl DI jų nevertino${yra?'; taisyklėmis patikrintas visas įklijuotas tekstas':''}.`}
     Patikrinkite, ar jose nėra reikalavimų ar sąlygų (pvz., dalies antraštė, kada pateikiamas EBVPD, pastabos), ir, jei reikia, papildykite reikalavimą.
     <details style="margin-top:6px"><summary>Rodyti eilutes</summary><ul>${L.map(x=>`<li>${esc(x.t)}${x.n>1?' <span class="muted">('+x.n+' k.)</span>':''}</li>`).join('')}</ul></details></div>`;
 }
@@ -3412,10 +3412,12 @@ async function extractFileText(file){
   const name=(file.name||'').toLowerCase();
   if(name.endsWith('.txt')){ return await file.text(); }
   if(name.endsWith('.docx')){
-    GP_BIBLIOTEKOS.reikia('mammoth', 'mammoth (Word)');   // neįsikėlus - priežastis žmogui, ne „mammoth is not defined“
-    const buf=await file.arrayBuffer();
-    const res=await mammoth.extractRawText({arrayBuffer:buf});
-    return (res.value||'').trim();
+    // Bendras skaitymas (shared/dokumentai.js, 2027-01-02): su Word numeriais ir lentelių eilutėmis - iki tol kiekvienas langelis buvo atskira eilutė, todėl
+    // įkėlus visas SPS kvalifikacijos lentelė nerasta ir „patikrintas“ titulinis puslapis
+    GP_BIBLIOTEKOS.reikia('JSZip', 'JSZip (Word)');   // neįsikėlus - priežastis žmogui
+    const res=await GP_DOK.docxTekstas(await file.arrayBuffer(),'lt',GP_QUAL_SKAIDYMAS.eilutes());
+    if(!res.tekstas.trim()) throw new Error('DOCX faile teksto nerasta.');
+    return res.tekstas.trim();
   }
   if(name.endsWith('.pdf')){
     return await readPdf(file);

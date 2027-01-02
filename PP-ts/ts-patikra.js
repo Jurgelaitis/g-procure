@@ -307,22 +307,33 @@
   }
   /* Taisyklių patikros išimtys: žodis yra techninė ar įprasta sąvoka, ne vertinimas (2026-12-22, trys parengtos TS: 11 pastabų, beveik visos klaidingos) */
   function neVertinimas(zodis, pries, po) {
-    if (/^tinkam/iu.test(zodis)) return /^\s+(?:\p{L}+ti|naudojim\p{L}*|eksploatacij\p{L}*|transportavim\p{L}*|išverst\p{L}*)(?!\p{L})/iu.test(po);
+    // 2027-01-02, 11 paskelbtų TS: kiti žodžiai su ta pačia šaknimi, su kuo derinama, kuo pagrįsta
+    if (/^ger/iu.test(zodis)) return !/^ger(?:as|a|i|os|ą|o|ų|us|ais|iems|oms|omis|am|ame|oje|uose|ose|ai|esn\p{L}*|iaus\p{L}*)$/iu.test(zodis);   // „gerbūvis“, „gerinimas“, „gerąja praktika“
+    if (/^aiškin/iu.test(zodis)) return true;   // „aiškinamasis raštas“
+    if (/^efektyvum/iu.test(zodis) && /energij\p{L}*\s+(?:\p{L}+\s+)?$/iu.test(pries)) return true;   // „energijos vartojimo efektyvumas“ - sąvoka
+    if (/^tinkam/iu.test(zodis) && (/^\s+(?:finansuoti\s+)?išlaid/iu.test(po) || (/ai$/iu.test(zodis) ? /^\s+(?:pateik|užpildy|pasirašy|įformin|atlikt)\p{L}*/iu : /^\s+(?:\p{L}+(?:am|ai)\s+\p{L}+(?:ui|ai|ei)|\p{L}+(?:ams|oms|ėms|ims))(?!\p{L})/iu).test(po))) return true;   // „tinkami objektams“, „tinkamas paslėptam montavimui“
+    if (/^tinkam/iu.test(zodis)) return /^\s+(?:(?!\p{L}+anti(?!\p{L}))\p{L}+ti|naudojim\p{L}*|eksploatacij\p{L}*|transportavim\p{L}*|išverst\p{L}*)(?!\p{L})/iu.test(po);
     if (/^aišk/iu.test(zodis)) return /^(?:\s+ir\s+\p{L}+)?\s+(?:pa(?:ž|ženk|rod)\p{L}*|matom\p{L}*|įskaitom\p{L}*|nurodyt\p{L}*|užraš\p{L}*|identifik\p{L}*)/iu.test(po);
     if (/^patikim/iu.test(zodis)) return /^\s+(?:\p{L}+\s+)?(?:izoliacij|kontakt|įžemin|jungt|sujungim)/iu.test(po) || /^\s+esant\s+[\p{L}]{1,4}\s*[=<>≤≥]/u.test(po);   // „patikimas esant U = 0,8·Uv“ - sąlyga išmatuojama
-    if (/^pagrįst/iu.test(zodis)) return /(?:dokument|skaičiavim|bandym|matavim|duomen|protokol)\p{L}*\s+$/iu.test(pries);
-    if (/^naujausi/iu.test(zodis)) return /^\s+(?:\p{L}+\s+)?(?:leidim|redakcij|versij|pakeitim)/iu.test(po);
+    if (/^pagrįst/iu.test(zodis)) return /(?:^|\s)\p{L}{2,}(?:omis|ėmis|imis)\s+$/iu.test(pries) || /(?:dokument|skaičiavim|bandym|matavim|duomen|protokol)\p{L}*\s+$/iu.test(pries);
+    if (/^naujausi/iu.test(zodis)) return /^\s+(?:\p{L}+\s+){0,5}duomen/iu.test(po) || /^\s+(?:\p{L}+\s+)?(?:leidim|redakcij|versij|pakeitim)/iu.test(po);
     return false;
   }
   /* Gamintojo ar programos vardas, kuris nėra perkamo daikto reikalavimas (2027-01-02, paskelbta darbų TS): failo formatas („AutoCad formate (*.dwg)“)
      ir esama, pervežama ar užsakovo perduodama įranga („parvežtą RT-2 (gamintojas ABB)“). Kiti paminėjimai - kaip iki tol. */
   function neReikalavimas(pries, po) {
-    return /^\s+(?:failo\s+|failų\s+)?format\p{L}*/iu.test(po) ||
+    return /^\s+(?:failo\s+|failų\s+)?format\p{L}*/iu.test(po) || /format\p{L}*\s*[:-]?\s*$/iu.test(pries) ||
       /(?:^|[^\p{L}])(?:esam|parvež|pervež|perduot|perduodam)\p{L}*\s+(?:[\p{L}\p{N}.-]+\s+){0,4}\(\s*gamintoj\p{L}*\s*[:-]?\s*$/iu.test(pries);
+  }
+  /* Atviras sąrašas („įskaitant, bet neapsiribojant“): tiekėjas nežino, ką dar turės atlikti už tą pačią kainą. Viena pastaba visai TS (2027-01-02). */
+  function atvirasSarasas(t) {
+    var re = /(^|[^\p{L}])((?:įskaitant\s*,?\s*(?:bet|tačiau)\s+|(?:bet|tačiau)\s+)?(?:tuo\s+)?neapsiribojant)(?!\p{L})/giu, v = [], m;
+    while ((m = re.exec(t))) v.push({ pradzia: m.index + m[1].length, tekstas: m[2] });
+    return v;
   }
   // „apie 63,5 kV“ - techninis dydis, ne perkamas kiekis
   function techninisDydis(po) { return /^(?:[.,]\d+)?\s*(?:kV|V|kA|mA|A|kVA|MVA|VA|kW|MW|W|Hz|°\s?C|%|mm|cm|dB|bar|MPa|kPa|Pa|kN|N|Ω)(?![\p{L}\p{N}])/u.test(po); }
 
-  global.GP_TS_PATIKRA = { bvpz: bvpz, lotyniskai: lotyniskai, lentele: lentele, tinka: tinka, neVertinimas: neVertinimas, neReikalavimas: neReikalavimas, techninisDydis: techninisDydis, punktai: punktai, atitiktis: atitiktis, kategorija: kategorija, KATEGORIJOS: KATEGORIJU_PAV, reiksmes: reiksmes, saltinis: saltinis, pridetos: pridetos, faktai: faktai,
+  global.GP_TS_PATIKRA = { bvpz: bvpz, lotyniskai: lotyniskai, lentele: lentele, tinka: tinka, neVertinimas: neVertinimas, atvirasSarasas: atvirasSarasas, neReikalavimas: neReikalavimas, techninisDydis: techninisDydis, punktai: punktai, atitiktis: atitiktis, kategorija: kategorija, KATEGORIJOS: KATEGORIJU_PAV, reiksmes: reiksmes, saltinis: saltinis, pridetos: pridetos, faktai: faktai,
     aktai: aktai, aktuVietos: aktuVietos, pirkimuTeise: pirkimuTeise, kitaKalba: kitaKalba, kiekis: kiekis, duomenysDi: duomenysDi, skirtumai: skirtumai, beRezultatuTeisiu: beRezultatuTeisiu, kamienai: kamienai, panasumas: panasumas };
 })(typeof window !== 'undefined' ? window : this);

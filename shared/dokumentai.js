@@ -675,10 +675,21 @@
         var numD = await xd("word/numbering.xml");
         if (numD) Z = wordNumeracija(numD, await xd("word/styles.xml"), NS)(Array.prototype.slice.call(doc.getElementsByTagNameNS(NS, "p")));
       } catch (eNum) { Z = null; }
-      // Einam per vaikus: pastraipos ir lentelės (lentelėje - eilutės kaip blokai)
-      Array.from(body.childNodes).forEach(function (n) {
-        if (n.localName === "p") {
-          var t = norm(Array.from(n.getElementsByTagNameNS(NS, "t")).map(function (x) { return x.textContent; }).join(""));
+      // Pastraipos tekstas: tabuliacija ir eilutės lūžis - tarpas, nelūžtantis brūkšnelis - brūkšnelis (2027-01-02: iki tol žodžiai sulipdavo)
+      var rasas = function (n) {
+        return norm(Array.from(n.getElementsByTagNameNS(NS, "*")).map(function (x) {
+          if (x.localName === "t") return x.textContent;
+          if (!x.parentNode || x.parentNode.localName !== "r") return "";
+          return x.localName === "tab" || x.localName === "br" || x.localName === "cr" ? " " : x.localName === "noBreakHyphen" ? "-" : "";
+        }).join(""));
+      };
+      // Einam per vaikus: pastraipos ir lentelės (lentelėje - eilutės kaip blokai); turinio valdikliai (sdt) - jų viduje, išskyrus turinį
+      (function eik(tevas) { Array.from(tevas.childNodes).forEach(function (n) {
+        if (n.localName === "sdt") {
+          var gal = n.getElementsByTagNameNS(NS, "docPartGallery")[0], turinys = Array.from(n.childNodes).filter(function (x) { return x.localName === "sdtContent"; })[0];
+          if (turinys && !(gal && gal.parentNode.parentNode.parentNode === n && /contents/i.test(gal.getAttributeNS(NS, "val") || ""))) eik(turinys);
+        } else if (n.localName === "p") {
+          var t = rasas(n);
           pi++;
           if (t) { var bl = { loc: { para: pi }, text: t }, zn = Z && Z.get(n); if (zn) bl.nr = zn; blocks.push(bl); }
         } else if (n.localName === "tbl") {
@@ -686,14 +697,21 @@
           var rows = Array.from(n.getElementsByTagNameNS(NS, "tr"));
           rows.forEach(function (tr, ri) {
             // visi - ir tušti langeliai (stulpelių tvarka lentelių importui, PP-negotiation nuo 2026-10-06); text - kaip iki tol
+            // pastraipos - to paties langelio pastraipos atskirai, su Word numeriais (docxTekstas)
+            var past = Array.from(tr.getElementsByTagNameNS(NS, "tc")).map(function (tc) {
+              return Array.from(tc.getElementsByTagNameNS(NS, "p")).map(function (pp) {
+                var tt = rasas(pp), zz = Z && Z.get(pp);
+                return zz && zz !== "\u2022" ? (zz + " " + tt).trim() : tt && zz ? "- " + tt : tt;
+              }).filter(Boolean);
+            });
             var visi = Array.from(tr.getElementsByTagNameNS(NS, "tc")).map(function (tc) {
-              return norm(Array.from(tc.getElementsByTagNameNS(NS, "t")).map(function (x) { return x.textContent; }).join(""));
+              return norm(Array.from(tc.getElementsByTagNameNS(NS, "p")).map(rasas).filter(Boolean).join(" "));
             });
             var cells = visi.filter(Boolean);
-            if (cells.length) blocks.push({ loc: { table: ti, row: ri + 1 }, text: cells.join(" | "), cells: visi });
+            if (cells.length) blocks.push({ loc: { table: ti, row: ri + 1 }, text: cells.join(" | "), cells: visi, pastraipos: past });
           });
         }
-      });
+      }); })(body);
     } catch (e) {
       if (kont.suma > MAX_FAILO_B) throw e;
       warnings.push(pran(lang, "docxStrukt", { e: e.message }));
@@ -703,6 +721,25 @@
       } else throw e;
     }
     return { blocks: blocks, warnings: warnings };
+  }
+
+  /* Vientisas DOCX tekstas tikrinimui ar redagavimui lauke (PP-ts, PP-qual, 2027-01-02): su automatiniais Word numeriais, lentelės eilutė - viena teksto
+     eilutė („1.1. iki 5 objektų | vnt. | 15“), o kai langelyje kelios pastraipos - langelis po langelio. Mammoth „raw text“ numerius praranda, o kiekvieną
+     langelį rašo atskirai, todėl iš teksto nebematyti, kas kuriai eilutei priklauso.
+     eilute(blokas) - savas eilutės tekstas (pvz., kvalifikacijos lentelei) arba null. */
+  function eilutesTekstas(b) {
+    var c = (b.pastraipos || b.cells.map(function (x) { return x ? [x] : []; })).filter(function (x) { return x.length; });
+    if (c.length > 1 && c[0].length === 1 && /^\d{1,3}(?:\.\d{1,3})*[.)]?$/.test(c[0][0])) c = [[c[0][0] + " " + c[1][0]].concat(c[1].slice(1))].concat(c.slice(2));
+    return c.every(function (x) { return x.length === 1; }) ? c.map(function (x) { return x[0]; }).join(" | ") : c.map(function (x) { return x.join("\n"); }).join("\n");
+  }
+  async function docxTekstas(buf, lang, eilute) {
+    var r = await isDocx(buf, lang), ankst = null, out = [];
+    r.blocks.forEach(function (b) {
+      var lent = b.loc && b.loc.table, t = lent && b.cells ? (eilute && eilute(b)) || eilutesTekstas(b) : (b.nr === "\u2022" ? "- " : b.nr ? b.nr + " " : "") + b.text;
+      if (ankst !== null) out.push(lent && lent === ankst ? "\n" : "\n\n");
+      out.push(t); ankst = lent || 0;
+    });
+    return { tekstas: out.join(""), blocks: r.blocks, warnings: r.warnings };
   }
 
   // ODT (OpenDocument tekstas): LITGRID paketuose pasitaiko techninių užduočių priedų
@@ -1069,6 +1106,7 @@
     rusis: rusis,
     rusisPagalTurini: rusisPagalTurini,
     skaitykPdf: isPdf,
+    docxTekstas: docxTekstas,
     pdfTekstas: pdfTekstas,
     pdfBlokai: pdfBlokai,
     dvikalbiaiStulpeliai: dvikalbiaiStulpeliai,

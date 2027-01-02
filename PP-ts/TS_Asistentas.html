@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-UDRblDmVBCxH3r5i6FCpEyyuPXQe8Sya+T2YlW8V5ks=' 'sha256-PUrhY3mrwEM+jlKaGg9KBS/IZmpY9yEKiX6oS8f/At8=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-sOh74wjXaa8Rx3Mw1//abFC43GXTOX4hWBMmhROYI7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-12qYEloazFhFzvm+Gh4JP0dzV3gmV/Ee1YDgVrVUOJc=' 'sha256-IgfHurp+v7fCLrck62aR4k9tDIQDtzG3tuarrJKv4ls=' 'sha256-9eTw1n8hKP7IQx6jrVLZ37crHQCNSokgF426N/PDis4=' 'sha256-shiOrO3x7sagIQI/ffKuDQgztjwSwlLRvPAiGljd1kA=' 'sha256-sOh74wjXaa8Rx3Mw1//abFC43GXTOX4hWBMmhROYI7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; connect-src 'self' https://api.g-procure.com https://eu.i.posthog.com data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Techninė specifikacija ir rinkos konsultacija · G-Procure</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -3204,7 +3204,6 @@ details[open] summary {
 </div>
 
 <!-- External libraries -->
-<script src="../shared/vendor/mammoth-1.13.0/mammoth.browser.min.js"></script>
 <!-- Bendras AI proxy transportas (shared) - GP_AI_PROXY. Turi buti pries modulio inline scripta. -->
 <script src="../shared/ai-proxy.js"></script>
 <script src="../shared/nacsaug-di.js"></script>
@@ -3496,11 +3495,13 @@ const App = (() => {
     const ext = file.name.split('.').pop().toLowerCase();
     if (ext === 'doc') throw new Error('senas Word formatas (.doc) neskaitomas - išsaugokite dokumentą kaip DOCX arba PDF ir įkelkite dar kartą.');
     if (ext === 'docx') {
-      GP_BIBLIOTEKOS.reikia('mammoth', 'mammoth (Word)');   // neįsikėlus - priežastis žmogui, ne „mammoth is not defined“
-      let result;
-      try { result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() }); }
+      GP_BIBLIOTEKOS.reikia('JSZip', 'JSZip (Word)');   // neįsikėlus - priežastis žmogui
+      let r;
+      // Bendras skaitymas (2027-01-02): su automatiniais Word numeriais ir lentelių eilutėmis („1.1. iki 5 objektų | vnt. | 15“), ne langelis eilutėje
+      try { r = await GP_DOK.docxTekstas(await file.arrayBuffer(), 'lt'); }
       catch (e) { throw new Error('DOCX failo perskaityti nepavyko - failas sugadintas arba tai ne Word dokumentas.'); }
-      return normalizeExtractedText(result.value);
+      if (!r.tekstas.trim()) throw new Error('DOCX faile teksto nerasta.');
+      return normalizeExtractedText(r.tekstas);
     }
     if (ext === 'pdf') return extractPdfText(file);
     const t = await file.text();
@@ -7562,7 +7563,7 @@ const RuleEngine = (() => {
            vienaskaitos vardininka. Taisyklingai parasyta „Siemens arba lygiaverčiai"
            buvo zymima kaip pazeidimas (dabar PI 50 str. 5 d.) - klaidingas kaltinimas, o butent siai
            taisyklei tikslumas svarbiausias. Rasta 2026-09-09 rasant testu rinkini. */
-        const hasEquivalent = /lygiaver[tč]/i.test(window) || /equivalen/i.test(window) || /arba\s+(lygiaver|panaš|alternat)/i.test(window);
+        const hasEquivalent = /lygiaver[tč]/i.test(window) || /equivalen/i.test(window) || /arba\s+(lygiaver|panaš|alternat|analog)/i.test(window);
         if (!hasEquivalent && GP_TS_PATIKRA.neReikalavimas(text.slice(Math.max(0, pos - 120), pos), po.slice(0, 40))) continue;   // failo formatas ar esama įranga
         if (!hasEquivalent && darboPriemone(text, pos, brand, meta)) continue;   // R-7: bendravimo ar darbo priemonė, ne pirkimo objektas
         if (!hasEquivalent) {
@@ -7840,7 +7841,7 @@ const RuleEngine = (() => {
         source: 'rule',
         title: 'Specifikacijoje nepaminėta garantija',
         description: 'Garantijos sąlygos yra svarbi specifikacijos dalis prekėms ir paslaugoms.',
-        recommendation: 'Aprašykite garantijos terminą (pvz., 24 mėn.), garantinio aptarnavimo apimtį, reagavimo laiką avarijos atveju ir kitus garantijos aspektus.'
+        recommendation: 'Aprašykite garantijos terminą (pvz., 24 mėn.), garantinio aptarnavimo apimtį, reagavimo laiką avarijos atveju ir kitus garantijos aspektus. Jei pagal objekto pobūdį garantija netaikoma (pvz., rengiami tik dokumentai), pastabos nepaisykite.'
       });
     }
     // Delspinigių ir baudų nebuvimas - ne trūkumas (2026-10-02): sutarties vykdymo užtikrinimas ir sankcijos - sutarties dalis, ne TS
@@ -7924,6 +7925,14 @@ const RuleEngine = (() => {
         recommendation: 'Išbraukite nuorodą arba nurodykite objektui taikomą techninį teisės aktą.', position: { start: a.pradzia, end: a.pradzia + a.tekstas.length } })));
   }
 
+  function checkAtvirasSarasas(text) {
+    const v = GP_TS_PATIKRA.atvirasSarasas(text), a = v[0];
+    return !a ? [] : [{ id: 'atviras-sarasas', severity: 'minor', category: 'ambiguity', source: 'rule', title: `Neužbaigtas sąrašas: „${a.tekstas}“${v.length > 1 ? ` (${v.length} vietos)` : ''}`,
+      description: 'Iš teksto neaišku, ką dar, be išvardytų dalykų, tiekėjas turės atlikti ar pateikti už tą pačią kainą.', quote: getContext(text, a.pradzia, a.pradzia + a.tekstas.length),
+      recommendation: 'Išvardykite viską, ko reikia, arba nurodykite, pagal ką papildomi darbai ar dokumentai bus nustatomi ir apmokami.', legalRef: teise('dokumentu_aiskumas'),
+      position: { start: a.pradzia, end: a.pradzia + a.tekstas.length } }];
+  }
+
   function run(text, meta) {
     const issues = [
       ...checkBrands(text, meta),
@@ -7938,6 +7947,7 @@ const RuleEngine = (() => {
       ...checkScopeSplitting(text, meta),
       ...checkBudas(text, meta),
       ...checkKalbaIrAktai(text),
+      ...checkAtvirasSarasas(text),
     ];
 
     return { issues, ranAt: new Date().toISOString() };
